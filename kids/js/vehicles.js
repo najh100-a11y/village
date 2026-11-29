@@ -2,12 +2,12 @@
 // 열매 상점에서 산 탈것을 타고 마을과 섬을 돌아다닌다 (화면 아래 '타기' 단추). 친구 화면에서도 같은 탈것을 탄 모습으로 보인다.
 // 탈것 모형은 주민 발밑(root)에 붙이고 앞이 +z를 본다. 주민은 자세(pose)로 안장이나 의자에 앉는다.
 // 번호(n)는 움직임 소식(mv, st)의 v로 오간다: 1 자전거, 2 오토바이, 3 자동차, 4 레이싱 섬에서 빌린 자전거.
-// 빠르기는 걷기 5.2, 달리기 8.6과 견준다. 레이싱 섬 경주도 같은 빠르기를 쓴다 (js/race.js).
+// 빠르기는 걷기 5.2, 달리기 8.6과 견준다. 레이싱 섬 경주는 경주 빠르기(rs)와 부스터를 쓴다 (js/race.js).
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeColored } from './merge.js';
 
-export { VEHICLES, VEH_IDS, RENT_BIKE, vehByN, vehIdOf, vehSpeed, vehClass } from './vehicles-data.js';
+export { VEHICLES, VEH_IDS, RENT_BIKE, RACE_BOOST, vehByN, vehIdOf, vehSpeed, vehClass } from './vehicles-data.js';
 import { VEHICLES, vehByN } from './vehicles-data.js';
 
 const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
@@ -293,6 +293,39 @@ function ridePose(av) {
   }
 }
 export { ridePose as vehiclePose };
+
+// 부스터 불꽃: 탈것 뒤로 주황·노랑 불꽃이 일렁인다. k는 0~1 (0이면 감춘다), t는 일렁이는 시계(초)
+const FX_MATS = [new THREE.MeshBasicMaterial({ color: '#FF7A1A', transparent: true, opacity: 0.85, depthWrite: false }),
+  new THREE.MeshBasicMaterial({ color: '#FFE45C', transparent: true, opacity: 0.95, depthWrite: false })];
+export function boostFx(av, k, t = 0) {
+  const r = av.ride;
+  if (!r) return;
+  if (!r.fx) {
+    if (k <= 0) return;
+    // 탈것 모형의 뒤 끝을 재서 그 뒤에 붙인다
+    const box = new THREE.Box3(), m = new THREE.Matrix4();
+    r.obj.updateMatrixWorld(true);
+    const inv = r.obj.matrixWorld.clone().invert();
+    r.obj.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } });
+    const g = new THREE.Group();
+    const two = r.obj.userData.kind !== 'car';
+    const xs = two ? [0] : [-0.32, 0.32];
+    for (const x of xs) for (let i = 0; i < 2; i++) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(i ? 0.11 : 0.19, i ? 0.6 : 0.95, 10, 1, true), FX_MATS[i]);
+      c.rotation.x = -Math.PI / 2; // 뾰족한 끝이 뒤(-z)로
+      c.position.set(x, 0, -(i ? 0.3 : 0.47));
+      c.userData.noMerge = true;
+      g.add(c);
+    }
+    g.position.set(0, two ? 0.42 : 0.32, box.min.z - 0.05);
+    r.obj.add(g);
+    r.fx = g;
+  }
+  r.fx.visible = k > 0.02;
+  if (!r.fx.visible) return;
+  const f = 0.8 + 0.25 * Math.sin(t * 43) + 0.12 * Math.sin(t * 71);
+  r.fx.scale.set(k, k, k * f);
+}
 
 // 상점과 가방에 쓰는 작은 그림을 만들 모형 (주민 없이 탈것만)
 export function vehicleModel(id) {

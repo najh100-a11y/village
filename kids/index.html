@@ -448,11 +448,31 @@ body.riding .run-btn, body.riding .jump-btn { display: none !important; }
 .rc-result li.me { background: #E4F3D9; }
 .rc-result li span { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .rc-best { margin: 8px 0 0; text-align: center; font-size: 14px; font-weight: 700; color: #8A5A00; }
-.rc-steers[hidden] { display: none; }
-.rc-steer { position: fixed; bottom: calc(150px + env(safe-area-inset-bottom)); width: 96px; height: 96px; border-radius: 50%; border: 5px solid #fff; background: radial-gradient(circle at 40% 32%, #9FD3FA, #4D7DDB); color: #fff; font-size: 40px; line-height: 1; box-shadow: 0 7px 0 #2F5BA8, 0 12px 24px rgba(30, 60, 120, .3); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; }
-.rc-steer.rc-l { left: max(16px, env(safe-area-inset-left)); }
-.rc-steer.rc-r { right: max(16px, env(safe-area-inset-right)); }
-.rc-steer.on, .rc-steer:active { transform: translateY(4px); box-shadow: 0 3px 0 #2F5BA8, 0 6px 14px rgba(30, 60, 120, .3); }
+/* 경주 손 조작: 왼쪽 아래 핸들, 오른쪽 아래 브레이크·가속, 가속 위 부스터 (--p: 부스터 눈금 0~1) */
+.rc-ctl { --gut: max(18px, env(safe-area-inset-left)); --gutR: max(18px, env(safe-area-inset-right)); --bot: calc(20px + env(safe-area-inset-bottom)); --wh: 176px; --gw: 100px; --gh: 146px; --bw: 92px; --bh: 104px; --bs: 96px; }
+.rc-ctl[hidden] { display: none; }
+.rc-ctl, .rc-ctl * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.rc-wheel { position: fixed; left: var(--gut); bottom: var(--bot); width: var(--wh); height: var(--wh); border-radius: 50%; touch-action: none; pointer-events: auto; cursor: grab; }
+.rc-wheel svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 8px rgba(30, 20, 10, .35)); }
+.rc-wheel.on { cursor: grabbing; }
+.rc-wheel.on svg { filter: drop-shadow(0 3px 4px rgba(30, 20, 10, .35)); }
+.rc-pedals { position: fixed; right: var(--gutR); bottom: var(--bot); display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
+.rc-pedal { pointer-events: auto; touch-action: none; display: grid; place-content: center; justify-items: center; gap: 2px; border: 5px solid #fff; border-radius: 24px; color: #fff; font-family: var(--display); cursor: pointer; padding: 0; text-shadow: 0 2px 0 rgba(0, 0, 0, .18); }
+.rc-pedal b { font-weight: 400; line-height: 1.1; }
+.rc-pedal small { font-size: 16px; opacity: .85; }
+.rc-gas { width: var(--gw); height: var(--gh); font-size: 24px; background: linear-gradient(#86D96F, #3E9B47); box-shadow: 0 8px 0 #2F6F3A, 0 12px 24px rgba(30, 70, 30, .3); }
+.rc-brake { width: var(--bw); height: var(--bh); font-size: 17px; background: linear-gradient(#F59A8F, #D9484D); box-shadow: 0 8px 0 #9A2F33, 0 12px 24px rgba(110, 30, 30, .3); }
+.rc-gas.on { transform: translateY(6px); box-shadow: 0 2px 0 #2F6F3A, 0 6px 12px rgba(30, 70, 30, .3); filter: brightness(1.08); }
+.rc-brake.on { transform: translateY(6px); box-shadow: 0 2px 0 #9A2F33, 0 6px 12px rgba(110, 30, 30, .3); filter: brightness(1.08); }
+.rc-boost { --p: 0; position: fixed; right: calc(var(--gutR) + (var(--gw) - var(--bs)) / 2); bottom: calc(var(--bot) + var(--gh) + 22px); width: var(--bs); height: var(--bs); padding: 6px; border-radius: 50%; border: 4px solid #fff; pointer-events: auto; touch-action: none; cursor: pointer;
+  background: conic-gradient(#FF8A2A calc(var(--p) * 360deg), #D8CFC0 0); box-shadow: 0 7px 0 #A79A86, 0 10px 20px rgba(60, 40, 20, .3); }
+.rc-boost-in { display: grid; place-content: center; justify-items: center; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #F2ECE2, #CFC4B2); color: #7A6E5C; font-family: var(--display); }
+.rc-boost-in b { font-weight: 400; font-size: 28px; line-height: 1; filter: grayscale(.85); opacity: .7; }
+.rc-boost-in small { font-size: 14px; }
+.rc-boost.ready { box-shadow: 0 7px 0 #B5481B, 0 0 0 6px rgba(255, 170, 60, .45), 0 10px 22px rgba(140, 60, 20, .35); animation: pulse .45s ease-in-out infinite alternate; }
+.rc-boost.ready .rc-boost-in, .rc-boost.on .rc-boost-in { background: radial-gradient(circle at 40% 32%, #FFD27A, #FF7A1A); color: #fff; text-shadow: 0 2px 0 rgba(120, 40, 0, .3); }
+.rc-boost.ready .rc-boost-in b, .rc-boost.on .rc-boost-in b { filter: none; opacity: 1; }
+.rc-boost.on { background: conic-gradient(#FFE45C calc(var(--p) * 360deg), #FFB27A 0); transform: translateY(5px); box-shadow: 0 2px 0 #B5481B, 0 0 18px 6px rgba(255, 160, 40, .55); }
 .rc-pick { display: grid; gap: 8px; }
 .rc-pick .btn small { font-weight: 400; opacity: .8; }
 /* 달리는 동안: 말 상자는 감추고 바퀴·시간·등수를 위쪽에. 핸들 단추와 겹치는 옆 단추(탈것 바꾸기, 친구 부르기, 기록판)는 감추고 '그만'만 둔다 */
@@ -460,8 +480,20 @@ body.rc-run #gameUi .g-say { display: none; }
 body.rc-run .g-panel { top: calc(48px + env(safe-area-inset-top)); bottom: auto; }
 body.rc-run #gameUi .g-bottom .g-side:first-child { display: none; }
 body.rc-run #gameUi .g-bottom .g-side:last-child .round:not(:last-child) { display: none; }
+/* 달리는 동안 빵빵과 그만은 핸들 위로 작게 */
+body.rc-run #gameUi .g-bottom { left: max(18px, env(safe-area-inset-left)); bottom: calc(20px + 176px + 18px + env(safe-area-inset-bottom)); transform: none; gap: 10px; }
+body.rc-run #gameUi .g-main { width: 78px; height: 78px; font-size: 16px; border-width: 4px; box-shadow: 0 6px 0 #2F6F3A, 0 8px 18px rgba(40, 60, 30, .3); }
+body.rc-run .chat-log { bottom: calc(312px + env(safe-area-inset-bottom)) !important; }
 @media (max-width: 560px) {
-  .rc-steer { width: 84px; height: 84px; font-size: 34px; bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .rc-ctl { --gut: max(12px, env(safe-area-inset-left)); --gutR: max(12px, env(safe-area-inset-right)); --bot: calc(16px + env(safe-area-inset-bottom)); --wh: 146px; --gw: 86px; --gh: 128px; --bw: 76px; --bh: 92px; --bs: 80px; }
+  .rc-pedals { gap: 9px; }
+  .rc-gas { font-size: 21px; }
+  .rc-brake { font-size: 14px; }
+  .rc-boost-in b { font-size: 24px; }
+  .rc-boost-in small { font-size: 12px; }
+  body.rc-run #gameUi .g-bottom { left: max(12px, env(safe-area-inset-left)); bottom: calc(16px + 146px + 14px + env(safe-area-inset-bottom)); }
+  body.rc-run #gameUi .g-main { width: 66px; height: 66px; font-size: 14px; }
+  body.rc-run .chat-log { bottom: calc(256px + env(safe-area-inset-bottom)) !important; }
   .rc-stat { min-width: 64px; padding: 3px 8px 5px; }
   .rc-stat b { font-size: 19px; }
   body.rc-run .g-panel { top: calc(132px + env(safe-area-inset-top)); }

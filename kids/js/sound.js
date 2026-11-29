@@ -416,6 +416,8 @@ export const sfx = {
   stone: play(() => { noise({ dur: 0.05, vol: 0.28, freq: 2600, q: 1.5, kind: 'highpass' }); tone({ f: 210, f2: 160, type: 'triangle', dur: 0.07, vol: 0.13 }); }),
   blub: play(() => tone({ f: rnd(260, 320), f2: rnd(640, 760), dur: 0.09, vol: 0.12 })),
   whoosh: play(() => noise({ dur: 0.3, vol: 0.08, freq: 400, freq2: 2400, q: 0.7 })),
+  // 레이싱 섬 부스터: 바람 소리가 높아지며 부웅
+  boost: play(() => { noise({ dur: 0.55, vol: 0.12, freq: 300, freq2: 2600, q: 0.7 }); tone({ f: 220, f2: 880, type: 'sawtooth', dur: 0.45, vol: 0.04 }); tone({ f: 660, f2: 1320, type: 'triangle', dur: 0.3, vol: 0.05, delay: 0.1 }); }),
   // 칼질: 사각 소리와 도마에 닿는 통 소리
   chop: play(() => { noise({ dur: 0.06, vol: 0.22, freq: rnd(3200, 4200), q: 2, kind: 'bandpass' }); tone({ f: rnd(170, 210), f2: 110, type: 'triangle', dur: 0.08, vol: 0.16, delay: 0.02 }); }),
   // 부스럭: 잎사귀가 스치는 짧은 소리 몇 번 (숨바꼭질)

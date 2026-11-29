@@ -21,7 +21,7 @@ const PET_RE = /^pet_[a-z]{2,10}$/;
 // 받은 메시지를 믿을 수 있는 모양으로만 걸러 낸다
 export function clean(type, p) {
   if (!p || typeof p !== 'object') return null;
-  const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 140; // 섬 일곱을 다 담는 넓이 (숨바꼭질 섬 북쪽 끝이 -101쯤, 이웃 마을 섬 서쪽 끝이 -75쯤, 레이싱 섬 동쪽 끝이 84쯤)
+  const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 200; // 섬 일곱과 배가 다니는 바다를 다 담는 넓이 (레이싱 섬 동쪽 끝이 128.5쯤, 그 앞바다에서 배가 x 157쯤까지 간다)
   // r: 1이면 달리는 중, u: 1이면 우산을 폈다
   // v: 탄 탈것 (1 자전거, 2 오토바이, 3 자동차, 4 레이싱 섬에서 빌린 자전거)
   const veh = Number.isInteger(p.v) && p.v >= 1 && p.v <= 4 ? { v: p.v } : {};

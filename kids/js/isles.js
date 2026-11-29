@@ -14,8 +14,9 @@ export const HIDE_ISLE = { x: 0, z: -72.5, r: 30, walk: 28.5, seed: 13 }; // 숨
 // 이웃 마을 섬: 마을 섬 가운데에서 138도(동쪽 0도, 남쪽 90도) 쪽으로 69 떨어진 곳 (보드게임 섬과 놀이동산 섬 사이)
 const NB_A = (138 * Math.PI) / 180;
 export const NBR_ISLE = { x: Math.cos(NB_A) * 69, z: Math.sin(NB_A) * 69, r: 25, walk: 23.5, seed: 17, deg: 138 };
-// 레이싱 섬: 마을 섬 북동쪽, 수영장 섬과 숨바꼭질 섬 사이 바다 (두 섬과 모래밭끼리도 닿지 않는다. 땅끼리는 9.3, 9.8 떨어진다)
-export const RACE_ISLE = { x: 61, z: -52, r: 25, walk: 23.5, seed: 19 };
+// 레이싱 섬: 마을 섬 북동쪽, 수영장 섬과 숨바꼭질 섬 너머 바다. 경주로가 넓어서 섬 일곱 가운데 가장 크다
+// (수영장 섬, 숨바꼭질 섬과 모래밭끼리도 닿지 않는다. 땅끼리는 둘 다 10.7쯤 떨어진다)
+export const RACE_ISLE = { x: 84.5, z: -66, r: 44, walk: 42.5, seed: 19 };
 // 레이싱 섬 다리: 마을 섬 동쪽 길이 꺾이는 곳(RB0)에서 레이싱 섬 가운데 쪽(RB_U)으로 곧게 간다.
 // 마을 섬 걷는 곳 끝(반지름 29)에서 시작해 레이싱 섬 걷는 곳 안쪽 0.6까지. 나무 판은 마을 섬 땅 끝(반지름 31.9)부터 레이싱 섬 땅 안쪽 0.8까지
 export const RB0 = { x: 22, z: -5.5 };
@@ -57,9 +58,10 @@ export function bridgeClamp(b, x, z) {
   const a = Math.max(0, Math.min(f.len, dx * f.ux + dz * f.uz)), c = Math.max(-f.hw, Math.min(f.hw, -dx * f.uz + dz * f.ux));
   return { x: f.sx + f.ux * a - f.uz * c, z: f.sz + f.uz * a + f.ux * c };
 }
-// 지도 전체를 볼 때 바라보는 가운데와 반 너비 (섬 일곱과 둘레 얕은 물까지. 동쪽 끝은 레이싱 섬 얕은 물 x 96쯤)
-export const WORLD_CENTER = { x: 4, z: -12.5 };
-export const WORLD_HALF = { w: 92, h: 101 };
+// 지도 전체를 볼 때 바라보는 가운데와 반 너비 (섬 일곱과 둘레 얕은 물까지. 서쪽 끝은 이웃 마을 섬 x -86쯤, 동쪽 끝은 레이싱 섬 x 138.5쯤,
+// 북쪽 끝은 레이싱 섬 z -120쯤, 남쪽 끝은 놀이동산 섬 z 93쯤)
+export const WORLD_CENTER = { x: 26, z: -13.5 };
+export const WORLD_HALF = { w: 113, h: 107 };
 
 // 바다 낚시 나루터: 마을 섬 남동쪽(45도) 바닷가에서 바다로 곧게 뻗은 나무 다리.
 // (x, z)는 섬 안쪽 시작점, (ux, uz)는 바다 쪽 방향. 길이 len, 걷는 반너비 hw. 끝 end만큼은 hw2로 넓은 마당(배 타는 곳)이다.
@@ -160,8 +162,8 @@ function canvasTex(S, draw) {
 function rng(seed) { let s = seed % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 // 작은 섬 하나: 땅(그림), 모래, 얕은 물, 물거품. draw(ctx, px, u)로 땅 그림을 그린다 (px: 섬 기준 좌표 → 그림 좌표, u: 1만큼의 그림 크기)
-export function makeIsle(scene, isle, { ground = '#8DCC5F', draw, layer = 1 } = {}) {
-  const S = 1024, SPAN = isle.r * 2 + 6;
+export function makeIsle(scene, isle, { ground = '#8DCC5F', draw, layer = 1, size = 1024 } = {}) {
+  const S = size, SPAN = isle.r * 2 + 6;
   const px = (v) => ((v + SPAN / 2) / SPAN) * S;
   const u = S / SPAN;
   const r = rng(isle.seed * 31 + 5);
@@ -169,11 +171,12 @@ export function makeIsle(scene, isle, { ground = '#8DCC5F', draw, layer = 1 } = 
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, S, S);
     const tones = ground === '#8DCC5F' ? ['#97D468', '#83C457', '#9BD971', '#7CBD52'] : ['#F2D9A2', '#E6C584', '#F5E1B4', '#DFBE7B'];
-    for (let i = 0; i < 500; i++) {
+    const k = S / 1024; // 그림이 크면 무늬도 같은 크기로 보이게
+    for (let i = 0, n = Math.round(500 * k * k); i < n; i++) {
       ctx.globalAlpha = 0.35;
       ctx.fillStyle = tones[i % 4];
       ctx.beginPath();
-      ctx.ellipse(r() * S, r() * S, 6 + r() * 22, 5 + r() * 14, r() * 3, 0, Math.PI * 2);
+      ctx.ellipse(r() * S, r() * S, (6 + r() * 22) * k, (5 + r() * 14) * k, r() * 3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;

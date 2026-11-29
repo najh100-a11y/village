@@ -23,6 +23,8 @@ const ITEM_PRICE = { fw_spark: 1, fw_flower: 3, fw_heart: 5, fw_volley: 7, ...Ob
   ...Object.fromEntries(SHOP_ROPES.map((id) => [id, ROPES[id].price])), ...Object.fromEntries(VEH_IDS.map((id) => [id, VEHICLES[id].price])) };
 // 집 잠그기: 마지막으로 '마을에 있다'고 알린 뒤 이만큼(밀리초)까지는 마을에 있다고 본다 (서버 kids__home_open과 같다)
 const HERE_MS = 150000;
+const RACE_TRACK = 2; // 레이싱 섬 지금 경주로 (서버 kids__race_track과 같다)
+const RACE_SAMPLE_MS = 44800; // 예시 친구 바다의 자동차 기록 (새 경주로 세 바퀴)
 // 열매 1개가 되는 묶음 마릿수 (서버 kids__sell_bundle과 같다)
 function sellBundle(kind, id) {
   if (kind === 'fish') { const f = FISH.find((x) => x.id === id); return f && f.rarity >= 0 ? SELL_BUNDLE.fish[f.rarity] : null; }
@@ -650,18 +652,20 @@ export class DemoBackend {
       best_wave: Math.max(0, ...list.filter((x) => x.child === me).map((x) => x.wave)), rank: p_score > 0 && ri >= 0 ? ri + 1 : null, plays: this.arcPlays(me), play_cap: 10 };
   }
   // ---------- 레이싱 섬 경주 기록 (서버 kids_race_end, kids_race_book과 같다. 열매는 주지 않는다) ----------
+  // 기록마다 경주로 번호(track)가 있고 기록판과 내 기록은 지금 경주로(RACE_TRACK) 것만 센다 (번호가 없는 기록은 먼저 경주로 1)
   // 체험판이 처음이면 예시 친구 바다의 이번 주 자동차 기록을 넣어 둔다 (기록판이 비어 보이지 않게)
   raceRuns() {
     if (!this.db.races) {
       this.db.races = this.db.children.some((c) => c.id === 'c3')
-        ? [{ child: 'c3', veh: 3, cls: 2, ms: 27400, party: 1, place: 1, week: weekOf(iso(new Date())), at: nowIso(30) }] : [];
+        ? [{ child: 'c3', veh: 3, cls: 2, ms: RACE_SAMPLE_MS, party: 1, place: 1, week: weekOf(iso(new Date())), at: nowIso(30), track: RACE_TRACK }] : [];
     }
     return this.db.races;
   }
+  raceNow() { return this.raceRuns().filter((x) => (x.track || 1) === RACE_TRACK); }
   // 칸 하나에서 아이마다 가장 빠른 기록 (같으면 먼저 세운 기록) 열 명까지
   raceRows(me, week, cls) {
     const best = new Map();
-    for (const x of this.raceRuns()) {
+    for (const x of this.raceNow()) {
       if (x.cls !== cls || (week && x.week !== week)) continue;
       const b = best.get(x.child);
       if (!b || x.ms < b.ms || (x.ms === b.ms && x.at < b.at)) best.set(x.child, x);
@@ -673,7 +677,7 @@ export class DemoBackend {
   }
   raceMine(me, wk) {
     return [0, 1, 2].map((k) => {
-      const mine = this.raceRuns().filter((x) => x.child === me && x.cls === k);
+      const mine = this.raceNow().filter((x) => x.child === me && x.cls === k);
       const w = mine.filter((x) => x.week === wk);
       return { best: mine.length ? Math.min(...mine.map((x) => x.ms)) : null, week_best: w.length ? Math.min(...w.map((x) => x.ms)) : null, runs: mine.length };
     });
@@ -687,7 +691,7 @@ export class DemoBackend {
   kids_race_end({ p_token, p_veh, p_ms, p_party = 1, p_place = 1 }) {
     const me = this.session(p_token, 'child');
     const cls = p_veh === 2 ? 1 : p_veh === 3 ? 2 : 0;
-    const MIN = [24000, 18000, 15000];
+    const MIN = [45000, 34000, 25000];
     if (![1, 2, 3, 4].includes(p_veh) || !Number.isInteger(p_ms) || p_ms < MIN[cls] || p_ms > 600000 || !Number.isInteger(p_party) || p_party < 1 || p_party > 4
       || !Number.isInteger(p_place) || p_place < 1 || p_place > p_party) fail('BAD_RACE');
     if (p_veh <= 3 && !(((this.db.items || {})[me] || {})[VEH_IDS[p_veh - 1]] > 0)) fail('NO_VEH');
@@ -698,9 +702,9 @@ export class DemoBackend {
     if (last && Date.now() - Date.parse(last) < 10000) fail('TOO_FAST');
     if (mine.filter((x) => x.at >= startOfToday()).length >= 200) fail('RACE_DAY');
     const wk = weekOf(iso(new Date()));
-    const prev = mine.filter((x) => x.cls === cls), prevW = prev.filter((x) => x.week === wk);
+    const prev = mine.filter((x) => x.cls === cls && (x.track || 1) === RACE_TRACK), prevW = prev.filter((x) => x.week === wk);
     const best = prev.length ? Math.min(...prev.map((x) => x.ms)) : null, wbest = prevW.length ? Math.min(...prevW.map((x) => x.ms)) : null;
-    list.push({ child: me, veh: p_veh, cls, ms: p_ms, party: p_party, place: p_place, week: wk, at: nowIso() });
+    list.push({ child: me, veh: p_veh, cls, ms: p_ms, party: p_party, place: p_place, week: wk, at: nowIso(), track: RACE_TRACK });
     const ri = this.raceRows(me, wk, cls).findIndex((r) => r.me);
     return { cls, ms: p_ms, best: Math.min(best ?? p_ms, p_ms), week_best: Math.min(wbest ?? p_ms, p_ms), new_best: best == null || p_ms < best, new_week: wbest == null || p_ms < wbest, rank: ri >= 0 ? ri + 1 : null };
   }

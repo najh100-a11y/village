@@ -5,6 +5,7 @@
 import { h } from './ui.js';
 import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, BRIDGES, PIER, JETTY, pierPoint, regionOf, raceBridgePoint } from './isles.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
+import { PLAZA as RC_PLAZA } from './racetrack.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
 import { HS_SPOTS, HS_TREE, HS_KINDS, PATH_R } from './hideisle.js';
 import { BG_TABLES, PAD_R } from './boardisle.js';
@@ -33,8 +34,8 @@ const VIEWS = [
   { id: 'board', name: '보드게임 섬', tab: '보드게임', box: [-76, -22, 42, 36], r: 1.6 },
   { id: 'hide', name: '숨바꼭질 섬', tab: '숨바꼭질', box: [-38, -108, 76, 72], r: 2.6 },
   { id: 'nbr', name: '이웃 마을 섬', tab: '이웃 마을', box: [-84, 13, 66, 66], r: 2.2 },
-  { id: 'race', name: '레이싱 섬', tab: '레이싱', box: [31, -82, 60, 60], r: 2.2 },
-  { id: 'all', name: '전체', tab: '전체', box: [-90, -115, 188, 208], r: 4.6 },
+  { id: 'race', name: '레이싱 섬', tab: '레이싱', box: [34, -116, 101, 101], r: 3.4 },
+  { id: 'all', name: '전체', tab: '전체', box: [-92, -124, 234, 220], r: 5.2 },
 ];
 const ISLE_NAME = { main: '마을 섬', park: '놀이동산 섬', pool: '수영장 섬', board: '보드게임 섬', hide: '숨바꼭질 섬', nbr: '이웃 마을 섬', race: '레이싱 섬' };
 // 보드게임 섬 탁자 (지도에 쓰는 소개)
@@ -206,7 +207,8 @@ export function createGuide(o) {
       add({ id: 'race', isle: 'race', cat: 'play', icon: '🏁', name: '레이싱 섬 출발선', label: '경주', short: '탈것 타고 세 바퀴 경주', x: b.x, z: b.z, lbl: 'w', lock: true, need: 'race',
         lines: ['출발선 부스를 누르면 경주 방이 열려요. 섬에 있는 친구는 출발선을 눌러 들어오고, 다른 곳에 있는 친구는 ‘친구 부르기’로 불러요(넷까지, 혼자도 돼요).',
           '열매 상점에서 산 탈것으로 달려요. 자동차가 가장 빠르고 오토바이, 자전거 차례예요. 탈것이 없으면 자전거를 빌려 타요.',
-          '초록불이 켜지면 저절로 달리고, ◀ ▶(자판은 ← →)로 핸들을 꺾어요. 흙길은 느리고 타이어 벽에 부딪히면 느려져요. 경주로를 세 바퀴 먼저 돌면 1등!'],
+          '초록불이 켜지면 오른쪽 ‘가속’을 누르고 있어요. 왼쪽 핸들의 오른쪽·왼쪽을 눌러 방향을 잡고, ‘브레이크’로 멈춰요(자판은 ↑ ← → ↓).',
+          '부스터는 8초마다 다 차요. 누르면 2.5초 동안 더 빨라져요(자판은 스페이스). 흙길은 느리고 벽에 부딪히면 느려져요. 한 바퀴 약 220인 경주로를 세 바퀴 먼저 돌면 1등!'],
         reward: '열매는 없어요. 세 바퀴 시간이 기록판에 남아요',
         go: { t: 'door', id: 'race' } });
       add({ id: 'race_board', isle: 'race', cat: 'play', icon: '🏆', name: '레이싱 기록판', label: '기록판', short: '이번 주 가장 빠른 기록', x: r.x, z: r.z, lbl: 'e', need: 'race',
@@ -270,7 +272,7 @@ export function createGuide(o) {
   // ---------- 그리기 ----------
   function baseLayer() {
     const g = sv('g', { class: 'gm-base', 'aria-hidden': 'true' });
-    g.append(sv('rect', { x: -100, y: -130, width: 220, height: 260, fill: '#5FC3E6' }));
+    g.append(sv('rect', { x: -100, y: -135, width: 250, height: 265, fill: '#5FC3E6' }));
     const isles = [[0, 0, islandRadius, 39.5, 47, '#8DCC5F', 'main'], [PARK_ISLE.x, PARK_ISLE.z, isleRad(PARK_ISLE), PARK_ISLE.r + 4.5, PARK_ISLE.r + 10, '#8DCC5F', 'park'],
       [POOL_ISLE.x, POOL_ISLE.z, isleRad(POOL_ISLE), POOL_ISLE.r + 4.5, POOL_ISLE.r + 10, '#EDCF92', 'pool'],
       [BOARD_ISLE.x, BOARD_ISLE.z, isleRad(BOARD_ISLE), BOARD_ISLE.r + 4.5, BOARD_ISLE.r + 10, '#8DCC5F', 'board'],
@@ -343,16 +345,17 @@ export function createGuide(o) {
       g.append(sv('circle', { cx: n2(I.x), cy: n2(I.z), r: NB_PLAZA_R, fill: '#EAD7A8' }));
       g.append(sv('circle', { cx: n2(I.x), cy: n2(I.z), r: 1.5, fill: '#7EC8F2', stroke: '#C9C2B6', 'stroke-width': 0.3 }));
     }
-    // 레이싱 섬: 마당, 흙길, 경주로, 출발·도착선 (raceisle.js와 같은 값)
+    // 레이싱 섬: 마당, 흙길, 경주로, 출발·도착선 (racetrack.js와 같은 값)
     {
       const W = (a, b) => { const w = raceWorld(a, b); return `${n2(w.x)},${n2(w.z)}`; };
-      g.append(sv('polygon', { points: [[-14, -13.2], [14, -13.2], [12, -21], [3.2, -24.5], [-3.2, -24.5], [-12, -21]].map(([a, b]) => W(a, b)).join(' '), fill: '#E8D9B8' }));
+      g.append(sv('polygon', { points: RC_PLAZA.map(([a, b]) => W(a, b)).join(' '), fill: '#E8D9B8' }));
       const loop = [];
-      for (let s = 0; s < TRACK.P; s += 1) { const t = trackLocal(s, 0); loop.push(W(t.a, t.b)); }
-      g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#C9B27E', 'stroke-width': (TRACK.BAR - 0.4) * 2, 'stroke-linejoin': 'round' }));
+      for (let s = 0; s < TRACK.P; s += 0.5) { const t = trackLocal(s, 0); loop.push(W(t.a, t.b)); }
+      g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#C9B27E', 'stroke-width': (TRACK.BAR - 0.3) * 2, 'stroke-linejoin': 'round' }));
       g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#6F6E78', 'stroke-width': TRACK.HW * 2, 'stroke-linejoin': 'round' }));
-      g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#F4F1EA', 'stroke-width': 0.25, 'stroke-dasharray': '1.2 1.4' }));
-      g.append(sv('line', { x1: W(0, -TRACK.R - TRACK.HW).split(',')[0], y1: W(0, -TRACK.R - TRACK.HW).split(',')[1], x2: W(0, -TRACK.R + TRACK.HW).split(',')[0], y2: W(0, -TRACK.R + TRACK.HW).split(',')[1], stroke: '#FFFFFF', 'stroke-width': 0.7, 'stroke-dasharray': '0.45 0.45' }));
+      g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#F4F1EA', 'stroke-width': 0.25, 'stroke-dasharray': '1.4 1.6' }));
+      const s0 = trackLocal(0, -TRACK.HW), s1 = trackLocal(0, TRACK.HW), [x1, y1] = W(s0.a, s0.b).split(','), [x2, y2] = W(s1.a, s1.b).split(',');
+      g.append(sv('line', { x1, y1, x2, y2, stroke: '#FFFFFF', 'stroke-width': 0.9, 'stroke-dasharray': '0.45 0.45' }));
     }
     // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다
     for (const ob of v.obstacles || []) {

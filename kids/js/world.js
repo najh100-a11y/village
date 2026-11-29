@@ -254,7 +254,7 @@ export const PATHS = [
   [[-9, 1.2], [-14, -4.5], [-22, -5.5], [-34, -4.0]], // 서쪽 끝은 보드게임 섬 다리 (나중에 낸 길)
   [[-13.6, 4.2], [-16.35, 14.72], [-24.9, 22.4]], // 묵상의 숲 앞에서 남서쪽 이웃 마을 섬 다리로 (나중에 낸 길, 마지막 토막은 다리와 한 줄)
   [[-20.6, -5.4], [-21.0, -8.5], [-21.3, -11.4]], // 서쪽 길에서 북쪽 새벽 동굴 앞으로 (나중에 낸 길)
-  [[22, -5.5], [24.0, -7.9], [26.1, -10.4]], // 동쪽 길이 꺾이는 곳에서 북동쪽 레이싱 섬 다리로 (나중에 낸 길, 다리와 한 줄)
+  [[22, -5.5], [24.37, -7.8], [26.74, -10.09]], // 동쪽 길이 꺾이는 곳에서 북동쪽 레이싱 섬 다리로 (나중에 낸 길, 다리와 한 줄)
 ];
 // 나중에 낸 길: 나무·덤불·돌·꽃은 이 길이 없던 때와 같은 자리에 두고, 이 길 위에 있던 것만 뺀다 (마을 숲 모습이 바뀌지 않게)
 const NEW_PATHS = PATHS.slice(-4);
@@ -3427,8 +3427,8 @@ export class Village {
     // 이웃 마을: 비스듬한 다리 위 세 점, 분수 마당 둘레, 둥근 골목, 집 앞과 우체통 앞
     { const a = (NBR_ISLE.deg * Math.PI) / 180; for (const r of [29.6, 37.5, 45.8]) add(Math.cos(a) * r, Math.sin(a) * r); }
     for (const [x, z] of nbRoadPoints()) add(x, z);
-    // 레이싱 섬: 비스듬한 다리 위 다섯 점, 마당, 경주로, 잔디밭, 관람석 앞
-    for (const d of [0.6, 8, 15.5, 23, BRIDGES[BRIDGES.length - 1].len - 0.3]) { const q = raceBridgePoint(d); add(q.x, q.z); }
+    // 레이싱 섬: 비스듬한 다리 위 7.4마다, 마당, 경주로, 잔디밭, 섬 둘레
+    { const L = BRIDGES[BRIDGES.length - 1].len; for (let d = 0.6; d < L - 4; d += 7.4) { const q = raceBridgePoint(d); add(q.x, q.z); } const q = raceBridgePoint(L - 0.3); add(q.x, q.z); }
     for (const [x, z] of raceRoadPoints()) add(x, z);
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
