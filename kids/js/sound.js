@@ -455,7 +455,7 @@ export const sfx = {
   jump: play(() => { tone({ f: 330, f2: 760, type: 'triangle', dur: 0.14, vol: 0.1 }); tone({ f: 660, f2: 990, dur: 0.08, vol: 0.04, delay: 0.06 }); }),
   tweet: play(() => { [0, 0.13, 0.24].forEach((d, i) => tone({ f: 2600 + i * 300, f2: 3600 + i * 200, dur: 0.06, vol: 0.035, delay: d })); }),
   // 앵무새: 꽥 하고 높은 소리 두 번
-  // 특별한 친구: 아기 사자·호랑이 어흥, 곰 으르렁, 티라노 크아앙, 기린 킁킁 (무섭지 않게 작고 짧게)
+  // 특별한 친구: 사자·호랑이 어흥, 곰 으르렁, 티라노 크아앙, 기린 킁킁 (무섭지 않게 작고 짧게)
   cubRoar: play((soft = false) => { const v = soft ? 0.05 : 0.1; tone({ f: 330, f2: 190, type: 'sawtooth', dur: 0.34, vol: v * 0.45, attack: 0.03 }); tone({ f: 260, f2: 160, type: 'triangle', dur: 0.38, vol: v, attack: 0.03 }); noise({ dur: 0.3, vol: v * 0.5, freq: 800, freq2: 300, q: 0.9 }); }),
   grumble: play((soft = false) => { const v = soft ? 0.05 : 0.1; tone({ f: 150, f2: 115, type: 'sawtooth', dur: 0.42, vol: v * 0.5, attack: 0.05 }); tone({ f: 125, f2: 100, type: 'triangle', dur: 0.46, vol: v, attack: 0.05 }); noise({ dur: 0.4, vol: v * 0.45, freq: 400, freq2: 200, q: 0.8, kind: 'lowpass' }); }),
   dinoRoar: play((soft = false) => { const v = soft ? 0.05 : 0.1; tone({ f: 420, f2: 170, type: 'sawtooth', dur: 0.5, vol: v * 0.45, attack: 0.04 }); tone({ f: 330, f2: 150, type: 'triangle', dur: 0.52, vol: v, attack: 0.04 }); noise({ dur: 0.46, vol: v * 0.55, freq: 1000, freq2: 260, q: 0.8 }); }),

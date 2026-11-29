@@ -250,15 +250,18 @@ export const PET_FOOD = {
   trex: { icon: '🍖', name: '고기 간식', color: '#C8553D' },
   giraffe: { icon: '🌿', name: '아카시아 잎', color: '#6DBE45' },
 };
-// 기린은 키가 커서 높은 먹이통에서 먹는다 (동물원처럼)
-const HIGH_FEED = ['giraffe'];
+// 커다란 특별한 친구는 받침대 위 그릇에서 먹는다 (기린은 동물원처럼 높은 먹이통). 받침대 높이와 그릇까지 떨어져 서는 거리는 크기를 곱한다
+const FEED_HIGH = { giraffe: 1.12, lion: 0.5, tiger: 0.5, bear: 0.42, trex: 0.48 };
+const FEED_REACH = { giraffe: 0.68, lion: 0.55, tiger: 0.55, bear: 0.55, trex: 0.52 };
+// 안아 주기에서 주인 옆에 설 때 몸 너비의 반 (크기를 곱한다)
+const HUG_SIDE = { giraffe: 0.16, lion: 0.21, tiger: 0.21, bear: 0.26, trex: 0.18 };
 const MEATY = ['dog', 'cat', 'lion', 'tiger', 'trex'];
 const WILD_TAIL = ['lion', 'tiger', 'bear', 'trex', 'giraffe']; // 꼬리를 살랑이는 특별한 친구
 // 돌보기 시간 (초)
 export const CARE_SEC = { hug: 3.6, feed: 5.0 };
-function petBowl(kind) {
+function petBowl(kind, size = 1) {
   const g = new THREE.Group();
-  const high = HIGH_FEED.includes(kind) ? 0.98 : 0; // 기린 먹이통 높이
+  const high = (FEED_HIGH[kind] || 0) * size; // 받침대 높이
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.09, 16), toon(kind === 'cat' ? '#F6A2C4' : kind === 'dog' ? '#5FA9E0' : high ? '#B98A55' : '#FFFDF7'));
   bowl.position.y = 0.045 + high;
   g.add(bowl);
@@ -514,7 +517,7 @@ function makeParrot(d) {
   return { root, body, head, legs, tail: wings[0], wings, crest, H };
 }
 
-// ---------- 특별한 친구: 아기 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린 ----------
+// ---------- 특별한 친구: 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린 (크게 키워 따라다니고 등에 탄다. js/vehicles.js의 makeMount) ----------
 // 모두 { root, body, head, legs(두 짝), tail, H, top }을 돌려준다. top은 머리 꼭대기 높이(이름표, 말풍선 자리)
 const oval = (g, c, sx, sy, sz, x, y, z, seg = 12) => { const m = ball(1, c, x, y, z, seg); m.scale.set(sx, sy, sz); g.add(m); return m; };
 // 굵기가 바뀌는 막대 (a 쪽 r1, b 쪽 r2)
@@ -661,7 +664,7 @@ function makeBear(d) {
   body.add(tail);
   return { root, body, head, legs, tail, H, top: H + 0.55 };
 }
-// 아기 티라노사우루스: 두 발로 서고, 큰 머리, 짧은 앞발(발톱 둘), 긴 꼬리
+// 티라노사우루스: 두 발로 서고, 큰 머리, 짧은 앞발(발톱 둘), 긴 꼬리
 function makeTrex(d) {
   const L = d.look || {};
   const H = 0.34;
@@ -725,7 +728,7 @@ function makeTrex(d) {
   body.add(tail);
   return { root, body, head, legs, tail, H, top: H + 0.52 };
 }
-// 아기 기린: 긴 다리, 긴 목(head 무리가 어깨에서 목째 움직인다), 갈색 얼룩, 끝이 까만 뿔 둘
+// 기린: 긴 다리, 긴 목(head 무리가 어깨에서 목째 움직인다), 갈색 얼룩, 끝이 까만 뿔 둘
 function makeGiraffe(d) {
   const L = d.look || {};
   const H = 0.62, bw = 0.15, bh = 0.16, bl = 0.29, ty = H + 0.1;
@@ -813,6 +816,7 @@ export class Follower {
     this.body.children[0].traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.size = (this.def.look && this.def.look.size) || 1; // 품종마다 크기가 다르다 (골든 리트리버는 크고 포메라니안은 작다)
     this.top = p.top || 0; // 머리 꼭대기 높이 (특별한 친구. 이름표와 말풍선 자리)
+    this.baseSize = this.size;
     this.root.scale.setScalar(this.size * (this.def.kind === 'parrot' ? 1.3 : 1)); // 앵무새는 날아다니니 조금 크게
     this.root.userData.pick = { type: 'mypet', owner: ownerId, item };
     v.scene.add(this.root);
@@ -841,8 +845,17 @@ export class Follower {
   setSlot(i) {
     this.slot = i;
     this.side = i === 1 ? 1 : -1; // 먹이 먹을 때 그릇 옆쪽
-    this.back = i === 2 ? 1.75 : 1.0;
-    this.lat = i === 2 ? 0 : 0.7 * this.side;
+    const big = Math.max(1, (this.size || 1) * 0.85); // 커다란 동물은 조금 더 떨어져 따라온다
+    this.back = (i === 2 ? 1.75 : 1.0) * big;
+    this.lat = i === 2 ? 0 : 0.7 * this.side * big;
+  }
+  // 집 안에서는 커다란 특별한 친구도 1.3배까지만 (방에 맞게)
+  setIndoor(on) {
+    if (!!on === !!this.indoor) return;
+    this.indoor = !!on;
+    this.size = on ? Math.min(this.baseSize, 1.3) : this.baseSize;
+    this.root.scale.setScalar(this.size * (this.def.kind === 'parrot' ? 1.3 : 1));
+    this.setSlot(this.slot);
   }
   // 아이가 지어 준 이름 (머리 위 작은 이름표)
   setName(name) {
@@ -882,14 +895,14 @@ export class Follower {
     const k = this.def.kind, o = owner.position, yaw = owner.rotation.y;
     const c = { what, t: 0, dur: CARE_SEC[what], heartT: 0.2, said: false };
     if (what === 'feed') {
-      const bowl = petBowl(k);
+      const bowl = petBowl(k, this.size);
       const bx = o.x + Math.sin(yaw) * 0.85, bz = o.z + Math.cos(yaw) * 0.85;
       bowl.position.set(bx, 0, bz);
       bowl.visible = false; // 주인이 내려놓는 순간에 보인다
       (this.root.parent || this.v.scene).add(bowl);
       c.bowl = bowl;
       // 그릇 옆(주인이 보는 쪽에서 오른쪽)에서 그릇을 보고 먹는다. 옆모습이 보이게
-      const reach = k === 'giraffe' ? 0.72 * this.size : 0.42;
+      const reach = FEED_REACH[k] ? FEED_REACH[k] * this.size : 0.42;
       c.eatAt = { x: bx + Math.cos(yaw) * reach * this.side, z: bz - Math.sin(yaw) * reach * this.side };
     }
     this.care = c;
@@ -907,6 +920,7 @@ export class Follower {
     if (c.what === 'hug') { r.position.y = 0; this.v.resolve(r.position); r.position.y = 0; } // 주인 앞에 내려온다
     this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
     this.head.rotation.x = 0;
+    this.head.rotation.y = 0;
     this.head.rotation.z = 0;
     this.body.position.y = 0;
     this.body.rotation.x = 0;
@@ -922,16 +936,22 @@ export class Follower {
     const cb = this.v.on && this.v.on.onPetCare;
     const tell = (phase) => { if (cb) cb({ phase, what: c.what, kind: k, item: this.item, name: this.name || '', mine: this.ownerId === 'me' }); };
     if (wait && c.what === 'hug') { this.endCare(); return 0; } // 주인이 놀이를 시작하면 내려온다
-    if (c.what === 'hug' && k === 'giraffe') {
-      // 기린은 키가 커서 안기지 않고, 주인 옆에 서서 긴 목을 숙여 얼굴을 비빈다
-      const o = owner.position, yaw = owner.rotation.y, s = this.side;
-      pos.set(o.x + Math.cos(yaw) * 0.62 * s + Math.sin(yaw) * 0.12, 0, o.z - Math.sin(yaw) * 0.62 * s + Math.cos(yaw) * 0.12);
+    if (c.what === 'hug' && HUG_SIDE[k]) {
+      // 커다란 특별한 친구는 안기지 않고 주인 옆에 서서 머리를 비빈다 (기린은 긴 목을 주인 쪽으로 숙인다)
+      const o = owner.position, yaw = owner.rotation.y, s = this.side, lat = 0.45 + HUG_SIDE[k] * this.size;
+      pos.set(o.x + Math.cos(yaw) * lat * s + Math.sin(yaw) * 0.1, 0, o.z - Math.sin(yaw) * lat * s + Math.cos(yaw) * 0.1);
       r.rotation.y = yaw;
       this.body.position.y = 0;
       this.body.rotation.x = 0;
       this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
-      this.head.rotation.x = 0.25 + Math.sin(t * 2.2) * 0.06;
-      this.head.rotation.z = s * (0.42 + Math.sin(t * 2.2) * 0.05); // 주인 쪽으로 목을 기울인다
+      if (k === 'giraffe') {
+        this.head.rotation.x = 0.25 + Math.sin(t * 2.2) * 0.06;
+        this.head.rotation.z = s * (0.42 + Math.sin(t * 2.2) * 0.05); // 주인 쪽으로 목을 기울인다
+      } else {
+        this.head.rotation.y = -s * (0.55 + Math.sin(t * 2.2) * 0.08); // 주인 쪽을 보고
+        this.head.rotation.z = s * (0.25 + Math.sin(t * 2.6) * 0.08); // 머리를 기울여 비빈다
+      }
+      if (WILD_TAIL.includes(k)) this.tail.rotation.y = Math.sin(t * 3) * 0.35;
       c.heartT -= dt;
       if (c.heartT <= 0) { c.heartT = 1.1; this.addHeart(); }
       if (!c.said && c.t > 0.5) { c.said = true; tell('hug'); }
@@ -970,7 +990,7 @@ export class Follower {
         const b = c.bowl.position;
         r.rotation.y = turn(r.rotation.y, Math.atan2(b.x - pos.x, b.z - pos.z), dt * 8);
         this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
-        this.head.rotation.x = k === 'giraffe' ? 0.62 + Math.max(0, Math.sin(t * 6)) * 0.12 : 0.45 + Math.max(0, Math.sin(t * 11)) * 0.3;
+        this.head.rotation.x = k === 'giraffe' ? 0.3 + Math.max(0, Math.sin(t * 6)) * 0.1 : 0.45 + Math.max(0, Math.sin(t * 11)) * 0.3;
         if (k === 'dog') this.tail.rotation.y = Math.sin(t * 16) * 0.6;
         else if (WILD_TAIL.includes(k)) this.tail.rotation.y = Math.sin(t * 4) * 0.3;
         if (!c.eatStart) { c.eatStart = c.t; tell('eat'); }

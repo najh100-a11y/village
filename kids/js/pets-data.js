@@ -1,6 +1,6 @@
 // 진숲 어린이 마을 — 열매 상점 애완동물 목록 (그림 없이 쓰는 부분: 상점, 체험판 서버, 선생님 화면이 함께 쓴다)
 // 품종 설명은 백과사전과 품종 표준에서 확인한 내용만 짧게 쓴다 (README '애완동물 품종' 참고).
-// look: 3D 모양 (js/critters.js). 값은 모두 열매 30개이고, 서버(sql/2026-11-07-pet-breeds.sql, 특별한 친구는 sql/2026-11-29-wild-pets.sql)와 같다.
+// look: 3D 모양 (js/critters.js). 값은 열매 30개(특별한 친구는 100개)이고, 서버(sql/2026-11-07-pet-breeds.sql, sql/2026-11-29-wild-pets.sql, sql/2026-11-29-wild-pets-ride.sql)와 같다.
 //   size 크기, leg 다리 길이, len 몸 길이, wide 몸 굵기, head 머리 색, legC 다리 색, muzzle 주둥이 색,
 //   chest 가슴 무늬, saddle 등 무늬, ears 귀 모양, earS 귀 크기, tail 꼬리 모양, fluff 털 모양, bow 머리 리본,
 //   snout 주둥이 길이, eye 눈동자 색, stripes 줄무늬 색, points 귀·얼굴·발·꼬리 끝 색(포인트), mitts 하얀 발
@@ -94,27 +94,31 @@ export const PET_ITEMS = {
     desc: '호주와 뉴기니 등지에 사는 큰 편인 흰 앵무새예요. 머리 위 노란 볏을 활짝 펼치고, 부리는 검은색이에요.',
     look: { size: 1.28, crest: '#F6D33A', crestType: 'fan', beak: '#2B2523', ring: '#EEF4F8', tailLen: 0.8, belly: '#FAFAF6' } },
 
-  // ---------- 특별한 친구 (2026년 11월 29일): 모두 아기 모습. 설명은 확인한 내용만 (README '특별한 친구') ----------
-  pet_lion: { kind: 'lion', name: '사자', price: 30, coat: '#DDA75E', ear: '#B9813F', collar: '#EF6461',
-    desc: '고양잇과 동물 가운데 사자만 무리(프라이드)를 지어 살아요. 아프리카와 인도의 기르 숲에 살고, 다 자란 수컷만 목둘레에 갈기가 있어요. 이 친구는 갈기가 막 자라기 시작한 어린 수사자예요.',
-    look: { size: 1.12, mane: '#A9692F', muzzle: '#F6E2BC', belly: '#F0D49E', tuft: '#6B4423' } },
-  pet_tiger: { kind: 'tiger', name: '호랑이', price: 30, coat: '#F28A2E', ear: '#F28A2E', collar: '#4FA9DE',
-    desc: '고양잇과 동물 가운데 가장 커요. 줄무늬는 사람 지문처럼 호랑이마다 모양이 달라요. 다른 고양이들과 달리 물을 좋아해서 헤엄을 잘 쳐요. 이 친구는 아기 호랑이예요.',
-    look: { size: 1.12, stripes: '#2E2622', muzzle: '#FFF8EC', belly: '#FFF8EC' } },
-  pet_bear: { kind: 'bear', name: '반달가슴곰', price: 30, coat: '#3B3535', ear: '#3B3535', collar: '#F6D55C',
-    desc: '가슴에 반달 모양 흰 무늬가 있는 곰이에요. 우리나라 천연기념물이고, 2004년부터 지리산에서 다시 살 수 있게 보살피고 있어요. 날카로운 발톱으로 나무를 잘 타요. 이 친구는 아기 반달가슴곰이에요.',
-    look: { size: 1.1, moon: '#F4F1EA', muzzle: '#C9A57C' } },
-  pet_trex: { kind: 'trex', name: '티라노사우루스', price: 30, coat: '#78C25B', ear: '#4E9A45',
-    desc: '공룡 시대가 끝날 무렵(약 6600만 년 전까지) 북아메리카 서쪽에 살던 커다란 육식 공룡이에요. 이름은 \'폭군 도마뱀 왕\'이라는 뜻이고, 짧은 앞발에 발톱이 두 개씩 있어요. 이 친구는 아기 티라노예요.',
-    look: { size: 1.18, belly: '#E3EFA8', back: '#4E9A45' } },
-  pet_giraffe: { kind: 'giraffe', name: '기린', price: 30, coat: '#F2C46B', ear: '#F2C46B',
-    desc: '땅 위에 사는 동물 가운데 키가 가장 커요. 아프리카의 나무가 드문드문한 들판에 살고, 아카시아 나뭇잎을 좋아해요. 목이 길어도 목뼈는 사람처럼 일곱 개이고, 머리에 털로 덮인 뿔(오시콘)이 두 개 있어요. 이 친구는 아기 기린이에요.',
-    look: { size: 1.4, patch: '#A8622E', muzzle: '#EFD9B0', knob: '#4A3426' } },
+  // ---------- 특별한 친구 (2026년 11월 29일): 크고, 등에 타고 다닐 수 있다(ride). 열매 100개. 설명은 확인한 내용만 (README '특별한 친구') ----------
+  pet_lion: { kind: 'lion', ride: true, name: '사자', price: 100, coat: '#DDA75E', ear: '#B9813F', collar: '#EF6461',
+    desc: '고양잇과 동물 가운데 사자만 무리(프라이드)를 지어 살아요. 아프리카와 인도의 기르 숲에 살고, 다 자란 수컷만 목둘레에 갈기가 있어요. 이 친구는 등에 태워 줄 만큼 커다란 수사자예요.',
+    look: { size: 2.5, mane: '#A9692F', muzzle: '#F6E2BC', belly: '#F0D49E', tuft: '#6B4423' } },
+  pet_tiger: { kind: 'tiger', ride: true, name: '호랑이', price: 100, coat: '#F28A2E', ear: '#F28A2E', collar: '#4FA9DE',
+    desc: '고양잇과 동물 가운데 가장 커요. 줄무늬는 사람 지문처럼 호랑이마다 모양이 달라요. 다른 고양이들과 달리 물을 좋아해서 헤엄을 잘 쳐요. 이 친구는 등에 태워 줄 만큼 커다란 호랑이예요.',
+    look: { size: 2.5, stripes: '#2E2622', muzzle: '#FFF8EC', belly: '#FFF8EC' } },
+  pet_bear: { kind: 'bear', ride: true, name: '반달가슴곰', price: 100, coat: '#3B3535', ear: '#3B3535', collar: '#F6D55C',
+    desc: '가슴에 반달 모양 흰 무늬가 있는 곰이에요. 우리나라 천연기념물이고, 2004년부터 지리산에서 다시 살 수 있게 보살피고 있어요. 날카로운 발톱으로 나무를 잘 타요. 이 친구는 등에 태워 줄 만큼 커다란 반달가슴곰이에요.',
+    look: { size: 2.4, moon: '#F4F1EA', muzzle: '#C9A57C' } },
+  pet_trex: { kind: 'trex', ride: true, name: '티라노사우루스', price: 100, coat: '#78C25B', ear: '#4E9A45',
+    desc: '공룡 시대가 끝날 무렵(약 6600만 년 전까지) 북아메리카 서쪽에 살던 커다란 육식 공룡이에요. 이름은 \'폭군 도마뱀 왕\'이라는 뜻이고, 짧은 앞발에 발톱이 두 개씩 있어요. 이 친구는 등에 태워 줄 만큼 커다란 티라노예요.',
+    look: { size: 2.6, belly: '#E3EFA8', back: '#4E9A45' } },
+  pet_giraffe: { kind: 'giraffe', ride: true, name: '기린', price: 100, coat: '#F2C46B', ear: '#F2C46B',
+    desc: '땅 위에 사는 동물 가운데 키가 가장 커요. 아프리카의 나무가 드문드문한 들판에 살고, 아카시아 나뭇잎을 좋아해요. 목이 길어도 목뼈는 사람처럼 일곱 개이고, 머리에 털로 덮인 뿔(오시콘)이 두 개 있어요. 이 친구는 등에 태워 주는 기린이에요.',
+    look: { size: 2.4, patch: '#A8622E', muzzle: '#EFD9B0', knob: '#4A3426' } },
 };
 export const PET_IDS = Object.keys(PET_ITEMS);
 // 상점 동물 칸의 작은 칸 (토끼와 병아리는 함께, 사자·호랑이·곰·티라노·기린은 '특별한 친구')
 export const PET_GROUPS = [['dog', '🐶 강아지'], ['cat', '🐱 고양이'], ['parrot', '🦜 앵무새'], ['small', '🐰 토끼·병아리'], ['wild', '🦁 특별한 친구']];
 export const WILD_KINDS = ['lion', 'tiger', 'bear', 'trex', 'giraffe'];
+// 등에 타는 동물 (탈것 칸 5번으로 탄다. 모양 글자 자리에는 동물 id). 마을 빠르기는 자전거 9와 오토바이 12 사이
+export const RIDE_PETS = PET_IDS.filter((id) => PET_ITEMS[id].ride);
+export const MOUNT_SPEED = 11;
+export const RIDE_ICON = { lion: '🦁', tiger: '🐯', bear: '🐻', trex: '🦖', giraffe: '🦒' };
 export function petGroup(id) { const k = (PET_ITEMS[id] || {}).kind; return k === 'rabbit' || k === 'chick' ? 'small' : WILD_KINDS.includes(k) ? 'wild' : k; }
 // 서버에 품종이 없으면(kids_features의 breeds) 처음 다섯 마리만 판다
 export function shopPets(breeds) { return PET_IDS.filter((id) => breeds || !PET_ITEMS[id].breed); }

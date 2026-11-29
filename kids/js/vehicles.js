@@ -10,8 +10,10 @@ import { mergeColored } from './merge.js';
 
 export {
   VEHICLES, VEH_IDS, RENT_BIKE, RACE_BOOST, RACE_BOOST_SEC, vehByN, vehSpeed, vehClass, VEH_COLORS, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS,
-  HORNS, hornOf, FLAMES, defaultLook, lookCode, parseLook, lookParts, lookBonus, lookOwned, lookToSaved, lookFromSaved,
+  HORNS, hornOf, FLAMES, defaultLook, lookCode, parseLook, lookParts, lookBonus, lookOwned, lookToSaved, lookFromSaved, MOUNT, isMountId,
 } from './vehicles-data.js';
+import { isMountId } from './vehicles-data.js';
+import { makeAnyPet, PET_ITEMS } from './critters.js';
 import { VEHICLES, VEH_IDS, vehByN, VEH_COLORS, FLAMES, SLOT_ITEMS, defaultLook, lookCode, parseLook } from './vehicles-data.js';
 
 const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
@@ -722,7 +724,8 @@ export function attachRide(av, n, look) {
   if (cur && cur.n === n && cur.code === code) return;
   if (cur) detachRide(av);
   if (!n || !vehByN(n)) return;
-  const obj = makeVehicle(n, code || null);
+  if (n === 5 && !isMountId(code)) return;
+  const obj = n === 5 ? makeMount(code) : makeVehicle(n, code || null);
   av.root.add(obj);
   av.ride = { n, code, obj, spin: 0, steer: 0, lean: 0 };
   av.pose = ridePose;
@@ -744,6 +747,7 @@ export function spinRide(av, dist, steer = 0, dt = 0.016) {
   const r = av.ride;
   if (!r) return;
   const u = r.obj.userData;
+  if (u.mount) { stepMount(r, u, dist, dt); return; }
   for (const [w, R] of u.wheels) w.rotation.x += dist / R;
   r.spin += dist / 0.25;
   r.steer += (steer - r.steer) * Math.min(1, dt * 8);
@@ -756,10 +760,16 @@ function ridePose(av) {
   const r = av.ride;
   if (!r) return;
   const u = r.obj.userData, k = u.kind;
-  av.body.position.y = u.lift;
+  av.body.position.y = u.lift + (r.bob || 0);
   av.body.position.z = u.seatZ + 0.04;
   av.body.rotation.x = k === 'car' ? 0 : u.tilt ?? 0.14;
-  if (k === 'bike' || k === 'rent') {
+  if (k === 'mount') {
+    // 등에 걸터앉아 두 다리를 양옆으로 벌리고, 두 손은 앞으로 (목덜미나 갈기를 잡는다)
+    av.legs[0].rotation.x = av.legs[1].rotation.x = -0.3;
+    av.legs[0].rotation.z = -u.spread; av.legs[1].rotation.z = u.spread;
+    av.arms[0].rotation.x = av.arms[1].rotation.x = -0.95;
+    av.arms[0].rotation.z = 0.12; av.arms[1].rotation.z = -0.12;
+  } else if (k === 'bike' || k === 'rent') {
     const p = r.spin * 0.5, lx = u.legX ?? -0.75;
     av.legs[0].rotation.x = lx + Math.sin(p) * 0.42;
     av.legs[1].rotation.x = lx - Math.sin(p) * 0.42;
@@ -819,6 +829,42 @@ export function boostFx(av, k, t = 0) {
   if (r.fxMats) r.fxMats[0].color.setHSL((t * 0.9) % 1, 0.9, 0.58);
   const f = 0.8 + 0.25 * Math.sin(t * 43) + 0.12 * Math.sin(t * 71);
   r.fx.scale.set(k, k, k * f);
+}
+
+// ---------- 등에 타는 동물 (애완동물 '특별한 친구') ----------
+// back: 등 꼭대기 높이, z: 앉는 앞뒤 자리, half: 등 너비의 반 (모두 크기를 곱하기 전 값, js/critters.js 모형에 맞춘다)
+const SEAT = {
+  lion: { back: 0.63, z: -0.04, half: 0.2 }, tiger: { back: 0.63, z: -0.04, half: 0.2 }, bear: { back: 0.62, z: -0.06, half: 0.25 },
+  trex: { back: 0.64, z: -0.05, half: 0.17 }, giraffe: { back: 0.88, z: -0.07, half: 0.15 },
+};
+const HIP = 0.37; // 주민 다리가 붙은 높이 (엉덩이)
+function makeMount(id) {
+  const d = PET_ITEMS[id], S = SEAT[d.kind];
+  const size = (d.look && d.look.size) || 1;
+  const parts = makeAnyPet(d);
+  parts.root.scale.setScalar(size);
+  const g = new THREE.Group();
+  g.add(parts.root);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.pick = null; } });
+  g.userData = { kind: 'mount', species: d.kind, wheels: [], front: null, steerK: 0, tilt: d.kind === 'trex' ? 0.12 : 0.06,
+    lift: S.back * size - HIP + 0.05, seatZ: S.z * size, spread: Math.min(1.25, 0.45 + S.half * size * 1.6), mount: parts, scale: size, isVehicle: true }; // spread: 등이 넓을수록 다리를 더 벌린다
+  return g;
+}
+// 걸음: 간 거리만큼 다리를 번갈아 내딛고 몸이 살짝 오르내린다. 서면 다리가 모이고 꼬리만 살랑인다
+function stepMount(r, u, dist, dt) {
+  const m = u.mount;
+  const go = dist > 0.0005 ? 1 : 0;
+  r.amp = (r.amp || 0) + (go - (r.amp || 0)) * Math.min(1, dt * 6);
+  r.gait = (r.gait || 0) + dist / (0.36 * u.scale);
+  const sw = Math.sin(r.gait) * 0.55 * r.amp;
+  m.legs[0].rotation.x = sw;
+  m.legs[1].rotation.x = -sw;
+  const bob = Math.abs(Math.sin(r.gait)) * 0.035 * r.amp;
+  m.body.position.y = bob;
+  r.bob = bob * u.scale;
+  const t = performance.now() / 1000;
+  if (m.tail) m.tail.rotation.y = Math.sin(t * (r.amp > 0.5 ? 6 : 1.8)) * (u.species === 'trex' ? 0.15 : 0.3);
+  if (m.head) m.head.rotation.x = u.species === 'giraffe' ? Math.sin(r.gait) * 0.06 * r.amp : Math.sin(r.gait * 2) * 0.04 * r.amp;
 }
 
 // 상점, 가방, 꾸미기 창에 쓰는 작은 그림을 만들 모형 (주민 없이 탈것만). look이 없으면 처음 모양

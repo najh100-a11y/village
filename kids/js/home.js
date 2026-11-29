@@ -1748,7 +1748,7 @@ export class HomeSpace {
       const def = PET_ITEMS[w.item];
       const parts = makeAnyPet(def);
       const root = parts.root;
-      root.scale.setScalar((def.look && def.look.size) || 1);
+      root.scale.setScalar(Math.min(1.3, (def.look && def.look.size) || 1)); // 커다란 특별한 친구는 집 안 쿠션에서 작게 웅크린다
       root.userData.pick = { type: 'restpet', item: w.item };
       root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       const rp = { item: w.item, name: w.name, houseId: w.e.id, root, parts, kind: def.kind, wake: 0, hop: 0, ph: Math.random() * 6, zz: null };

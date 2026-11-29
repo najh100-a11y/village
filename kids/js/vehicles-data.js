@@ -5,6 +5,7 @@
 // 바퀴와 날개 부품은 경주 빠르기를 조금 올린다 (바퀴 2~5%, 날개 3%, 합쳐 8%까지). 부스터를 쓰면 RACE_BOOST배가 된다.
 // 부품을 다 달고 부스터를 써도 한 단계 빠른 칸의 아무것도 안 단 탈것보다 느리다:
 // 자전거 9 × 1.08 × 1.2 = 11.66 < 오토바이 12, 오토바이 12 × 1.08 × 1.2 = 15.55 < 자동차 16.
+import { RIDE_PETS, MOUNT_SPEED } from './pets-data.js';
 const BASE = {
   1: { kind: 'bike', speed: 9.0, rs: 9.0 },
   2: { kind: 'moto', speed: 12.0, rs: 12.0 },
@@ -111,8 +112,11 @@ export function lookBonus(L) { return lookParts(L).reduce((t, id) => t + (PARTS[
 // 가진 물건(items)으로 쓸 수 있는 모양인지 (종류를 가졌고 부품도 다 가졌는지)
 export function lookOwned(L, items) { return !!L && items[L.t] > 0 && lookParts(L).every((id) => items[id] > 0); }
 
-// 칸 번호로 보는 탈것 (마을 빠르기, 경주 빠르기, 이름과 그림은 칸의 첫 종류). 4는 빌린 자전거
-const BY_N = [null, VEHICLES.vh_bike, VEHICLES.vh_moto, VEHICLES.vh_car, RENT_BIKE];
+// 등에 타는 동물 (애완동물 '특별한 친구'. 모양 글자 자리에 동물 id를 쓴다. 경주에는 나가지 않는다)
+export const MOUNT = { n: 5, kind: 'mount', name: '동물 타기', speed: MOUNT_SPEED, rs: 0, icon: '🐾' };
+export const isMountId = (id) => RIDE_PETS.includes(id);
+// 칸 번호로 보는 탈것 (마을 빠르기, 경주 빠르기, 이름과 그림은 칸의 첫 종류). 4는 빌린 자전거, 5는 등에 타는 동물
+const BY_N = [null, VEHICLES.vh_bike, VEHICLES.vh_moto, VEHICLES.vh_car, RENT_BIKE, MOUNT];
 export const vehByN = (n) => BY_N[n] || null;
 export const vehSpeed = (n) => (BY_N[n] ? BY_N[n].speed : 0);
 // 경주 기록을 나누는 칸: 0 자전거(빌린 자전거 포함), 1 오토바이, 2 자동차

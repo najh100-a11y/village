@@ -15,7 +15,7 @@ import { BUGS, bugById, bugIcon, catchChance, RARITY_TEXT } from './bugs.js';
 import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY, BOTTLE_NOTES } from './beach-data.js';
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
-import { PET_GROUPS, petGroup, shopPets } from './pets-data.js';
+import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
 import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, GROUP_NAMES, setBathOn } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
@@ -1116,6 +1116,8 @@ function onSwim(on) {
 let rideBtn = null, rideMenu = null, rideTold = false;
 let hornBtn = null, hornAt = 0;
 const HORN_LABEL = { ring: ['🔔', '따르릉'], beep: ['📢', '빵빵'], toot: ['📯', '뿌우'], siren: ['🚨', '삐뽀'], quack: ['🦆', '꽥꽥'], tune: ['🎵', '랄랄라'] };
+// 등에 타는 동물은 경적 대신 울음소리 (단추 그림, 이름, 말풍선)
+const MOUNT_HORN = { lion: ['🦁', '어흥', 'roar'], tiger: ['🐯', '어흥', 'roar'], bear: ['🐻', '으르렁', 'growl'], trex: ['🦖', '크아앙', 'rawr'], giraffe: ['🦒', '킁킁', 'snort'] };
 // 가진 탈것: { id 종류, n 칸 번호, code 모양 글자 }. 모양은 서버에 남긴 것(shopData.looks), 부품이 없어졌으면 처음 모양으로
 function savedLook(id) {
   const items = (shopData && shopData.items) || {}, looks = (shopData && shopData.looks) || {};
@@ -1127,13 +1129,28 @@ function ownedVehicles() {
   const items = (shopData && shopData.items) || {};
   return VEH_IDS.filter((id) => items[id] > 0).map((id) => ({ id, n: VEHICLES[id].n, code: lookCode(savedLook(id)) }));
 }
-// 마지막에 탄 탈것 (예전에는 칸 번호 1~3을 남겼다)
+// 탈 수 있는 것: 산 탈것과 등에 타는 동물(애완동물 '특별한 친구', 칸 번호 5, 모양 글자 자리에 동물 id)
+function ownedRides() {
+  const items = (shopData && shopData.items) || {};
+  return [...ownedVehicles(), ...RIDE_PETS.filter((id) => items[id] > 0).map((id) => ({ id, n: 5, code: id }))];
+}
+// 탈것이나 동물의 그림 글자와 이름
+function rideInfo(id) {
+  if (VEHICLES[id]) return { icon: VEHICLES[id].icon, name: VEHICLES[id].name };
+  const p = PET_ITEMS[id];
+  return p ? { icon: RIDE_ICON[p.kind] || '🐾', name: petCall(id) } : { icon: VEHICLES.vh_bike.icon, name: VEHICLES.vh_bike.name };
+}
+// 마지막에 탄 것 (예전에는 칸 번호 1~3을 남겼다)
 function lastRide() {
   let v = store.get('ride');
   if (/^[123]$/.test(String(v))) v = { 1: 'vh_bike', 2: 'vh_moto', 3: 'vh_car' }[v];
-  return ownedVehicles().find((x) => x.id === v) || null;
+  return ownedRides().find((x) => x.id === v) || null;
 }
-function ridingId() { const L = village.ride ? parseLook(village.rideLook) : null; return L ? L.t : null; }
+function ridingId() {
+  if (village.ride === 5) return village.rideLook || null;
+  const L = village.ride ? parseLook(village.rideLook) : null;
+  return L ? L.t : null;
+}
 function openRideMenu(on) {
   if (!rideMenu) return;
   rideMenu.hidden = !on;
@@ -1150,10 +1167,10 @@ function drawRideBtn() {
     document.addEventListener('pointerdown', (e) => { if (!rideMenu.hidden && !rideMenu.contains(e.target) && !rideBtn.contains(e.target)) openRideMenu(false); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rideMenu.hidden) openRideMenu(false); });
   }
-  const own = ownedVehicles();
+  const own = ownedRides();
   const n = village.ride || 0;
   const id = ridingId() || (lastRide() || own[0] || { id: 'vh_bike' }).id;
-  const d = VEHICLES[id] || VEHICLES.vh_bike;
+  const d = rideInfo(id);
   rideBtn.querySelector('.ic').textContent = d.icon;
   rideBtn.querySelector('.nm').textContent = n ? '내리기' : '타기';
   rideBtn.setAttribute('aria-pressed', n ? 'true' : 'false');
@@ -1167,7 +1184,7 @@ function drawRideBtn() {
     hornBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     document.body.append(hornBtn);
   }
-  const [hi, hl] = HORN_LABEL[hornOf(n, n ? parseLook(village.rideLook) : null).shout] || HORN_LABEL.beep;
+  const [hi, hl] = n === 5 ? MOUNT_HORN[(PET_ITEMS[village.rideLook] || {}).kind] || MOUNT_HORN.lion : HORN_LABEL[hornOf(n, n ? parseLook(village.rideLook) : null).shout] || HORN_LABEL.beep;
   hornBtn.querySelector('.ic').textContent = hi;
   hornBtn.querySelector('.nm').textContent = hl;
   hornBtn.setAttribute('aria-label', `경적 ${hl}`);
@@ -1180,17 +1197,18 @@ function onHornBtn() {
 }
 function onRideBtn() {
   if (village.ride) { village.setRide(0); sfx.pop(); return; }
-  const own = ownedVehicles();
+  const own = ownedRides();
   if (!own.length) return;
   if (own.length === 1) { rideOn(own[0].id); return; }
   const last = lastRide();
-  rideMenu.replaceChildren(h('div', { class: 'sm-h' }, '무엇을 탈까요?'),
-    h('div', { class: 'sm-row' }, own.map((c) => { const v = VEHICLES[c.id]; return h('button', { type: 'button', 'aria-pressed': String(!!last && c.id === last.id), onclick: () => { openRideMenu(false); rideOn(c.id); } }, h('span', { 'aria-hidden': 'true' }, v.icon), h('span', {}, v.name)); })),
-    h('button', { type: 'button', class: 'sm-wide', onclick: () => { openRideMenu(false); openGarage(); } }, h('span', { 'aria-hidden': 'true' }, '🎨'), h('span', {}, '탈것 꾸미기')));
+  rideMenu.replaceChildren(...[h('div', { class: 'sm-h' }, '무엇을 탈까요?'),
+    h('div', { class: 'sm-row' }, own.map((c) => { const v = rideInfo(c.id); return h('button', { type: 'button', 'aria-pressed': String(!!last && c.id === last.id), onclick: () => { openRideMenu(false); rideOn(c.id); } }, h('span', { 'aria-hidden': 'true' }, v.icon), h('span', {}, v.name)); })),
+    ownedVehicles().length ? h('button', { type: 'button', class: 'sm-wide', onclick: () => { openRideMenu(false); openGarage(); } }, h('span', { 'aria-hidden': 'true' }, '🎨'), h('span', {}, '탈것 꾸미기')) : null].filter(Boolean));
   openRideMenu(rideMenu.hidden);
 }
+let mountTold = false;
 function rideOn(id) {
-  const c = ownedVehicles().find((x) => x.id === id);
+  const c = ownedRides().find((x) => x.id === id);
   if (!c) return;
   if (!village.canRide()) {
     toast(village.atHome ? '탈것은 집 밖 마을에서 탈 수 있어요.' : village.swim ? '물속에서는 탈 수 없어요. 물 밖으로 나와요!' : '하던 놀이를 마치고 타 봐요.', 2400);
@@ -1198,13 +1216,20 @@ function rideOn(id) {
   }
   if (!village.setRide(c.n, '', c.code)) return;
   try { store.set('ride', id); } catch (e) { /* 저장 못 해도 탄다 */ }
-  const d = VEHICLES[id];
-  playHorn(c.n, parseLook(c.code), false);
+  const d = rideInfo(id);
+  playHorn(c.n, c.n === 5 ? null : parseLook(c.code), false);
   hideHint();
-  if (!rideTold) { rideTold = true; toast(`${d.icon} ${josa(d.name, '을', '를')} 탔어요! 걷기보다 훨씬 빨라요. 단추를 다시 누르면 내려요. 레이싱 섬 경주도 이 탈것으로 달려요.`, 3800); }
+  if (c.n === 5) { if (!mountTold) { mountTold = true; toast(`${d.icon} ${d.name}의 등에 올라탔어요! 걷기보다 훨씬 빨라요. 단추를 다시 누르면 내려요. 동물은 레이싱 섬 경주에는 나가지 않아요.`, 3800); } }
+  else if (!rideTold) { rideTold = true; toast(`${d.icon} ${josa(d.name, '을', '를')} 탔어요! 걷기보다 훨씬 빨라요. 단추를 다시 누르면 내려요. 레이싱 섬 경주도 이 탈것으로 달려요.`, 3800); }
 }
 // 경적 소리 (경적 부품이 있으면 그 소리). say면 머리 위 말풍선과 친구들에게도
 function playHorn(n, L, say) {
+  if (n === 5) { // 등에 탄 동물: 울음소리
+    const k = (PET_ITEMS[village.rideLook] || {}).kind;
+    petSound(k);
+    if (say && MOUNT_HORN[k]) shout(MOUNT_HORN[k][2]);
+    return;
+  }
   const hn = hornOf(n, L);
   if (sfx[hn.sound]) sfx[hn.sound]();
   if (say) shout(hn.shout);
@@ -1588,7 +1613,7 @@ function onPetCare(e) {
   else if (e.phase === 'done') {
     sfx.success();
     const name = petCall(e.item);
-    if (e.what === 'hug') toast(e.kind === 'giraffe' ? `${josa(name, '이', '가')} 긴 목을 숙여 얼굴을 비볐어요! 무척 좋아해요.` : `${josa(name, '을', '를')} 꼭 안아 줬어요! ${e.kind === 'dog' ? '좋아서 꼬리를 흔들어요.' : '무척 좋아해요.'}`, 2600);
+    if (e.what === 'hug') toast(e.kind === 'giraffe' ? `${josa(name, '이', '가')} 긴 목을 숙여 얼굴을 비볐어요! 무척 좋아해요.` : WILD_KINDS.includes(e.kind) ? `${josa(name, '을', '를')} 꼭 안아 줬어요! 커다란 머리를 비비며 좋아해요.` : `${josa(name, '을', '를')} 꼭 안아 줬어요! ${e.kind === 'dog' ? '좋아서 꼬리를 흔들어요.' : '무척 좋아해요.'}`, 2600);
     else toast(`${josa(name, '이', '가')} ${josa(PET_FOOD[e.kind].name, '을', '를')} 맛있게 먹었어요!`, 2600);
   }
 }
@@ -1669,6 +1694,7 @@ function petRow(id, { owned, buy = false, shop = null, back = null }) {
   if (owned) acts.append(withMe
     ? h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => togglePet(id, false) }, '집에서 쉬게 하기')
     : h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => togglePet(id, true) }, '데리고 다니기'));
+  if (owned && p.ride && state.features.race) acts.append(h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); rideOn(id); } }, `${RIDE_ICON[p.kind] || '🐾'} 타기`));
   if (owned && state.features.petname) acts.append(h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => openPetName(id) }, petName(id) ? '이름 바꾸기' : '이름 짓기'));
   if (owned && multi) acts.append(
     h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => openPetGift(id, back) }, '🎁 선물하기'),
@@ -1703,6 +1729,7 @@ async function buyPet(id) {
     setPetNames(r.pet_names);
     sfx.success();
     petBusy = false;
+    drawRideBtn(); // 등에 타는 동물이면 '타기' 단추에 나온다
     if (homeUI && homeUI.refreshRest) homeUI.refreshRest([id]); // 새 동물도 우리 집 동물 (집에서 쉬면 애완동물 집에 온다)
     let home = false;
     if (state.features.pets3) {
@@ -1907,7 +1934,7 @@ function showNews() {
   if (state.features.race) news.push(['race', "새 소식! 열매 상점에 '탈것' 칸이 생겼어요. 자전거(열매 50개), 오토바이(100개), 자동차(150개)를 사면 오른쪽 아래 '타기' 단추로 타고 다녀요. 마을 섬 북동쪽 다리를 건너면 레이싱 섬이 있어요. 출발선 부스를 누르면 친구와 함께(넷까지) 또는 혼자 세 바퀴 경주를 해요. 탈것이 없으면 자전거를 빌려 타요!"]);
   if (state.features.race) news.push(['race2', "새 소식! 레이싱 섬이 커지고 경주로가 두 배 넘게 길어졌어요. S자 길과 U자 머리핀도 있어요. 왼쪽 핸들로 방향을 잡고 오른쪽 ‘가속’을 누르고 있으면 달려요. 8초마다 차는 🔥 부스터도 눌러 봐요! 새 경주로라 기록판도 새로 시작해요."]);
   if (state.features.race) news.push(['vparts', "새 소식! 열매 상점 탈것 칸에 스포츠카, 지프, 경찰차, 소방차, 꼬마 트럭, 경주용 자동차, 산악자전거, 세발자전거, 경주용 오토바이, 산악 오토바이가 왔어요. 색은 '탈것 꾸미기'에서 공짜로 바꾸고, 바퀴, 무늬, 꾸미개, 부스터 불꽃, 경적 부품도 사서 달아요. 바퀴와 날개를 달면 경주에서 조금 더 빨라요!"]);
-  if (state.features.pets) news.push(['wildpets', "새 소식! 열매 상점 동물 칸에 '🦁 특별한 친구'가 생겼어요. 아기 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린을 데려와 함께 다녀요. 눌러서 안아 주고 먹이도 줘 봐요!"]);
+  if (state.features.pets) news.push(['wildride', "새 소식! 열매 상점 동물 칸에 '🦁 특별한 친구'가 생겼어요. 커다란 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린을 데려와(열매 100개) 함께 다니고, 등에 올라타서 마을을 달릴 수도 있어요. 오른쪽 아래 '타기' 단추를 눌러 봐요!"]);
   news.push(['tube', '새 소식! 수영장에서 튜브를 타요. 물에 들어가 오른쪽 아래 🏊 단추를 누르면 줄무늬, 도넛, 오리, 수박 튜브를 고를 수 있어요. 친구 튜브와 부딪히면 통 튀어요!']);
   if (state.features.arcade) news.push(['arclevel', state.features.arclevel ? '새 소식! 도전 모드에서 🌱 쉬움, ⭐ 보통, 🔥 어려움을 고를 수 있어요. 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).' : '새 소식! 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).']);
   if (state.features.arcade) news.push(['arcstrong', '새 소식! 도전 모드에서는 움직일 때만 말씀의 빛이 나가요. 물결 20부터는 미움, 걱정, 교만 그림자가 나와요. 붉은 선과 붉은 동그라미를 조심해요!']);
@@ -1990,7 +2017,7 @@ const SHOP_NOTE = {
   sell: '잡은 물고기와 곤충은 같은 것끼리 모아서 팔아요. 흔한 것은 10마리, 가끔 보이는 것은 5마리, 드문 것은 2마리, 아주 드문 것은 1마리에 열매 1개예요. 팔아도 도감 기록은 그대로 남아요. 쓰레기(낡은 장화, 빈 깡통 같은 것)는 팔 수 없어요.',
   gift: '모은 열매를 친구에게 선물해요. 한 번에 1~10개, 하루에 모두 열매 10개까지 보낼 수 있어요. 선생님도 선물 기록을 볼 수 있어요.',
 };
-const PET_NOTE3 = `애완동물은 한 번 데려오면 계속 우리 집 친구예요. 세 마리까지 함께 다닐 수 있어요. 다시 팔면 데려올 때 값의 반(열매 15개)을 받고, 친구에게 선물할 수도 있어요.`;
+const PET_NOTE3 = `애완동물은 한 번 데려오면 계속 우리 집 친구예요. 세 마리까지 함께 다닐 수 있어요. 다시 팔면 데려올 때 값의 반(열매 15개, 특별한 친구는 50개)을 받고, 친구에게 선물할 수도 있어요.`;
 // 원래 값과 지금 값 (선생님이 할인을 켜면 지금 값이 싸다)
 function basePrice(id) { return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
 function priceOf(id, shop) { const p = shop && shop.prices && shop.prices[id]; return Number.isFinite(p) ? p : basePrice(id); }
@@ -2006,7 +2033,7 @@ const PET_GROUP_NOTE = {
   cat: '고양이는 살금살금 곁을 따라와요.',
   parrot: '앵무새는 모두 머리 위를 훨훨 날아 따라오고, 내가 한 말을 따라 해요.',
   small: '토끼는 깡충깡충, 병아리는 종종걸음으로 따라와요.',
-  wild: '아기 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린이 졸졸 따라와요. 기린은 키가 커서 안아 주면 옆에 서서 긴 목을 숙여 얼굴을 비비고, 높은 먹이통에서 아카시아 잎을 먹어요.',
+  wild: "커다란 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린이에요(열매 100개, 팔면 50개). 함께 다니고, 오른쪽 아래 '타기' 단추나 여기 '타기'로 등에 올라타 마을을 달려요(자전거보다 빠르고 오토바이보다 조금 느려요). 안아 주면 옆에 서서 머리를 비비고, 먹이는 받침대 위 그릇에서 먹어요.",
 };
 function petShopRows(shop, items, body) {
   const ids = shopPets(!!state.features.breeds);

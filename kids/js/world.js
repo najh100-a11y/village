@@ -25,7 +25,7 @@ import { buildHideIsle, HS_SPOTS } from './hideisle.js';
 import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE, raceBridgePoint } from './isles.js';
-import { attachRide, detachRide, spinRide, vehSpeed } from './vehicles.js';
+import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
 // 내 집(따로 된 장면) 근처 좌표인지: 마을 친구와 동물은 늘 마을 좌표라서 좌표로 가른다
 const nearHome = (p) => Math.abs(p.x - HOME_O.x) < 200 && Math.abs(p.z - HOME_O.z) < 200;
 
@@ -2452,7 +2452,7 @@ export class Village {
   // 마을을 다닐 때만 탄다 (집 안, 헤엄칠 때, 놀이 중에는 못 탄다). 친구들에게도 바로 알린다
   canRide() { return !!this.player && this.mode === 'play' && !this.atHome && !this.swim && !this.sliding && !this.hsMe && !inPool(this.player.root.position.x, this.player.root.position.z); }
   setRide(n, why = '', look = '') {
-    n = Number.isInteger(n) && n >= 1 && n <= 3 ? n : 0;
+    n = Number.isInteger(n) && ((n >= 1 && n <= 3) || (n === 5 && isMountId(look))) ? n : 0; // 5: 등에 타는 동물 (look은 동물 id)
     look = n ? look || '' : '';
     if (!this.player || ((this.ride || 0) === n && (this.rideLook || '') === look)) return (this.ride || 0) === n;
     if (n && !this.canRide()) return false;
@@ -2710,6 +2710,7 @@ export class Village {
       if (!r.pin && !r.sliding) {
         const want = r.veh && !r.swim && !r.inHouse && !this.atHome ? r.veh : 0, wl = want ? r.vl || '' : '';
         if ((r.av.ride ? r.av.ride.n : 0) !== want || (want && r.av.ride.code !== wl)) { if (want) attachRide(r.av, want, wl); else { detachRide(r.av); resetLimbs(r.av); } }
+        if (r.av.ride && !moving) spinRide(r.av, 0, 0, dt); // 서 있으면 동물 다리가 모인다
       }
       r.av.setUmbrella(!!r.umb && !r.inHouse && !this.atHome); // 친구가 우산을 폈다 (mv·st 소식의 u)
       r.av.update(dt, moving && !r.av.ride, r.run && moving ? 2.0 : 1.2);
@@ -2991,7 +2992,7 @@ export class Village {
       if (p.type === 'bench') { this.walkToBench(p.i); return; }
       if (p.type === 'fruit') { this.walkToFruit(p.i); return; }
       if (p.type === 'pet') { this.petAnimal(p.i); return; }
-      if (p.type === 'mypet') { this.petFollower(p.owner, p.item); return; }
+      if (p.type === 'mypet') { let q = o; while (q && q.visible) q = q.parent; if (q) continue; this.petFollower(p.owner, p.item); return; }
       if (p.type === 'bug') { this.walkToBug(p.i); return; }
       if (p.type === 'dig') { this.walkToDig(p.i); return; }
       if (p.type === 'dish') { this.walkToDish(p.i); return; }
@@ -3348,10 +3349,16 @@ export class Village {
         hid = this.hsHidden(r);
         for (const f of list) f.update(dt, r.av.root, !!(r.pin && r.pin.kind !== 'bench'));
       }
-      // 숨바꼭질로 숨은 주인의 애완동물은 같이 숨는다 (곁에서 기다리면 숨은 곳이 들킨다)
+      // 숨바꼭질로 숨은 주인의 애완동물은 같이 숨는다 (곁에서 기다리면 숨은 곳이 들킨다).
+      // 주인이 등에 타고 있는 동물(탈것 5번)은 따라다니는 모습을 감추고, 내리면 곁에 다시 나타난다
+      for (const f of list) f.setIndoor(!!this.atHome); // 집 안에서는 커다란 동물도 방에 맞게
+      const av = owner === 'me' ? this.player : (this.remotes.get(owner) || {}).av;
+      const rid = av && av.ride && av.ride.n === 5 ? av.ride.code : '';
       for (const f of list) {
-        if (f.root.visible === hid) f.root.visible = !hid;
-        if (hid && f.tag) f.tag.style.display = 'none';
+        const vis = !hid && f.item !== rid;
+        if (f.root.visible !== vis) f.root.visible = vis;
+        if (!vis && f.tag) f.tag.style.display = 'none';
+        if (f.item === rid) { f.placed = false; if (f.bubble) { f.bubble.el.remove(); f.bubble = null; } }
       }
       if (hid) continue;
       if (list.length > 1) this.spreadPetTags(list);
