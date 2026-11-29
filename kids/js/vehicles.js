@@ -13,7 +13,7 @@ export {
   HORNS, hornOf, FLAMES, defaultLook, lookCode, parseLook, lookParts, lookBonus, lookOwned, lookToSaved, lookFromSaved, MOUNT, isMountId,
 } from './vehicles-data.js';
 import { isMountId } from './vehicles-data.js';
-import { makeAnyPet, PET_ITEMS } from './critters.js';
+import { makeAnyPet, PET_ITEMS, strideOf } from './critters.js';
 import { VEHICLES, VEH_IDS, vehByN, VEH_COLORS, FLAMES, SLOT_ITEMS, defaultLook, lookCode, parseLook } from './vehicles-data.js';
 
 const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
@@ -855,8 +855,10 @@ function stepMount(r, u, dist, dt) {
   const m = u.mount;
   const go = dist > 0.0005 ? 1 : 0;
   r.amp = (r.amp || 0) + (go - (r.amp || 0)) * Math.min(1, dt * 6);
-  r.gait = (r.gait || 0) + dist / (0.36 * u.scale);
-  const sw = Math.sin(r.gait) * 0.55 * r.amp;
+  // 다리 길이에 맞춘 걸음 (critters.js strideOf). 아무리 빨리 달려도 다리가 1초에 도는 각은 cap까지
+  const st = strideOf(u.species, u.scale) || { rate: 1 / (0.36 * u.scale), amp: 0.55, cap: 14 };
+  r.gait = (r.gait || 0) + Math.min(dist * st.rate, st.cap * dt);
+  const sw = Math.sin(r.gait) * st.amp * r.amp;
   m.legs[0].rotation.x = sw;
   m.legs[1].rotation.x = -sw;
   const bob = Math.abs(Math.sin(r.gait)) * 0.035 * r.amp;

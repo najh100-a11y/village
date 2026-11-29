@@ -529,24 +529,46 @@ function taper(a, b, r1, r2, mat, seg = 8) {
   return o;
 }
 // 네발 동물 다리: 대각선 두 짝씩 (앞왼+뒤오, 앞오+뒤왼). sx 옆, sz 앞뒤 간격, r 굵기
+// 대각선 두 다리를 한 값으로 움직이는 묶음: rotation.x를 바꾸면 두 다리가 저마다 어깨·엉덩이에서 돈다
+// (묶음째 몸 가운데에서 돌면 긴 다리가 위아래로 들썩여 보인다). 걷기 코드는 다른 동물처럼 legs[i].rotation.x만 바꾼다
+const NO_TURN = new THREE.Quaternion();
+class LegPair extends THREE.Group {
+  updateMatrix() {
+    for (const c of this.children) c.rotation.x = this.rotation.x;
+    this.matrix.compose(this.position, NO_TURN, this.scale);
+    this.matrixWorldNeedsUpdate = true;
+  }
+}
 function fourLegs(body, H, sx, sz, r, legC, pawC, hoof = false) {
   const legGeo = new THREE.CylinderGeometry(r, r * 0.9, H, 7);
   const pawGeo = hoof ? new THREE.CylinderGeometry(r * 0.95, r * 1.05, 0.06, 8) : new THREE.SphereGeometry(r * 1.2, 8, 6);
   const legs = [];
   for (const pair of [[[-1, 1], [1, -1]], [[1, 1], [-1, -1]]]) {
-    const g = new THREE.Group();
+    const g = new LegPair();
     g.position.y = H;
     for (const [x, z] of pair) {
-      g.add(mesh(legGeo, legC, x * sx, -H / 2, z * sz));
-      const p = mesh(pawGeo, pawC, x * sx, hoof ? -H + 0.03 : -H + r * 0.9, z * sz + (hoof ? 0 : 0.02));
+      const hip = new THREE.Group();
+      hip.position.set(x * sx, 0, z * sz);
+      hip.add(mesh(legGeo, legC, 0, -H / 2, 0));
+      const p = mesh(pawGeo, pawC, 0, hoof ? -H + 0.03 : -H + r * 0.9, hoof ? 0 : 0.02);
       if (!hoof) p.scale.set(1, 0.75, 1.25);
-      g.add(p);
+      hip.add(p);
+      merge(hip);
+      g.add(hip);
     }
-    merge(g);
     body.add(g);
     legs.push(g);
   }
   return legs;
+}
+// 특별한 친구(큰 동물)의 걸음: 다리 길이(엉덩이 높이 × 크기)에 맞춰 한 걸음을 길게 디딘다.
+// rate: 1m 갈 때 다리가 도는 각(라디안), amp: 다리를 앞뒤로 내미는 각, cap: 아무리 빨라도 1초에 도는 각 (빨리 달려도 다리가 바들바들 떨지 않게)
+// 작은 동물은 예전처럼 1m에 8 (강아지 다리 길이 0.36m쯤에 맞는 값)이다
+const WILD_HIP = { lion: 0.36, tiger: 0.36, bear: 0.29, trex: 0.34, giraffe: 0.62 };
+export function strideOf(kind, size = 1) {
+  const hip = WILD_HIP[kind];
+  if (!hip) return null;
+  return { rate: 2.9 / (hip * size), amp: kind === 'giraffe' ? 0.4 : 0.5, cap: kind === 'giraffe' ? 11 : 12.5 };
 }
 // 눈: 흰자 위에 까만 눈동자 (털이 까만 곰도 눈이 보이게)
 function petEyes(head, x, y, z, r, white = false) {
@@ -982,8 +1004,9 @@ export class Follower {
         const step = Math.min(d, 2.6 * dt);
         pos.x += (dx / d) * step; pos.z += (dz / d) * step;
         r.rotation.y = turn(r.rotation.y, Math.atan2(dx, dz), dt * 10);
-        this.walk += dt * 16;
-        const sw = Math.sin(this.walk) * 0.5;
+        const st = strideOf(k, r.scale.x);
+        this.walk += st ? Math.min(2.6 * st.rate, st.cap) * dt : dt * 16;
+        const sw = Math.sin(this.walk) * (st ? st.amp : 0.5);
         this.legs[0].rotation.x = sw; this.legs[1].rotation.x = -sw;
       } else if (c.t > 0.6) {
         // 그릇을 보고 콕콕 (먹는 만큼 그릇이 빈다)
@@ -1048,7 +1071,8 @@ export class Follower {
         moving = before.distanceTo(pos) > step * 0.3;
         if (moving) r.rotation.y = turn(r.rotation.y, Math.atan2(tx - before.x, tz - before.z), dt * 10);
       }
-      this.walk += dt * sp * (this.def.kind === 'chick' ? 14 : 8);
+      const st = strideOf(this.def.kind, this.root.scale.x);
+      this.walk += st ? Math.min(sp * st.rate, st.cap) * dt : dt * sp * (this.def.kind === 'chick' ? 14 : 8);
     }
     if (!moving) r.rotation.y = turn(r.rotation.y, Math.atan2(o.x - pos.x, o.z - pos.z), dt * 3);
     this.idle = moving ? 0 : this.idle + dt;
@@ -1079,7 +1103,8 @@ export class Follower {
         this.crest.rotation.x += (want - this.crest.rotation.x) * Math.min(1, dt * 7);
       }
     } else {
-      const sw = moving ? Math.sin(this.walk) * (k === 'rabbit' ? 0.25 : 0.55) : 0;
+      const st = strideOf(k, r.scale.x);
+      const sw = moving ? Math.sin(this.walk) * (k === 'rabbit' ? 0.25 : st ? st.amp : 0.55) : 0;
       this.legs[0].rotation.x = sw;
       this.legs[1].rotation.x = -sw;
       let y = 0;
