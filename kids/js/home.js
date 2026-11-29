@@ -12,6 +12,7 @@ import {
 import { buildShell, wallSkin, lookOf, roofColor } from './houses.js';
 import { PET_ITEMS } from './pets-data.js';
 import { makeAnyPet } from './critters.js';
+import { homeDeco } from './xmas.js';
 
 export const HOME_O = { x: 1000, z: 1000 };
 // 앉거나 누울 수 있는 가구: seats(물건 안 자리 x, z), y(뿌리 높이: 앉으면 발, 누우면 엉덩이), front(앞에 서는 곳 z), side(침대 옆),
@@ -148,6 +149,7 @@ function tvMat(on) {
 // ---------- 물건 모양 (가운데가 (0,0), 앞이 +z) ----------
 // glow(c): 밤에 빛나는 재질. 반환: { g, anim } (anim: 움직이는 부분)
 export function buildItem(id, glow) {
+  if (HOME_ITEMS[id] && HOME_ITEMS[id].xmas) return homeDeco(id, glow); // 성탄 꾸미기 물건 (js/xmas.js)
   const g = new THREE.Group();
   const anim = {};
   const W = '#B07F4E', WD = '#8B5E3C';

@@ -433,6 +433,145 @@ function bulbBuffer(list) {
   return g;
 }
 
+// ---------- 전구 시계 ----------
+// 마을과 내 집의 전구가 같이 쓰는 시계 (world.js가 집 안에서도 매 장면 부른다)
+export function xmasTick(t) { TIME.value = t; }
+
+// ---------- 대림절 초: 지금 켜진 초 수 ----------
+// 대림절 첫째 주일부터 주일마다 하나씩(1~4), 12월 24일부터 1월 6일까지는 가운데 흰 초까지 모두(5). 그 밖의 날은 0
+export function adventLit(d = new Date()) {
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (d.getMonth() === 0 && d.getDate() <= 6) return 5;
+  const a = adventSunday(d.getFullYear());
+  if (day < a) return 0;
+  if (d.getMonth() === 11 && d.getDate() >= 24) return 5;
+  return Math.min(4, Math.floor(Math.round((day - a) / 864e5) / 7) + 1);
+}
+
+// ---------- 내 집 성탄 꾸미기 물건 (homeitems.js의 xmas 물건. home.js buildItem이 부른다) ----------
+// 물건 가운데 바닥이 (0, 0), 앞이 +z. 전구는 반짝이는 전구 재질 한 덩어리로 붙여서, 집이 물건을 합쳐도 색과 반짝임이 남는다
+function bulbify(p) {
+  p.updateMatrixWorld(true);
+  const list = [], rnd = mulberry(7);
+  const walk = (o) => {
+    for (const [x, y, z, col, r] of o.userData.bulbs || []) {
+      const q = V(x, y, z).applyMatrix4(o.matrixWorld);
+      list.push([q.x, q.y, q.z, r * o.matrixWorld.getMaxScaleOnAxis(), col || BULB_COLS[Math.floor(rnd() * BULB_COLS.length)], rnd() * 6.283, 1.1 + rnd() * 1.6]);
+    }
+    for (const c of o.children) walk(c);
+  };
+  walk(p);
+  if (list.length) p.add(new THREE.Mesh(bulbBuffer(list), SHARED_BULB));
+  return p;
+}
+// glow(c): 밤에 빛나는 재질 (home.js). 반환: { g, anim } (anim.flame: 일렁이는 촛불)
+export function homeDeco(id, glow) {
+  const g = part(), anim = {};
+  switch (id) {
+    case 'h_xtree': { // 크리스마스 트리 (화분, 세 층, 방울, 전구, 꼭대기 별)
+      cylm(g, 0.27, 0.31, 0.3, '#C62F36', 0, 0.15, 0, 14);
+      cylm(g, 0.29, 0.29, 0.04, GOLD, 0, 0.31, 0, 14);
+      cylm(g, 0.06, 0.07, 0.3, '#7A4B2E', 0, 0.45, 0, 8);
+      const rnd = mulberry(3);
+      [[0.56, 0.75, 0.5], [0.45, 0.65, 0.95], [0.32, 0.55, 1.35]].forEach(([r, h, y0], i) => {
+        conem(g, r, h, i % 2 ? GREEN2 : GREEN, 0, y0 + h / 2, 0, 12);
+        for (let k = 0; k < 6 - i; k++) {
+          const a = (k / (6 - i)) * 6.283 + i, f = 0.12 + rnd() * 0.25, rad = r * (1 - f) + 0.03;
+          ball(g, 0.055, ORN_COLS[(k + i * 2) % ORN_COLS.length], Math.cos(a) * rad, y0 + h * f, Math.sin(a) * rad);
+        }
+        for (let k = 0; k < 9 - i * 2; k++) {
+          const a = (k / (9 - i * 2)) * 6.283 + 0.4 + i, f = 0.08 + rnd() * 0.5, rad = r * (1 - f) + 0.03;
+          bulb(g, Math.cos(a) * rad, y0 + h * f, Math.sin(a) * rad, null, 0.035);
+        }
+      });
+      star(g, 0.15, 0, 2.03, 0);
+      break;
+    }
+    case 'h_xgifts': { // 선물 상자 셋
+      const a = present(0.5, 0.38, 0.44, RED, GOLD); a.position.set(-0.13, 0, 0.1); a.rotation.y = 0.3; g.add(a);
+      const b = present(0.34, 0.3, 0.34, '#3F6FD6', WHITE); b.position.set(0.22, 0, -0.16); b.rotation.y = -0.4; g.add(b);
+      const c = present(0.28, 0.24, 0.28, '#2E9A57', RED); c.position.set(-0.12, 0.4, 0.09); c.rotation.y = 0.9; g.add(c);
+      break;
+    }
+    case 'h_xadvent': { // 대림절 초: 작은 둥근 탁자 위 화환과 초 넷(셋째는 분홍), 가운데 흰 초
+      cylm(g, 0.44, 0.44, 0.05, '#B07F4E', 0, 0.56, 0, 20);
+      cylm(g, 0.05, 0.06, 0.52, '#8B5E3C', 0, 0.28, 0, 8);
+      cylm(g, 0.24, 0.26, 0.04, '#8B5E3C', 0, 0.02, 0, 14);
+      const ring = mk(new THREE.TorusGeometry(0.29, 0.07, 6, 18), GREEN, 0, 0.62, 0);
+      ring.rotation.x = Math.PI / 2;
+      g.add(ring);
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283 + 0.3; ball(g, 0.05, i % 2 ? GREEN2 : '#256B3A', Math.cos(a) * 0.29, 0.66, Math.sin(a) * 0.29); }
+      for (const a of [0.8, 2.4, 3.9, 5.5]) ball(g, 0.03, '#E0262F', Math.cos(a) * 0.33, 0.68, Math.sin(a) * 0.33);
+      const lit = adventLit();
+      const flames = new THREE.Group();
+      const fm = new THREE.MeshBasicMaterial({ color: '#FFC845' });
+      const candle = (x, z, h, col, on) => {
+        cylm(g, 0.04, 0.045, h, col, x, 0.64 + h / 2, z, 10);
+        cylm(g, 0.004, 0.004, 0.04, '#3B2A20', x, 0.66 + h, z, 4);
+        if (!on) return;
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.085, 7), fm);
+        f.position.set(x, 0.7 + h, z);
+        f.userData.noMerge = true;
+        f.castShadow = false;
+        flames.add(f);
+        const gl = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), glow('#FFE08A'));
+        gl.position.set(x, 0.685 + h, z);
+        g.add(gl);
+      };
+      // 왼쪽 앞에서 시계 방향으로 첫째, 둘째, 셋째(분홍), 넷째 주일 초
+      [[-1, 1], [-1, -1], [1, -1], [1, 1]].forEach(([sx, sz], k) => candle(sx * 0.205, sz * 0.205, 0.26, k === 2 ? '#F08DB8' : '#7B4FB5', k < lit));
+      candle(0, 0, 0.34, WHITE, lit >= 5);
+      if (flames.children.length) { g.add(flames); anim.flame = flames; }
+      break;
+    }
+    case 'h_xcrib': { // 성탄 구유 (마을 광장 남쪽 구유의 작은 모형)
+      const n = nativity();
+      n.scale.setScalar(0.47);
+      n.position.z = -0.15;
+      g.add(n);
+      break;
+    }
+    case 'h_xwreath': { // 화환 받침: 나무 받침대에 건 화환 (빨간 매듭, 따뜻한 전구)
+      for (const sx of [-1, 1]) { const leg = boxm(g, 0.06, 1.5, 0.06, '#8B5E3C', sx * 0.24, 0.72, 0.04); leg.rotation.z = sx * 0.12; leg.rotation.x = -0.08; }
+      const back = boxm(g, 0.06, 1.4, 0.06, '#8B5E3C', 0, 0.66, -0.26); back.rotation.x = 0.34;
+      boxm(g, 0.56, 0.06, 0.08, '#8B5E3C', 0, 0.62, 0.06);
+      const w = wreath(0.36, true);
+      w.position.set(0, 1.08, 0.12);
+      g.add(w);
+      break;
+    }
+    case 'y_xsnowman': {
+      const s = snowman();
+      s.scale.setScalar(0.85);
+      g.add(s);
+      break;
+    }
+    case 'y_xtree': {
+      const t = xmasTree(0.42, 4, 11);
+      star(t, 0.24, 0, t.userData.top + 0.18, 0);
+      g.add(t);
+      break;
+    }
+    case 'y_xarch': { // 전구 아치: 사탕 줄무늬 기둥 둘과 초록 아치, 꼭대기 빨간 매듭
+      for (const sx of [-1, 1]) {
+        cylm(g, 0.07, 0.08, 1.9, WHITE, sx * 0.85, 0.95, 0, 10);
+        const rb = mk(new THREE.TubeGeometry(new Helix(0.085, 0.05, 1.85, 4), 40, 0.025, 4, false), RED, sx * 0.85, 0, 0);
+        g.add(rb);
+        for (let k = 0; k < 5; k++) bulb(g, sx * 0.85 + Math.cos(k * 2.2) * 0.12, 0.35 + k * 0.36, Math.sin(k * 2.2) * 0.12, null, 0.05);
+      }
+      const arch = mk(new THREE.TorusGeometry(0.85, 0.1, 6, 22, Math.PI), GREEN, 0, 1.9, 0);
+      g.add(arch);
+      for (let k = 0; k < 9; k++) ball(g, 0.11, k % 2 ? GREEN2 : '#256B3A', Math.cos((k / 8) * Math.PI) * 0.85, 1.9 + Math.sin((k / 8) * Math.PI) * 0.85, 0.04);
+      for (let k = 0; k <= 12; k++) { const a = (k / 12) * Math.PI; bulb(g, Math.cos(a) * 0.96, 1.9 + Math.sin(a) * 0.96, 0.06, null, 0.055); }
+      bow(g, 0, 2.72, 0.14, 1.6);
+      break;
+    }
+    default:
+      boxm(g, 0.5, 0.5, 0.5, '#ccc', 0, 0.25, 0);
+  }
+  return { g: bulbify(g), anim };
+}
+
 // ---------- 마을 전체 꾸미기 ----------
 export class Xmas {
   // v: Village, signMesh: 팻말 만들기 (world.js)
@@ -626,7 +765,7 @@ export class Xmas {
     const t = xmasTree(1, 7, 25);
     this.place(h, t, x, z, 0.3);
     // 꼭대기 별은 천천히 돈다
-    const s = new THREE.Mesh(starGeo(), new THREE.MeshToonMaterial({ color: '#FFD447', gradientMap: toonGradient(), emissive: new THREE.Color('#FFB800'), emissiveIntensity: 0.8 }));
+    const s = new THREE.Mesh(starGeo().clone(), new THREE.MeshToonMaterial({ color: '#FFD447', gradientMap: toonGradient(), emissive: new THREE.Color('#FFB800'), emissiveIntensity: 0.8 }));
     s.scale.setScalar(0.55);
     s.position.set(x, t.userData.top + 0.45, z);
     s.userData.noMerge = true;
@@ -853,7 +992,6 @@ export class Xmas {
   }
 
   update(dt, t) {
-    TIME.value = t;
     // 저녁·밤 빛 번짐 (v.glowLevel: 0 낮 ~ 1 밤)
     const gl = this.v.glowLevel || 0;
     if (this.flashT > 0) this.flashT = Math.max(0, this.flashT - dt);

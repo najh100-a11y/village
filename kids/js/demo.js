@@ -4,7 +4,7 @@ import PLAN from './plan-data.js';
 import { FISH, FRIDGE as FRIDGE_IDS } from './play-data.js';
 import { toJpeg } from './images.js';
 import { cleanChat } from './chatfilter.js';
-import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, SPACES, BUILD_IDS, WALLS, FLOORS, INDOOR, cleanRooms, migrateLayout } from './homeitems.js';
+import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, SPACES, BUILD_IDS, WALLS, FLOORS, INDOOR, cleanRooms, migrateLayout, XMAS_SET } from './homeitems.js';
 import { WARDROBE, WARDROBE_IDS, wearItem } from './wardrobe.js';
 import { SELL_BUNDLE, SELL_DAY_DEFAULT, GIFT, GIFT_MSGS, SALES, salePrice } from './economy.js';
 import { TREASURES } from './beach-data.js';
@@ -21,7 +21,7 @@ const BUG_RARITY = [0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 2, 0, 1, 0, 2, 0, 1, 1, 2, 0, 
 const ITEM_PRICE = { fw_spark: 1, fw_flower: 3, fw_heart: 5, fw_volley: 7, ...Object.fromEntries(PET_IDS.map((id) => [id, PET_ITEMS[id].price])), ...Object.fromEntries(HOME_IDS.map((id) => [id, HOME_ITEMS[id].price])),
   ...Object.fromEntries(WARDROBE_IDS.map((id) => [id, WARDROBE[id].price])), ...Object.fromEntries(Object.entries(HOUSE_ITEMS).map(([id, it]) => [id, it.price])),
   ...Object.fromEntries(SHOP_ROPES.map((id) => [id, ROPES[id].price])), ...Object.fromEntries(VEH_IDS.map((id) => [id, VEHICLES[id].price])),
-  ...Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].price])) };
+  ...Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].price])), [XMAS_SET.id]: XMAS_SET.price };
 // 집 잠그기: 마지막으로 '마을에 있다'고 알린 뒤 이만큼(밀리초)까지는 마을에 있다고 본다 (서버 kids__home_open과 같다)
 const HERE_MS = 150000;
 const RACE_TRACK = 2; // 레이싱 섬 지금 경주로 (서버 kids__race_track과 같다)
@@ -373,7 +373,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true }; }
   // 쪽지함: 친구별 마지막 쪽지와 안 읽은 수 (최근 30일)
   kids_dm_box({ p_token }) {
     const me = this.session(p_token, 'child');
@@ -934,10 +934,21 @@ export class DemoBackend {
     const house = String(p_item || '').startsWith('hs_');
     const rope = String(p_item || '').startsWith('jr_');
     const veh = String(p_item || '').startsWith('vh_') || String(p_item || '').startsWith('vp_'); // 탈것과 부품은 한 번만
-    const n = pet || wear || house || rope || veh ? 1 : p_n || 1;
+    const n = pet || wear || house || rope || veh || p_item === XMAS_SET.id ? 1 : p_n || 1;
     if (!price || n < 1 || n > 5) fail('BAD_ITEM');
     this.db.items = this.db.items || {};
     const bag = this.db.items[me] || (this.db.items[me] = {});
+    // 성탄 꾸미기 세트: 여덟 가지를 하나씩 (세트 자체는 가방에 남지 않는다)
+    if (p_item === XMAS_SET.id) {
+      if (XMAS_SET.items.some((id) => (bag[id] || 0) >= 99)) fail('BAG_FULL');
+      const c = this.child(me);
+      if (c.fruits < price) fail('NO_FRUIT');
+      c.fruits -= price;
+      for (const id of XMAS_SET.items) bag[id] = (bag[id] || 0) + 1;
+      this.db.shopLog = this.db.shopLog || [];
+      this.db.shopLog.push({ id: Date.now(), child: me, item: p_item, n: 1, price, at: nowIso() });
+      return this.kids_shop({ p_token });
+    }
     if (pet && (bag[p_item] || 0) >= 1) fail('HAVE_PET');
     if ((wear || veh) && (bag[p_item] || 0) >= 1) fail('HAVE_ITEM');
     if (house && (bag[p_item] || 0) >= 1) fail('HAVE_HOUSE');

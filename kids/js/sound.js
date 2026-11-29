@@ -15,7 +15,7 @@ let mode = 'all';
 try { const s = localStorage.getItem(KEY); if (MODES.includes(s)) mode = s; } catch (e) { /* 기본값 */ }
 
 let ac = null, master = null, noiseBuf = null;
-let bgm = null, bgmSrc = 'audio/bgm.mp3';
+let bgm = null, bgmSrc = 'audio/bgm.mp3', bgmGain = 1; // bgmGain: 곡마다 크기 맞추기 (initSound)
 let wantMusic = false, scene = 'village', fadeTimer = null;
 
 const musicOn = () => mode === 'all';
@@ -49,8 +49,10 @@ function unlock() {
   if (wantMusic && musicOn()) playMusic();
 }
 
-export function initSound({ src } = {}) {
+// src: 배경음악 파일, gain: 그 곡을 원래 곡(audio/bgm.mp3)과 같은 크기로 듣게 하는 배수
+export function initSound({ src, gain } = {}) {
   if (src) bgmSrc = src;
+  if (Number.isFinite(gain) && gain > 0) bgmGain = gain;
   const once = () => unlock();
   window.addEventListener('pointerdown', once, { capture: true });
   window.addEventListener('keydown', once, { capture: true });
@@ -99,7 +101,7 @@ function playMusic() {
   wireMusic();
   const p = bgm.play();
   if (p && p.catch) p.catch(() => { /* 아직 터치 전이면 다음 터치 때 다시 */ });
-  fadeTo(MUSIC_VOL * (SCENE[scene] ?? 1), 900);
+  fadeTo(MUSIC_VOL * bgmGain * (SCENE[scene] ?? 1), 900);
 }
 
 function fadeTo(target, ms) {
@@ -121,7 +123,7 @@ export function stopMusic() { wantMusic = false; fadeTo(0, 600); }
 // 장면에 따라 음악 크기: 마을 / 놀이 / 조용히(암송·묵상·필사)
 export function setScene(s) {
   scene = s;
-  const vol = MUSIC_VOL * (SCENE[s] ?? 1);
+  const vol = MUSIC_VOL * bgmGain * (SCENE[s] ?? 1);
   if (bgm && wantMusic && musicOn()) { if (vol > 0 && bgm.paused) playMusic(); else fadeTo(vol, 700); } // 멈췄던 음악은 다시 튼다
   applyRain();
 }

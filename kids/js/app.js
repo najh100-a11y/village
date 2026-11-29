@@ -16,7 +16,7 @@ import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY,
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
-import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, GROUP_NAMES, setBathOn } from './homeitems.js';
+import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, GROUP_NAMES, setBathOn, XMAS_SET } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
 import { COVER_HATS } from './avatar.js';
@@ -67,7 +67,8 @@ const DONE_TEXT = {
 };
 
 async function boot() {
-  initSound({ src: 'audio/bgm.mp3' });
+  // 크리스마스 기간(대림절 첫째 주일~1월 6일, js/xmas.js)에는 성탄 배경음악. 크기는 원래 곡에 맞춘다(-12.0 대 -12.4 LUFS)
+  initSound(XMAS_ON ? { src: 'audio/bgm-xmas.mp3', gain: 0.955 } : { src: 'audio/bgm.mp3' });
   drawSoundBtn();
   if (DEMO) {
     $('#demoNote').hidden = false;
@@ -1999,6 +2000,7 @@ function showNews() {
   if (state.features.hair) news.push(['hairshop', "새 소식! 열매 상점에 '머리' 칸이 생겼어요. 뭉게구름 머리, 공룡 머리, 댕기 머리, 상투 머리처럼 여러 머리 모양을 사서 옷장의 머리 칸에서 바꿔 가며 해요."]);
   news.push(['bghouses', '새 소식! 보드게임 섬 놀이 탁자마다 그 놀이를 닮은 작은 집이 생겼어요. 줄무늬 과일 가게, 윷놀이 정자, 카드 집, 해와 달 지붕, 만칼라 돌 정원, 연필 공방을 찾아가 봐요.']);
   news.push(['clothes2', "새 소식! 옷장('꾸미기')에 옷이 많이 늘었어요. 이제 상의와 하의를 따로 골라 입어요. 치마, 반바지, 청바지, 한복 저고리와 한복 치마, 패딩, 야구 점퍼도 있어요."]);
+  if (XMAS_ON && state.features.xmashome) news.unshift(['xmashome', `새 소식! 열매 상점에 '🎄 성탄' 칸이 생겼어요. 크리스마스 트리, 대림절 초, 성탄 구유, 눈사람 같은 성탄 꾸미기 물건을 열매 1~3개에 팔아요. 여덟 가지를 한꺼번에 받는 세트는 열매 ${XMAS_SET.price}개예요.`]);
   if (XMAS_ON) {
     const d = new Date(), y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear();
     const before = d.getMonth() === 10 || (d.getMonth() === 11 && d.getDate() < 25);
@@ -2044,7 +2046,7 @@ async function openShop(t, grp) {
   if (!modal.isOpen) return;
   drawShop(body, shop);
 }
-const SHOP_TABS = ['fw', 'pet', 'wear', 'room', 'yard', 'garden', 'house', 'veh', 'rope', 'sell', 'gift'];
+const SHOP_TABS = ['fw', 'xmas', 'pet', 'wear', 'room', 'yard', 'garden', 'house', 'veh', 'rope', 'sell', 'gift'];
 const SHOP_NOTE = {
   fw: '산 불꽃은 가방에 들어가고, 마을 어디서나 터트릴 수 있어요. 친구들 하늘에도 같이 터져요.',
   pet: '애완동물은 한 번 데려오면 계속 우리 집 친구예요. 한 번에 한 마리가 나를 따라다녀요.',
@@ -2060,10 +2062,11 @@ const SHOP_NOTE = {
   rope: "줄넘기는 한 번 사면 계속 내 것이에요. 여기서 '이 줄로 하기'를 누르거나, 줄넘기를 하다가 '줄 고르기'를 눌러 바꿔요. 친구 화면에도 내가 고른 줄로 보여요.",
   sell: '잡은 물고기와 곤충은 같은 것끼리 모아서 팔아요. 흔한 것은 10마리, 가끔 보이는 것은 5마리, 드문 것은 2마리, 아주 드문 것은 1마리에 열매 1개예요. 팔아도 도감 기록은 그대로 남아요. 쓰레기(낡은 장화, 빈 깡통 같은 것)는 팔 수 없어요.',
   gift: '모은 열매를 친구에게 선물해요. 한 번에 1~10개, 하루에 모두 열매 10개까지 보낼 수 있어요. 선생님도 선물 기록을 볼 수 있어요.',
+  xmas: "성탄 꾸미기 물건은 대림절 첫째 주일부터 1월 6일까지 팔아요. 산 물건은 그 뒤에도 계속 내 것이고, 내 집 '집 꾸미기'에서 언제든 놓고 치울 수 있어요.",
 };
 const PET_NOTE3 = `애완동물은 한 번 데려오면 계속 우리 집 친구예요. 세 마리까지 함께 다닐 수 있어요. 다시 팔면 데려올 때 값의 반(열매 15개, 특별한 친구는 50개)을 받고, 친구에게 선물할 수도 있어요.`;
 // 원래 값과 지금 값 (선생님이 할인을 켜면 지금 값이 싸다)
-function basePrice(id) { return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
+function basePrice(id) { if (id === XMAS_SET.id) return XMAS_SET.price; return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
 function priceOf(id, shop) { const p = shop && shop.prices && shop.prices[id]; return Number.isFinite(p) ? p : basePrice(id); }
 function buyBtn(id, shop, verb, onclick) {
   const p = priceOf(id, shop), b = basePrice(id);
@@ -2094,7 +2097,7 @@ function petShopRows(shop, items, body) {
 function homeShopRows(shop, items, body) {
   const bathOn = !!state.features.bath;
   const petOn = !!state.features.pethouse;
-  const indoor = HOME_IDS.filter((id) => ['room', 'kitchen', 'bath'].includes(HOME_ITEMS[id].zone) && (bathOn || !HOME_ITEMS[id].bath) && (petOn || !HOME_ITEMS[id].pethouse));
+  const indoor = HOME_IDS.filter((id) => ['room', 'kitchen', 'bath'].includes(HOME_ITEMS[id].zone) && !HOME_ITEMS[id].xmas && (bathOn || !HOME_ITEMS[id].bath) && (petOn || !HOME_ITEMS[id].pethouse));
   if (!state.features.expand) return indoor.filter((id) => !HOME_ITEMS[id].v2 && !HOME_ITEMS[id].bath).map((id) => homeRow(id, items[id] || 0, shop));
   if ((homeGrp === 'bath' && !bathOn) || (homeGrp === 'pet' && !petOn)) homeGrp = 'bed';
   const chips = h('div', { class: 'pet-groups', role: 'tablist', 'aria-label': '가구 종류' }, Object.entries(GROUP_NAMES).filter(([k]) => (k !== 'bath' || bathOn) && (k !== 'pet' || petOn)).map(([k, label]) => {
@@ -2108,6 +2111,35 @@ function homeShopRows(shop, items, body) {
         : homeGrp === 'pet' ? '데리고 다니지 않는(집에서 쉬는) 애완동물이 맞는 집에 와서 쉬어요. 캣타워는 고양이, 새장은 앵무새, 동물 쿠션은 앵무새 말고 누구나(사자, 호랑이, 곰, 티라노, 기린도). 강아지 집, 토끼장, 병아리 둥지는 마당 칸에 있어요.'
           : '방 가구는 내 방과 새로 지은 방, 거실, 주방 어디에나 놓을 수 있어요.';
   return [chips, h('p', { class: 'pet-group-note' }, note), ...indoor.filter((id) => HOME_ITEMS[id].grp === homeGrp).map((id) => homeRow(id, items[id] || 0, shop))];
+}
+// 성탄 칸 (크리스마스 기간): 맨 위에 세트, 그 아래 집 안 물건과 마당 물건
+function xmasShopRows(shop, items) {
+  const inside = XMAS_SET.items.filter((id) => HOME_ITEMS[id].zone !== 'yard'), yard = XMAS_SET.items.filter((id) => HOME_ITEMS[id].zone === 'yard');
+  const sum = XMAS_SET.items.reduce((s, id) => s + HOME_ITEMS[id].price, 0);
+  const names = XMAS_SET.items.map((id) => HOME_ITEMS[id].name).join(', ');
+  const set = h('div', { class: 'shop-item xmas-set' }, homeIcon('y_xtree'),
+    h('div', {}, h('b', {}, `${XMAS_SET.name} (${XMAS_SET.items.length}가지)`), h('p', {}, `${josa(names, '을', '를')} 하나씩 한꺼번에 받아요. 따로 사면 열매 ${sum}개예요.`)),
+    h('div', { class: 'acts' }, buyBtn(XMAS_SET.id, shop, '세트 사기', () => buyXmasSet())));
+  return [set,
+    h('p', { class: 'pet-group-note' }, '🏠 집 안 어느 방에나 놓아요'), ...inside.map((id) => homeRow(id, items[id] || 0, shop)),
+    h('p', { class: 'pet-group-note' }, '🌳 마당에 놓아요'), ...yard.map((id) => homeRow(id, items[id] || 0, shop))];
+}
+async function buyXmasSet() {
+  if (buying) return;
+  buying = true;
+  try {
+    const r = await rpc('kids_shop_buy', { p_token: token(), p_item: XMAS_SET.id, p_n: 1 });
+    shopData = r;
+    setFruits(r.fruits);
+    sfx.success();
+    toast(`🎄 ${XMAS_SET.name}를 샀어요! ${XMAS_SET.items.length}가지가 하나씩 들어왔어요. ${village.atHome ? "'집 꾸미기'에서 놓아 봐요." : "내 집에 들어가서 '집 꾸미기'를 누르면 놓을 수 있어요."}`, 3600);
+    if (homeUI) homeUI.onShopChanged(r.items);
+    const body = document.querySelector('#modalBody .talk.shop');
+    if (body) drawShop(body, r);
+  } catch (e) {
+    if (e.code === 'SESSION') { sessionLost(); return; }
+    toast(e.code === 'BAG_FULL' ? '가방에 99개 있는 물건이 있어서 세트를 더 받을 수 없어요.' : message(e), 3000);
+  } finally { buying = false; }
 }
 // 집 모양 칸: 오두막·벽돌집은 누구나, 나머지는 산다. 고르기는 내 집에서 (사기 전에 미리 보기)
 function houseShopRows(shop, items) {
@@ -2294,7 +2326,7 @@ function drawShop(body, shop) {
   if (!shop) { body.replaceChildren(h('p', { class: 'note' }, '상점을 열지 못했어요. 잠시 뒤에 다시 와 주세요.')); return; }
   const items = shop.items || {};
   const f = state.features;
-  const tabsDef = [['fw', '🎆 불꽃'], f.pets && ['pet', '🐾 동물'], f.wardrobe && ['wear', '👗 꾸미기'], f.wardrobe && f.hair && ['hair', '💇 머리'],
+  const tabsDef = [['fw', '🎆 불꽃'], XMAS_ON && f.home && f.xmashome && ['xmas', '🎄 성탄'], f.pets && ['pet', '🐾 동물'], f.wardrobe && ['wear', '👗 꾸미기'], f.wardrobe && f.hair && ['hair', '💇 머리'],
     f.home && ['room', f.expand ? '🏠 집 안' : '🛏️ 방'], f.home && ['yard', '🌳 마당'], f.home && ['garden', '🥕 밭'], f.home && f.houses && ['house', '🏡 집 모양'],
     f.race && ['veh', '🚗 탈것'], f.ropes && ['rope', '🪢 줄넘기'],
     f.sell && shop.sell && ['sell', '🧺 팔기'], f.gift && ['gift', '🎁 선물']].filter(Boolean);
@@ -2313,7 +2345,8 @@ function drawShop(body, shop) {
   else if (shopTab === 'house') rows = houseShopRows(shop, items);
   else if (shopTab === 'rope') rows = ROPE_IDS.map((id) => ropeRow(id, shop, 'shop'));
   else if (shopTab === 'veh') rows = vehShopRows(shop, body);
-  else rows = HOME_IDS.filter((id) => HOME_ITEMS[id].zone === shopTab && (f.pethouse || !HOME_ITEMS[id].pethouse)).map((id) => homeRow(id, items[id] || 0, shop));
+  else if (shopTab === 'xmas') rows = xmasShopRows(shop, items);
+  else rows = HOME_IDS.filter((id) => HOME_ITEMS[id].zone === shopTab && !HOME_ITEMS[id].xmas && (f.pethouse || !HOME_ITEMS[id].pethouse)).map((id) => homeRow(id, items[id] || 0, shop));
   const sale = shop.sale > 0 && !['sell', 'gift'].includes(shopTab) ? h('p', { class: 'shop-sale' }, `🎉 지금 선생님이 모든 물건을 ${shop.sale}% 할인해 주고 있어요!`) : null;
   body.replaceChildren(...[
     h('p', { class: 'shop-fruit' }, `내 열매 🍎 ${shop.fruits}개`),

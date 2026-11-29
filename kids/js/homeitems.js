@@ -65,6 +65,15 @@ export const HOME_ITEMS = {
   y_doghouse: { zone: 'yard', name: '강아지 집', desc: '빨간 지붕 나무 강아지 집이에요. 데리고 다니지 않는 강아지가 집 앞에서 낮잠을 자요.', price: 8, w: 2, d: 2, pet: ['dog'], rest: [0, 0, 0.55, 'lie'], pethouse: true },
   y_hutch: { zone: 'yard', name: '토끼장', desc: '지붕 있는 나무 토끼장이에요. 데리고 다니지 않는 토끼가 당근 옆에서 쉬어요.', price: 6, w: 2, d: 1, pet: ['rabbit'], rest: [-0.25, 0.42, 0.02, 'sit'], pethouse: true },
   y_nest: { zone: 'yard', name: '병아리 둥지', desc: '보송보송한 지푸라기 둥지예요. 데리고 다니지 않는 병아리가 쏙 들어가 쉬어요.', price: 4, w: 1, d: 1, pet: ['chick'], rest: [0, 0.1, 0, 'sit'], pethouse: true },
+  // 성탄 꾸미기 (xmas: 상점 '🎄 성탄' 칸에서 크리스마스 기간에만 판다. 산 것은 언제나 놓을 수 있다. 모양은 js/xmas.js의 homeDeco)
+  h_xtree: { zone: 'room', grp: 'xmas', xmas: true, name: '크리스마스 트리', desc: '방울과 반짝이는 전구, 꼭대기 별을 단 작은 트리예요.', price: 3, w: 1, d: 1 },
+  h_xgifts: { zone: 'room', grp: 'xmas', xmas: true, name: '선물 상자', desc: '리본을 맨 선물 상자 세 개예요. 트리 옆에 두면 잘 어울려요.', price: 1, w: 1, d: 1 },
+  h_xadvent: { zone: 'room', grp: 'xmas', xmas: true, name: '대림절 초', desc: '작은 탁자 위 화환에 초 넷과 가운데 흰 초를 꽂았어요. 대림절 주일마다 초가 하나씩 더 켜지고(셋째 주일은 분홍 초), 성탄 전날부터 1월 6일까지는 가운데 흰 초까지 모두 켜져요.', price: 2, w: 1, d: 1 },
+  h_xcrib: { zone: 'room', grp: 'xmas', xmas: true, name: '성탄 구유', desc: '구유에 누운 아기 예수님과 마리아, 요셉, 목자, 양이 있는 작은 마구간 모형이에요.', price: 3, w: 2, d: 2 },
+  h_xwreath: { zone: 'room', grp: 'xmas', xmas: true, name: '화환 받침', desc: '빨간 매듭과 따뜻한 전구를 단 화환을 나무 받침에 걸었어요.', price: 1, w: 1, d: 1 },
+  y_xsnowman: { zone: 'yard', xmas: true, name: '눈사람', desc: '목도리를 두르고 털모자를 쓴 눈사람이에요. 녹지 않아요.', price: 2, w: 1, d: 1 },
+  y_xtree: { zone: 'yard', xmas: true, name: '마당 트리', desc: '마당에 세우는 커다란 크리스마스 트리예요. 나무 밑에 선물 상자가 있어요.', price: 3, w: 2, d: 2 },
+  y_xarch: { zone: 'yard', xmas: true, name: '전구 아치', desc: '사탕 줄무늬 기둥에 알록달록 전구가 반짝이는 초록 아치예요.', price: 2, w: 2, d: 1 },
   // 밭 (씨앗과 모종)
   s_carrot: { zone: 'garden', name: '당근 씨앗', grown: '당근', kind: 'veg', desc: '심고 이틀이 지나면 당근 3개를 거둬요.', price: 1, w: 1, d: 1 },
   s_tomato: { zone: 'garden', name: '토마토 씨앗', grown: '토마토', kind: 'veg', desc: '사흘이 지나면 토마토가 열려요. 따고 나면 하루 반 뒤에 또 열려서 세 번 거둬요.', price: 1, w: 1, d: 1 },
@@ -74,6 +83,8 @@ export const HOME_ITEMS = {
   s_tulip: { zone: 'garden', name: '튤립 알뿌리', grown: '튤립', kind: 'flower', desc: '이틀이 지나면 예쁜 튤립이 피어요.', price: 2, w: 1, d: 1 },
 };
 export const HOME_IDS = Object.keys(HOME_ITEMS);
+// 성탄 꾸미기 세트: 한 번 사면 여덟 가지를 하나씩 받는다 (서버 kids_shop_buy의 hx_set과 같다). 따로 사면 열매 17개
+export const XMAS_SET = { id: 'hx_set', name: '성탄 꾸미기 세트', price: 10, items: HOME_IDS.filter((id) => HOME_ITEMS[id].xmas) };
 export const ZONE_NAMES = { room: '방', yard: '마당', garden: '밭', kitchen: '주방', bath: '화장실' };
 export const GROUP_NAMES = { bed: '🛏️ 방', living: '🛋️ 거실', kitchen: '🍳 주방', bath: '🛁 화장실', pet: '🐾 동물 집' };
 export const isSeed = (id) => String(id).startsWith('s_');

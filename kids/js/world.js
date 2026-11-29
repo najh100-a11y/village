@@ -26,7 +26,7 @@ import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE, raceBridgePoint } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
-import { Xmas, XMAS_ON } from './xmas.js';
+import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
 // 내 집(따로 된 장면) 근처 좌표인지: 마을 친구와 동물은 늘 마을 좌표라서 좌표로 가른다
 const nearHome = (p) => Math.abs(p.x - HOME_O.x) < 200 && Math.abs(p.z - HOME_O.z) < 200;
 
@@ -3825,6 +3825,7 @@ export class Village {
       if (this.bugs) this.bugs.update(T, dt);
     }
     this.tickFruit(dt);
+    xmasTick(t); // 전구 반짝임 (마을과 내 집의 성탄 물건이 함께 쓴다)
     if (this.xmas && !this.atHome) this.xmas.update(dt, t);
     // 불꽃놀이: 터질 때 마을이 잠깐 환해진다 (밤에 더)
     // 번개가 치면 하늘과 마을이 번쩍
