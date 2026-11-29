@@ -18,7 +18,7 @@ export const HOME_ITEMS = {
   h_pot: { zone: 'room', grp: 'living', name: '화분', desc: '잎이 넓은 초록 식물이에요.', price: 2, w: 1, d: 1 },
   h_toys: { zone: 'room', grp: 'bed', name: '장난감 상자', desc: '곰 인형과 공이 들어 있어요.', price: 3, w: 1, d: 1 },
   h_piano: { zone: 'room', grp: 'living', name: '작은 피아노', desc: '의자에 앉아 건반을 누르면 진짜로 연주할 수 있어요. 찬송가 따라 치기도 있어요.', price: 9, w: 2, d: 1 },
-  h_bunk: { zone: 'room', grp: 'bed', name: '2층 침대', desc: '사다리가 달린 2층 침대예요. 아래 칸에 누울 수 있어요.', price: 10, w: 2, d: 3, v2: true },
+  h_bunk: { zone: 'room', grp: 'bed', name: '2층 침대', desc: '사다리가 달린 2층 침대예요. 아래 칸에도, 사다리를 타고 위 칸에도 누울 수 있어요.', price: 10, w: 2, d: 3, v2: true },
   h_drawer: { zone: 'room', grp: 'bed', name: '서랍장', desc: '옷과 물건을 넣어 두는 세 칸 서랍장이에요.', price: 5, w: 2, d: 1, v2: true },
   h_dresser: { zone: 'room', grp: 'bed', name: '화장대', desc: '동그란 거울이 달린 화장대와 작은 의자예요.', price: 6, w: 2, d: 1, v2: true },
   h_globe: { zone: 'room', grp: 'bed', name: '지구본', desc: '빙글빙글 천천히 도는 지구본이에요.', price: 3, w: 1, d: 1, v2: true },

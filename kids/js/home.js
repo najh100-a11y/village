@@ -21,9 +21,10 @@ const SWING_REST = 0.3, SWING_MAX = 1.0, SWING_W = 2.45; // 그네: 가만히 �
 export const SLIDE_TILT = Math.atan2(1.32, 2.15);
 const SLIDE_C = { y: 0.8, z: 0.25 };
 // seats의 [x, z] 뒤에 [보는 쪽, 일어서는 곳 z]를 더 줄 수 있다 (식탁 의자: 식탁을 마주 보고, 의자 뒤로 일어선다)
+// upper: 2층 침대 위 칸. y(누우면 엉덩이 높이), side(사다리 옆 일어서는 곳 [x, z]), ladder(사다리 앞 오르는 곳 [x, z]), top(다 올랐을 때 발 높이)
 const REST = {
   h_bed: { lie: true, seats: [[0, -0.05]], y: 0.86, side: 1.45, front: 1.95 },
-  h_bunk: { lie: true, seats: [[0, -0.05]], y: 0.77, side: 1.45, front: 1.95 },
+  h_bunk: { lie: true, seats: [[0, -0.05]], y: 0.77, side: 1.45, front: 1.95, upper: { y: 1.87, side: [1.45, 1.14], ladder: [1.2, 1.14], top: 1.55 } },
   h_sofa: { seats: [[-0.38, 0.06], [0.38, 0.06]], y: 0.3, front: 0.95 },
   h_bigsofa: { seats: [[-0.88, 0.06], [0, 0.06], [0.88, 0.06]], y: 0.3, front: 0.95 },
   h_chair: { seats: [[0, 0.02]], y: 0.29, front: 0.8 },
@@ -1998,8 +1999,11 @@ export class HomeSpace {
     const p = this.toWorld(c.x + dir[0] * reach, c.z + dir[1] * reach);
     return { pos: p, face: this.toWorld(c.x, c.z) };
   }
+  // 자리 높이가 몇 가지인지 (2층 침대는 아래 칸과 위 칸 둘, 나머지는 하나, 앉을 수 없으면 0)
+  restLevels(id) { const e = this.entry(id), R = REST[e && e.k]; return !R ? 0 : R.upper ? 2 : 1; }
   // 앉거나 눕는 가구: 침대(눕기), 소파·의자·마당 벤치(앉기). 물건 안 좌표(lx, y, lz)와 일어서는 자리들
-  restSpot(id, from) {
+  // level 1은 2층 침대 위 칸: 사다리 옆에 서서(out) 사다리 앞(climb.base)에서 발 높이 climb.top까지 오른 뒤 눕는다
+  restSpot(id, from, level = 0) {
     const e = this.entry(id);
     const R = REST[e && e.k];
     if (!R) return null;
@@ -2013,6 +2017,17 @@ export class HomeSpace {
       if (from) pool.sort((a, q) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(q.x - from.x, q.z - from.z));
       return pool[0];
     };
+    if (level === 1 && R.upper) {
+      const U = R.upper, sx = R.seats[0][0], sz = R.seats[0][1], sp = at(sx, sz);
+      // 사다리 옆이 벽이나 다른 물건에 막혔으면 침대 발치 쪽에서 오른다
+      const sideOk = near([at(U.side[0], U.side[1])]);
+      const q = sideOk.clone(); this.resolve(q);
+      const fromSide = q.distanceTo(sideOk) < 0.05;
+      const out = fromSide ? sideOk : at(U.ladder[0] - 0.27, R.front);
+      const base = fromSide ? at(U.ladder[0], U.ladder[1]) : at(U.ladder[0] - 0.27, 1.5);
+      const yaw = Math.atan2(base.x - out.x, base.z - out.z);
+      return { x: sp.x, y: U.y, z: sp.z, rot: rotY, lie: true, out, level: 1, climb: { base, top: U.top, yaw } };
+    }
     const seats = R.seats.map(([lx, lz, tn, oz]) => ({ pos: at(lx, lz), lx, lz, tn, oz }));
     if (from) seats.sort((a, q) => Math.hypot(a.pos.x - from.x, a.pos.z - from.z) - Math.hypot(q.pos.x - from.x, q.pos.z - from.z));
     const seat = seats[0];

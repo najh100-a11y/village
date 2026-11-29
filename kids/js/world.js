@@ -1636,15 +1636,26 @@ export class Village {
     if (this.on.onLocalStop) this.on.onLocalStop({ x: +st.x.toFixed(2), z: +st.z.toFixed(2) });
     if (this.on.onSit) this.on.onSit(this.sitting.seat, st.lie);
   }
-  // 내 집 가구에 앉거나 눕기 (spot: { x, y, z, rot, lie }). 친구들에게 알리지 않는다 (내 집은 나만 본다)
-  restAt(spot, out) {
+  // 내 집 가구에 앉거나 눕기 (spot: { x, y, z, rot, lie }). 같은 집에 있는 친구에게도 앉은 모습을 알린다.
+  // 2층 침대 위 칸(spot.climb)은 사다리를 다 오른 뒤에 눕고, 그때 done을 부른다
+  restAt(spot, out, done) {
     if (this.mode !== 'play' || !this.player || !this.atHome) return;
     this.cancelEat();
+    if (spot.climb && !this.climbing) {
+      if (this.sitting) this.standUp(true);
+      this.target = null;
+      this.climbing = { u: 0, up: true, spot, out: out || this.player.root.position.clone().setY(0), done };
+      return;
+    }
+    this.restNow(spot, out);
+    if (done) done();
+  }
+  restNow(spot, out) {
     const pl = this.player;
     pl.root.position.set(spot.x, spot.y, spot.z);
     pl.root.rotation.y = spot.rot;
     pl.pose = spot.lie ? bedPose : benchPose;
-    this.sitting = { home: true, lie: spot.lie, out: out || pl.root.position.clone().setY(0) };
+    this.sitting = { home: true, lie: spot.lie, out: out || pl.root.position.clone().setY(0), spot, climb: spot.climb || null };
     // 그네: 발판에 붙어서 함께 흔들린다 (updatePlayer가 매번 발판 자리를 따라간다)
     if (spot.swing && this.homeSpace && this.homeSpace.ride(spot.swing, 0.45)) {
       const H = this.homeSpace, e = H.entry(spot.swing), c = centerOf(e);
@@ -1657,8 +1668,15 @@ export class Village {
     this.target = null;
     this.sendHouse(); // 같은 집 친구에게도 앉은 모습이 보이게
   }
-  standUp(quiet = false) {
+  // anim: 2층 침대 위 칸이면 사다리로 내려온 뒤에 선다 (그동안 가려던 곳은 그대로 두었다가 내려오면 간다)
+  standUp(quiet = false, anim = false) {
     if (!this.sitting || !this.player) return;
+    if (anim && this.sitting.climb && this.sitting.spot) {
+      const st = this.sitting;
+      this.sitting = null;
+      this.climbing = { u: 1, up: false, spot: st.spot, out: st.out };
+      return;
+    }
     const out = this.sitting.out, sw = this.sitting.swing;
     if (this.sitting.home) quiet = true; // 내 집에서는 하는 일(🏠)을 그대로 둔다
     this.sitting = null;
@@ -2446,7 +2464,7 @@ export class Village {
   }
   // 점프 단추: 앉아 있거나 먹고 있으면 먼저 일어난다. 뛰었으면 true
   jump() {
-    if (this.mode !== 'play' || !this.player || this.paused || this.sliding || this.ride) return false;
+    if (this.mode !== 'play' || !this.player || this.paused || this.sliding || this.climbing || this.ride) return false;
     if (this.netting) return false;
     if (this.sitting) { this.standUp(); return false; }
     if (this.eating) this.cancelEat();
@@ -3004,10 +3022,16 @@ export class Village {
         return true;
       }
       if (p.type === 'homeitem' && H.restSpot) {
-        const rest = H.restSpot(p.id, this.player && this.player.root.position);
+        const from = this.player && this.player.root.position;
+        // 2층 침대: 위 칸(높이 1.22 위)을 누르면 위 칸, 아래를 누르면 아래 칸. 그 칸에 친구가 누워 있으면 다른 칸으로
+        const two = H.restLevels && H.restLevels(p.id) > 1;
+        let rest = H.restSpot(p.id, from, two && h.point.y > 1.22 ? 1 : 0);
+        if (rest && two && this.homeSeatTaken(rest)) { const o = H.restSpot(p.id, from, rest.level ? 0 : 1); if (o && !this.homeSeatTaken(o)) rest = o; }
         if (rest) {
+          const s0 = this.sitting;
+          if (s0 && s0.home && s0.spot && Math.hypot(s0.spot.x - rest.x, s0.spot.z - rest.z) < 0.1 && Math.abs(s0.spot.y - rest.y) < 0.1) { if (this.on.onHomeItem) this.on.onHomeItem(p.id); return true; } // 이미 그 자리에 있다
           const out = rest.out.clone();
-          this.target = { pos: out, action: () => { this.restAt(rest, out); if (this.on.onHomeItem) this.on.onHomeItem(p.id); } };
+          this.target = { pos: out, action: () => this.restAt(rest, out, () => { if (this.on.onHomeItem) this.on.onHomeItem(p.id); }) };
           this.showTapMark(out);
           return true;
         }
@@ -3023,11 +3047,47 @@ export class Village {
     }
     return false;
   }
+  // ---------- 2층 침대 위 칸 (내 집) ----------
+  // 사다리 길: u 0~0.15 사다리 옆에서 사다리 앞으로, 0.15~0.8 사다리를 오른다, 0.8~1 위 칸에 눕는다. 오를 때 1.5초, 내려올 때 1.1초
+  climbStep(c, av, dt) {
+    const sp = c.spot, C = sp.climb, root = av.root, pos = root.position;
+    c.u = Math.max(0, Math.min(1, c.u + (c.up ? dt / 1.5 : -dt / 1.1)));
+    const u = c.u;
+    if (u < 0.15) {
+      const k = u / 0.15;
+      pos.set(c.out.x + (C.base.x - c.out.x) * k, 0, c.out.z + (C.base.z - c.out.z) * k);
+      root.rotation.set(0, C.yaw, 0);
+      if (av.pose !== climbPose) { resetLimbs(av); av.pose = climbPose; }
+    } else if (u < 0.8) {
+      const k = (u - 0.15) / 0.65;
+      pos.set(C.base.x, C.top * k, C.base.z);
+      root.rotation.set(0, C.yaw, 0);
+      if (av.pose !== climbPose) { resetLimbs(av); av.pose = climbPose; }
+    } else {
+      const k = (u - 0.8) / 0.2, e = k * k * (3 - 2 * k);
+      pos.set(C.base.x + (sp.x - C.base.x) * e, C.top + (sp.y - C.top) * e, C.base.z + (sp.z - C.base.z) * e);
+      root.rotation.set(0, C.yaw + wrapAng(sp.rot - C.yaw) * e, 0);
+      if (av.pose !== bedPose) { resetLimbs(av); av.pose = bedPose; }
+    }
+    return c.up ? u >= 1 : u <= 0;
+  }
+  // 같은 집 친구가 이미 그 자리에 누워(앉아) 있는지
+  homeSeatTaken(spot) {
+    const H = this.homeSpace;
+    if (!H) return false;
+    for (const r of this.remotes.values()) {
+      const q = r.houseP;
+      if (!this.inMyHouse(r) || !q || q.y == null) continue;
+      const at = H.toWorld(q.x, q.z);
+      if (Math.hypot(at.x - spot.x, at.z - spot.z) < 0.6 && Math.abs(q.y - spot.y) < 0.3) return true;
+    }
+    return false;
+  }
   // ---------- 미끄럼틀 타기 (내 집 마당) ----------
   // 내가 탄다: 같은 집 친구에게도 알리고(sl), 다 타면 내려선 자리를 알린다
   startSlide(id) {
     const H = this.homeSpace;
-    if (!this.atHome || !H || !this.player || this.sliding || this.mode !== 'play') return false;
+    if (!this.atHome || !H || !this.player || this.sliding || this.climbing || this.mode !== 'play') return false;
     const path = H.slidePath(id);
     if (!path) return false;
     if (this.sitting) this.standUp(true);
@@ -3137,6 +3197,7 @@ export class Village {
   exitHome() {
     if (!this.atHome) return;
     if (this.sitting) this.standUp(true);
+    if (this.climbing && this.player) { const c = this.climbing; this.climbing = null; this.player.pose = null; resetLimbs(this.player); this.player.root.position.set(c.out.x, 0, c.out.z); }
     if (this.sliding && this.player) {
       if (Math.abs(this.view.play.yaw - this.sliding.setYaw) < 0.01) this.view.play.yaw = this.sliding.prevYaw;
       this.sliding = null; this.player.pose = null; resetLimbs(this.player); this.player.root.rotation.set(0, 0, 0, 'XYZ');
@@ -3922,9 +3983,25 @@ export class Village {
         this.sendHouse(); // 내려선 자리
       } else { pl.update(dt, false); return; }
     }
+    // 2층 침대 사다리를 오르거나 내려오는 중 (오르다가 움직이려고 하면 되돌아 내려온다)
+    if (this.climbing) {
+      const c = this.climbing;
+      if (c.up && (this.keys.size || (this.target && this.target.pos !== c.out))) c.up = false;
+      if (this.climbStep(c, pl, dt)) {
+        this.climbing = null;
+        if (c.up) { this.restNow(c.spot, c.out); if (c.done) c.done(); }
+        else {
+          pl.pose = null; resetLimbs(pl);
+          pl.root.position.set(c.out.x, 0, c.out.z);
+          pl.root.rotation.set(0, c.spot.climb.yaw + Math.PI, 0);
+          this.resolve(pl.root.position);
+          this.sendHouse();
+        }
+      } else { pl.update(dt, false); return; }
+    }
     // 벤치에 앉아 있거나 열매를 먹는 중: 움직이려고 하면 일어나서(그만 먹고) 간다
     if (this.sitting) {
-      if (this.keys.size || this.target) this.standUp();
+      if (this.keys.size || this.target) this.standUp(false, true);
       else {
         if (this.sitting.swing && this.homeSpace) {
           const a = this.homeSpace.rider(this.sitting.swing.id); // 그네 발판을 따라 흔들린다
