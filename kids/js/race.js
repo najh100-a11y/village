@@ -2,11 +2,13 @@
 // 레이싱 섬 마당의 '출발선' 부스를 누르면 경주 방이 열린다 (둘에서 넷까지, 혼자도 된다). 섬에 있는 친구는 출발선을 눌러 들어오고,
 // 방장은 '친구 부르기'로 다른 곳에 있는 친구도 부른다. 저마다 산 탈것이나 빌린 자전거를 탄다.
 // 가장 빠른 빠르기는 자전거(빌린 자전거도) 9, 오토바이 12, 자동차 16이고, 가속도 같은 비율이라 늘 자동차 > 오토바이 > 자전거다.
+// 같은 칸 안의 종류(경찰차, 스포츠카 등)는 모양만 다르고, 바퀴와 날개 부품을 달면 가장 빠른 빠르기가 8%까지 오른다 (js/vehicles-data.js).
 // 방장이 '출발!'을 누르면 3.6초 뒤 신호등이 초록이 되고, 경주로(한 바퀴 약 220.6)를 세 바퀴 먼저 도는 아이가 1등이다.
 // 화면 왼쪽 핸들을 오른쪽·왼쪽으로 밀어 방향을 잡고(자판 ← →), 오른쪽 '가속'을 누르고 있으면 달리고(↑), '브레이크'로 멈춘다(↓, 멈춘 뒤에는 천천히 뒤로).
-// 부스터는 출발하고 8초마다 다 차고, 누르면 2.5초 동안 가장 빠른 빠르기가 1.3배가 된다(스페이스). 부스터를 써도 한 단계 빠른 탈것보다는 느리다.
+// 부스터는 출발하고 8초마다 다 차고, 누르면 3초 동안 가장 빠른 빠르기가 1.2배가 된다(스페이스). 부품을 다 달고 부스터를 써도 한 단계 빠른 탈것보다는 느리다.
 // 핸들에서 손을 떼면 경주로를 따라가는 쪽으로 천천히 돌아온다. 경주로 밖 흙길은 느리고, 벽에 부딪히면 속도가 줄어든다. 거꾸로 가면 바퀴 수가 줄어든다.
 // 아이마다 자기 화면에서 자기 탈것을 몰고, 방 채널로 자리(~P: 간 거리 p, 옆 c, 빠르기 v, 방향 y, 부스터 b)를 알린다. 친구 화면은 그 사이를 이어 그린다.
+// 방 명단(L, S)에는 자리마다 탈것 칸(vk)과 모양 글자(vl)가 있어서 친구 탈것도 같은 모양으로 보인다.
 // 도착한 아이는 시간을 방장에게 알리고(F), 방장은 모두 도착하거나 첫 도착 뒤 45초가 지나면 등수를 알린다(E). 시간은 그 아이 화면이 실제로 움직인 시간이다.
 // 기록(세 바퀴 시간)은 저마다 서버(kids_race_end)에 남기고, 기록판(kids_race_book)은 자전거·오토바이·자동차 칸마다 이번 주와 지금까지 가장 빠른 열 명이다.
 // 방 알림(rroom)과 들어가기(rj, rjr)는 마을 채널로, 방 안 이야기(L 자리, V 탈것, S 출발, F 도착, E 끝, ~P 자리)는 방 채널로 한다.
@@ -17,10 +19,10 @@ import { sfx } from './sound.js';
 import { normalizeAvatar, drawFaceIcon } from './face.js';
 import { friendPicker } from './play.js';
 import { TRACK, GRID, trackPoint, trackProject, toLocal, gridPoint, BOOTH, toWorld, FACE_BRIDGE } from './raceisle.js';
-import { vehByN, vehClass, attachRide, detachRide, spinRide, vehiclePose, boostFx, RACE_BOOST } from './vehicles.js';
+import { vehByN, vehClass, attachRide, detachRide, spinRide, vehiclePose, boostFx, RACE_BOOST, RACE_BOOST_SEC, VEHICLES, parseLook, lookBonus, hornOf } from './vehicles.js';
 
 // charge: 부스터가 다 차는 초, boost: 부스터가 가는 초
-export const RC = { max: 4, delay: 3.6, endWait: 45, laps: TRACK.LAPS, charge: 8, boost: 2.5 };
+export const RC = { max: 4, delay: 3.6, endWait: 45, laps: TRACK.LAPS, charge: 8, boost: RACE_BOOST_SEC };
 // 움직임: 핸들을 끝까지 꺾으면 6만큼 반지름으로 돈다(kappa), 도는 빠르기 끝(yawMax), 손을 뗐을 때 경주로 쪽으로 돌아오는 빠르기(assist),
 // 브레이크(brake), 뒤로 가는 가장 빠른 빠르기(rev)
 const PH = { kappa: 1 / 6, yawMax: 3.2, assist: 0.55, brake: 15, rev: 3.2 };
@@ -47,8 +49,18 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
   const mySlot = () => (R ? R.slots.indexOf(me()) : -1);
   const players = () => (R ? R.slots.filter(Boolean) : []);
   const vehOf = (n) => vehByN(n) || vehByN(4);
-  // 탈 수 있는 것: 산 탈것(빠른 것부터)과 빌린 자전거
-  function choices() { const own = (myVehicles ? myVehicles() : []).filter((n) => n >= 1 && n <= 3).sort((a, b) => b - a); return [...own, 4]; }
+  // 모양 글자(code)가 그 칸(n)의 모양이면 모양, 아니면 null
+  const lookOf = (n, code) => { const L = code ? parseLook(code) : null; return L && VEHICLES[L.t].n === n ? L : null; };
+  // 모양까지 본 탈것 이름과 그림 (산 종류면 그 종류, 아니면 칸의 처음 종류)
+  const typeOf = (n, code) => { const L = lookOf(n, code); return L ? VEHICLES[L.t] : vehOf(n); };
+  // 부품까지 더한 경주 빠르기
+  const topOf = (n, code) => vehOf(n).rs * (1 + lookBonus(lookOf(n, code)));
+  const LOOK_RE = /^\d{1,2}(\.\d{1,2}){6}$/;
+  // 탈 수 있는 것: 산 탈것(빠른 칸부터, 같은 칸은 산 차례)과 빌린 자전거. { id, n, code }
+  function choices() {
+    const own = (myVehicles ? myVehicles() : []).filter((x) => x && x.n >= 1 && x.n <= 3).sort((a, b) => b.n - a.n);
+    return [...own, { id: 'rent', n: 4, code: '' }];
+  }
   const bestChoice = () => choices()[0];
 
   // ---------- 신호등 (방 친구와 구경하는 친구 모두) ----------
@@ -160,15 +172,15 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
       const cv = h('canvas', { width: 40, height: 40, class: 'lr-face', 'aria-hidden': 'true' });
       const p = id === me() ? getMe && getMe() : getPerson && getPerson(id);
       drawFaceIcon(cv, normalizeAvatar(p && p.avatar));
-      const d = vehOf(R.vk[i]);
+      const d = typeOf(R.vk[i], R.vl[i]);
       return h('span', { class: 'lr-chip' + (id === me() ? ' me' : '') }, cv, `${d.icon} ${id === me() ? '나' : nameOf(id)}${i === 0 ? ' 👑' : ''}${fin.has(id) ? ' 🏁' : ''}`);
     }).filter(Boolean));
   }
   function drawMain() {
     if (!game || !R) return;
     if (R.phase === 'count' || R.phase === 'run') {
-      const d = vehOf(R.myN);
-      ui.setMain(d.kind === 'bike' || d.kind === 'rent' ? '따르릉!' : '빵빵!', { onClick: () => horn() });
+      const hn = hornOf(R.myN, lookOf(R.myN, R.myCode));
+      ui.setMain(HORN_TEXT[hn.shout] || '빵빵!', { onClick: () => horn() });
     } else if (R.host) {
       ui.setMain(R.phase === 'end' ? '다시 하기' : '출발!', { pulse: true, onClick: () => startRace() });
     } else ui.setMain('기다리는 중', { disabled: true });
@@ -177,17 +189,21 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
   }
   function sayLobby() {
     if (!R) return;
-    const d = vehOf(R.myN);
+    const d = typeOf(R.myN, R.myCode);
     if (R.host) ui.say(players().length > 1 ? `모두 ${players().length}명이에요. ‘출발!’을 누르면 신호등이 켜져요. 세 바퀴를 먼저 돌면 1등!` : `${d.icon} ${josa(d.name, '을', '를')} 탔어요. ‘친구 부르기’로 친구를 부르거나 혼자 달려 봐요. 왼쪽 핸들로 방향을, 오른쪽 가속으로 달려요.`);
     else ui.say(`${nameOf(R.slots[0])} 방장이 ‘출발!’을 누르면 시작해요. ${d.icon} ${josa(d.name, '을', '를')} 탔어요.`);
   }
+  // 빵빵: 경적 부품이 있으면 그 소리 (친구 화면에는 말풍선)
+  const HORN_TEXT = { ring: '따르릉!', beep: '빵빵!', toot: '뿌우!', siren: '삐뽀!', quack: '꽥꽥!', tune: '랄랄라!' };
   function horn() {
-    const d = vehOf(R && R.myN);
-    if (d.kind === 'bike' || d.kind === 'rent') { sfx.bell(); if (shout) shout('ring'); } else { sfx.honk(); if (shout) shout('beep'); }
+    if (!R) return;
+    const hn = hornOf(R.myN, lookOf(R.myN, R.myCode));
+    if (sfx[hn.sound]) sfx[hn.sound]();
+    if (shout) shout(hn.shout);
   }
 
   // ---------- 방 열기, 들어가기 ----------
-  function newRoom(room, host, slots, vk) { return { room, host, slots, vk, phase: 'lobby', t0: 0, my: null, round: [], finishes: new Map(), results: null, played: false, myN: bestChoice(), firstAt: 0, sendT: 0, repT: 0 }; }
+  function newRoom(room, host, slots, vk) { const b = bestChoice(); return { room, host, slots, vk, vl: ['', '', '', ''], phase: 'lobby', t0: 0, my: null, round: [], finishes: new Map(), results: null, played: false, myN: b.n, myCode: b.code, myId: b.id, firstAt: 0, sendT: 0, repT: 0 }; }
   function enterGame() {
     stopAll();
     const pl = v.player;
@@ -201,7 +217,8 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     if (R.host) side.push(['leaf', '친구 부르기', () => pickFriend()]);
     begin('race', '레이싱 섬 경주', game, side, Math.max(0, mySlot()), [['star', '기록판', () => board()]]);
     R.vk[Math.max(0, mySlot())] = R.myN;
-    if (pl) attachRide(pl, R.myN);
+    R.vl[Math.max(0, mySlot())] = R.myCode;
+    if (pl) attachRide(pl, R.myN, R.myCode);
     buildPanel();
     document.body.classList.add('rc-on');
     placeGrid();
@@ -231,7 +248,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     R = newRoom(session, false, [session.hostId, me(), '', ''], [0, 0, 0, 0]);
     bind(session);
     enterGame();
-    session.send('V', { k: R.myN });
+    session.send('V', { k: R.myN, l: R.myCode });
   }
   function freshAd() { return ad && nowS() - ad.at < 40 && getPerson && getPerson(ad.host) && ad.s !== 2 ? ad : null; }
   function enter() {
@@ -260,7 +277,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     const i = R.slots.indexOf('');
     if (i < 0) { reply(false, 1); return; }
     R.slots[i] = from;
-    R.vk[i] = 4;
+    R.vk[i] = 4; R.vl[i] = '';
     R.room.members.add(from);
     reply(true);
     sfx.ding();
@@ -281,7 +298,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     R = newRoom(room, false, [from, me(), '', ''], [0, 0, 0, 0]);
     bind(room);
     enterGame();
-    room.send('V', { k: R.myN });
+    room.send('V', { k: R.myN, l: R.myCode });
   }
   function pickFriend() {
     if (!R || !R.host) return;
@@ -297,7 +314,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     const r = await R.room.invite(f.id);
     if (!R || !R.host) return;
     if (r.ok) {
-      if (!R.slots.includes(f.id)) { const i = R.slots.indexOf(''); if (i >= 0) { R.slots[i] = f.id; R.vk[i] = 4; } }
+      if (!R.slots.includes(f.id)) { const i = R.slots.indexOf(''); if (i >= 0) { R.slots[i] = f.id; R.vk[i] = 4; R.vl[i] = ''; } }
       sfx.ding();
       toast(`${josa(f.name, '이가', '가')} 왔어요!`, 2000);
       sendRoster();
@@ -308,7 +325,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
   }
   function sendRoster() {
     if (!R || !R.host) return;
-    R.room.send('L', { sl: R.slots, vk: R.vk });
+    R.room.send('L', { sl: R.slots, vk: R.vk, vl: R.vl });
     placeGrid();
     drawRoster(); sayLobby();
     advertise();
@@ -324,23 +341,24 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     if (!R) return;
     if (R.phase === 'count' || R.phase === 'run') { toast('경주가 끝나면 탈것을 바꿀 수 있어요.', 2200); return; }
     const list = choices();
-    const body = h('div', { class: 'talk' }, h('p', {}, '무엇을 타고 달릴까요? 자동차가 가장 빠르고, 오토바이, 자전거 차례예요. 기록판은 탈것마다 따로예요.'),
-      h('div', { class: 'rc-pick' }, list.map((n) => {
-        const d = vehOf(n);
-        return h('button', { class: 'btn ' + (n === R.myN ? 'btn-go' : 'btn-soft'), type: 'button', onclick: () => { modal.close(); setVehicle(n); } },
-          `${d.icon} ${d.name}`, h('small', {}, ` ${STARS(vehClass(n) + 1)} 빠르기 ${d.rs}`));
+    const body = h('div', { class: 'talk' }, h('p', {}, '무엇을 타고 달릴까요? 자동차가 가장 빠르고, 오토바이, 자전거 차례예요. 바퀴와 날개 부품을 달면 조금 더 빨라져요. 기록판은 자동차·오토바이·자전거마다 따로예요.'),
+      h('div', { class: 'rc-pick' }, list.map((c) => {
+        const d = typeOf(c.n, c.code), b = lookBonus(lookOf(c.n, c.code));
+        return h('button', { class: 'btn ' + (c.id === R.myId ? 'btn-go' : 'btn-soft'), type: 'button', onclick: () => { modal.close(); setVehicle(c.id); } },
+          `${d.icon} ${d.name}`, h('small', {}, ` ${STARS(vehClass(c.n) + 1)} 빠르기 ${Math.round(topOf(c.n, c.code) * 10) / 10}${b > 0 ? ` (부품 +${Math.round(b * 100)}%)` : ''}`));
       })),
       list.length === 1 ? h('p', { class: 'note' }, '열매 상점의 탈것 칸에서 자전거, 오토바이, 자동차를 사면 그 탈것으로 달릴 수 있어요.') : null);
     modal.open('탈것 고르기', body, { cls: 'game-sheet' });
   }
-  function setVehicle(n) {
-    if (!R || (R.phase !== 'lobby' && R.phase !== 'end') || !choices().includes(n)) return;
-    R.myN = n;
+  function setVehicle(id) {
+    const c = choices().find((x) => x.id === id);
+    if (!R || (R.phase !== 'lobby' && R.phase !== 'end') || !c) return;
+    R.myN = c.n; R.myCode = c.code; R.myId = c.id;
     const i = mySlot();
-    if (i >= 0) R.vk[i] = n;
-    if (v.player) attachRide(v.player, n);
+    if (i >= 0) { R.vk[i] = c.n; R.vl[i] = c.code; }
+    if (v.player) attachRide(v.player, c.n, c.code);
     sfx.pop();
-    if (R.host) sendRoster(); else { R.room.send('V', { k: n }); drawRoster(); sayLobby(); }
+    if (R.host) sendRoster(); else { R.room.send('V', { k: c.n, l: c.code }); drawRoster(); sayLobby(); }
     drawMain();
   }
 
@@ -360,8 +378,8 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
       keep.add(id);
       const gp = GRID[k];
       let st = rem.get(id);
-      if (!st) { st = { obj: new THREE.Object3D(), p: gp.s, c: gp.c, v: 0, y: null, at: nowS(), dp: gp.s, dc: gp.c, done: false, n: R.vk[k] || 4 }; rem.set(id, st); }
-      st.n = R.vk[k] || 4;
+      if (!st) { st = { obj: new THREE.Object3D(), p: gp.s, c: gp.c, v: 0, y: null, at: nowS(), dp: gp.s, dc: gp.c, done: false, n: R.vk[k] || 4, l: R.vl[k] || '' }; rem.set(id, st); }
+      st.n = R.vk[k] || 4; st.l = R.vl[k] || '';
       if (R.phase !== 'run' && R.phase !== 'end') { st.p = st.dp = gp.s; st.c = st.dc = gp.c; st.v = 0; st.y = null; st.done = false; }
       pinFriend(id, st);
     });
@@ -371,7 +389,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     const r = v.remotes.get(id);
     if (!r) return;
     if (!r.pin || r.pin.obj !== st.obj) v.pinRemote(id, { kind: 'race', obj: st.obj, pose: vehiclePose });
-    if (!r.av.ride || r.av.ride.n !== st.n) attachRide(r.av, st.n);
+    if (!r.av.ride || r.av.ride.n !== st.n || r.av.ride.code !== (st.l || '')) attachRide(r.av, st.n, st.l || '');
     const tp = trackPoint(st.dp, st.dc);
     st.obj.position.set(tp.x, 0, tp.z);
     st.obj.rotation.y = st.y != null ? st.y : tp.yaw;
@@ -386,7 +404,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
   // ---------- 한 판 ----------
   function startRace() {
     if (!R || !R.host || (R.phase !== 'lobby' && R.phase !== 'end')) return;
-    R.room.send('S', { d: RC.delay, sl: R.slots, vk: R.vk });
+    R.room.send('S', { d: RC.delay, sl: R.slots, vk: R.vk, vl: R.vl });
     beginRace(RC.delay);
     advertise();
   }
@@ -476,7 +494,8 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     } else m.boostT = 0;
     const boosting = m.boostT > 0;
     // 빠르기: 가속을 누르면 1.4초쯤에 가장 빠른 빠르기(rs)에 닿는다 (탈것마다 같은 비율이라 빠른 탈것이 늘 앞선다)
-    let top = d.rs * (boosting ? RACE_BOOST : 1);
+    const rs = topOf(R.myN, R.myCode); // 바퀴·날개 부품으로 조금 더 빠르다
+    let top = rs * (boosting ? RACE_BOOST : 1);
     if (Math.abs(m.c) > TRACK.HW) top *= 0.55; // 흙길은 느리다
     const gas = go && (inp.gas || keys.has('u'));
     const brk = go && (inp.brake || keys.has('b'));
@@ -485,7 +504,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     else if (brk) m.v = Math.max(-PH.rev, m.v - 4.5 * dt); // 멈춘 뒤에도 누르고 있으면 천천히 뒤로
     else if (gas || boosting) {
       if (m.v < 0) m.v = Math.min(0, m.v + 12 * dt);
-      else if (m.v < top) m.v = Math.min(top, m.v + d.rs * (0.35 + 0.9 * Math.max(0, 1 - m.v / top)) * (boosting ? 1.8 : 1) * dt);
+      else if (m.v < top) m.v = Math.min(top, m.v + rs * (0.35 + 0.9 * Math.max(0, 1 - m.v / top)) * (boosting ? 1.8 : 1) * dt);
     } else m.v = m.v > 0 ? Math.max(0, m.v - (1.4 + 0.06 * m.v) * dt) : Math.min(0, m.v + 3 * dt); // 손을 떼면 천천히 선다
     if (m.v > top) m.v = Math.max(top, m.v - (m.v - top) * 3 * dt);
     // 출발하고 3초가 지나도 서 있으면 가속을 알려 준다 (한 번)
@@ -588,7 +607,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     const medal = ['🥇', '🥈', '🥉', '4️⃣'];
     resBox.hidden = false;
     resBox.replaceChildren(h('b', { class: 'rc-res-h' }, many ? '🏁 경주 결과' : '🏁 도착!'),
-      h('ol', {}, r.map(([id, ms], i) => h('li', { class: id === me() ? 'me' : '' }, `${ms > 0 ? medal[i] || '' : '😅'} ${id === me() ? '나' : nameOf(id)} ${vehOf(R.vk[R.slots.indexOf(id)] || 4).icon} `, h('span', {}, ms > 0 ? fmtMs(ms) : '시간이 다 됐어요')))));
+      h('ol', {}, r.map(([id, ms], i) => { const k = R.slots.indexOf(id); return h('li', { class: id === me() ? 'me' : '' }, `${ms > 0 ? medal[i] || '' : '😅'} ${id === me() ? '나' : nameOf(id)} ${typeOf(R.vk[k] || 4, R.vl[k]).icon} `, h('span', {}, ms > 0 ? fmtMs(ms) : '시간이 다 됐어요')); })));
     if (many) ui.banner(place === 1 ? '1등!' : place ? `${place}등!` : '시간이 다 됐어요', place === 1 ? '가장 먼저 들어왔어요' : '', 2600);
     if (place === 1 && many) { confetti(); onCelebrate(); }
     ui.say(R.host ? '‘다시 하기’를 누르면 한 번 더 달려요. 탈것도 바꿀 수 있어요.' : '방장이 다시 시작하기를 기다려요. 탈것도 바꿀 수 있어요.');
@@ -676,15 +695,15 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
       return;
     }
     if (m.t === 'L' && !R.host && from === R.room.hostId && Array.isArray(m.sl)) {
-      takeRoster(m.sl, m.vk);
+      takeRoster(m.sl, m.vk, m.vl);
       if (!R.slots.includes(me())) { toast('방장이 자리를 정리했어요.', 2000); stopAll(); return; }
       if (setActivity && mySlot() >= 0) setActivity('race', mySlot());
       placeGrid(); drawRoster(); sayLobby();
     } else if (m.t === 'V' && R.host) {
       const i = R.slots.indexOf(from);
-      if (i > 0 && [1, 2, 3, 4].includes(m.k) && (R.phase === 'lobby' || R.phase === 'end')) { R.vk[i] = m.k; sendRoster(); }
+      if (i > 0 && [1, 2, 3, 4].includes(m.k) && (R.phase === 'lobby' || R.phase === 'end')) { R.vk[i] = m.k; R.vl[i] = m.k <= 3 && typeof m.l === 'string' && LOOK_RE.test(m.l) ? m.l : ''; sendRoster(); }
     } else if (m.t === 'S' && !R.host && from === R.room.hostId && (R.phase === 'lobby' || R.phase === 'end')) {
-      if (Array.isArray(m.sl)) takeRoster(m.sl, m.vk);
+      if (Array.isArray(m.sl)) takeRoster(m.sl, m.vk, m.vl);
       beginRace(Math.max(0.6, Math.min(5, Number(m.d) || RC.delay)));
     } else if (m.t === 'F' && R.host && Number.isInteger(m.ms) && m.ms > 0) {
       recordFinish(from, m.ms);
@@ -696,14 +715,15 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
       onEnd(r);
     }
   }
-  function takeRoster(sl, vk) {
+  function takeRoster(sl, vk, vl) {
     R.slots = sl.slice(0, RC.max).map((x) => (typeof x === 'string' ? x : ''));
     while (R.slots.length < RC.max) R.slots.push('');
     R.vk = (Array.isArray(vk) ? vk : []).slice(0, RC.max).map((x) => ([1, 2, 3, 4].includes(x) ? x : 4));
     while (R.vk.length < RC.max) R.vk.push(4);
+    R.vl = R.vk.map((k, j) => { const x = Array.isArray(vl) ? vl[j] : ''; return k <= 3 && typeof x === 'string' && LOOK_RE.test(x) ? x : ''; });
     const i = mySlot();
-    if (i >= 0 && R.vk[i] !== R.myN && R.phase !== 'run') R.room.send('V', { k: R.myN }); // 방장이 아직 내 탈것을 모르면 다시 알린다
-    if (i >= 0) R.vk[i] = R.myN;
+    if (i >= 0 && (R.vk[i] !== R.myN || R.vl[i] !== R.myCode) && R.phase !== 'run') R.room.send('V', { k: R.myN, l: R.myCode }); // 방장이 아직 내 탈것을 모르면 다시 알린다
+    if (i >= 0) { R.vk[i] = R.myN; R.vl[i] = R.myCode; }
   }
   function onLeft(id) {
     if (!R) return;
@@ -711,7 +731,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     if (R.host) {
       const i = R.slots.indexOf(id);
       if (i > 0) {
-        R.slots[i] = ''; R.vk[i] = 0;
+        R.slots[i] = ''; R.vk[i] = 0; R.vl[i] = '';
         toast(`${josa(nameOf(id), '이가', '가')} 나갔어요.`, 2000);
         unpinFriend(id);
         sendRoster();
@@ -741,8 +761,8 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     game = null; panel = null; ctl = null; resBox = null; spdEl = null;
     document.body.classList.remove('rc-run', 'rc-on');
     if (lastLights) { lastLights = null; if (v.raceIsle) v.raceIsle.setLights(''); }
-    const n = r.myN;
-    if (afterRace) setTimeout(() => afterRace(n), 60); // 산 탈것으로 달렸으면 다시 타고 다닌다
+    const c = { id: r.myId, n: r.myN, code: r.myCode };
+    if (afterRace) setTimeout(() => afterRace(c), 60); // 산 탈것으로 달렸으면 다시 타고 다닌다
   }
 
   // ---------- 자판 ----------
@@ -826,7 +846,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
 
   function debug() {
     return {
-      phase: R && R.phase, host: R && R.host, slots: R && R.slots, vk: R && R.vk, myN: R && R.myN,
+      phase: R && R.phase, host: R && R.host, slots: R && R.slots, vk: R && R.vk, myN: R && R.myN, myCode: R && R.myCode, vl: R && R.vl,
       my: R && R.my && { prog: r2(R.my.prog), s: r2(R.my.s), c: r2(R.my.c), v: r2(R.my.v), done: R.my.done, ms: R.my.ms, lap: Math.floor(R.my.prog / P) + 1, w: r2(R.my.w), charge: r2(R.my.charge), boostT: r2(R.my.boostT), simT: r2(R.my.simT), x: r2(R.my.x), z: r2(R.my.z), yaw: r2(R.my.yaw) },
       finishes: R && [...R.finishes.entries()], results: R && R.results, friends: [...rem.entries()].map(([id, st]) => ({ id, dp: r2(st.dp), c: r2(st.dc), n: st.n, done: st.done, b: !!st.b })),
       rank: R && R.my ? liveRank() : null, ad, lights: lastLights,

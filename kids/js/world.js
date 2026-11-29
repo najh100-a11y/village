@@ -2405,6 +2405,7 @@ export class Village {
     r.villageP = { x: p.tx != null ? p.tx : p.x, z: p.tz != null ? p.tz : p.z };
     r.umb = p.u === 1;
     r.veh = p.v || 0; // 탄 탈것 (없으면 0)
+    r.vl = (r.veh && p.vl) || ''; // 탈것 모양 (종류, 색, 부품)
     if (r.inHouse) return; // 내가 있는 집 안에 있는 친구 (마을 자리는 기억만 해 둔다)
     const pos = r.av.root.position;
     const d = Math.hypot(pos.x - p.x, pos.z - p.z);
@@ -2420,6 +2421,7 @@ export class Village {
     r.villageP = { x: p.x, z: p.z };
     r.umb = p.u === 1;
     r.veh = p.v || 0;
+    r.vl = (r.veh && p.vl) || '';
     if (r.inHouse) return;
     const pos = r.av.root.position;
     if (Math.hypot(pos.x - p.x, pos.z - p.z) > 0.6) r.target = new THREE.Vector3(p.x, 0, p.z);
@@ -2445,19 +2447,22 @@ export class Village {
     r.av.jump();
     if (r.swim && this.pool) { const q = r.av.root.position; this.pool.splash(q.x, q.z); }
   }
-  // 탈것 타기: n 1 자전거, 2 오토바이, 3 자동차, 0 내리기. why: 내린 까닭 ('pool' 물에 들어감, 'busy' 다른 일, 'game' 놀이)
+  // 탈것 타기: n 1 자전거 칸, 2 오토바이 칸, 3 자동차 칸, 0 내리기. why: 내린 까닭 ('pool' 물에 들어감, 'busy' 다른 일, 'game' 놀이)
+  // look: 모양 글자 (종류, 색, 부품. js/vehicles-data.js). 같은 칸에서 모양만 바꿔도 다시 붙인다
   // 마을을 다닐 때만 탄다 (집 안, 헤엄칠 때, 놀이 중에는 못 탄다). 친구들에게도 바로 알린다
   canRide() { return !!this.player && this.mode === 'play' && !this.atHome && !this.swim && !this.sliding && !this.hsMe && !inPool(this.player.root.position.x, this.player.root.position.z); }
-  setRide(n, why = '') {
+  setRide(n, why = '', look = '') {
     n = Number.isInteger(n) && n >= 1 && n <= 3 ? n : 0;
-    if (!this.player || (this.ride || 0) === n) return (this.ride || 0) === n;
+    look = n ? look || '' : '';
+    if (!this.player || ((this.ride || 0) === n && (this.rideLook || '') === look)) return (this.ride || 0) === n;
     if (n && !this.canRide()) return false;
     if (n) {
       if (this.sitting) this.standUp(true);
       if (this.eating) this.cancelEat();
-      attachRide(this.player, n);
+      attachRide(this.player, n, look);
     } else { detachRide(this.player); resetLimbs(this.player); }
     this.ride = n;
+    this.rideLook = look;
     if (this.on.onRide) this.on.onRide(n, why);
     if (this.net.moving) this.reportMove(this.net.tx, this.net.tz); else this.reportStop();
     return true;
@@ -2504,14 +2509,15 @@ export class Village {
   // 내 집 안에 있을 때 친구들에게는 마을 '내 집' 문 앞(이웃 마을에서 들어갔으면 그 집 앞)에 있는 것으로 보인다
   homeSpot() { return this.homeBack || this.homeDoor; }
   // u: 우산을 폈으면 1 (움직임 소식에 같이 실어 친구 화면에서도 우산이 보인다)
-  // v: 탄 탈것 번호 (1 자전거, 2 오토바이, 3 자동차, 4 빌린 자전거. 경주 중에도 친구들에게 탈것이 보이게)
+  // v: 탄 탈것 칸 번호 (1 자전거, 2 오토바이, 3 자동차, 4 빌린 자전거. 경주 중에도 친구들에게 탈것이 보이게), vl: 탈것 모양 글자
   playerPos() {
     const u = this.umbrellaOn ? 1 : 0;
     if (this.atHome && this.homeSpot()) return { x: this.homeSpot().x, z: this.homeSpot().z, u };
-    const v = this.rideNow();
-    return this.player ? { x: this.player.root.position.x, z: this.player.root.position.z, u, ...(v ? { v } : {}) } : null;
+    const v = this.rideNow(), vl = v ? this.rideLookNow() : '';
+    return this.player ? { x: this.player.root.position.x, z: this.player.root.position.z, u, ...(v ? { v } : {}), ...(vl ? { vl } : {}) } : null;
   }
   rideNow() { return this.atHome ? 0 : this.ride || (this.player && this.player.ride ? this.player.ride.n : 0); }
+  rideLookNow() { return this.atHome ? '' : this.ride ? this.rideLook || '' : this.player && this.player.ride ? this.player.ride.code || '' : ''; }
   setUmbrella(on) { this.umbrellaOn = !!on; }
 
   // 내 움직임을 친구들에게 알리기
@@ -2522,18 +2528,19 @@ export class Village {
     const run = this.isRunning();
     const msg = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), tx: +tx.toFixed(2), tz: +tz.toFixed(2) };
     if (run) msg.r = 1;
-    const v = this.rideNow();
+    const v = this.rideNow(), vl = v ? this.rideLookNow() : '';
     if (v) msg.v = v;
+    if (vl) msg.vl = vl;
     this.on.onLocalMove(msg);
-    this.net = { moving: true, sent: this.time, tx, tz, run, v };
+    this.net = { moving: true, sent: this.time, tx, tz, run, v, vl };
   }
   isRunning() { return !!(this.running || this.shiftRun); }
   setRunning(on) { this.running = !!on; }
   reportStop() {
     if (!this.on.onLocalStop || !this.player) return;
     const p = this.atHome && this.homeSpot() ? this.homeSpot() : this.player.root.position;
-    const v = this.rideNow();
-    this.on.onLocalStop({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(v ? { v } : {}) });
+    const v = this.rideNow(), vl = v ? this.rideLookNow() : '';
+    this.on.onLocalStop({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(v ? { v } : {}), ...(vl ? { vl } : {}) });
     this.net = { moving: false, sent: this.time };
     if (this.atHome) this.sendHouse();
   }
@@ -2701,8 +2708,8 @@ export class Village {
       if (!r.pin && !r.sliding) this.swimTick(r.av, pos, moving, dt, r);
       // 친구가 탄 탈것 (놀이 중이거나 헤엄치거나 집 안이면 내린 모습)
       if (!r.pin && !r.sliding) {
-        const want = r.veh && !r.swim && !r.inHouse && !this.atHome ? r.veh : 0;
-        if ((r.av.ride ? r.av.ride.n : 0) !== want) { if (want) attachRide(r.av, want); else { detachRide(r.av); resetLimbs(r.av); } }
+        const want = r.veh && !r.swim && !r.inHouse && !this.atHome ? r.veh : 0, wl = want ? r.vl || '' : '';
+        if ((r.av.ride ? r.av.ride.n : 0) !== want || (want && r.av.ride.code !== wl)) { if (want) attachRide(r.av, want, wl); else { detachRide(r.av); resetLimbs(r.av); } }
       }
       r.av.setUmbrella(!!r.umb && !r.inHouse && !this.atHome); // 친구가 우산을 폈다 (mv·st 소식의 u)
       r.av.update(dt, moving && !r.av.ride, r.run && moving ? 2.0 : 1.2);
@@ -4097,7 +4104,7 @@ export class Village {
     }
     pl.update(dt, moving && !this.ride, run && moving ? 2.0 : 1.2);
     // 달리기를 켜고 끄면 친구들에게 다시 알린다 (친구 화면에서도 같은 빠르기로)
-    if (this.net.moving && (!!this.net.run !== run || (this.net.v || 0) !== this.rideNow())) this.reportMove(this.net.tx, this.net.tz);
+    if (this.net.moving && (!!this.net.run !== run || (this.net.v || 0) !== this.rideNow() || (this.net.vl || '') !== (this.rideNow() ? this.rideLookNow() : ''))) this.reportMove(this.net.tx, this.net.tz);
     // 친구들에게 알리기: 자판으로 걸을 때는 조금 앞을 목표로 자주, 멈추면 한 번
     if (this.keys.size && len > 0.001) {
       const ahead = this.ride ? vehSpeed(this.ride) * 0.45 : run ? 3.8 : 2.4;

@@ -996,8 +996,15 @@ function ensureThumbR() {
 // 아무 3D 물건의 작은 그림 (애완동물 상점 칸 등). build()는 Group을 돌려준다. dir: 카메라가 보는 쪽
 export function objThumb(key, build, dir = [0.15, 0.45, 1]) {
   if (thumbs.has(key)) return thumbs.get(key);
+  const url = renderObj(build, dir);
+  if (url) thumbs.set(key, url);
+  return url;
+}
+// 한 번만 쓰는 그림 (탈것 꾸미기 미리 보기처럼 자주 바뀌는 것은 모아 두지 않는다). px: 그림 크기
+export function renderObj(build, dir = [0.15, 0.45, 1], px = 128) {
   try {
     ensureThumbR();
+    if (px !== 128) thumbR.setSize(px, px, false);
     const g = build();
     thumbScene.add(g);
     g.updateMatrixWorld(true);
@@ -1012,9 +1019,10 @@ export function objThumb(key, build, dir = [0.15, 0.45, 1]) {
     const url = thumbR.domElement.toDataURL('image/png');
     thumbScene.remove(g);
     g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
-    thumbs.set(key, url);
+    if (px !== 128) thumbR.setSize(128, 128, false);
     return url;
   } catch (e) {
+    if (thumbR && px !== 128) thumbR.setSize(128, 128, false);
     return '';
   }
 }

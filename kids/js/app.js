@@ -17,7 +17,7 @@ import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets } from './pets-data.js';
 import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, GROUP_NAMES, setBathOn } from './homeitems.js';
-import { itemThumb, avatarThumb, objThumb } from './home.js';
+import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
 import { COVER_HATS } from './avatar.js';
 import { GIFT, GIFT_MSGS } from './economy.js';
@@ -36,7 +36,7 @@ import { VILLAGERS, TALK } from './villagers.js';
 import { createGuide } from './guide.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
-import { VEHICLES, VEH_IDS, vehicleModel, vehByN } from './vehicles.js';
+import { VEHICLES, VEH_IDS, vehicleModel, makeVehicle, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS, VEH_COLORS, defaultLook, lookCode, parseLook, lookBonus, lookOwned, lookToSaved, lookFromSaved, hornOf } from './vehicles.js';
 
 const $ = (s) => document.querySelector(s);
 const state = { token: store.get('token'), me: null, people: new Map(), today: null, features: {}, dms: new Map(), unread: 0 };
@@ -201,8 +201,8 @@ async function boot() {
     sendNet: (ev, p) => { if (net) net.send(ev, p); },
     myRope: () => myRope(), pickRope: (cb) => openRopes(cb),
     // 레이싱 섬 경주: 산 탈것 번호들, 경주를 마치면 산 탈것으로 달렸으면 그 탈것을 다시 탄다
-    myVehicles: () => ownedVehicles(),
-    afterRace: (n) => { if (ownedVehicles().includes(n) && village.canRide()) { village.setRide(n); drawRideBtn(); } },
+    myVehicles: () => { const last = ridingId() || (lastRide() || {}).id; return ownedVehicles().sort((a, b) => (b.id === last) - (a.id === last)); }, // 같은 칸이면 마지막에 탄 것부터
+    afterRace: (c) => { const o = c && ownedVehicles().find((x) => x.id === c.id); if (o && village.canRide()) { village.setRide(o.n, '', o.code); drawRideBtn(); } },
     setFruits: (n) => setFruits(n),
   });
   // 숨바꼭질 섬: 술래 나무에서 시작한다 (놀이 마당처럼 그날 말씀 활동을 해야 열린다)
@@ -1112,13 +1112,28 @@ function onSwim(on) {
 
 // ---------- 탈것: 열매 상점에서 산 자전거, 오토바이, 자동차를 타고 다닌다 ----------
 // 오른쪽 아래 '타기' 단추 (산 탈것이 있을 때만). 하나면 바로 타고, 여럿이면 고르는 작은 창이 열린다. 탄 채로 누르면 내린다.
-// 마을을 다닐 때만 탄다 (집 안, 헤엄칠 때, 놀이 중에는 내린다). 탄 모습과 빠르기는 친구 화면에도 같다
+// 마을을 다닐 때만 탄다 (집 안, 헤엄칠 때, 놀이 중에는 내린다). 탄 모습(종류, 색, 부품)과 빠르기는 친구 화면에도 같다
 let rideBtn = null, rideMenu = null, rideTold = false;
+let hornBtn = null, hornAt = 0;
+const HORN_LABEL = { ring: ['🔔', '따르릉'], beep: ['📢', '빵빵'], toot: ['📯', '뿌우'], siren: ['🚨', '삐뽀'], quack: ['🦆', '꽥꽥'], tune: ['🎵', '랄랄라'] };
+// 가진 탈것: { id 종류, n 칸 번호, code 모양 글자 }. 모양은 서버에 남긴 것(shopData.looks), 부품이 없어졌으면 처음 모양으로
+function savedLook(id) {
+  const items = (shopData && shopData.items) || {}, looks = (shopData && shopData.looks) || {};
+  const L = lookFromSaved(id, looks[id]);
+  if (L && !lookOwned(L, items)) for (const k of SLOTS) { const pid = SLOT_ITEMS[k][L[k]]; if (pid && !(items[pid] > 0)) L[k] = 0; }
+  return L;
+}
 function ownedVehicles() {
   const items = (shopData && shopData.items) || {};
-  return VEH_IDS.filter((id) => items[id] > 0).map((id) => VEHICLES[id].n);
+  return VEH_IDS.filter((id) => items[id] > 0).map((id) => ({ id, n: VEHICLES[id].n, code: lookCode(savedLook(id)) }));
 }
-function lastRide() { const n = Number(store.get('ride')); return ownedVehicles().includes(n) ? n : 0; }
+// 마지막에 탄 탈것 (예전에는 칸 번호 1~3을 남겼다)
+function lastRide() {
+  let v = store.get('ride');
+  if (/^[123]$/.test(String(v))) v = { 1: 'vh_bike', 2: 'vh_moto', 3: 'vh_car' }[v];
+  return ownedVehicles().find((x) => x.id === v) || null;
+}
+function ridingId() { const L = village.ride ? parseLook(village.rideLook) : null; return L ? L.t : null; }
 function openRideMenu(on) {
   if (!rideMenu) return;
   rideMenu.hidden = !on;
@@ -1137,7 +1152,8 @@ function drawRideBtn() {
   }
   const own = ownedVehicles();
   const n = village.ride || 0;
-  const d = vehByN(n || lastRide() || own[0] || 1);
+  const id = ridingId() || (lastRide() || own[0] || { id: 'vh_bike' }).id;
+  const d = VEHICLES[id] || VEHICLES.vh_bike;
   rideBtn.querySelector('.ic').textContent = d.icon;
   rideBtn.querySelector('.nm').textContent = n ? '내리기' : '타기';
   rideBtn.setAttribute('aria-pressed', n ? 'true' : 'false');
@@ -1145,27 +1161,53 @@ function drawRideBtn() {
   rideBtn.hidden = !state.features.race || !own.length;
   if (rideBtn.hidden) openRideMenu(false);
   document.body.classList.toggle('riding', !!n);
+  // 타는 동안 달리기 자리(휴대폰은 점프 자리)에 경적 단추. 경적 부품을 달면 그 소리
+  if (!hornBtn) {
+    hornBtn = h('button', { class: 'horn-btn', type: 'button', 'data-quiet': '', onclick: () => onHornBtn() }, h('span', { class: 'ic', 'aria-hidden': 'true' }), h('span', { class: 'nm' }));
+    hornBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.body.append(hornBtn);
+  }
+  const [hi, hl] = HORN_LABEL[hornOf(n, n ? parseLook(village.rideLook) : null).shout] || HORN_LABEL.beep;
+  hornBtn.querySelector('.ic').textContent = hi;
+  hornBtn.querySelector('.nm').textContent = hl;
+  hornBtn.setAttribute('aria-label', `경적 ${hl}`);
+}
+function onHornBtn() {
+  const n = village.ride || 0;
+  if (!n || performance.now() - hornAt < 900) return; // 너무 자주 누르면 한 번만
+  hornAt = performance.now();
+  playHorn(n, parseLook(village.rideLook), true);
 }
 function onRideBtn() {
   if (village.ride) { village.setRide(0); sfx.pop(); return; }
   const own = ownedVehicles();
   if (!own.length) return;
-  if (own.length === 1) { rideOn(own[0]); return; }
+  if (own.length === 1) { rideOn(own[0].id); return; }
+  const last = lastRide();
   rideMenu.replaceChildren(h('div', { class: 'sm-h' }, '무엇을 탈까요?'),
-    h('div', { class: 'sm-row' }, own.map((k) => { const v = vehByN(k); return h('button', { type: 'button', 'aria-pressed': String(k === lastRide()), onclick: () => { openRideMenu(false); rideOn(k); } }, h('span', { 'aria-hidden': 'true' }, v.icon), h('span', {}, v.name)); })));
+    h('div', { class: 'sm-row' }, own.map((c) => { const v = VEHICLES[c.id]; return h('button', { type: 'button', 'aria-pressed': String(!!last && c.id === last.id), onclick: () => { openRideMenu(false); rideOn(c.id); } }, h('span', { 'aria-hidden': 'true' }, v.icon), h('span', {}, v.name)); })),
+    h('button', { type: 'button', class: 'sm-wide', onclick: () => { openRideMenu(false); openGarage(); } }, h('span', { 'aria-hidden': 'true' }, '🎨'), h('span', {}, '탈것 꾸미기')));
   openRideMenu(rideMenu.hidden);
 }
-function rideOn(n) {
+function rideOn(id) {
+  const c = ownedVehicles().find((x) => x.id === id);
+  if (!c) return;
   if (!village.canRide()) {
     toast(village.atHome ? '탈것은 집 밖 마을에서 탈 수 있어요.' : village.swim ? '물속에서는 탈 수 없어요. 물 밖으로 나와요!' : '하던 놀이를 마치고 타 봐요.', 2400);
     return;
   }
-  if (!village.setRide(n)) return;
-  try { store.set('ride', String(n)); } catch (e) { /* 저장 못 해도 탄다 */ }
-  const d = vehByN(n);
-  if (d.kind === 'bike') sfx.bell(); else sfx.honk();
+  if (!village.setRide(c.n, '', c.code)) return;
+  try { store.set('ride', id); } catch (e) { /* 저장 못 해도 탄다 */ }
+  const d = VEHICLES[id];
+  playHorn(c.n, parseLook(c.code), false);
   hideHint();
   if (!rideTold) { rideTold = true; toast(`${d.icon} ${josa(d.name, '을', '를')} 탔어요! 걷기보다 훨씬 빨라요. 단추를 다시 누르면 내려요. 레이싱 섬 경주도 이 탈것으로 달려요.`, 3800); }
+}
+// 경적 소리 (경적 부품이 있으면 그 소리). say면 머리 위 말풍선과 친구들에게도
+function playHorn(n, L, say) {
+  const hn = hornOf(n, L);
+  if (sfx[hn.sound]) sfx[hn.sound]();
+  if (say) shout(hn.shout);
 }
 function onRide(n, why) {
   drawRideBtn();
@@ -1330,10 +1372,13 @@ async function openBag(focusBug, focusTreasure) {
   // 탈것
   if (state.features.race) {
     const own = ownedVehicles();
+    const parts = PART_IDS.filter((id) => (shop && shop.items || {})[id] > 0);
     const sec = h('section', { class: 'bag-sec' }, h('h3', {}, '🚗 내 탈것'));
     if (!own.length) sec.append(h('p', { class: 'note' }, '아직 없어요. 열매 상점의 탈것 칸에서 자전거, 오토바이, 자동차를 살 수 있어요.'));
-    else sec.append(h('div', { class: 'bag-chips' }, own.map((n) => { const d = vehByN(n); return h('button', { class: 'bag-chip', type: 'button', onclick: () => { modal.close(); rideOn(n); } }, `${d.icon} ${d.name} 타기`); })),
-      h('p', { class: 'note' }, "오른쪽 아래 '타기' 단추로도 타고 내려요. 레이싱 섬 경주에서도 이 탈것으로 달려요."));
+    else sec.append(h('div', { class: 'bag-chips' }, own.map((c) => { const d = VEHICLES[c.id]; return h('button', { class: 'bag-chip', type: 'button', onclick: () => { modal.close(); rideOn(c.id); } }, `${d.icon} ${d.name} 타기`); })),
+      parts.length ? h('p', { class: 'note' }, `부품 ${parts.length}개: ${parts.map((id) => `${PARTS[id].icon} ${PARTS[id].name}`).join(', ')}`) : null,
+      h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openGarage() }, '🎨 탈것 꾸미기 (색, 부품)')),
+      h('p', { class: 'note' }, "오른쪽 아래 '타기' 단추로도 타고 내려요. 색은 언제든 공짜로 바꾸고, 부품은 열매 상점 탈것 칸에서 사요."));
     secs.push(sec);
   }
   // 수확 바구니 (밭에서 거둔 것)
@@ -1854,6 +1899,7 @@ function showNews() {
   if (state.features.bugs) news.push(['bugs25', '새 소식! 마을에 곤충이 14가지 더 왔어요. 노랑나비, 네발나비, 꽃등에, 꼬리박각시, 방아깨비, 귀뚜라미(밤), 홍줄노린재, 길앞잡이, 풍뎅이, 알락하늘소, 흰점박이꽃무지, 밀잠자리, 실잠자리, 소금쟁이(연못)를 잡아 곤충 도감을 채워 봐요.']);
   if (state.features.race) news.push(['race', "새 소식! 열매 상점에 '탈것' 칸이 생겼어요. 자전거(열매 50개), 오토바이(100개), 자동차(150개)를 사면 오른쪽 아래 '타기' 단추로 타고 다녀요. 마을 섬 북동쪽 다리를 건너면 레이싱 섬이 있어요. 출발선 부스를 누르면 친구와 함께(넷까지) 또는 혼자 세 바퀴 경주를 해요. 탈것이 없으면 자전거를 빌려 타요!"]);
   if (state.features.race) news.push(['race2', "새 소식! 레이싱 섬이 커지고 경주로가 두 배 넘게 길어졌어요. S자 길과 U자 머리핀도 있어요. 왼쪽 핸들로 방향을 잡고 오른쪽 ‘가속’을 누르고 있으면 달려요. 8초마다 차는 🔥 부스터도 눌러 봐요! 새 경주로라 기록판도 새로 시작해요."]);
+  if (state.features.race) news.push(['vparts', "새 소식! 열매 상점 탈것 칸에 스포츠카, 지프, 경찰차, 소방차, 꼬마 트럭, 경주용 자동차, 산악자전거, 세발자전거, 경주용 오토바이, 산악 오토바이가 왔어요. 색은 '탈것 꾸미기'에서 공짜로 바꾸고, 바퀴, 무늬, 꾸미개, 부스터 불꽃, 경적 부품도 사서 달아요. 바퀴와 날개를 달면 경주에서 조금 더 빨라요!"]);
   news.push(['tube', '새 소식! 수영장에서 튜브를 타요. 물에 들어가 오른쪽 아래 🏊 단추를 누르면 줄무늬, 도넛, 오리, 수박 튜브를 고를 수 있어요. 친구 튜브와 부딪히면 통 튀어요!']);
   if (state.features.arcade) news.push(['arclevel', state.features.arclevel ? '새 소식! 도전 모드에서 🌱 쉬움, ⭐ 보통, 🔥 어려움을 고를 수 있어요. 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).' : '새 소식! 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).']);
   if (state.features.arcade) news.push(['arcstrong', '새 소식! 도전 모드에서는 움직일 때만 말씀의 빛이 나가요. 물결 20부터는 미움, 걱정, 교만 그림자가 나와요. 붉은 선과 붉은 동그라미를 조심해요!']);
@@ -1930,14 +1976,15 @@ const SHOP_NOTE = {
   yard: "마당에 놓는 물건이에요. 내 집에 들어가서 '집 꾸미기'를 누르면 놓을 수 있어요. 산 물건은 없어지지 않아요.",
   house: "집 모양은 한 번 사면 계속 내 것이에요. 나무 오두막과 빨간 벽돌집은 누구나 골라요. 내 집 '집 꾸미기'의 '🏡 집 모양'에서 사기 전에 미리 볼 수 있고, 지붕 색도 열매 없이 바꿔요.",
   garden: '씨앗과 모종은 밭 한 칸에 하나씩 심어요. 다 자란 채소를 거두면 그 씨앗은 없어지고, 꽃은 다 피면 계속 피어 있어요.',
-  veh: "탈것은 한 번 사면 계속 내 것이에요. 화면 오른쪽 아래 '타기' 단추로 타고 마을과 섬을 빨리 다녀요. 마을 섬 북동쪽 레이싱 섬 경주에서도 산 탈것으로 달려요(자동차가 가장 빠르고 자전거가 가장 느려요).",
+  veh: "탈것은 한 번 사면 계속 내 것이에요. 화면 오른쪽 아래 '타기' 단추로 타고 마을과 섬을 빨리 다녀요. 레이싱 섬 경주에서도 산 탈것으로 달려요. 자동차가 가장 빠르고 오토바이, 자전거 차례예요. 같은 칸 안의 종류는 모양만 달라요. 색은 '탈것 꾸미기'에서 공짜로 바꿔요.",
+  vpart: "부품은 한 번 사면 계속 내 것이고, 산 탈것 어디에나 달아요. '탈것 꾸미기'에서 바꿔 달아요. 바퀴와 날개는 레이싱 섬 경주에서 조금 더 빨라져요(합쳐서 8%까지). 그래도 자전거는 오토바이보다, 오토바이는 자동차보다 느려요.",
   rope: "줄넘기는 한 번 사면 계속 내 것이에요. 여기서 '이 줄로 하기'를 누르거나, 줄넘기를 하다가 '줄 고르기'를 눌러 바꿔요. 친구 화면에도 내가 고른 줄로 보여요.",
   sell: '잡은 물고기와 곤충은 같은 것끼리 모아서 팔아요. 흔한 것은 10마리, 가끔 보이는 것은 5마리, 드문 것은 2마리, 아주 드문 것은 1마리에 열매 1개예요. 팔아도 도감 기록은 그대로 남아요. 쓰레기(낡은 장화, 빈 깡통 같은 것)는 팔 수 없어요.',
   gift: '모은 열매를 친구에게 선물해요. 한 번에 1~10개, 하루에 모두 열매 10개까지 보낼 수 있어요. 선생님도 선물 기록을 볼 수 있어요.',
 };
 const PET_NOTE3 = `애완동물은 한 번 데려오면 계속 우리 집 친구예요. 세 마리까지 함께 다닐 수 있어요. 다시 팔면 데려올 때 값의 반(열매 15개)을 받고, 친구에게 선물할 수도 있어요.`;
 // 원래 값과 지금 값 (선생님이 할인을 켜면 지금 값이 싸다)
-function basePrice(id) { return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
+function basePrice(id) { return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
 function priceOf(id, shop) { const p = shop && shop.prices && shop.prices[id]; return Number.isFinite(p) ? p : basePrice(id); }
 function buyBtn(id, shop, verb, onclick) {
   const p = priceOf(id, shop), b = basePrice(id);
@@ -1995,17 +2042,53 @@ function houseShopRows(shop, items) {
   });
   return [h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => goLook() }, '🏡 우리 집에서 모양 고르기 (미리 보기)')), ...rows];
 }
-// 탈것 칸: 자전거, 오토바이, 자동차 (한 가지는 한 번만 산다). 산 것은 여기서 바로 탄다
+// 탈것 칸: 자전거·오토바이·자동차 종류와 부품 (한 가지는 한 번만 산다). 산 탈것은 여기서 바로 타고 꾸민다
+let vehTab = 'car';
+const VEH_TABS = [['bike', '🚲 자전거', 1], ['moto', '🛵 오토바이', 2], ['car', '🚗 자동차', 3], ['w', '🛞 바퀴'], ['s', '🎨 무늬'], ['d', '✨ 꾸미개'], ['f', '🔥 부스터'], ['h', '📯 경적']];
 function vehIcon(id) {
   const src = objThumb('veh:' + id, () => { const g = vehicleModel(id); g.rotation.y = -0.65; return g; }, [0.35, 0.42, 1]);
   return src ? h('img', { src, alt: '' }) : VEHICLES[id].icon;
+}
+// 부품 그림: 바퀴·무늬·꾸미개는 그 부품을 단 꼬마 자동차, 불꽃·경적은 그림 글자
+function partIcon(id) {
+  const P = PARTS[id];
+  if (!['w', 's', 'd'].includes(P.slot)) return P.icon;
+  const L = defaultLook('vh_car');
+  L[P.slot] = SLOT_ITEMS[P.slot].indexOf(id);
+  const src = objThumb('vp:' + id, () => { const g = makeVehicle(3, L); g.rotation.y = P.slot === 'd' ? -2.3 : -1.15; return g; }, [0.35, 0.42, 1]);
+  return src ? h('img', { src, alt: '' }) : P.icon;
 }
 function vehRow(id, shop) {
   const d = VEHICLES[id], mine = ((shop && shop.items) || {})[id] > 0;
   const ic = h('div', { class: 'fw-ic home', 'aria-hidden': 'true' }, vehIcon(id));
   return h('div', { class: 'shop-item' }, ic,
-    h('div', {}, h('b', {}, `${d.icon} ${d.name}`), h('p', {}, d.desc), h('p', {}, `빠르기 ${d.speed} (걷기 5.2, 달리기 8.6)${mine ? ' · 내 것이에요' : ''}`)),
-    h('div', { class: 'acts' }, mine ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); rideOn(d.n); } }, '타기') : buyBtn(id, shop, '사기', () => buyVehicle(id))));
+    h('div', {}, h('b', {}, `${d.icon} ${d.name}`), h('p', {}, d.desc), h('p', {}, `마을 빠르기 ${d.speed} (걷기 5.2) · 경주 빠르기 ${d.rs}${mine ? ' · 내 것이에요' : ''}`)),
+    h('div', { class: 'acts' }, mine ? [h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); rideOn(id); } }, '타기'),
+      h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openGarage(id) }, '꾸미기')] : buyBtn(id, shop, '사기', () => buyVehicle(id))));
+}
+function partRow(id, shop) {
+  const P = PARTS[id], mine = ((shop && shop.items) || {})[id] > 0;
+  const ic = h('div', { class: 'fw-ic home', 'aria-hidden': 'true' }, partIcon(id));
+  const acts = h('div', { class: 'acts' });
+  if (P.slot === 'h') acts.append(h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => playHorn(3, { h: SLOT_ITEMS.h.indexOf(id) }, false) }, '▶ 들어 보기'));
+  if (mine) acts.append(h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openGarage() }, '달기'));
+  else acts.append(buyBtn(id, shop, '사기', () => buyVehicle(id)));
+  return h('div', { class: 'shop-item' }, ic,
+    h('div', {}, h('b', {}, `${P.icon} ${P.name}`), h('p', {}, P.desc), h('p', {}, `${P.bonus ? `경주 빠르기 +${Math.round(P.bonus * 100)}%` : '모양만 바뀌어요'}${mine ? ' · 내 것이에요' : ''}`)), acts);
+}
+function vehShopRows(shop, body) {
+  const items = shop.items || {};
+  const chips = h('div', { class: 'pet-groups', role: 'tablist', 'aria-label': '탈것 종류와 부품' }, VEH_TABS.map(([k, label, n]) => {
+    const c = n ? VEH_IDS.filter((id) => VEHICLES[id].n === n && items[id] > 0).length : SLOT_ITEMS[k].filter((id) => id && items[id] > 0).length;
+    return h('button', { class: 'pet-group', type: 'button', role: 'tab', 'aria-selected': String(vehTab === k), onclick: () => { vehTab = k; drawShop(body, shop); } }, label, c ? h('small', {}, ` ${c}`) : null);
+  }));
+  const tab = VEH_TABS.find(([k]) => k === vehTab) || VEH_TABS[2];
+  const own = VEH_IDS.some((id) => items[id] > 0);
+  const top = own ? h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openGarage() }, '🎨 내 탈것 꾸미기 (색은 공짜)')) : null;
+  const rows = tab[2] ? VEH_IDS.filter((id) => VEHICLES[id].n === tab[2]).map((id) => vehRow(id, shop)) : SLOT_ITEMS[tab[0]].filter(Boolean).map((id) => partRow(id, shop));
+  const note = tab[2] ? (tab[2] === 3 ? '자동차는 종류가 달라도 빠르기가 같아요 (경주 빠르기 16).' : tab[2] === 2 ? '오토바이는 종류가 달라도 빠르기가 같아요 (경주 빠르기 12).' : '자전거는 종류가 달라도 빠르기가 같아요 (경주 빠르기 9).')
+    : `${SLOT_NAME[tab[0]]} 부품은 한 번 사면 산 탈것 어디에나 달아요.`;
+  return [chips, h('p', { class: 'pet-group-note' }, note), top, ...rows];
 }
 async function buyVehicle(id) {
   if (buying) return;
@@ -2016,8 +2099,10 @@ async function buyVehicle(id) {
     setFruits(r.fruits);
     sfx.success();
     confetti();
-    const d = VEHICLES[id];
-    toast(`${d.icon} ${josa(d.name, '을', '를')} 샀어요! 오른쪽 아래 '타기' 단추를 누르면 타고 다녀요.`, 3600);
+    if (VEHICLES[id]) {
+      const d = VEHICLES[id];
+      toast(`${d.icon} ${josa(d.name, '을', '를')} 샀어요! 오른쪽 아래 '타기' 단추를 누르면 타고 다녀요. '꾸미기'에서 색도 바꿔요.`, 3600);
+    } else toast(`${PARTS[id].icon} ${josa(PARTS[id].name, '을', '를')} 샀어요! '탈것 꾸미기'에서 내 탈것에 달아요.`, 3400);
     drawRideBtn();
     const body = document.querySelector('#modalBody .talk.shop');
     if (body) drawShop(body, r);
@@ -2025,6 +2110,82 @@ async function buyVehicle(id) {
     if (e.code === 'SESSION') { sessionLost(); return; }
     toast(message(e), 3000);
   } finally { buying = false; }
+}
+
+// ---------- 탈것 꾸미기 (색은 공짜, 부품은 산 것만 단다. 서버 kids_vehicle_look_set에 남긴다) ----------
+let garage = null; // { id, look, saveT }
+function openGarage(id) {
+  const own = ownedVehicles();
+  if (!own.length) { toast('탈것을 먼저 사요. 열매 상점의 탈것 칸에 있어요.', 2600); return; }
+  const cur = own.find((x) => x.id === id) || own.find((x) => x.id === ridingId()) || lastRide() || own[0];
+  garage = { id: cur.id, look: parseLook(cur.code) || defaultLook(cur.id) };
+  const body = h('div', { class: 'talk garage' });
+  openSheet('🎨 탈것 꾸미기', body, 'garage-sheet');
+  drawGarage(body);
+}
+const DEFAULT_PART = { w: '⚫ 기본 바퀴', s: '⬜ 무늬 없음', d: '⬜ 없음', f: '🧡 주황 불꽃' };
+function drawGarage(body) {
+  if (!garage) return;
+  const items = (shopData && shopData.items) || {};
+  const own = ownedVehicles(), L = garage.look, d = VEHICLES[L.t];
+  const picks = h('div', { class: 'pet-groups gar-veh', role: 'tablist', 'aria-label': '꾸밀 탈것' }, own.map((c) => h('button', {
+    class: 'pet-group', type: 'button', role: 'tab', 'aria-selected': String(c.id === garage.id),
+    onclick: () => { flushLook(); garage = { id: c.id, look: parseLook(c.code) || defaultLook(c.id) }; drawGarage(body); },
+  }, `${VEHICLES[c.id].icon} ${VEHICLES[c.id].name}`)));
+  const src = renderObj(() => { const g = makeVehicle(d.n, L); g.rotation.y = -0.7; return g; }, [0.35, 0.4, 1], 320);
+  const b = lookBonus(L);
+  const info = h('p', { class: 'gar-info' }, `경주 빠르기 ${d.rs}`, b > 0 ? ` → ${Math.round(d.rs * (1 + b) * 10) / 10} (부품 +${Math.round(b * 100)}%)` : '', ` · 마을 빠르기 ${d.speed}`);
+  const colors = h('div', { class: 'gar-colors', role: 'group', 'aria-label': '색' }, VEH_COLORS.map(([c, name], i) => h('button', {
+    class: 'gar-col', type: 'button', style: `--c:${c}`, 'aria-label': name, title: name, 'aria-pressed': String(L.c === i), onclick: () => setLook(body, { c: i }),
+  })));
+  const slots = SLOTS.map((k) => {
+    const opts = SLOT_ITEMS[k].map((pid, i) => [pid, i]).filter(([pid]) => !pid || items[pid] > 0);
+    const base = k === 'h' ? (d.n === 1 ? '🔔 따르릉' : '📢 빵빵') : DEFAULT_PART[k];
+    const row = h('div', { class: 'gar-opts' }, opts.map(([pid, i]) => h('button', {
+      class: 'gar-opt', type: 'button', 'aria-pressed': String(L[k] === i), onclick: () => setLook(body, { [k]: i }),
+    }, pid ? `${PARTS[pid].icon} ${PARTS[pid].name}` : base, pid && PARTS[pid].bonus ? h('small', {}, ` +${Math.round(PARTS[pid].bonus * 100)}%`) : null)));
+    const more = SLOT_ITEMS[k].some((pid) => pid && !(items[pid] > 0))
+      ? h('button', { class: 'gar-more', type: 'button', onclick: () => goPartShop(k) }, '+ 열매 상점에서 더 사기') : null;
+    return h('div', { class: 'gar-slot' }, h('b', {}, SLOT_NAME[k]), row, more);
+  });
+  body.replaceChildren(picks,
+    h('div', { class: 'gar-stage' }, src ? h('img', { class: 'gar-prev', src, alt: `${d.name} 미리 보기` }) : h('div', { class: 'gar-prev' }, d.icon), info),
+    h('div', { class: 'gar-slot' }, h('b', {}, '색 (공짜)'), colors),
+    ...slots,
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => { flushLook(); modal.close(); rideOn(garage ? garage.id : d.id); } }, `${d.icon} 이 탈것 타기`)),
+    h('p', { class: 'note' }, '바꾸면 바로 저장돼요. 친구 화면에도 이 모양으로 보이고, 레이싱 섬 경주에서도 이 모양으로 달려요.'));
+}
+// 부품 사러 열매 상점으로 걸어간다 (상점에 들어가면 탈것 칸의 그 부품 칸이 열린다)
+function goPartShop(k) {
+  flushLook();
+  vehTab = k; shopTab = 'veh';
+  modal.close();
+  if (homeUI && (homeUI.guest || village.atHome)) homeUI.exit().then(() => village.walkTo('shop')); else village.walkTo('shop');
+}
+function setLook(body, ch) {
+  if (!garage) return;
+  garage.look = { ...garage.look, ...ch };
+  if (ch.h != null) playHorn(VEHICLES[garage.look.t].n, garage.look, false); else sfx.pop();
+  // 바로 내 것에 넣고(타고 있으면 바로 바뀐다), 서버에는 조금 기다렸다가 한 번에
+  const id = garage.id;
+  shopData.looks = { ...(shopData.looks || {}), [id]: lookToSaved(garage.look) };
+  if (ridingId() === id) village.setRide(VEHICLES[id].n, '', lookCode(garage.look));
+  clearTimeout(garage.saveT);
+  garage.saveT = setTimeout(() => flushLook(), 700);
+  drawGarage(body);
+}
+async function flushLook() {
+  if (!garage || !garage.saveT) return;
+  clearTimeout(garage.saveT);
+  garage.saveT = 0;
+  const id = garage.id, look = lookToSaved(garage.look);
+  try {
+    const r = await rpc('kids_vehicle_look_set', { p_token: token(), p_item: id, p_look: look });
+    if (r && r.looks && shopData) shopData.looks = r.looks;
+  } catch (e) {
+    if (e.code === 'SESSION') { sessionLost(); return; }
+    toast(message(e), 3000);
+  }
 }
 async function goLook() {
   modal.close();
@@ -2071,14 +2232,14 @@ function drawShop(body, shop) {
   else if (shopTab === 'room') rows = homeShopRows(shop, items, body);
   else if (shopTab === 'house') rows = houseShopRows(shop, items);
   else if (shopTab === 'rope') rows = ROPE_IDS.map((id) => ropeRow(id, shop, 'shop'));
-  else if (shopTab === 'veh') rows = VEH_IDS.map((id) => vehRow(id, shop));
+  else if (shopTab === 'veh') rows = vehShopRows(shop, body);
   else rows = HOME_IDS.filter((id) => HOME_ITEMS[id].zone === shopTab && (f.pethouse || !HOME_ITEMS[id].pethouse)).map((id) => homeRow(id, items[id] || 0, shop));
   const sale = shop.sale > 0 && !['sell', 'gift'].includes(shopTab) ? h('p', { class: 'shop-sale' }, `🎉 지금 선생님이 모든 물건을 ${shop.sale}% 할인해 주고 있어요!`) : null;
   body.replaceChildren(...[
     h('p', { class: 'shop-fruit' }, `내 열매 🍎 ${shop.fruits}개`),
     tabs, sale,
     h('div', { class: 'shop-list' }, rows),
-    h('p', { class: 'note' }, `${['sell', 'gift'].includes(shopTab) ? '' : '열매는 암송 연습, 묵상, 필사를 하면 모여요. '}${shopTab === 'pet' && f.pets3 ? PET_NOTE3 : shopTab === 'room' && f.expand ? SHOP_NOTE.room2 + (f.bath ? ' 변기, 세면대, 욕조 같은 화장실 물건은 화장실에만 놓아요.' : '') : SHOP_NOTE[shopTab]}`)].filter(Boolean));
+    h('p', { class: 'note' }, `${['sell', 'gift'].includes(shopTab) ? '' : '열매는 암송 연습, 묵상, 필사를 하면 모여요. '}${shopTab === 'pet' && f.pets3 ? PET_NOTE3 : shopTab === 'room' && f.expand ? SHOP_NOTE.room2 + (f.bath ? ' 변기, 세면대, 욕조 같은 화장실 물건은 화장실에만 놓아요.' : '') : shopTab === 'veh' && ['w', 's', 'd', 'f', 'h'].includes(vehTab) ? SHOP_NOTE.vpart : SHOP_NOTE[shopTab]}`)].filter(Boolean));
 }
 function redrawShop(r) {
   if (r) shopData = r;

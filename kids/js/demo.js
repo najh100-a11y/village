@@ -12,7 +12,7 @@ import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
-import { VEHICLES, VEH_IDS } from './vehicles-data.js';
+import { VEHICLES, VEH_IDS, PARTS, PART_IDS, VEH_COLORS, SLOTS } from './vehicles-data.js';
 // 보물 무게 (서버 kids_treasure_kinds와 같다)
 const TREASURE_WEIGHT = { shell: 24, conch: 18, seaglass: 14, starfish: 10, crab: 8, coin: 6, pearl: 3, bottle: 3, fossil: 2, chest: 1, can: 7, sandal: 5 };
 const BUG_KINDS = ['cabbage_white', 'swallowtail', 'honeybee', 'ladybug', 'grasshopper', 'red_dragonfly', 'mantis', 'cicada', 'stag_beetle', 'rhino_beetle', 'firefly',
@@ -20,7 +20,8 @@ const BUG_KINDS = ['cabbage_white', 'swallowtail', 'honeybee', 'ladybug', 'grass
 const BUG_RARITY = [0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 2, 0, 1, 0, 2, 0, 1, 1, 2, 0, 1, 1, 0, 1, 0]; // js/bugs.js와 같은 차례
 const ITEM_PRICE = { fw_spark: 1, fw_flower: 3, fw_heart: 5, fw_volley: 7, ...Object.fromEntries(PET_IDS.map((id) => [id, PET_ITEMS[id].price])), ...Object.fromEntries(HOME_IDS.map((id) => [id, HOME_ITEMS[id].price])),
   ...Object.fromEntries(WARDROBE_IDS.map((id) => [id, WARDROBE[id].price])), ...Object.fromEntries(Object.entries(HOUSE_ITEMS).map(([id, it]) => [id, it.price])),
-  ...Object.fromEntries(SHOP_ROPES.map((id) => [id, ROPES[id].price])), ...Object.fromEntries(VEH_IDS.map((id) => [id, VEHICLES[id].price])) };
+  ...Object.fromEntries(SHOP_ROPES.map((id) => [id, ROPES[id].price])), ...Object.fromEntries(VEH_IDS.map((id) => [id, VEHICLES[id].price])),
+  ...Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].price])) };
 // 집 잠그기: 마지막으로 '마을에 있다'고 알린 뒤 이만큼(밀리초)까지는 마을에 있다고 본다 (서버 kids__home_open과 같다)
 const HERE_MS = 150000;
 const RACE_TRACK = 2; // 레이싱 섬 지금 경주로 (서버 kids__race_track과 같다)
@@ -694,7 +695,7 @@ export class DemoBackend {
     const MIN = [45000, 34000, 25000];
     if (![1, 2, 3, 4].includes(p_veh) || !Number.isInteger(p_ms) || p_ms < MIN[cls] || p_ms > 600000 || !Number.isInteger(p_party) || p_party < 1 || p_party > 4
       || !Number.isInteger(p_place) || p_place < 1 || p_place > p_party) fail('BAD_RACE');
-    if (p_veh <= 3 && !(((this.db.items || {})[me] || {})[VEH_IDS[p_veh - 1]] > 0)) fail('NO_VEH');
+    if (p_veh <= 3 && !VEH_IDS.some((id) => VEHICLES[id].n === p_veh && ((this.db.items || {})[me] || {})[id] > 0)) fail('NO_VEH'); // 그 칸 탈것을 하나라도 샀는지
     this.gate(me);
     const list = this.raceRuns();
     const mine = list.filter((x) => x.child === me);
@@ -903,7 +904,27 @@ export class DemoBackend {
     const prices = Object.fromEntries(Object.entries(ITEM_PRICE).map(([k, p]) => [k, salePrice(p, sale)]));
     return { fruits: this.child(me).fruits, items, sale, prices, base: { ...ITEM_PRICE }, pet: this.child(me).pet || null,
       pets: petsJson(this.child(me)), pet_names: { ...(this.child(me).pet_names || {}) }, gift_left: this.giftLeft(me),
-      pet_gift_left: this.petGiftLeft(me), sell: this.sellInfo(me) };
+      pet_gift_left: this.petGiftLeft(me), sell: this.sellInfo(me), looks: { ...((this.db.vlooks || {})[me] || {}) } };
+  }
+  // ---------- 탈것 꾸미기: 산 탈것의 색과 부품 (서버 kids_vehicle_look_set과 같다) ----------
+  // p_look: { c: 색 번호 0~11, w·s·d·f·h: 그 칸 부품 id(vp_w_… 처럼) 또는 '' }. 산 탈것과 산 부품만
+  kids_vehicle_look_set({ p_token, p_item, p_look }) {
+    const me = this.session(p_token, 'child');
+    const bag = (this.db.items || {})[me] || {};
+    if (!String(p_item || '').startsWith('vh_') || !VEHICLES[p_item]) fail('BAD_ITEM');
+    if (!(bag[p_item] > 0)) fail('NO_VEH');
+    const L = p_look && typeof p_look === 'object' ? p_look : null;
+    if (!L || !Number.isInteger(L.c) || L.c < 0 || L.c >= VEH_COLORS.length) fail('BAD_LOOK');
+    const out = { c: L.c };
+    for (const k of SLOTS) {
+      const v = L[k] || '';
+      if (v && (!PARTS[v] || PARTS[v].slot !== k)) fail('BAD_LOOK');
+      if (v && !(bag[v] > 0)) fail('NO_PART');
+      out[k] = v;
+    }
+    this.db.vlooks = this.db.vlooks || {};
+    this.db.vlooks[me] = { ...(this.db.vlooks[me] || {}), [p_item]: out };
+    return { looks: { ...this.db.vlooks[me] } };
   }
   kids_shop_buy({ p_token, p_item, p_n }) {
     const me = this.session(p_token, 'child');
@@ -912,7 +933,7 @@ export class DemoBackend {
     const wear = String(p_item || '').startsWith('av_');
     const house = String(p_item || '').startsWith('hs_');
     const rope = String(p_item || '').startsWith('jr_');
-    const veh = String(p_item || '').startsWith('vh_');
+    const veh = String(p_item || '').startsWith('vh_') || String(p_item || '').startsWith('vp_'); // 탈것과 부품은 한 번만
     const n = pet || wear || house || rope || veh ? 1 : p_n || 1;
     if (!price || n < 1 || n > 5) fail('BAD_ITEM');
     this.db.items = this.db.items || {};

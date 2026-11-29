@@ -424,6 +424,28 @@ html.touch .ride-btn .ic { font-size: 22px; }
 .swim-menu.ride-menu { right: calc(max(16px, env(safe-area-inset-right)) + 112px); bottom: calc(104px + env(safe-area-inset-bottom)); }
 html.touch .swim-menu.ride-menu { right: clamp(12px, calc(100vw - 300px), calc(max(16px, env(safe-area-inset-right)) + 104px)); bottom: calc(253px + env(safe-area-inset-bottom)); }
 .swim-menu.ride-menu button { background: #FFF3D6; }
+.swim-menu.ride-menu { width: min(276px, calc(100vw - 24px)); } /* 탈것이 많아도 한 줄에 세 개씩 */
+.swim-menu.ride-menu .sm-row { flex-wrap: wrap; }
+.swim-menu.ride-menu .sm-row button { flex: 0 0 calc(33.3% - 3px); min-width: 0; white-space: normal; font-size: 12.5px; line-height: 1.15; }
+.swim-menu.ride-menu .sm-wide { display: flex; justify-content: center; align-items: center; gap: 6px; background: #E8F4EA; }
+.swim-menu.ride-menu .sm-wide > span:first-child { font-size: 18px; }
+/* 탈것 꾸미기 */
+.garage .gar-veh { margin-bottom: 4px; }
+.garage .gar-stage { display: grid; justify-items: center; gap: 2px; margin: 4px 0 8px; padding: 6px; border-radius: 20px; background: radial-gradient(ellipse at 50% 70%, #E4F3DA 0 55%, #F3FAEE 56%); }
+.garage .gar-prev { width: min(240px, 70vw); height: min(240px, 70vw); object-fit: contain; display: grid; place-items: center; font-size: 80px; }
+.garage .gar-info { margin: 0; font-family: var(--display); font-size: 15px; color: var(--ink); text-align: center; }
+.garage .gar-slot { display: grid; gap: 6px; margin: 10px 0 0; }
+.garage .gar-slot > b { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--ink-soft); }
+.garage .gar-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.garage .gar-col { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .12), 0 3px 6px rgba(0, 0, 0, .12); cursor: pointer; padding: 0; }
+.garage .gar-col[aria-pressed="true"] { box-shadow: 0 0 0 3px #4FA9DE, 0 3px 8px rgba(0, 0, 0, .18); transform: scale(1.08); }
+.garage .gar-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.garage .gar-opt { border: 0; border-radius: 999px; padding: 7px 12px; font-family: var(--display); font-size: 14px; background: #EEF6FB; color: var(--ink); cursor: pointer; }
+.garage .gar-opt small { color: #2F8F4E; font-size: 12px; }
+.garage .gar-opt[aria-pressed="true"] { background: #4FA9DE; color: #fff; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .14); }
+.garage .gar-opt[aria-pressed="true"] small { color: #E8FFE8; }
+.garage .gar-more { justify-self: start; border: 0; background: none; padding: 2px 4px; font-family: var(--display); font-size: 13px; color: #2F7FB0; text-decoration: underline; cursor: pointer; }
+.garage .row { margin-top: 14px; }
 @media (max-width: 560px) {
   .ride-btn { bottom: calc(96px + env(safe-area-inset-bottom)); }
   html.touch .ride-btn { bottom: calc(251px + env(safe-area-inset-bottom)); right: calc(max(16px, env(safe-area-inset-right)) + 93px); }
@@ -433,6 +455,18 @@ body.map-view .ride-btn, #hud[hidden] ~ .ride-btn, #sayPanel:not([hidden]) ~ .ri
 body.in-game .ride-menu, body.map-view .ride-menu { display: none !important; }
 /* 탈것을 타는 동안에는 달리기와 점프 단추를 감춘다 (탈것 빠르기로 달린다) */
 body.riding .run-btn, body.riding .jump-btn { display: none !important; }
+/* 대신 달리기 자리(휴대폰은 점프 자리)에 경적 단추 */
+.horn-btn { display: none; position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 11; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 3px solid #fff; background: #FFFDF7; color: var(--ink); box-shadow: 0 4px 0 var(--line), 0 8px 18px rgba(70, 50, 30, .18); font-family: var(--display); font-size: 16px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.horn-btn .ic { font-size: 20px; line-height: 1; }
+.horn-btn:active { transform: translateY(2px); }
+body.riding .horn-btn { display: inline-flex; }
+html.touch .horn-btn { bottom: calc(26px + env(safe-area-inset-bottom)); width: 86px; height: 86px; padding: 0; border-radius: 50%; flex-direction: column; justify-content: center; gap: 2px; font-size: 14px; }
+html.touch .horn-btn .ic { font-size: 28px; }
+@media (max-width: 560px) {
+  .horn-btn { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  html.touch .horn-btn { bottom: calc(100px + env(safe-area-inset-bottom)); width: 80px; height: 80px; }
+}
+body.map-view .horn-btn, #hud[hidden] ~ .horn-btn, #sayPanel:not([hidden]) ~ .horn-btn, body.in-game .horn-btn, body.home-editing .horn-btn, body.at-home .horn-btn, body.swimming .horn-btn, body.bg-on .horn-btn, body.hs-lock .horn-btn, body.home-building .horn-btn, body.home-looking .horn-btn { display: none !important; }
 /* 레이싱 섬 경주: 바퀴·시간·등수, 핸들 단추, 결과 */
 .rc-panel { display: grid; gap: 8px; justify-items: center; width: 100%; }
 .rc-stats { display: flex; gap: 8px; justify-content: center; }

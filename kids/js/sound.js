@@ -432,6 +432,11 @@ export const sfx = {
   // 범퍼카: 쿵 부딪히는 소리와 빵빵
   bonk: play(() => { tone({ f: 190, f2: 90, type: 'sine', dur: 0.16, vol: 0.14 }); noise({ dur: 0.08, vol: 0.12, freq: 700, q: 0.8, kind: 'lowpass' }); tone({ f: 620, f2: 880, type: 'triangle', dur: 0.08, vol: 0.06, delay: 0.05 }); }),
   honk: play(() => { [0, 0.18].forEach((d) => { tone({ f: 415, type: 'square', dur: 0.12, vol: 0.05, delay: d }); tone({ f: 523, type: 'square', dur: 0.12, vol: 0.04, delay: d }); }); }),
+  // 탈것 경적 부품: 뿌우(큰 트럭), 삐뽀삐뽀(사이렌), 꽥꽥(오리), 노래(도미솔도)
+  toot: play(() => { tone({ f: 147, type: 'sawtooth', dur: 0.62, vol: 0.06, attack: 0.04 }); tone({ f: 185, type: 'square', dur: 0.62, vol: 0.035, attack: 0.04 }); tone({ f: 220, type: 'triangle', dur: 0.62, vol: 0.05, attack: 0.04 }); }),
+  siren: play(() => { [0, 0.3, 0.6, 0.9].forEach((d, i) => tone({ f: i % 2 ? 740 : 988, type: 'triangle', dur: 0.28, vol: 0.08, delay: d, attack: 0.02 })); }),
+  quack: play(() => { [0, 0.22].forEach((d) => { tone({ f: 620, f2: 380, type: 'sawtooth', dur: 0.14, vol: 0.05, delay: d }); noise({ dur: 0.1, vol: 0.04, freq: 1200, q: 2, delay: d }); }); }),
+  tune: play(() => { [523, 659, 784, 1046].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.2, vol: 0.09, delay: i * 0.13 })); }),
   // 열매 먹기: 아삭
   munch: play(() => { noise({ dur: 0.08, vol: 0.3, freq: rnd(2400, 3200), q: 1.4 }); noise({ dur: 0.06, vol: 0.18, freq: rnd(1500, 2000), q: 1.2, delay: 0.06 }); }),
   // 동물 소리 (soft면 작게)
