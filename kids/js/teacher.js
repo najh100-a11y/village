@@ -5,6 +5,7 @@ import { drawFaceIcon, normalizeAvatar } from './face.js';
 import { HOME_ITEMS, HARVEST, SPACES } from './homeitems.js';
 import { ROPES, SHOP_ROPES } from './ropes.js';
 import { HOUSE_ITEMS } from './houses-data.js';
+import { VEHICLES } from './vehicles-data.js';
 import { WARDROBE } from './wardrobe.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { SALES, SELL_DAY_CHOICES, salePrice, GIFT_MSGS, BUG_NAMES, REWARD_CHOICES } from './economy.js';
@@ -419,7 +420,7 @@ function renderVillage() {
     ...Object.fromEntries(Object.keys(SPACES).filter((k) => k !== 'room').map((k) => [`home_${k}`, `집 넓히기 공사: ${SPACES[k].name}`])),
     ...Object.fromEntries(Object.entries(WARDROBE).map(([k, it]) => [k, `꾸미기 ${it.name}`])),
     ...Object.fromEntries(Object.entries(HOUSE_ITEMS).map(([k, it]) => [k, `집 모양 ${it.name}`])),
-    ...Object.fromEntries(SHOP_ROPES.map((k) => [k, ROPES[k].name])) };
+    ...Object.fromEntries(SHOP_ROPES.map((k) => [k, ROPES[k].name])), ...Object.fromEntries(Object.entries(VEHICLES).map(([k, it]) => [k, `탈것 ${it.name}`])) };
   const FISH_NAME = Object.fromEntries(FISH.map((f) => [f.id, f.name]));
   // 산 것과 판 것을 시간 차례로 함께 보인다
   const shop = [...(v.shop || []).map((l) => ({ ...l, buy: true })), ...(v.sells || []).map((l) => ({ ...l, sell: true }))]

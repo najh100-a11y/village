@@ -36,6 +36,7 @@ import { VILLAGERS, TALK } from './villagers.js';
 import { createGuide } from './guide.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
+import { VEHICLES, VEH_IDS, vehicleModel, vehByN } from './vehicles.js';
 
 const $ = (s) => document.querySelector(s);
 const state = { token: store.get('token'), me: null, people: new Map(), today: null, features: {}, dms: new Map(), unread: 0 };
@@ -78,7 +79,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -136,6 +137,7 @@ async function boot() {
     onSplash: () => sfx.splash(),
     onTubeBump: () => sfx.boing(),
     onSwim: (on) => onSwim(on),
+    onRide: (n, why) => onRide(n, why),
     onPlant: (id) => homeUI && homeUI.onPlant(id),
     onHomeItem: (id) => homeUI && homeUI.onHomeItem(id),
     onSlide: (k) => homeUI && homeUI.onSlide(k), // 미끄럼틀: 'go' 미끄러지기 시작, 'done' 다 탔다
@@ -175,7 +177,7 @@ async function boot() {
     onLockedInvite: (from, kind) => {
       const p = state.people.get(from);
       const bid = bgIdOf(kind);
-      const what = bid ? BG_INFO[bid].name : { omok: '오목', ark: '방주 짝 맞추기', cook: '요리', hide: '숨바꼭질', dgn: '새벽 동굴 탐험' }[kind] || '놀이';
+      const what = bid ? BG_INFO[bid].name : { omok: '오목', ark: '방주 짝 맞추기', cook: '요리', hide: '숨바꼭질', dgn: '새벽 동굴 탐험', race: '레이싱 섬 경주' }[kind] || '놀이';
       if (p) toast(`${josa(p.name, '이가', '가')} ${josa(what, '을', '를')} 같이 하재요. ${unlockHint()} 놀 수 있어요!`, 3800);
     },
     onAccept: (kind, session) => openGameWith(kind, session),
@@ -198,6 +200,9 @@ async function boot() {
     getPerson: (id) => state.people.get(id),
     sendNet: (ev, p) => { if (net) net.send(ev, p); },
     myRope: () => myRope(), pickRope: (cb) => openRopes(cb),
+    // 레이싱 섬 경주: 산 탈것 번호들, 경주를 마치면 산 탈것으로 달렸으면 그 탈것을 다시 탄다
+    myVehicles: () => ownedVehicles(),
+    afterRace: (n) => { if (ownedVehicles().includes(n) && village.canRide()) { village.setRide(n); drawRideBtn(); } },
     setFruits: (n) => setFruits(n),
   });
   // 숨바꼭질 섬: 술래 나무에서 시작한다 (놀이 마당처럼 그날 말씀 활동을 해야 열린다)
@@ -695,6 +700,15 @@ async function openDungeon() {
   $('#sayPanel').hidden = true;
   play3d.dungeon.enter();
 }
+// 레이싱 섬 경주 (놀이 마당처럼 그날 말씀 활동을 해야 열린다. 탈것을 타고 다니는 것은 언제나 된다)
+async function openRace() {
+  if (!state.features.race) { toast('레이싱 섬 경주는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
+  if (!playOpen()) await refreshToday();
+  if (!playOpen()) return showLocked();
+  hideHint();
+  $('#sayPanel').hidden = true;
+  play3d.race.enter();
+}
 async function openGame(id) {
   if (!playOpen()) await refreshToday();
   if (!playOpen()) return showLocked();
@@ -782,6 +796,7 @@ async function enterVillage(greet) {
     if (state.features.hlock) startHere(); // 집 잠그기: 마을에 있다고 1분마다 알린다
     setRewards(state.features.rewards); // 말씀 활동 열매 (선생님이 정한 숫자)
     showNews(); checkFeedbackReply(); checkGifts(); loadMail(true);
+    if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
     // 마을의 '○○의 집'을 고른 집 모양으로
     if (state.features.houses) rpc('kids_home_look', { p_token: token() }).then((r) => { if (state.me === me && r) village.setHomeLook(r.look); }).catch(() => {});
     // 이웃 마을 집 짓기, 우리 집에 다녀간 인사가 있으면 알려 준다
@@ -885,12 +900,13 @@ async function startNet() {
       hub.onLeave(id);
       if (hide) hide.peerLeft(id);
       if (play3d && play3d.longRope) play3d.longRope.peerLeft(id);
+      if (play3d && play3d.race) play3d.race.peerLeft(id);
       if (homeUI) homeUI.ownerLeft(id); // 놀러 간 잠긴 집의 주인이 나갔으면
     },
     onMsg: async (type, id, raw) => {
       const p = clean(type, raw);
       if (!p) return;
-      if ((type === 'inv' || type === 'invr' || type === 'hinv' || type === 'hj' || type === 'hjr' || type === 'lj' || type === 'ljr') && p.to !== (state.me && state.me.id)) return;
+      if ((type === 'inv' || type === 'invr' || type === 'hinv' || type === 'hj' || type === 'hjr' || type === 'lj' || type === 'ljr' || type === 'rj' || type === 'rjr') && p.to !== (state.me && state.me.id)) return;
       const person = await ensurePerson(id);
       if (!person || net !== n) return;
       if (!online.has(id)) { online.add(id); showCount(); village.addRemote(id, person.avatar, person.name, person.teacher); village.setPets(id, personPets(person)); }
@@ -915,6 +931,8 @@ async function startNet() {
         if (hide) hide.onNet(type, id, p);
       } else if (type === 'lrope' || type === 'lj' || type === 'ljr') {
         if (play3d && play3d.longRope) play3d.longRope.onNet(type, id, p);
+      } else if (type === 'rroom' || type === 'rj' || type === 'rjr') {
+        if (play3d && play3d.race) play3d.race.onNet(type, id, p);
       } else if (type === 'act') {
         village.setRemoteActivity(id, ACT_ICON[p.a] || '', p.a || '', p.s);
       } else if (type === 'fish') {
@@ -1092,6 +1110,68 @@ function onSwim(on) {
   } else if (myAct === 'swim') setActivity('');
 }
 
+// ---------- 탈것: 열매 상점에서 산 자전거, 오토바이, 자동차를 타고 다닌다 ----------
+// 오른쪽 아래 '타기' 단추 (산 탈것이 있을 때만). 하나면 바로 타고, 여럿이면 고르는 작은 창이 열린다. 탄 채로 누르면 내린다.
+// 마을을 다닐 때만 탄다 (집 안, 헤엄칠 때, 놀이 중에는 내린다). 탄 모습과 빠르기는 친구 화면에도 같다
+let rideBtn = null, rideMenu = null, rideTold = false;
+function ownedVehicles() {
+  const items = (shopData && shopData.items) || {};
+  return VEH_IDS.filter((id) => items[id] > 0).map((id) => VEHICLES[id].n);
+}
+function lastRide() { const n = Number(store.get('ride')); return ownedVehicles().includes(n) ? n : 0; }
+function openRideMenu(on) {
+  if (!rideMenu) return;
+  rideMenu.hidden = !on;
+  rideBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on) sfx.pop();
+}
+function drawRideBtn() {
+  if (!rideBtn) {
+    rideBtn = h('button', { class: 'ride-btn', type: 'button', hidden: true, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'data-quiet': '', onclick: () => onRideBtn() },
+      h('span', { class: 'ic', 'aria-hidden': 'true' }), h('span', { class: 'nm' }));
+    rideBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    rideMenu = h('div', { class: 'swim-menu ride-menu', hidden: true, role: 'group', 'aria-label': '탈것 고르기' });
+    document.body.append(rideMenu, rideBtn);
+    document.addEventListener('pointerdown', (e) => { if (!rideMenu.hidden && !rideMenu.contains(e.target) && !rideBtn.contains(e.target)) openRideMenu(false); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rideMenu.hidden) openRideMenu(false); });
+  }
+  const own = ownedVehicles();
+  const n = village.ride || 0;
+  const d = vehByN(n || lastRide() || own[0] || 1);
+  rideBtn.querySelector('.ic').textContent = d.icon;
+  rideBtn.querySelector('.nm').textContent = n ? '내리기' : '타기';
+  rideBtn.setAttribute('aria-pressed', n ? 'true' : 'false');
+  rideBtn.setAttribute('aria-label', n ? `${d.name}에서 내리기` : '탈것 타기');
+  rideBtn.hidden = !state.features.race || !own.length;
+  if (rideBtn.hidden) openRideMenu(false);
+  document.body.classList.toggle('riding', !!n);
+}
+function onRideBtn() {
+  if (village.ride) { village.setRide(0); sfx.pop(); return; }
+  const own = ownedVehicles();
+  if (!own.length) return;
+  if (own.length === 1) { rideOn(own[0]); return; }
+  rideMenu.replaceChildren(h('div', { class: 'sm-h' }, '무엇을 탈까요?'),
+    h('div', { class: 'sm-row' }, own.map((k) => { const v = vehByN(k); return h('button', { type: 'button', 'aria-pressed': String(k === lastRide()), onclick: () => { openRideMenu(false); rideOn(k); } }, h('span', { 'aria-hidden': 'true' }, v.icon), h('span', {}, v.name)); })));
+  openRideMenu(rideMenu.hidden);
+}
+function rideOn(n) {
+  if (!village.canRide()) {
+    toast(village.atHome ? '탈것은 집 밖 마을에서 탈 수 있어요.' : village.swim ? '물속에서는 탈 수 없어요. 물 밖으로 나와요!' : '하던 놀이를 마치고 타 봐요.', 2400);
+    return;
+  }
+  if (!village.setRide(n)) return;
+  try { store.set('ride', String(n)); } catch (e) { /* 저장 못 해도 탄다 */ }
+  const d = vehByN(n);
+  if (d.kind === 'bike') sfx.bell(); else sfx.honk();
+  hideHint();
+  if (!rideTold) { rideTold = true; toast(`${d.icon} ${josa(d.name, '을', '를')} 탔어요! 걷기보다 훨씬 빨라요. 단추를 다시 누르면 내려요. 레이싱 섬 경주도 이 탈것으로 달려요.`, 3800); }
+}
+function onRide(n, why) {
+  drawRideBtn();
+  if (!n && why === 'pool') toast('물에 들어가서 탈것에서 내렸어요.', 2000);
+}
+
 let myAct = '', mySeat = -1;
 // a: 하는 일, s: 앉은 자리 번호 (놀이기구 의자, 벤치)
 function setActivity(a, s = -1) {
@@ -1195,6 +1275,7 @@ function showTreasureCard(r) {
 let shopData = null;
 async function loadShop() {
   try { shopData = await rpc('kids_shop', { p_token: token() }); if (shopData && Number.isFinite(shopData.fruits)) setFruits(shopData.fruits); if (shopData) setPetNames(shopData.pet_names); } catch (e) { if (e.code === 'SESSION') sessionLost(); }
+  if (rideBtn) drawRideBtn();
   return shopData;
 }
 async function openBag(focusBug, focusTreasure) {
@@ -1244,6 +1325,15 @@ async function openBag(focusBug, focusTreasure) {
     const sec = h('section', { class: 'bag-sec' }, h('h3', {}, '🪢 내 줄넘기'),
       h('div', { class: 'bag-chips' }, owned.map((id) => h('span', { class: 'bag-chip' }, ROPES[id].name, myRope() === id ? ' ✓' : ''))),
       h('p', { class: 'note' }, owned.length > 1 ? "줄넘기를 하다가 '줄 고르기'를 누르면 바꿔 쓸 수 있어요." : '열매 상점의 줄넘기 칸에서 여러 가지 줄을 살 수 있어요.'));
+    secs.push(sec);
+  }
+  // 탈것
+  if (state.features.race) {
+    const own = ownedVehicles();
+    const sec = h('section', { class: 'bag-sec' }, h('h3', {}, '🚗 내 탈것'));
+    if (!own.length) sec.append(h('p', { class: 'note' }, '아직 없어요. 열매 상점의 탈것 칸에서 자전거, 오토바이, 자동차를 살 수 있어요.'));
+    else sec.append(h('div', { class: 'bag-chips' }, own.map((n) => { const d = vehByN(n); return h('button', { class: 'bag-chip', type: 'button', onclick: () => { modal.close(); rideOn(n); } }, `${d.icon} ${d.name} 타기`); })),
+      h('p', { class: 'note' }, "오른쪽 아래 '타기' 단추로도 타고 내려요. 레이싱 섬 경주에서도 이 탈것으로 달려요."));
     secs.push(sec);
   }
   // 수확 바구니 (밭에서 거둔 것)
@@ -1762,6 +1852,7 @@ function showNews() {
     news.push(['rewards1116', `새 소식! 말씀 활동 열매가 ${up ? '늘었어요' : '바뀌었어요'}. 묵상은 하루 ${REWARD.qt}개, 암송 연습은 구절마다 ${REWARD.memory}개(하루 ${REWARD.verses}구절까지), 필사는 ${REWARD.copy}개이고 공책 사진을 올리면 그 주 필사 열매가 모두 ${REWARD.photo}개예요. 선생님 도장은 ${REWARD.stamp}개예요.`]);
   }
   if (state.features.bugs) news.push(['bugs25', '새 소식! 마을에 곤충이 14가지 더 왔어요. 노랑나비, 네발나비, 꽃등에, 꼬리박각시, 방아깨비, 귀뚜라미(밤), 홍줄노린재, 길앞잡이, 풍뎅이, 알락하늘소, 흰점박이꽃무지, 밀잠자리, 실잠자리, 소금쟁이(연못)를 잡아 곤충 도감을 채워 봐요.']);
+  if (state.features.race) news.push(['race', "새 소식! 열매 상점에 '탈것' 칸이 생겼어요. 자전거(열매 50개), 오토바이(100개), 자동차(150개)를 사면 오른쪽 아래 '타기' 단추로 타고 다녀요. 마을 섬 북동쪽 다리를 건너면 레이싱 섬이 있어요. 출발선 부스를 누르면 친구와 함께(넷까지) 또는 혼자 세 바퀴 경주를 해요. 탈것이 없으면 자전거를 빌려 타요!"]);
   news.push(['tube', '새 소식! 수영장에서 튜브를 타요. 물에 들어가 오른쪽 아래 🏊 단추를 누르면 줄무늬, 도넛, 오리, 수박 튜브를 고를 수 있어요. 친구 튜브와 부딪히면 통 튀어요!']);
   if (state.features.arcade) news.push(['arclevel', state.features.arclevel ? '새 소식! 도전 모드에서 🌱 쉬움, ⭐ 보통, 🔥 어려움을 고를 수 있어요. 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).' : '새 소식! 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).']);
   if (state.features.arcade) news.push(['arcstrong', '새 소식! 도전 모드에서는 움직일 때만 말씀의 빛이 나가요. 물결 20부터는 미움, 걱정, 교만 그림자가 나와요. 붉은 선과 붉은 동그라미를 조심해요!']);
@@ -1827,7 +1918,7 @@ async function openShop(t, grp) {
   if (!modal.isOpen) return;
   drawShop(body, shop);
 }
-const SHOP_TABS = ['fw', 'pet', 'wear', 'room', 'yard', 'garden', 'house', 'rope', 'sell', 'gift'];
+const SHOP_TABS = ['fw', 'pet', 'wear', 'room', 'yard', 'garden', 'house', 'veh', 'rope', 'sell', 'gift'];
 const SHOP_NOTE = {
   fw: '산 불꽃은 가방에 들어가고, 마을 어디서나 터트릴 수 있어요. 친구들 하늘에도 같이 터져요.',
   pet: '애완동물은 한 번 데려오면 계속 우리 집 친구예요. 한 번에 한 마리가 나를 따라다녀요.',
@@ -1838,13 +1929,14 @@ const SHOP_NOTE = {
   yard: "마당에 놓는 물건이에요. 내 집에 들어가서 '집 꾸미기'를 누르면 놓을 수 있어요. 산 물건은 없어지지 않아요.",
   house: "집 모양은 한 번 사면 계속 내 것이에요. 나무 오두막과 빨간 벽돌집은 누구나 골라요. 내 집 '집 꾸미기'의 '🏡 집 모양'에서 사기 전에 미리 볼 수 있고, 지붕 색도 열매 없이 바꿔요.",
   garden: '씨앗과 모종은 밭 한 칸에 하나씩 심어요. 다 자란 채소를 거두면 그 씨앗은 없어지고, 꽃은 다 피면 계속 피어 있어요.',
+  veh: "탈것은 한 번 사면 계속 내 것이에요. 화면 오른쪽 아래 '타기' 단추로 타고 마을과 섬을 빨리 다녀요. 마을 섬 북동쪽 레이싱 섬 경주에서도 산 탈것으로 달려요(자동차가 가장 빠르고 자전거가 가장 느려요).",
   rope: "줄넘기는 한 번 사면 계속 내 것이에요. 여기서 '이 줄로 하기'를 누르거나, 줄넘기를 하다가 '줄 고르기'를 눌러 바꿔요. 친구 화면에도 내가 고른 줄로 보여요.",
   sell: '잡은 물고기와 곤충은 같은 것끼리 모아서 팔아요. 흔한 것은 10마리, 가끔 보이는 것은 5마리, 드문 것은 2마리, 아주 드문 것은 1마리에 열매 1개예요. 팔아도 도감 기록은 그대로 남아요. 쓰레기(낡은 장화, 빈 깡통 같은 것)는 팔 수 없어요.',
   gift: '모은 열매를 친구에게 선물해요. 한 번에 1~10개, 하루에 모두 열매 10개까지 보낼 수 있어요. 선생님도 선물 기록을 볼 수 있어요.',
 };
 const PET_NOTE3 = `애완동물은 한 번 데려오면 계속 우리 집 친구예요. 세 마리까지 함께 다닐 수 있어요. 다시 팔면 데려올 때 값의 반(열매 15개)을 받고, 친구에게 선물할 수도 있어요.`;
 // 원래 값과 지금 값 (선생님이 할인을 켜면 지금 값이 싸다)
-function basePrice(id) { return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
+function basePrice(id) { return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
 function priceOf(id, shop) { const p = shop && shop.prices && shop.prices[id]; return Number.isFinite(p) ? p : basePrice(id); }
 function buyBtn(id, shop, verb, onclick) {
   const p = priceOf(id, shop), b = basePrice(id);
@@ -1902,6 +1994,37 @@ function houseShopRows(shop, items) {
   });
   return [h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => goLook() }, '🏡 우리 집에서 모양 고르기 (미리 보기)')), ...rows];
 }
+// 탈것 칸: 자전거, 오토바이, 자동차 (한 가지는 한 번만 산다). 산 것은 여기서 바로 탄다
+function vehIcon(id) {
+  const src = objThumb('veh:' + id, () => { const g = vehicleModel(id); g.rotation.y = -0.65; return g; }, [0.35, 0.42, 1]);
+  return src ? h('img', { src, alt: '' }) : VEHICLES[id].icon;
+}
+function vehRow(id, shop) {
+  const d = VEHICLES[id], mine = ((shop && shop.items) || {})[id] > 0;
+  const ic = h('div', { class: 'fw-ic home', 'aria-hidden': 'true' }, vehIcon(id));
+  return h('div', { class: 'shop-item' }, ic,
+    h('div', {}, h('b', {}, `${d.icon} ${d.name}`), h('p', {}, d.desc), h('p', {}, `빠르기 ${d.speed} (걷기 5.2, 달리기 8.6)${mine ? ' · 내 것이에요' : ''}`)),
+    h('div', { class: 'acts' }, mine ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); rideOn(d.n); } }, '타기') : buyBtn(id, shop, '사기', () => buyVehicle(id))));
+}
+async function buyVehicle(id) {
+  if (buying) return;
+  buying = true;
+  try {
+    const r = await rpc('kids_shop_buy', { p_token: token(), p_item: id, p_n: 1 });
+    shopData = r;
+    setFruits(r.fruits);
+    sfx.success();
+    confetti();
+    const d = VEHICLES[id];
+    toast(`${d.icon} ${josa(d.name, '을', '를')} 샀어요! 오른쪽 아래 '타기' 단추를 누르면 타고 다녀요.`, 3600);
+    drawRideBtn();
+    const body = document.querySelector('#modalBody .talk.shop');
+    if (body) drawShop(body, r);
+  } catch (e) {
+    if (e.code === 'SESSION') { sessionLost(); return; }
+    toast(message(e), 3000);
+  } finally { buying = false; }
+}
 async function goLook() {
   modal.close();
   if (!homeUI) return;
@@ -1931,7 +2054,7 @@ function drawShop(body, shop) {
   const f = state.features;
   const tabsDef = [['fw', '🎆 불꽃'], f.pets && ['pet', '🐾 동물'], f.wardrobe && ['wear', '👗 꾸미기'], f.wardrobe && f.hair && ['hair', '💇 머리'],
     f.home && ['room', f.expand ? '🏠 집 안' : '🛏️ 방'], f.home && ['yard', '🌳 마당'], f.home && ['garden', '🥕 밭'], f.home && f.houses && ['house', '🏡 집 모양'],
-    f.ropes && ['rope', '🪢 줄넘기'],
+    f.race && ['veh', '🚗 탈것'], f.ropes && ['rope', '🪢 줄넘기'],
     f.sell && shop.sell && ['sell', '🧺 팔기'], f.gift && ['gift', '🎁 선물']].filter(Boolean);
   if (!tabsDef.some(([k]) => k === shopTab)) shopTab = 'fw';
   const tabs = tabsDef.length > 1 ? h('div', { class: 'shop-tabs', role: 'tablist' }, tabsDef.map(([k, label]) => h('button', {
@@ -1947,6 +2070,7 @@ function drawShop(body, shop) {
   else if (shopTab === 'room') rows = homeShopRows(shop, items, body);
   else if (shopTab === 'house') rows = houseShopRows(shop, items);
   else if (shopTab === 'rope') rows = ROPE_IDS.map((id) => ropeRow(id, shop, 'shop'));
+  else if (shopTab === 'veh') rows = VEH_IDS.map((id) => vehRow(id, shop));
   else rows = HOME_IDS.filter((id) => HOME_ITEMS[id].zone === shopTab && (f.pethouse || !HOME_ITEMS[id].pethouse)).map((id) => homeRow(id, items[id] || 0, shop));
   const sale = shop.sale > 0 && !['sell', 'gift'].includes(shopTab) ? h('p', { class: 'shop-sale' }, `🎉 지금 선생님이 모든 물건을 ${shop.sale}% 할인해 주고 있어요!`) : null;
   body.replaceChildren(...[
@@ -2968,6 +3092,7 @@ async function openGameWith(kind, session) {
   if (kind === 'hide') { if (play3d.active) play3d.stop(); hide.join(session); return; } // 숨바꼭질 방에 들어가 방장이 시작하기를 기다린다
   if (kind === 'jrteam') { play3d.longRope.join(session); return; } // 긴 줄넘기 방에 들어가 방장이 시작하기를 기다린다
   if (kind === 'dgn') { play3d.dungeon.join(session); return; } // 새벽 동굴 갑주의 방에 들어가 갑주를 입고 방장을 기다린다
+  if (kind === 'race') { play3d.race.join(session); return; } // 레이싱 섬 출발선에 서서 방장이 출발하기를 기다린다
   const bid = bgIdOf(kind);
   if (bid) play3d.boardJoin(bid, session); // 친구 방에 들어가 방장이 시작하기를 기다린다
   else if (kind === 'omok') play3d.omok({ session });
@@ -2984,6 +3109,8 @@ function onEnter(id) {
   if (nbr && nbr.onDoor(id)) return; // 이웃 마을: 안내판, 집, 우체통
   if (id === 'jrlong') { play3d.longRope.enter(); return; } // 도서관 옆 잔디밭 긴 줄넘기
   if (id === 'dungeon') { openDungeon(); return; } // 새벽 동굴 (놀이 마당처럼 그날 말씀 활동을 해야 열린다)
+  if (id === 'race') { openRace(); return; } // 레이싱 섬 출발선 (놀이 마당처럼 그날 말씀 활동을 해야 열린다)
+  if (id === 'race_board') { play3d.race.board(); return; }
   if (id === 'home') return homeUI.enter();
   if (id === 'suggest') return openSuggest();
   if (id === 'memory') return openHouse(() => memory.open(), 'memory');

@@ -414,6 +414,59 @@ button.g-chip:active { transform: scale(.96); }
 .lr-face { width: 24px; height: 24px; border-radius: 50%; background: #fff; }
 .lr-h { margin: 6px 0 4px; font-size: 15px; color: var(--ink-soft, #7A6A5C); }
 @media (max-width: 420px) { .lr-roster { max-width: 100%; justify-content: center; } }
+/* 탈것 '타기' 단추 (산 탈것이 있을 때만): 컴퓨터는 달리기 왼쪽, 휴대폰은 우산 위 */
+.ride-btn { position: fixed; right: calc(max(16px, env(safe-area-inset-right)) + 112px); bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 11; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 3px solid #fff; background: radial-gradient(circle at 40% 32%, #FFE9A6, #F2B33D); color: #5A3D2B; box-shadow: 0 4px 0 #C98A1E, 0 8px 18px rgba(120, 80, 20, .22); font-family: var(--display); font-size: 16px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.ride-btn .ic { font-size: 20px; line-height: 1; }
+.ride-btn[aria-pressed="true"] { background: #FFFDF7; color: var(--ink); box-shadow: 0 4px 0 var(--line), 0 8px 18px rgba(70, 50, 30, .18); }
+.ride-btn:active { transform: translateY(2px); }
+html.touch .ride-btn { right: calc(max(16px, env(safe-area-inset-right)) + 104px); bottom: calc(185px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; border-radius: 50%; flex-direction: column; justify-content: center; gap: 1px; font-size: 12px; }
+html.touch .ride-btn .ic { font-size: 22px; }
+.swim-menu.ride-menu { right: calc(max(16px, env(safe-area-inset-right)) + 112px); bottom: calc(104px + env(safe-area-inset-bottom)); }
+html.touch .swim-menu.ride-menu { right: clamp(12px, calc(100vw - 300px), calc(max(16px, env(safe-area-inset-right)) + 104px)); bottom: calc(253px + env(safe-area-inset-bottom)); }
+.swim-menu.ride-menu button { background: #FFF3D6; }
+@media (max-width: 560px) {
+  .ride-btn { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  html.touch .ride-btn { bottom: calc(251px + env(safe-area-inset-bottom)); right: calc(max(16px, env(safe-area-inset-right)) + 93px); }
+  html.touch .swim-menu.ride-menu { bottom: calc(319px + env(safe-area-inset-bottom)); }
+}
+body.map-view .ride-btn, #hud[hidden] ~ .ride-btn, #sayPanel:not([hidden]) ~ .ride-btn, body.in-game .ride-btn, body.home-editing .ride-btn, body.at-home .ride-btn, body.swimming .ride-btn, body.bg-on .ride-btn, body.piano-on .ride-btn, body.swing-on .ride-btn, body.hs-lock .ride-btn, body.hs-on .ride-btn, body.home-building .ride-btn, body.home-looking .ride-btn,
+body.in-game .ride-menu, body.map-view .ride-menu { display: none !important; }
+/* 탈것을 타는 동안에는 달리기와 점프 단추를 감춘다 (탈것 빠르기로 달린다) */
+body.riding .run-btn, body.riding .jump-btn { display: none !important; }
+/* 레이싱 섬 경주: 바퀴·시간·등수, 핸들 단추, 결과 */
+.rc-panel { display: grid; gap: 8px; justify-items: center; width: 100%; }
+.rc-stats { display: flex; gap: 8px; justify-content: center; }
+.rc-stat { display: grid; justify-items: center; min-width: 74px; padding: 4px 12px 6px; border-radius: 18px; background: rgba(255, 248, 231, .96); border: 3px solid #fff; box-shadow: 0 4px 12px rgba(70, 50, 30, .2); }
+.rc-stat small { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.rc-stat b { font-family: var(--display); font-weight: 400; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rc-roster { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.rc-result { width: min(420px, 100%); background: rgba(255, 248, 231, .97); border: 3px solid #fff; border-radius: 22px; padding: 10px 16px; box-shadow: var(--shadow); }
+.rc-result[hidden] { display: none; }
+.rc-res-h { display: block; text-align: center; font-family: var(--display); font-weight: 400; font-size: 19px; color: var(--leaf-deep); }
+.rc-result ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.rc-result li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 10px; border-radius: 12px; background: #F3EBDC; font-weight: 700; font-size: 15px; }
+.rc-result li.me { background: #E4F3D9; }
+.rc-result li span { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.rc-best { margin: 8px 0 0; text-align: center; font-size: 14px; font-weight: 700; color: #8A5A00; }
+.rc-steers[hidden] { display: none; }
+.rc-steer { position: fixed; bottom: calc(150px + env(safe-area-inset-bottom)); width: 96px; height: 96px; border-radius: 50%; border: 5px solid #fff; background: radial-gradient(circle at 40% 32%, #9FD3FA, #4D7DDB); color: #fff; font-size: 40px; line-height: 1; box-shadow: 0 7px 0 #2F5BA8, 0 12px 24px rgba(30, 60, 120, .3); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+.rc-steer.rc-l { left: max(16px, env(safe-area-inset-left)); }
+.rc-steer.rc-r { right: max(16px, env(safe-area-inset-right)); }
+.rc-steer.on, .rc-steer:active { transform: translateY(4px); box-shadow: 0 3px 0 #2F5BA8, 0 6px 14px rgba(30, 60, 120, .3); }
+.rc-pick { display: grid; gap: 8px; }
+.rc-pick .btn small { font-weight: 400; opacity: .8; }
+/* 달리는 동안: 말 상자는 감추고 바퀴·시간·등수를 위쪽에. 핸들 단추와 겹치는 옆 단추(탈것 바꾸기, 친구 부르기, 기록판)는 감추고 '그만'만 둔다 */
+body.rc-run #gameUi .g-say { display: none; }
+body.rc-run .g-panel { top: calc(48px + env(safe-area-inset-top)); bottom: auto; }
+body.rc-run #gameUi .g-bottom .g-side:first-child { display: none; }
+body.rc-run #gameUi .g-bottom .g-side:last-child .round:not(:last-child) { display: none; }
+@media (max-width: 560px) {
+  .rc-steer { width: 84px; height: 84px; font-size: 34px; bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .rc-stat { min-width: 64px; padding: 3px 8px 5px; }
+  .rc-stat b { font-size: 19px; }
+  body.rc-run .g-panel { top: calc(132px + env(safe-area-inset-top)); }
+  body.rc-on:not(.rc-run) .g-panel { bottom: calc(190px + env(safe-area-inset-bottom)); }
+}
 /* 새벽 동굴 (하나님의 전신갑주) */
 body.in-cave #labels { display: none !important; }
 .dg-fade { position: fixed; inset: 0; z-index: 30; background: #0C0A18; opacity: 0; pointer-events: none; transition: opacity .38s ease; }

@@ -12,6 +12,7 @@ import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
+import { VEHICLES, VEH_IDS } from './vehicles-data.js';
 // 보물 무게 (서버 kids_treasure_kinds와 같다)
 const TREASURE_WEIGHT = { shell: 24, conch: 18, seaglass: 14, starfish: 10, crab: 8, coin: 6, pearl: 3, bottle: 3, fossil: 2, chest: 1, can: 7, sandal: 5 };
 const BUG_KINDS = ['cabbage_white', 'swallowtail', 'honeybee', 'ladybug', 'grasshopper', 'red_dragonfly', 'mantis', 'cicada', 'stag_beetle', 'rhino_beetle', 'firefly',
@@ -19,7 +20,7 @@ const BUG_KINDS = ['cabbage_white', 'swallowtail', 'honeybee', 'ladybug', 'grass
 const BUG_RARITY = [0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 2, 0, 1, 0, 2, 0, 1, 1, 2, 0, 1, 1, 0, 1, 0]; // js/bugs.js와 같은 차례
 const ITEM_PRICE = { fw_spark: 1, fw_flower: 3, fw_heart: 5, fw_volley: 7, ...Object.fromEntries(PET_IDS.map((id) => [id, PET_ITEMS[id].price])), ...Object.fromEntries(HOME_IDS.map((id) => [id, HOME_ITEMS[id].price])),
   ...Object.fromEntries(WARDROBE_IDS.map((id) => [id, WARDROBE[id].price])), ...Object.fromEntries(Object.entries(HOUSE_ITEMS).map(([id, it]) => [id, it.price])),
-  ...Object.fromEntries(SHOP_ROPES.map((id) => [id, ROPES[id].price])) };
+  ...Object.fromEntries(SHOP_ROPES.map((id) => [id, ROPES[id].price])), ...Object.fromEntries(VEH_IDS.map((id) => [id, VEHICLES[id].price])) };
 // 집 잠그기: 마지막으로 '마을에 있다'고 알린 뒤 이만큼(밀리초)까지는 마을에 있다고 본다 (서버 kids__home_open과 같다)
 const HERE_MS = 150000;
 // 열매 1개가 되는 묶음 마릿수 (서버 kids__sell_bundle과 같다)
@@ -369,7 +370,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true }; }
   // 쪽지함: 친구별 마지막 쪽지와 안 읽은 수 (최근 30일)
   kids_dm_box({ p_token }) {
     const me = this.session(p_token, 'child');
@@ -648,6 +649,61 @@ export class DemoBackend {
     return { got, fruits: c.fruits, today: today + got, cap: 5, best: this.arcBest(me), week_best: this.arcBest(me, wk),
       best_wave: Math.max(0, ...list.filter((x) => x.child === me).map((x) => x.wave)), rank: p_score > 0 && ri >= 0 ? ri + 1 : null, plays: this.arcPlays(me), play_cap: 10 };
   }
+  // ---------- 레이싱 섬 경주 기록 (서버 kids_race_end, kids_race_book과 같다. 열매는 주지 않는다) ----------
+  // 체험판이 처음이면 예시 친구 바다의 이번 주 자동차 기록을 넣어 둔다 (기록판이 비어 보이지 않게)
+  raceRuns() {
+    if (!this.db.races) {
+      this.db.races = this.db.children.some((c) => c.id === 'c3')
+        ? [{ child: 'c3', veh: 3, cls: 2, ms: 27400, party: 1, place: 1, week: weekOf(iso(new Date())), at: nowIso(30) }] : [];
+    }
+    return this.db.races;
+  }
+  // 칸 하나에서 아이마다 가장 빠른 기록 (같으면 먼저 세운 기록) 열 명까지
+  raceRows(me, week, cls) {
+    const best = new Map();
+    for (const x of this.raceRuns()) {
+      if (x.cls !== cls || (week && x.week !== week)) continue;
+      const b = best.get(x.child);
+      if (!b || x.ms < b.ms || (x.ms === b.ms && x.at < b.at)) best.set(x.child, x);
+    }
+    return [...best.values()].map((x) => ({ x, c: this.db.children.find((k) => k.id === x.child) }))
+      .filter(({ c }) => c && c.village_name)
+      .sort((a, b) => a.x.ms - b.x.ms || a.x.at.localeCompare(b.x.at)).slice(0, 10)
+      .map(({ x, c }) => ({ name: c.village_name, avatar: c.avatar, ms: x.ms, veh: x.veh, party: x.party, me: c.id === me, teacher: !!c.teacher }));
+  }
+  raceMine(me, wk) {
+    return [0, 1, 2].map((k) => {
+      const mine = this.raceRuns().filter((x) => x.child === me && x.cls === k);
+      const w = mine.filter((x) => x.week === wk);
+      return { best: mine.length ? Math.min(...mine.map((x) => x.ms)) : null, week_best: w.length ? Math.min(...w.map((x) => x.ms)) : null, runs: mine.length };
+    });
+  }
+  kids_race_book({ p_token }) {
+    const me = this.session(p_token, 'child');
+    const wk = weekOf(iso(new Date()));
+    return { week: [0, 1, 2].map((k) => this.raceRows(me, wk, k)), all: [0, 1, 2].map((k) => this.raceRows(me, null, k)), mine: this.raceMine(me, wk) };
+  }
+  // p_veh: 1 자전거, 2 오토바이, 3 자동차, 4 빌린 자전거. 칸마다 가장 빠를 수 있는 시간보다 빠르면 받지 않는다
+  kids_race_end({ p_token, p_veh, p_ms, p_party = 1, p_place = 1 }) {
+    const me = this.session(p_token, 'child');
+    const cls = p_veh === 2 ? 1 : p_veh === 3 ? 2 : 0;
+    const MIN = [24000, 18000, 15000];
+    if (![1, 2, 3, 4].includes(p_veh) || !Number.isInteger(p_ms) || p_ms < MIN[cls] || p_ms > 600000 || !Number.isInteger(p_party) || p_party < 1 || p_party > 4
+      || !Number.isInteger(p_place) || p_place < 1 || p_place > p_party) fail('BAD_RACE');
+    if (p_veh <= 3 && !(((this.db.items || {})[me] || {})[VEH_IDS[p_veh - 1]] > 0)) fail('NO_VEH');
+    this.gate(me);
+    const list = this.raceRuns();
+    const mine = list.filter((x) => x.child === me);
+    const last = mine.map((x) => x.at).sort().pop();
+    if (last && Date.now() - Date.parse(last) < 10000) fail('TOO_FAST');
+    if (mine.filter((x) => x.at >= startOfToday()).length >= 200) fail('RACE_DAY');
+    const wk = weekOf(iso(new Date()));
+    const prev = mine.filter((x) => x.cls === cls), prevW = prev.filter((x) => x.week === wk);
+    const best = prev.length ? Math.min(...prev.map((x) => x.ms)) : null, wbest = prevW.length ? Math.min(...prevW.map((x) => x.ms)) : null;
+    list.push({ child: me, veh: p_veh, cls, ms: p_ms, party: p_party, place: p_place, week: wk, at: nowIso() });
+    const ri = this.raceRows(me, wk, cls).findIndex((r) => r.me);
+    return { cls, ms: p_ms, best: Math.min(best ?? p_ms, p_ms), week_best: Math.min(wbest ?? p_ms, p_ms), new_best: best == null || p_ms < best, new_week: wbest == null || p_ms < wbest, rank: ri >= 0 ? ri + 1 : null };
+  }
   // ---------- 물수제비 (서버 kids_skip_throw와 같다) ----------
   skipTop(me) {
     const t0 = startOfToday(), best = new Map();
@@ -852,12 +908,13 @@ export class DemoBackend {
     const wear = String(p_item || '').startsWith('av_');
     const house = String(p_item || '').startsWith('hs_');
     const rope = String(p_item || '').startsWith('jr_');
-    const n = pet || wear || house || rope ? 1 : p_n || 1;
+    const veh = String(p_item || '').startsWith('vh_');
+    const n = pet || wear || house || rope || veh ? 1 : p_n || 1;
     if (!price || n < 1 || n > 5) fail('BAD_ITEM');
     this.db.items = this.db.items || {};
     const bag = this.db.items[me] || (this.db.items[me] = {});
     if (pet && (bag[p_item] || 0) >= 1) fail('HAVE_PET');
-    if (wear && (bag[p_item] || 0) >= 1) fail('HAVE_ITEM');
+    if ((wear || veh) && (bag[p_item] || 0) >= 1) fail('HAVE_ITEM');
     if (house && (bag[p_item] || 0) >= 1) fail('HAVE_HOUSE');
     if (rope && (bag[p_item] || 0) >= 1) fail('HAVE_ROPE');
     if ((bag[p_item] || 0) + n > 99) fail('BAG_FULL');

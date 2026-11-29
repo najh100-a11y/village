@@ -9,10 +9,10 @@ export const PHRASES = {
 };
 export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '👋', pray: '🙏', star: '⭐' };
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
-export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!' };
-const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr'];
-export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn'];
-export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn'];
+export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!', ring: '따르릉!' };
+const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr'];
+export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn', 'race'];
+export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race'];
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const GID_RE = /^[a-z0-9]{8,12}$/;
 const WORD_RE = /^[a-z]{2,12}$/;
@@ -21,10 +21,12 @@ const PET_RE = /^pet_[a-z]{2,10}$/;
 // 받은 메시지를 믿을 수 있는 모양으로만 걸러 낸다
 export function clean(type, p) {
   if (!p || typeof p !== 'object') return null;
-  const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 140; // 섬 여섯을 다 담는 넓이 (숨바꼭질 섬 북쪽 끝이 -101쯤, 이웃 마을 섬 서쪽 끝이 -75쯤)
+  const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 140; // 섬 일곱을 다 담는 넓이 (숨바꼭질 섬 북쪽 끝이 -101쯤, 이웃 마을 섬 서쪽 끝이 -75쯤, 레이싱 섬 동쪽 끝이 84쯤)
   // r: 1이면 달리는 중, u: 1이면 우산을 폈다
-  if (type === 'mv') return num(p.x) && num(p.z) && num(p.tx) && num(p.tz) ? { x: p.x, z: p.z, tx: p.tx, tz: p.tz, ...(p.r === 1 ? { r: 1 } : {}), ...(p.u === 1 ? { u: 1 } : {}) } : null;
-  if (type === 'st') return num(p.x) && num(p.z) ? { x: p.x, z: p.z, ...(p.u === 1 ? { u: 1 } : {}) } : null;
+  // v: 탄 탈것 (1 자전거, 2 오토바이, 3 자동차, 4 레이싱 섬에서 빌린 자전거)
+  const veh = Number.isInteger(p.v) && p.v >= 1 && p.v <= 4 ? { v: p.v } : {};
+  if (type === 'mv') return num(p.x) && num(p.z) && num(p.tx) && num(p.tz) ? { x: p.x, z: p.z, tx: p.tx, tz: p.tz, ...(p.r === 1 ? { r: 1 } : {}), ...(p.u === 1 ? { u: 1 } : {}), ...veh } : null;
+  if (type === 'st') return num(p.x) && num(p.z) ? { x: p.x, z: p.z, ...(p.u === 1 ? { u: 1 } : {}), ...veh } : null;
   if (type === 'say') return PHRASES[p.p] || EMOTES[p.p] || SHOUTS[p.p] ? { p: p.p } : null;
   if (type === 'chat') { const t = typeof p.m === 'string' ? cleanChat(p.m) : ''; return t ? { m: t } : null; }
   if (type === 'done') return ['memory', 'qt', 'copy'].includes(p.k) ? { k: p.k } : null;
@@ -46,6 +48,13 @@ export function clean(type, p) {
   // 긴 줄 방에 들어가도 되는지 묻기(lj)와 방장의 대답(ljr: b 1 꽉 참, 2 닫힌 방, 3 줄을 돌리는 중)
   if (type === 'lj') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) ? { to: p.to, g: p.g } : null;
   if (type === 'ljr') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) && typeof p.ok === 'boolean'
+    ? { to: p.to, g: p.g, ok: p.ok, b: [1, 2, 3].includes(p.b) ? p.b : 0 } : null;
+  // 레이싱 섬 경주 방 알림: g 방 번호, n 지금 사람 수, m 최대, s 0 모이는 중(또는 한 판 끝) · 1 달리는 중 · 2 닫힘, e 초록불이 켜진 뒤 몇 초 (음수면 곧 켜진다)
+  if (type === 'rroom') return GID_RE.test(p.g) && Number.isInteger(p.n) && p.n >= 0 && p.n <= 4 && Number.isInteger(p.m) && p.m >= 2 && p.m <= 4 && [0, 1, 2].includes(p.s)
+    && typeof p.e === 'number' && Number.isFinite(p.e) && p.e > -10 && p.e < 3600 ? { g: p.g, n: p.n, m: p.m, s: p.s, e: p.e } : null;
+  // 경주 방에 들어가도 되는지 묻기(rj)와 방장의 대답(rjr: b 1 꽉 참, 2 닫힌 방, 3 달리는 중)
+  if (type === 'rj') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) ? { to: p.to, g: p.g } : null;
+  if (type === 'rjr') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) && typeof p.ok === 'boolean'
     ? { to: p.to, g: p.g, ok: p.ok, b: [1, 2, 3].includes(p.b) ? p.b : 0 } : null;
   // s: 앉은 자리 번호 (놀이기구 의자, 벤치)
   if (type === 'act') return ACTS.includes(p.a) ? { a: p.a, s: Number.isInteger(p.s) && p.s >= 0 && p.s < 64 ? p.s : -1 } : null;
@@ -128,10 +137,11 @@ export class Outbox {
     return Math.min(MAX_RATE, REALTIME_BUDGET / (n * n));
   }
   push(ev, payload) {
-    if (ev === 'inv' || ev === 'invr' || ev === 'dm' || ev === 'gift' || ev === 'hinv' || ev === 'hj' || ev === 'hjr' || ev === 'lj' || ev === 'ljr') { if (this.peerCount() > 0) this.post(ev, payload); return; } // 초대·대답·둘이 대화·선물·집에 부르기·방 들어가기는 바로
-    if (ev === 'hroom' || ev === 'lrope') { // 열린 방 알림은 가장 새 것 하나만 (새로 들어온 친구에게도 다시 알린다)
+    if (ev === 'inv' || ev === 'invr' || ev === 'dm' || ev === 'gift' || ev === 'hinv' || ev === 'hj' || ev === 'hjr' || ev === 'lj' || ev === 'ljr' || ev === 'rj' || ev === 'rjr') { if (this.peerCount() > 0) this.post(ev, payload); return; } // 초대·대답·둘이 대화·선물·집에 부르기·방 들어가기는 바로
+    if (ev === 'hroom' || ev === 'lrope' || ev === 'rroom') { // 열린 방 알림은 가장 새 것 하나만 (새로 들어온 친구에게도 다시 알린다)
       if (ev === 'hroom') this.lastRoom = payload.s === 2 ? null : payload;
-      else this.lastLrope = payload.s === 2 ? null : payload;
+      else if (ev === 'lrope') this.lastLrope = payload.s === 2 ? null : payload;
+      else this.lastRace = payload.s === 2 ? null : payload;
       this.queue = this.queue.filter((m) => m[0] !== ev);
       this.queue.push([ev, payload]);
       while (this.queue.length > 4) this.queue.shift();
@@ -174,6 +184,7 @@ export class Outbox {
     if (this.lastHouse && !this.queue.some((m) => m[0] === 'hm')) this.queue.push(['hm', { ...this.lastHouse, a: 1 }]); // 어느 집에 있는지도
     if (this.lastRoom && !this.queue.some((m) => m[0] === 'hroom')) this.queue.push(['hroom', this.lastRoom]); // 열어 둔 숨바꼭질 방도
     if (this.lastLrope && !this.queue.some((m) => m[0] === 'lrope')) this.queue.push(['lrope', this.lastLrope]); // 열어 둔 긴 줄넘기 방도
+    if (this.lastRace && !this.queue.some((m) => m[0] === 'rroom')) this.queue.push(['rroom', this.lastRace]); // 열어 둔 경주 방도
     this.flush();
   }
   freshMove() {
@@ -183,6 +194,7 @@ export class Outbox {
     if (!now) return p ? [ev, p] : null;
     const x = round2(now.x), z = round2(now.z);
     const u = now.u === 1 ? { u: 1 } : {}; // 우산
+    if (now.v) u.v = now.v; // 탈것
     if (ev === 'mv' && p) {
       if (Math.hypot(p.tx - x, p.tz - z) < 0.2) return ['st', { x, z, ...u }];
       return ['mv', { x, z, tx: p.tx, tz: p.tz, ...(p.r === 1 ? { r: 1 } : {}), ...u }];
@@ -204,7 +216,7 @@ export class Outbox {
       this.post(m[0], m[1]);
     }
   }
-  stop() { clearInterval(this.timer); this.move = null; this.hmove = null; this.pn = null; this.lastHouse = null; this.lastRoom = null; this.lastLrope = null; this.queue.length = 0; }
+  stop() { clearInterval(this.timer); this.move = null; this.hmove = null; this.pn = null; this.lastHouse = null; this.lastRoom = null; this.lastLrope = null; this.lastRace = null; this.queue.length = 0; }
 }
 
 class SupabaseNet {

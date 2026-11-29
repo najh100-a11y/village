@@ -16,6 +16,7 @@ import { createArkGame, ARK_SEATS } from './ark.js';
 import { createJumpRope, remoteRope } from './jumprope.js';
 import { ROPE_IDS } from './ropes.js';
 import { createLongRope } from './longrope.js';
+import { createRace } from './race.js';
 import { createDungeon } from './dungeon.js';
 import { SEA_Y, SEA_SPOTS, MOOR, BOARD, BOAT_FACE, HARBOR, seatOf, seaRoute, seaBlock, shoreGap, nearSchool } from './sea.js';
 import { onPier, PIER } from './isles.js';
@@ -648,6 +649,8 @@ export function createPlay3D(ctx) {
     // 줄넘기하는 친구: 그 자리에서 줄을 돌리며 폴짝폴짝 뛴다
     const jrStyle = ROPE_IDS[r.actSeat] || 'basic'; // 친구가 고른 줄 (자리 번호가 줄 차례)
     if (av.jrope && (act !== 'jrope' || av.jrope.style !== jrStyle)) { av.jrope.dispose(); av.jrope = null; }
+    // 레이싱 섬 경주: 같은 방 친구는 경주가 자리를 정하고, 아니면 탈것을 타고 마을 움직임 소식대로 달린다
+    if (act === 'race') { race.decorate(r); return; }
     // 긴 줄 함께 넘기: 잔디밭 긴 줄 안 자기 자리에서 줄에 맞춰 뛴다
     if (act !== 'jrteam' && r.pin && r.pin.kind === 'jrteam') v.unpinRemote(r.id);
     if (act === 'jrteam') {
@@ -3297,6 +3300,10 @@ export function createPlay3D(ctx) {
   // 긴 줄 함께 넘기 (도서관 옆 잔디밭)
   const lrope = createLongRope({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),
     hub, myId: () => (ctx.myId ? ctx.myId() : null), getMe: ctx.getMe, getPerson: ctx.getPerson, onlineFriends, sendNet: ctx.sendNet, board: jrope.board, toast, setActivity });
+  // 레이싱 섬 경주 (북동쪽 섬, 산 탈것이나 빌린 자전거로 세 바퀴)
+  const race = createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),
+    hub, myId: () => (ctx.myId ? ctx.myId() : null), getMe: ctx.getMe, getPerson: ctx.getPerson, onlineFriends, sendNet: ctx.sendNet, toast, setActivity,
+    myVehicles: () => (ctx.myVehicles ? ctx.myVehicles() : []), afterRace: ctx.afterRace || null, shout: (id) => ctx.shout && ctx.shout(id) });
   // 새벽 동굴 (하나님의 전신갑주): 마을 북서쪽 바위 동굴, 동굴 안은 따로 된 장면
   const dungeon = createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),
     hub, myId: () => (ctx.myId ? ctx.myId() : null), getMe: ctx.getMe, getPerson: ctx.getPerson, onlineFriends, setFruits: ctx.setFruits || null });
@@ -3380,7 +3387,7 @@ export function createPlay3D(ctx) {
     get boardState() { return cur && cur.id === 'bgame' && cur.game.state ? cur.game.state() : null; },
     ride: rides.ride,
     fishing, seaFishing, omokMenu, omok, omokWatch, cookMenu, cook, cookFree, easel, artSaved,
-    skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
+    skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, race, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
     observe(id, st) { if (watchUpdate) watchUpdate(id, st); },
     stop: stopAll, decorateRemote,
     get active() { return cur && cur.id; },

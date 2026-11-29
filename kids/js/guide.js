@@ -3,7 +3,8 @@
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, BRIDGES, PIER, JETTY, pierPoint, regionOf } from './isles.js';
+import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, BRIDGES, PIER, JETTY, pierPoint, regionOf, raceBridgePoint } from './isles.js';
+import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
 import { HS_SPOTS, HS_TREE, HS_KINDS, PATH_R } from './hideisle.js';
 import { BG_TABLES, PAD_R } from './boardisle.js';
@@ -32,9 +33,10 @@ const VIEWS = [
   { id: 'board', name: '보드게임 섬', tab: '보드게임', box: [-76, -22, 42, 36], r: 1.6 },
   { id: 'hide', name: '숨바꼭질 섬', tab: '숨바꼭질', box: [-38, -108, 76, 72], r: 2.6 },
   { id: 'nbr', name: '이웃 마을 섬', tab: '이웃 마을', box: [-84, 13, 66, 66], r: 2.2 },
-  { id: 'all', name: '전체', tab: '전체', box: [-90, -115, 172, 208], r: 4.6 },
+  { id: 'race', name: '레이싱 섬', tab: '레이싱', box: [31, -82, 60, 60], r: 2.2 },
+  { id: 'all', name: '전체', tab: '전체', box: [-90, -115, 188, 208], r: 4.6 },
 ];
-const ISLE_NAME = { main: '마을 섬', park: '놀이동산 섬', pool: '수영장 섬', board: '보드게임 섬', hide: '숨바꼭질 섬', nbr: '이웃 마을 섬' };
+const ISLE_NAME = { main: '마을 섬', park: '놀이동산 섬', pool: '수영장 섬', board: '보드게임 섬', hide: '숨바꼭질 섬', nbr: '이웃 마을 섬', race: '레이싱 섬' };
 // 보드게임 섬 탁자 (지도에 쓰는 소개)
 const BG_SPOTS = {
   fruit: ['🔔', '같은 과일 다섯 개면 종 치기', ['펼쳐진 카드에 같은 과일이 꼭 다섯 개면 가운데 종을 먼저 쳐요. 다섯 개가 아닌데 치면 다른 사람에게 한 장씩 줘요.', '카드가 없으면 나가고, 마지막까지 남거나 3분 뒤 카드가 가장 많은 사람이 이겨요.']],
@@ -108,7 +110,7 @@ export function createGuide(o) {
     if (F.shop) {
       const sells = ['잡은 물고기와 곤충', F.beach ? '캔 보물' : null, F.farm ? '밭에서 거둔 것' : null].filter(Boolean);
       add({ id: 'shop', isle: 'main', cat: 'town', icon: '🛒', name: '열매 상점', short: '열매로 사고팔기', x: 16.6, z: 1.6, lbl: 'n',
-        lines: [`모은 열매로 불꽃${F.pets ? ', 애완동물' : ''}, 꾸미기 물건${F.home ? ', 집 꾸미기 물건과 씨앗' : ''}을 사요.`,
+        lines: [`모은 열매로 불꽃${F.pets ? ', 애완동물' : ''}, 꾸미기 물건${F.home ? ', 집 꾸미기 물건과 씨앗' : ''}${F.race ? ', 탈것(자전거·오토바이·자동차)' : ''}을 사요.`,
           F.sell ? `${sells.join(', ')}을 팔아 열매로 바꿔요.` : null, F.gift ? '친구에게 열매를 선물해요.' : null,
           F.pets3 ? '애완동물은 세 마리까지 데리고 다니고, 반값(열매 15개)에 다시 팔거나 친구에게 선물할 수 있어요.' : null].filter(Boolean),
         go: { t: 'door', id: 'shop' } });
@@ -198,6 +200,19 @@ export function createGuide(o) {
         '집을 누르면 놀러 가고, 집 앞 우체통을 누르면 다녀간 인사 스티커를 남겨요. 집 주인은 다음에 내 집에 들어오면 누가 다녀갔는지 봐요.',
         "가운데 '이웃 마을 안내판'을 누르면 친구 이름으로 집을 찾을 수 있어요."],
       go: { t: 'door', id: 'nb_board' } });
+    // 레이싱 섬: 출발선 부스와 기록판
+    {
+      const b = raceWorld(RC_BOOTH.a, RC_BOOTH.b), r = raceWorld(RC_BOARD.a, RC_BOARD.b);
+      add({ id: 'race', isle: 'race', cat: 'play', icon: '🏁', name: '레이싱 섬 출발선', label: '경주', short: '탈것 타고 세 바퀴 경주', x: b.x, z: b.z, lbl: 'w', lock: true, need: 'race',
+        lines: ['출발선 부스를 누르면 경주 방이 열려요. 섬에 있는 친구는 출발선을 눌러 들어오고, 다른 곳에 있는 친구는 ‘친구 부르기’로 불러요(넷까지, 혼자도 돼요).',
+          '열매 상점에서 산 탈것으로 달려요. 자동차가 가장 빠르고 오토바이, 자전거 차례예요. 탈것이 없으면 자전거를 빌려 타요.',
+          '초록불이 켜지면 저절로 달리고, ◀ ▶(자판은 ← →)로 핸들을 꺾어요. 흙길은 느리고 타이어 벽에 부딪히면 느려져요. 경주로를 세 바퀴 먼저 돌면 1등!'],
+        reward: '열매는 없어요. 세 바퀴 시간이 기록판에 남아요',
+        go: { t: 'door', id: 'race' } });
+      add({ id: 'race_board', isle: 'race', cat: 'play', icon: '🏆', name: '레이싱 기록판', label: '기록판', short: '이번 주 가장 빠른 기록', x: r.x, z: r.z, lbl: 'e', need: 'race',
+        lines: ['자전거(빌린 자전거도 함께), 오토바이, 자동차마다 이번 주와 지금까지 가장 빠른 열 명을 보여 줘요.'],
+        go: { t: 'door', id: 'race_board' } });
+    }
     if (F.nbr && v.nbrIsle) {
       const meId = c.me && c.me.id;
       for (const l of NB_LOTS) {
@@ -240,6 +255,7 @@ export function createGuide(o) {
     if (g === 'b-board') return p.x < -38 ? 'board' : 'main';
     if (g === 'b-hide') return p.z < -38 ? 'hide' : 'main';
     if (g === 'b-nbr') return Math.hypot(p.x, p.z) > 37.5 ? 'nbr' : 'main';
+    if (g === 'b-race') return Math.hypot(p.x - RACE_ISLE.x, p.z - RACE_ISLE.z) < Math.hypot(p.x, p.z) ? 'race' : 'main';
     return g;
   }
 
@@ -259,7 +275,8 @@ export function createGuide(o) {
       [POOL_ISLE.x, POOL_ISLE.z, isleRad(POOL_ISLE), POOL_ISLE.r + 4.5, POOL_ISLE.r + 10, '#EDCF92', 'pool'],
       [BOARD_ISLE.x, BOARD_ISLE.z, isleRad(BOARD_ISLE), BOARD_ISLE.r + 4.5, BOARD_ISLE.r + 10, '#8DCC5F', 'board'],
       [HIDE_ISLE.x, HIDE_ISLE.z, isleRad(HIDE_ISLE), HIDE_ISLE.r + 4.5, HIDE_ISLE.r + 10, '#8DCC5F', 'hide'],
-      [NBR_ISLE.x, NBR_ISLE.z, isleRad(NBR_ISLE), NBR_ISLE.r + 4.5, NBR_ISLE.r + 10, '#8DCC5F', 'nbr']];
+      [NBR_ISLE.x, NBR_ISLE.z, isleRad(NBR_ISLE), NBR_ISLE.r + 4.5, NBR_ISLE.r + 10, '#8DCC5F', 'nbr'],
+      [RACE_ISLE.x, RACE_ISLE.z, isleRad(RACE_ISLE), RACE_ISLE.r + 4.5, RACE_ISLE.r + 10, '#8DCC5F', 'race']];
     for (const [x, z, , , sh] of isles) g.append(sv('circle', { cx: x, cy: z, r: sh, fill: '#8FDDF0' }));
     for (const [x, z, , sd] of isles) g.append(sv('circle', { cx: x, cy: z, r: sd, fill: '#F3E2B4' }));
     // 나루터와 물수제비 다리 (모래 위, 땅 아래)
@@ -325,6 +342,17 @@ export function createGuide(o) {
       g.append(sv('circle', { cx: n2(I.x), cy: n2(I.z), r: NB_STREET_R, fill: 'none', stroke: '#EAD7A8', 'stroke-width': NB_STREET_W }));
       g.append(sv('circle', { cx: n2(I.x), cy: n2(I.z), r: NB_PLAZA_R, fill: '#EAD7A8' }));
       g.append(sv('circle', { cx: n2(I.x), cy: n2(I.z), r: 1.5, fill: '#7EC8F2', stroke: '#C9C2B6', 'stroke-width': 0.3 }));
+    }
+    // 레이싱 섬: 마당, 흙길, 경주로, 출발·도착선 (raceisle.js와 같은 값)
+    {
+      const W = (a, b) => { const w = raceWorld(a, b); return `${n2(w.x)},${n2(w.z)}`; };
+      g.append(sv('polygon', { points: [[-14, -13.2], [14, -13.2], [12, -21], [3.2, -24.5], [-3.2, -24.5], [-12, -21]].map(([a, b]) => W(a, b)).join(' '), fill: '#E8D9B8' }));
+      const loop = [];
+      for (let s = 0; s < TRACK.P; s += 1) { const t = trackLocal(s, 0); loop.push(W(t.a, t.b)); }
+      g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#C9B27E', 'stroke-width': (TRACK.BAR - 0.4) * 2, 'stroke-linejoin': 'round' }));
+      g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#6F6E78', 'stroke-width': TRACK.HW * 2, 'stroke-linejoin': 'round' }));
+      g.append(sv('polygon', { points: loop.join(' '), fill: 'none', stroke: '#F4F1EA', 'stroke-width': 0.25, 'stroke-dasharray': '1.2 1.4' }));
+      g.append(sv('line', { x1: W(0, -TRACK.R - TRACK.HW).split(',')[0], y1: W(0, -TRACK.R - TRACK.HW).split(',')[1], x2: W(0, -TRACK.R + TRACK.HW).split(',')[0], y2: W(0, -TRACK.R + TRACK.HW).split(',')[1], stroke: '#FFFFFF', 'stroke-width': 0.7, 'stroke-dasharray': '0.45 0.45' }));
     }
     // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다
     for (const ob of v.obstacles || []) {
@@ -410,7 +438,7 @@ export function createGuide(o) {
     }
     // 섬 이름 (전체 보기)
     if (all) {
-      for (const [id, x, z] of [['main', -20, -25], ['park', 0, 89.5], ['pool', 56, 15.5], ['board', -56, 16], ['hide', 0, -96], ['nbr', NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 8]]) {
+      for (const [id, x, z] of [['main', -20, -25], ['park', 0, 89.5], ['pool', 56, 15.5], ['board', -56, 16], ['hide', 0, -96], ['nbr', NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 8], ['race', RACE_ISLE.x, RACE_ISLE.z - RACE_ISLE.r - 5]]) {
         const t = sv('text', { class: 'gm-isle', x, y: z, 'text-anchor': 'middle', 'font-size': 4.2, 'stroke-width': 1.1, 'data-isle': id }, ISLE_NAME[id]);
         t.addEventListener('click', () => setView(id));
         g.append(t);
@@ -423,11 +451,15 @@ export function createGuide(o) {
         g.append(sv('text', { class: 'gm-note', x: -31.2, y: -6.6, 'text-anchor': 'start', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '보드게임 섬 가는 다리'));
         g.append(sv('text', { class: 'gm-note', x: 1.8, y: -30.6, 'text-anchor': 'start', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '숨바꼭질 섬 가는 다리'));
         g.append(sv('text', { class: 'gm-note', x: -30.4, y: 29.6, 'text-anchor': 'start', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '이웃 마을 가는 다리'));
+        { const q = raceBridgePoint(0.4); g.append(sv('text', { class: 'gm-note', x: n2(q.x - 1.6), y: n2(q.z - 0.6), 'text-anchor': 'end', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '레이싱 섬 가는 다리')); }
       } else if (view === 'park') {
         g.append(sv('text', { class: 'gm-note', x: 1.8, y: 40.2, 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
         g.append(sv('text', { class: 'gm-note', x: 0, y: 46.4, 'text-anchor': 'middle', 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '놀이동산 입구'));
       } else if (view === 'hide') {
         g.append(sv('text', { class: 'gm-note', x: 1.8, y: -40.2, 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
+      } else if (view === 'race') {
+        const q = raceBridgePoint(BRIDGES[BRIDGES.length - 1].len - 6);
+        g.append(sv('text', { class: 'gm-note', x: n2(q.x + 1.8), y: n2(q.z + 1.2), 'text-anchor': 'start', 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
       } else if (view === 'nbr') {
         g.append(sv('text', { class: 'gm-note', x: -31.5, y: 24.6, 'text-anchor': 'start', 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
       } else if (view === 'board') {
@@ -667,7 +699,7 @@ export function createGuide(o) {
       if (view === 'all' && land) setView(land.dataset.isle);
     });
     const tabs = h('div', { class: 'gm-tabs', role: 'group', 'aria-label': '지도 보는 곳' },
-      VIEWS.map((x) => h('button', { type: 'button', 'data-v': x.id, 'aria-pressed': x.id === view ? 'true' : 'false', 'aria-label': x.id === 'all' ? '섬 여섯 모두 보기' : `${x.name} 보기`, onclick: () => setView(x.id) }, x.tab)));
+      VIEWS.map((x) => h('button', { type: 'button', 'data-v': x.id, 'aria-pressed': x.id === view ? 'true' : 'false', 'aria-label': x.id === 'all' ? '섬 일곱 모두 보기' : `${x.name} 보기`, onclick: () => setView(x.id) }, x.tab)));
     const cardBox = h('div', { class: 'gm-side', 'aria-live': 'polite' });
     const wrap = h('div', { class: 'gm-wrap' }, h('div', { class: 'gm-map' }, svg), cardBox);
     const legend = h('div', { class: 'gm-legend', 'aria-hidden': 'true' },
