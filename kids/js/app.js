@@ -2184,7 +2184,7 @@ async function flushLook() {
     if (r && r.looks && shopData) shopData.looks = r.looks;
   } catch (e) {
     if (e.code === 'SESSION') { sessionLost(); return; }
-    toast(message(e), 3000);
+    toast(e.code === 'BAD_LOOK' ? '탈것 모양을 저장하지 못했어요. 다시 골라 봐요.' : message(e), 3000); // BAD_LOOK은 집 모양에도 쓰는 이름이라 여기서 따로
   }
 }
 async function goLook() {
