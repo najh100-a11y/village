@@ -549,9 +549,10 @@ function fourLegs(body, H, sx, sz, r, legC, pawC, hoof = false) {
 function petEyes(head, x, y, z, r, white = false) {
   const dark = toon('#211C1C'), wh = toon('#FFFFFF');
   for (const s of [-1, 1]) {
+    const pz = white ? z + r * 0.5 : z; // 흰자보다 앞으로 내야 눈동자가 보인다
     if (white) head.add(ball(r * 1.35, wh, s * x, y, z - r * 0.25, 10, false));
-    head.add(ball(r, dark, s * x, y, z, 10, false));
-    head.add(ball(r * 0.32, wh, s * x + r * 0.3, y + r * 0.35, z + r * 0.75, 6, false)); // 반짝
+    head.add(ball(r, dark, s * x, y, pz, 10, false));
+    head.add(ball(r * 0.32, wh, s * x + r * 0.3, y + r * 0.35, pz + r * 0.75, 6, false)); // 반짝
   }
 }
 // 사자와 호랑이
