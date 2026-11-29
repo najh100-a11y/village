@@ -1504,7 +1504,9 @@ function petIcon(id) {
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="28" r="14" fill="${c}" stroke="#5A3D2B" stroke-width="1.5"/><path d="M22 13c1-3 3-4 5-3" stroke="#5A3D2B" stroke-width="1.5" fill="none"/>${eye}<path d="M20 30h8l-4 4z" fill="#F49A4C"/></svg>`;
 }
 function petSound(kind) {
-  if (kind === 'cat') sfx.meow(); else if (kind === 'rabbit') sfx.hop(); else if (kind === 'chick') sfx.peep(); else if (kind === 'parrot') sfx.squawk(); else sfx.bark();
+  if (kind === 'cat') sfx.meow(); else if (kind === 'rabbit') sfx.hop(); else if (kind === 'chick') sfx.peep(); else if (kind === 'parrot') sfx.squawk();
+  else if (kind === 'lion' || kind === 'tiger') sfx.cubRoar(); else if (kind === 'bear') sfx.grumble(); else if (kind === 'trex') sfx.dinoRoar(); else if (kind === 'giraffe') sfx.snort();
+  else sfx.bark();
 }
 // ---------- 내 애완동물: 세 마리까지 데리고 다닌다 ----------
 const PET_MAX = 3;
@@ -1586,7 +1588,7 @@ function onPetCare(e) {
   else if (e.phase === 'done') {
     sfx.success();
     const name = petCall(e.item);
-    if (e.what === 'hug') toast(`${josa(name, '을', '를')} 꼭 안아 줬어요! ${e.kind === 'dog' ? '좋아서 꼬리를 흔들어요.' : '무척 좋아해요.'}`, 2600);
+    if (e.what === 'hug') toast(e.kind === 'giraffe' ? `${josa(name, '이', '가')} 긴 목을 숙여 얼굴을 비볐어요! 무척 좋아해요.` : `${josa(name, '을', '를')} 꼭 안아 줬어요! ${e.kind === 'dog' ? '좋아서 꼬리를 흔들어요.' : '무척 좋아해요.'}`, 2600);
     else toast(`${josa(name, '이', '가')} ${josa(PET_FOOD[e.kind].name, '을', '를')} 맛있게 먹었어요!`, 2600);
   }
 }
@@ -1602,6 +1604,11 @@ const PET_NAME_IDEAS = {
   rabbit: ['솜이', '하양이', '당근이', '토리', '방울이', '꼬미'],
   chick: ['삐약이', '노랑이', '병돌이', '콩알이', '햇살이', '꼬꼬'],
   parrot: ['초록이', '알록이', '깃털이', '말랑이', '피코', '수다쟁이'],
+  lion: ['용감이', '갈기', '레오', '노을이', '사랑이', '라온'],
+  tiger: ['범이', '어흥이', '줄무늬', '호순이', '산이', '용맹이'],
+  bear: ['반달이', '곰돌이', '도토리', '뭉실이', '도담이', '포근이'],
+  trex: ['티라노', '쿵쿵이', '렉스', '공룡이', '아기공룡', '크앙이'],
+  giraffe: ['키다리', '목길이', '얼룩이', '구름이', '쭈욱이', '잎새'],
 };
 const PET_NAME_OK = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ]{1,8}$/;
 // 이름 짓기 (데려온 뒤 바로, 또는 가방·상점의 '이름 짓기')
@@ -1900,6 +1907,7 @@ function showNews() {
   if (state.features.race) news.push(['race', "새 소식! 열매 상점에 '탈것' 칸이 생겼어요. 자전거(열매 50개), 오토바이(100개), 자동차(150개)를 사면 오른쪽 아래 '타기' 단추로 타고 다녀요. 마을 섬 북동쪽 다리를 건너면 레이싱 섬이 있어요. 출발선 부스를 누르면 친구와 함께(넷까지) 또는 혼자 세 바퀴 경주를 해요. 탈것이 없으면 자전거를 빌려 타요!"]);
   if (state.features.race) news.push(['race2', "새 소식! 레이싱 섬이 커지고 경주로가 두 배 넘게 길어졌어요. S자 길과 U자 머리핀도 있어요. 왼쪽 핸들로 방향을 잡고 오른쪽 ‘가속’을 누르고 있으면 달려요. 8초마다 차는 🔥 부스터도 눌러 봐요! 새 경주로라 기록판도 새로 시작해요."]);
   if (state.features.race) news.push(['vparts', "새 소식! 열매 상점 탈것 칸에 스포츠카, 지프, 경찰차, 소방차, 꼬마 트럭, 경주용 자동차, 산악자전거, 세발자전거, 경주용 오토바이, 산악 오토바이가 왔어요. 색은 '탈것 꾸미기'에서 공짜로 바꾸고, 바퀴, 무늬, 꾸미개, 부스터 불꽃, 경적 부품도 사서 달아요. 바퀴와 날개를 달면 경주에서 조금 더 빨라요!"]);
+  if (state.features.pets) news.push(['wildpets', "새 소식! 열매 상점 동물 칸에 '🦁 특별한 친구'가 생겼어요. 아기 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린을 데려와 함께 다녀요. 눌러서 안아 주고 먹이도 줘 봐요!"]);
   news.push(['tube', '새 소식! 수영장에서 튜브를 타요. 물에 들어가 오른쪽 아래 🏊 단추를 누르면 줄무늬, 도넛, 오리, 수박 튜브를 고를 수 있어요. 친구 튜브와 부딪히면 통 튀어요!']);
   if (state.features.arcade) news.push(['arclevel', state.features.arclevel ? '새 소식! 도전 모드에서 🌱 쉬움, ⭐ 보통, 🔥 어려움을 고를 수 있어요. 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).' : '새 소식! 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러야 일어나요(그동안 움직이면 안 돼요).']);
   if (state.features.arcade) news.push(['arcstrong', '새 소식! 도전 모드에서는 움직일 때만 말씀의 빛이 나가요. 물결 20부터는 미움, 걱정, 교만 그림자가 나와요. 붉은 선과 붉은 동그라미를 조심해요!']);
@@ -1998,6 +2006,7 @@ const PET_GROUP_NOTE = {
   cat: '고양이는 살금살금 곁을 따라와요.',
   parrot: '앵무새는 모두 머리 위를 훨훨 날아 따라오고, 내가 한 말을 따라 해요.',
   small: '토끼는 깡충깡충, 병아리는 종종걸음으로 따라와요.',
+  wild: '아기 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린이 졸졸 따라와요. 기린은 키가 커서 안아 주면 옆에 서서 긴 목을 숙여 얼굴을 비비고, 높은 먹이통에서 아카시아 잎을 먹어요.',
 };
 function petShopRows(shop, items, body) {
   const ids = shopPets(!!state.features.breeds);
@@ -2025,7 +2034,7 @@ function homeShopRows(shop, items, body) {
   const note = homeGrp === 'kitchen' ? '식탁은 어느 방에나 놓을 수 있고, 냉장고·싱크대·그릇장·오븐은 주방에만 놓아요. 주방은 내 집 공사 터에서 지어요.'
     : homeGrp === 'bath' ? '변기, 세면대, 욕조, 샤워기, 세탁기, 수건걸이는 화장실에만 놓고, 발 매트는 어느 방에나 깔 수 있어요. 화장실은 내 집 공사 터에서 지어요(내 방 뒤).'
       : homeGrp === 'living' ? '거실 가구는 거실이 아니어도 집 안 어느 방에나 놓을 수 있어요.'
-        : homeGrp === 'pet' ? '데리고 다니지 않는(집에서 쉬는) 애완동물이 맞는 집에 와서 쉬어요. 캣타워는 고양이, 새장은 앵무새, 동물 쿠션은 강아지·고양이·토끼·병아리 누구나. 강아지 집, 토끼장, 병아리 둥지는 마당 칸에 있어요.'
+        : homeGrp === 'pet' ? '데리고 다니지 않는(집에서 쉬는) 애완동물이 맞는 집에 와서 쉬어요. 캣타워는 고양이, 새장은 앵무새, 동물 쿠션은 앵무새 말고 누구나(사자, 호랑이, 곰, 티라노, 기린도). 강아지 집, 토끼장, 병아리 둥지는 마당 칸에 있어요.'
           : '방 가구는 내 방과 새로 지은 방, 거실, 주방 어디에나 놓을 수 있어요.';
   return [chips, h('p', { class: 'pet-group-note' }, note), ...indoor.filter((id) => HOME_ITEMS[id].grp === homeGrp).map((id) => homeRow(id, items[id] || 0, shop))];
 }

@@ -51,7 +51,7 @@ export const HOME_ITEMS = {
   // 자세 lie(엎드려 잠), sit(앉아 쉼), perch(횃대에 앉음). pethouse: 서버에 애완동물 집이 있을 때만 보인다
   h_cattower: { zone: 'room', grp: 'pet', name: '캣타워', desc: '층층이 올라가는 고양이 놀이탑이에요. 데리고 다니지 않는 고양이가 꼭대기에서 쉬어요.', price: 8, w: 1, d: 1, pet: ['cat'], rest: [0, 1.27, 0, 'lie'], pethouse: true },
   h_birdcage: { zone: 'room', grp: 'pet', name: '새장', desc: '그네가 달린 동그란 새장이에요. 데리고 다니지 않는 앵무새가 횃대에 앉아 쉬어요.', price: 6, w: 1, d: 1, pet: ['parrot'], rest: [0, 1.04, 0, 'perch'], pethouse: true },
-  h_petbed: { zone: 'room', grp: 'pet', name: '동물 쿠션', desc: '폭신한 동그란 쿠션이에요. 데리고 다니지 않는 강아지, 고양이, 토끼, 병아리 누구나 와서 쉬어요.', price: 4, w: 1, d: 1, pet: ['dog', 'cat', 'rabbit', 'chick'], rest: [0, 0.1, 0, 'lie'], pethouse: true },
+  h_petbed: { zone: 'room', grp: 'pet', name: '동물 쿠션', desc: '폭신한 동그란 쿠션이에요. 데리고 다니지 않는 강아지, 고양이, 토끼, 병아리, 사자, 호랑이, 곰, 티라노, 기린 누구나 와서 쉬어요.', price: 4, w: 1, d: 1, pet: ['dog', 'cat', 'rabbit', 'chick', 'lion', 'tiger', 'bear', 'trex', 'giraffe'], rest: [0, 0.1, 0, 'lie'], pethouse: true },
   // 마당
   y_bench: { zone: 'yard', name: '벤치', desc: '마당에서 쉬어 가는 나무 벤치예요.', price: 5, w: 2, d: 1 },
   y_lamp: { zone: 'yard', name: '정원등', desc: '밤이 되면 마당을 환하게 밝혀요.', price: 3, w: 1, d: 1, glow: true },

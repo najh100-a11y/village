@@ -236,7 +236,7 @@ function makePet(d) {
 // ---------- 열매 상점에서 데려오는 애완동물 ----------
 export { PET_ITEMS, PET_IDS };
 // 눌렀을 때 하는 말
-export const PET_SOUND = { dog: '멍멍!', cat: '야옹~', rabbit: '깡충!', chick: '삐약삐약!', parrot: '안녕! 안녕!' };
+export const PET_SOUND = { dog: '멍멍!', cat: '야옹~', rabbit: '깡충!', chick: '삐약삐약!', parrot: '안녕! 안녕!', lion: '어흥!', tiger: '어흐흥!', bear: '으르렁~', trex: '크아앙!', giraffe: '킁킁!' };
 // 먹이 주기: 동물마다 주는 것 (그릇에 담아 바닥에 놓아 준다. 열매나 수확 바구니는 쓰지 않는다)
 export const PET_FOOD = {
   dog: { icon: '🦴', name: '뼈다귀 간식', color: '#F3E2C4' },
@@ -244,14 +244,25 @@ export const PET_FOOD = {
   rabbit: { icon: '🥕', name: '당근', color: '#F28C28' },
   chick: { icon: '🌾', name: '모이', color: '#E8C547' },
   parrot: { icon: '🌻', name: '해바라기씨', color: '#5B4632' },
+  lion: { icon: '🍖', name: '고기 간식', color: '#C8553D' },
+  tiger: { icon: '🍖', name: '고기 간식', color: '#C8553D' },
+  bear: { icon: '🌰', name: '도토리', color: '#9C6B3C' },
+  trex: { icon: '🍖', name: '고기 간식', color: '#C8553D' },
+  giraffe: { icon: '🌿', name: '아카시아 잎', color: '#6DBE45' },
 };
+// 기린은 키가 커서 높은 먹이통에서 먹는다 (동물원처럼)
+const HIGH_FEED = ['giraffe'];
+const MEATY = ['dog', 'cat', 'lion', 'tiger', 'trex'];
+const WILD_TAIL = ['lion', 'tiger', 'bear', 'trex', 'giraffe']; // 꼬리를 살랑이는 특별한 친구
 // 돌보기 시간 (초)
 export const CARE_SEC = { hug: 3.6, feed: 5.0 };
 function petBowl(kind) {
   const g = new THREE.Group();
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.09, 16), toon(kind === 'cat' ? '#F6A2C4' : kind === 'dog' ? '#5FA9E0' : '#FFFDF7'));
-  bowl.position.y = 0.045;
+  const high = HIGH_FEED.includes(kind) ? 0.98 : 0; // 기린 먹이통 높이
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.09, 16), toon(kind === 'cat' ? '#F6A2C4' : kind === 'dog' ? '#5FA9E0' : high ? '#B98A55' : '#FFFDF7'));
+  bowl.position.y = 0.045 + high;
   g.add(bowl);
+  if (high) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, high, 8), toon('#8A6038')); post.position.y = high / 2; g.add(post); }
   const food = new THREE.Group();
   const col = toon(PET_FOOD[kind].color);
   if (kind === 'rabbit') {
@@ -262,12 +273,14 @@ function petBowl(kind) {
       food.add(c);
     }
   } else {
-    const n = kind === 'dog' ? 3 : 7;
+    const big = kind === 'dog' || kind === 'lion' || kind === 'tiger' || kind === 'trex';
+    const n = big ? 3 : 7;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(kind === 'dog' ? 0.05 : 0.035, 8, 6), col);
-      m.position.set(Math.cos(a) * 0.07, 0.1, Math.sin(a) * 0.07);
-      if (kind === 'dog' || kind === 'cat') m.scale.set(1.5, 0.8, 0.9);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(big ? 0.05 : 0.035, 8, 6), col);
+      m.position.set(Math.cos(a) * 0.07, 0.1 + high, Math.sin(a) * 0.07);
+      if (MEATY.includes(kind)) m.scale.set(1.5, 0.8, 0.9);
+      if (kind === 'giraffe') { m.scale.set(1.6, 0.45, 1.1); m.rotation.y = a; } // 잎
       food.add(m);
     }
   }
@@ -501,10 +514,288 @@ function makeParrot(d) {
   return { root, body, head, legs, tail: wings[0], wings, crest, H };
 }
 
+// ---------- 특별한 친구: 아기 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린 ----------
+// 모두 { root, body, head, legs(두 짝), tail, H, top }을 돌려준다. top은 머리 꼭대기 높이(이름표, 말풍선 자리)
+const oval = (g, c, sx, sy, sz, x, y, z, seg = 12) => { const m = ball(1, c, x, y, z, seg); m.scale.set(sx, sy, sz); g.add(m); return m; };
+// 굵기가 바뀌는 막대 (a 쪽 r1, b 쪽 r2)
+function taper(a, b, r1, r2, mat, seg = 8) {
+  const d = V().subVectors(b, a);
+  const o = mesh(new THREE.CylinderGeometry(r2, r1, d.length(), seg), mat);
+  o.position.copy(a).addScaledVector(d, 0.5);
+  o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+  return o;
+}
+// 네발 동물 다리: 대각선 두 짝씩 (앞왼+뒤오, 앞오+뒤왼). sx 옆, sz 앞뒤 간격, r 굵기
+function fourLegs(body, H, sx, sz, r, legC, pawC, hoof = false) {
+  const legGeo = new THREE.CylinderGeometry(r, r * 0.9, H, 7);
+  const pawGeo = hoof ? new THREE.CylinderGeometry(r * 0.95, r * 1.05, 0.06, 8) : new THREE.SphereGeometry(r * 1.2, 8, 6);
+  const legs = [];
+  for (const pair of [[[-1, 1], [1, -1]], [[1, 1], [-1, -1]]]) {
+    const g = new THREE.Group();
+    g.position.y = H;
+    for (const [x, z] of pair) {
+      g.add(mesh(legGeo, legC, x * sx, -H / 2, z * sz));
+      const p = mesh(pawGeo, pawC, x * sx, hoof ? -H + 0.03 : -H + r * 0.9, z * sz + (hoof ? 0 : 0.02));
+      if (!hoof) p.scale.set(1, 0.75, 1.25);
+      g.add(p);
+    }
+    merge(g);
+    body.add(g);
+    legs.push(g);
+  }
+  return legs;
+}
+// 눈: 흰자 위에 까만 눈동자 (털이 까만 곰도 눈이 보이게)
+function petEyes(head, x, y, z, r, white = false) {
+  const dark = toon('#211C1C'), wh = toon('#FFFFFF');
+  for (const s of [-1, 1]) {
+    if (white) head.add(ball(r * 1.35, wh, s * x, y, z - r * 0.25, 10, false));
+    head.add(ball(r, dark, s * x, y, z, 10, false));
+    head.add(ball(r * 0.32, wh, s * x + r * 0.3, y + r * 0.35, z + r * 0.75, 6, false)); // 반짝
+  }
+}
+// 사자와 호랑이
+function makeBigCat(d) {
+  const L = d.look || {};
+  const tiger = d.kind === 'tiger';
+  const H = 0.36, bw = 0.2, bh = 0.19, bl = 0.38, ty = H + 0.08;
+  const coat = toon(d.coat), cream = toon(L.muzzle), belly = toon(L.belly), stripe = tiger ? toon(L.stripes) : null;
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const torsoG = new THREE.Group();
+  oval(torsoG, coat, bw, bh, bl, 0, ty, 0, 16);
+  oval(torsoG, belly, bw * 0.8, bh * 0.62, bl * 0.8, 0, ty - bh * 0.42, 0.02);
+  if (tiger) for (const k of [-0.7, -0.45, -0.2, 0.05, 0.3, 0.55]) { // 등과 옆구리를 감싸는 줄무늬
+    const f = Math.sqrt(1 - k * k);
+    oval(torsoG, stripe, bw * f * 1.04, bh * f * 0.86, 0.022, 0, ty + bh * f * 0.25, bl * k);
+  }
+  if (d.collar) {
+    const c = mesh(new THREE.TorusGeometry(0.13, 0.024, 6, 18), toon(d.collar), 0, H + 0.2, 0.29);
+    c.rotation.x = Math.PI / 2 + 0.5;
+    torsoG.add(c);
+  }
+  merge(torsoG);
+  body.add(torsoG);
+  const head = new THREE.Group();
+  head.position.set(0, H + 0.31, bl * 0.97);
+  if (!tiger) { // 갈기: 얼굴 둘레에 털 뭉치
+    const mc = toon(L.mane);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU;
+      oval(head, mc, 0.085, 0.085, 0.07, Math.cos(a) * 0.19, Math.sin(a) * 0.18 - 0.01, -0.07);
+    }
+    oval(head, mc, 0.2, 0.19, 0.12, 0, -0.01, -0.12);
+  }
+  oval(head, coat, 0.19, 0.18, 0.18, 0, 0, 0, 16);
+  // 귀: 동그란 귀 (호랑이는 귀 뒤가 까맣다)
+  for (const s of [-1, 1]) {
+    oval(head, tiger ? stripe : coat, 0.06, 0.06, 0.03, s * 0.13, 0.15, -0.04);
+    oval(head, cream, 0.035, 0.035, 0.02, s * 0.13, 0.145, -0.015);
+  }
+  // 주둥이와 볼
+  for (const s of [-1, 1]) oval(head, cream, 0.065, 0.055, 0.06, s * 0.045, -0.07, 0.14);
+  oval(head, cream, 0.05, 0.035, 0.05, 0, -0.115, 0.12);
+  head.add(ball(0.028, toon('#C9776B'), 0, -0.035, 0.195, 8, false)); // 코
+  petEyes(head, 0.075, 0.04, 0.155, 0.03);
+  if (tiger) {
+    for (const s of [-1, 1]) {
+      oval(head, cream, 0.03, 0.02, 0.02, s * 0.075, 0.095, 0.14); // 눈 위 흰 무늬
+      for (const y of [-0.02, -0.065]) oval(head, stripe, 0.05, 0.012, 0.03, s * 0.165, y, 0.06).rotation.z = s * 0.35; // 볼 줄무늬
+    }
+    for (const x of [-0.04, 0, 0.04]) oval(head, stripe, 0.012, 0.045, 0.015, x, 0.125, 0.115).rotation.x = -0.7; // 이마 줄무늬
+  }
+  merge(head);
+  body.add(head);
+  const legs = fourLegs(body, H, 0.105, 0.21, 0.052, coat, belly);
+  const tail = new THREE.Group();
+  tail.position.set(0, H + 0.1, -bl * 0.93);
+  tail.add(rod(V(0, 0, 0), V(0, 0.02, -0.18), 0.026, coat));
+  tail.add(rod(V(0, 0.02, -0.18), V(0, 0.16, -0.3), 0.024, coat));
+  if (tiger) {
+    for (const k of [0.25, 0.55, 0.8]) tail.add(ball(0.03, stripe, 0, 0.02 + (k > 0.5 ? (k - 0.5) * 0.28 : 0), -0.3 * Math.min(1, k * 1.1), 8));
+    tail.add(ball(0.034, stripe, 0, 0.165, -0.305, 8));
+  } else tail.add(ball(0.05, toon(L.tuft), 0, 0.17, -0.31, 10)); // 꼬리 끝 털 뭉치
+  merge(tail);
+  body.add(tail);
+  return { root, body, head, legs, tail, H, top: H + 0.55 };
+}
+// 반달가슴곰: 까만 털, 가슴의 흰 반달 무늬, 연한 갈색 주둥이, 큰 동그란 귀
+function makeBear(d) {
+  const L = d.look || {};
+  const H = 0.29, bw = 0.25, bh = 0.23, bl = 0.36, ty = H + 0.1;
+  const coat = toon(d.coat), tan = toon(L.muzzle), moon = toon(L.moon);
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const torsoG = new THREE.Group();
+  oval(torsoG, coat, bw, bh, bl, 0, ty, 0, 16);
+  oval(torsoG, coat, 0.18, 0.17, 0.14, 0, ty + 0.07, bl * 0.62); // 어깨
+  const m = mesh(new THREE.TorusGeometry(0.105, 0.026, 6, 20, Math.PI * 0.82), moon, 0, ty + 0.03, bl * 0.93);
+  m.rotation.set(-0.35, 0, Math.PI + Math.PI * 0.09); // 아래로 둥근 반달
+  m.scale.z = 0.6;
+  torsoG.add(m);
+  if (d.collar) {
+    const c = mesh(new THREE.TorusGeometry(0.15, 0.024, 6, 18), toon(d.collar), 0, ty + 0.12, bl * 0.8);
+    c.rotation.x = Math.PI / 2 + 0.55;
+    torsoG.add(c);
+  }
+  merge(torsoG);
+  body.add(torsoG);
+  const head = new THREE.Group();
+  head.position.set(0, H + 0.3, bl * 0.98);
+  oval(head, coat, 0.2, 0.185, 0.18, 0, 0, 0, 16);
+  for (const s of [-1, 1]) {
+    oval(head, coat, 0.08, 0.08, 0.045, s * 0.16, 0.15, -0.04); // 큰 동그란 귀
+    oval(head, toon('#5A5050'), 0.045, 0.045, 0.02, s * 0.16, 0.145, -0.012);
+  }
+  oval(head, tan, 0.09, 0.075, 0.09, 0, -0.055, 0.15);
+  head.add(ball(0.035, toon('#1C1818'), 0, -0.03, 0.235, 8, false)); // 코
+  petEyes(head, 0.08, 0.045, 0.15, 0.026, true);
+  merge(head);
+  body.add(head);
+  const legs = fourLegs(body, H, 0.135, 0.2, 0.065, coat, coat);
+  const tail = new THREE.Group();
+  tail.position.set(0, H + 0.12, -bl * 0.95);
+  tail.add(ball(0.045, coat, 0, 0, 0, 8));
+  merge(tail);
+  body.add(tail);
+  return { root, body, head, legs, tail, H, top: H + 0.55 };
+}
+// 아기 티라노사우루스: 두 발로 서고, 큰 머리, 짧은 앞발(발톱 둘), 긴 꼬리
+function makeTrex(d) {
+  const L = d.look || {};
+  const H = 0.34;
+  const coat = toon(d.coat), belly = toon(L.belly), back = toon(L.back), white = toon('#FFFDF5');
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const torsoG = new THREE.Group();
+  const torso = oval(torsoG, coat, 0.17, 0.19, 0.27, 0, H + 0.12, 0.02, 16);
+  torso.rotation.x = -0.3;
+  const bel = oval(torsoG, belly, 0.13, 0.15, 0.2, 0, H + 0.07, 0.09);
+  bel.rotation.x = -0.3;
+  for (const [y, z, r] of [[0.31, 0.1, 0.06], [0.3, -0.04, 0.065], [0.24, -0.17, 0.055]]) oval(torsoG, back, r, r * 0.5, r * 1.3, 0, H + y, z); // 등 무늬
+  for (const s of [-1, 1]) { // 짧은 앞발과 발톱 두 개
+    torsoG.add(rod(V(s * 0.1, H + 0.15, 0.2), V(s * 0.12, H + 0.06, 0.27), 0.024, coat));
+    for (const dx of [-0.012, 0.012]) {
+      const c = mesh(new THREE.ConeGeometry(0.011, 0.035, 5), white, s * 0.12 + dx, H + 0.035, 0.28);
+      c.rotation.x = Math.PI;
+      torsoG.add(c);
+    }
+  }
+  merge(torsoG);
+  body.add(torsoG);
+  const head = new THREE.Group();
+  head.position.set(0, H + 0.36, 0.25);
+  oval(head, coat, 0.15, 0.14, 0.15, 0, 0, 0, 16);
+  oval(head, coat, 0.12, 0.085, 0.14, 0, -0.035, 0.14);
+  oval(head, belly, 0.105, 0.04, 0.13, 0, -0.105, 0.11); // 아래턱
+  for (const s of [-1, 1]) {
+    for (const z of [0.12, 0.17, 0.22]) { // 이빨
+      const t = mesh(new THREE.ConeGeometry(0.012, 0.035, 5), white, s * (0.088 - (z - 0.12) * 0.25), -0.1, z);
+      t.rotation.x = Math.PI;
+      head.add(t);
+    }
+    oval(head, coat, 0.04, 0.022, 0.05, s * 0.075, 0.1, 0.06); // 눈 위 볼록
+    head.add(ball(0.012, toon('#2E4A2A'), s * 0.03, 0.03, 0.265, 6, false)); // 콧구멍
+  }
+  petEyes(head, 0.088, 0.055, 0.1, 0.028, true);
+  merge(head);
+  body.add(head);
+  // 다리: 굵은 허벅지, 정강이, 발가락 셋
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const g = new THREE.Group();
+    g.position.y = H;
+    oval(g, coat, 0.075, 0.12, 0.1, s * 0.12, -0.02, 0);
+    g.add(taper(V(s * 0.12, -0.1, -0.01), V(s * 0.12, -H + 0.05, -0.03), 0.05, 0.035, coat));
+    oval(g, coat, 0.055, 0.03, 0.09, s * 0.12, -H + 0.03, 0.03);
+    for (const dx of [-0.03, 0, 0.03]) g.add(ball(0.018, white, s * 0.12 + dx, -H + 0.02, 0.11, 6));
+    merge(g);
+    body.add(g);
+    legs.push(g);
+  }
+  const tail = new THREE.Group();
+  tail.position.set(0, H + 0.12, -0.2);
+  const tc = mesh(new THREE.ConeGeometry(0.11, 0.55, 12), coat, 0, 0.0, -0.25);
+  tc.rotation.x = -Math.PI / 2 - 0.12;
+  tc.scale.set(1, 1, 0.9);
+  tail.add(tc);
+  oval(tail, back, 0.04, 0.025, 0.12, 0, 0.065, -0.12);
+  merge(tail);
+  body.add(tail);
+  return { root, body, head, legs, tail, H, top: H + 0.52 };
+}
+// 아기 기린: 긴 다리, 긴 목(head 무리가 어깨에서 목째 움직인다), 갈색 얼룩, 끝이 까만 뿔 둘
+function makeGiraffe(d) {
+  const L = d.look || {};
+  const H = 0.62, bw = 0.15, bh = 0.16, bl = 0.29, ty = H + 0.1;
+  const coat = toon(d.coat), patch = toon(L.patch), pale = toon(L.muzzle), knob = toon(L.knob);
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const torsoG = new THREE.Group();
+  const torso = oval(torsoG, coat, bw, bh, bl, 0, ty, 0, 16);
+  torso.rotation.x = -0.12; // 어깨가 엉덩이보다 높다
+  // 얼룩: 몸 겉에 납작한 갈색 무늬
+  const spot = (g, c, a, b, cc, cx, cy, cz, az, el, sz) => {
+    const n = V(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+    const p = V(n.x * a, n.y * b, n.z * cc);
+    const nn = V(p.x / (a * a), p.y / (b * b), p.z / (cc * cc)).normalize();
+    const m = ball(1, c, cx + p.x, cy + p.y, cz + p.z, 8);
+    m.scale.set(sz, sz * 0.85, 0.008);
+    m.lookAt(V(cx + p.x + nn.x, cy + p.y + nn.y, cz + p.z + nn.z));
+    g.add(m);
+  };
+  const spots = [[0.5, 0.35], [1.1, 0.25], [1.7, 0.4], [2.3, 0.3], [0.8, -0.15], [1.45, -0.1], [2.05, -0.2], [0.2, 0.8], [1.6, 0.95], [2.8, 0.6]];
+  for (const s of [-1, 1]) for (const [az, el] of spots) spot(torsoG, patch, bw, bh, bl, 0, ty, 0, s * az, el, 0.045);
+  oval(torsoG, coat, 0.1, 0.11, 0.09, 0, ty + 0.06, bl * 0.72); // 어깨
+  merge(torsoG);
+  body.add(torsoG);
+  // 목과 머리: 어깨에서 돌아간다 (먹을 때 목을 숙인다)
+  const head = new THREE.Group();
+  head.position.set(0, ty + 0.06, bl * 0.75);
+  const top = V(0, 0.56, 0.14);
+  head.add(taper(V(0, 0, 0), top, 0.07, 0.042, coat, 10));
+  for (let i = 0; i < 6; i++) { // 목 얼룩
+    const k = 0.12 + i * 0.13, s = i % 2 ? 1 : -1;
+    const p = V(0, 0.56 * k, 0.14 * k);
+    const r = 0.07 - (0.07 - 0.042) * k;
+    const m = ball(1, patch, s * r * 0.93, p.y, p.z, 8);
+    m.scale.set(0.006, 0.03, 0.026);
+    head.add(m);
+  }
+  for (let i = 0; i < 7; i++) { const k = 0.08 + i * 0.13; oval(head, patch, 0.012, 0.035, 0.02, 0, 0.56 * k + 0.01, 0.14 * k - (0.07 - 0.028 * k)); } // 목 뒤 갈기
+  const hd = new THREE.Group();
+  hd.position.copy(top);
+  oval(hd, coat, 0.075, 0.075, 0.085, 0, 0.02, 0, 14);
+  oval(hd, pale, 0.06, 0.055, 0.1, 0, -0.01, 0.1);
+  for (const s of [-1, 1]) {
+    hd.add(rod(V(s * 0.03, 0.07, -0.02), V(s * 0.04, 0.15, -0.04), 0.013, coat));
+    hd.add(ball(0.022, knob, s * 0.04, 0.155, -0.04, 8)); // 뿔(오시콘) 끝의 까만 털
+    const e = oval(hd, coat, 0.05, 0.02, 0.026, s * 0.085, 0.045, -0.035);
+    e.rotation.z = s * 0.4;
+    hd.add(ball(0.01, toon('#7A5A3E'), s * 0.022, 0.0, 0.195, 6, false)); // 콧구멍
+  }
+  petEyes(hd, 0.06, 0.035, 0.045, 0.02);
+  head.add(hd);
+  merge(head);
+  body.add(head);
+  const legs = fourLegs(body, H, 0.08, 0.2, 0.032, coat, knob, true);
+  const tail = new THREE.Group();
+  tail.position.set(0, ty + 0.03, -bl * 0.95);
+  tail.add(rod(V(0, 0, 0), V(0, -0.22, -0.05), 0.012, coat));
+  oval(tail, knob, 0.025, 0.05, 0.025, 0, -0.25, -0.055);
+  merge(tail);
+  body.add(tail);
+  return { root, body, head, legs, tail, H, top: ty + 0.06 + top.y + 0.17 };
+}
+
 export function makeAnyPet(d) {
   if (d.kind === 'parrot') return makeParrot(d);
   if (d.kind === 'rabbit') return makeRabbit(d);
   if (d.kind === 'chick') return makeChick(d);
+  if (d.kind === 'lion' || d.kind === 'tiger') return makeBigCat(d);
+  if (d.kind === 'bear') return makeBear(d);
+  if (d.kind === 'trex') return makeTrex(d);
+  if (d.kind === 'giraffe') return makeGiraffe(d);
   return makePet(d);
 }
 
@@ -520,6 +811,7 @@ export class Follower {
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     this.body.children[0].traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.size = (this.def.look && this.def.look.size) || 1; // 품종마다 크기가 다르다 (골든 리트리버는 크고 포메라니안은 작다)
+    this.top = p.top || 0; // 머리 꼭대기 높이 (특별한 친구. 이름표와 말풍선 자리)
     this.root.scale.setScalar(this.size * (this.def.kind === 'parrot' ? 1.3 : 1)); // 앵무새는 날아다니니 조금 크게
     this.root.userData.pick = { type: 'mypet', owner: ownerId, item };
     v.scene.add(this.root);
@@ -596,7 +888,8 @@ export class Follower {
       (this.root.parent || this.v.scene).add(bowl);
       c.bowl = bowl;
       // 그릇 옆(주인이 보는 쪽에서 오른쪽)에서 그릇을 보고 먹는다. 옆모습이 보이게
-      c.eatAt = { x: bx + Math.cos(yaw) * 0.42 * this.side, z: bz - Math.sin(yaw) * 0.42 * this.side };
+      const reach = k === 'giraffe' ? 0.72 * this.size : 0.42;
+      c.eatAt = { x: bx + Math.cos(yaw) * reach * this.side, z: bz - Math.sin(yaw) * reach * this.side };
     }
     this.care = c;
     this.react = 0;
@@ -613,6 +906,7 @@ export class Follower {
     if (c.what === 'hug') { r.position.y = 0; this.v.resolve(r.position); r.position.y = 0; } // 주인 앞에 내려온다
     this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
     this.head.rotation.x = 0;
+    this.head.rotation.z = 0;
     this.body.position.y = 0;
     this.body.rotation.x = 0;
     if (!quiet) { this.hop = 1; this.react = 1.2; this.addHeart(); }
@@ -627,7 +921,20 @@ export class Follower {
     const cb = this.v.on && this.v.on.onPetCare;
     const tell = (phase) => { if (cb) cb({ phase, what: c.what, kind: k, item: this.item, name: this.name || '', mine: this.ownerId === 'me' }); };
     if (wait && c.what === 'hug') { this.endCare(); return 0; } // 주인이 놀이를 시작하면 내려온다
-    if (c.what === 'hug') {
+    if (c.what === 'hug' && k === 'giraffe') {
+      // 기린은 키가 커서 안기지 않고, 주인 옆에 서서 긴 목을 숙여 얼굴을 비빈다
+      const o = owner.position, yaw = owner.rotation.y, s = this.side;
+      pos.set(o.x + Math.cos(yaw) * 0.62 * s + Math.sin(yaw) * 0.12, 0, o.z - Math.sin(yaw) * 0.62 * s + Math.cos(yaw) * 0.12);
+      r.rotation.y = yaw;
+      this.body.position.y = 0;
+      this.body.rotation.x = 0;
+      this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
+      this.head.rotation.x = 0.25 + Math.sin(t * 2.2) * 0.06;
+      this.head.rotation.z = s * (0.42 + Math.sin(t * 2.2) * 0.05); // 주인 쪽으로 목을 기울인다
+      c.heartT -= dt;
+      if (c.heartT <= 0) { c.heartT = 1.1; this.addHeart(); }
+      if (!c.said && c.t > 0.5) { c.said = true; tell('hug'); }
+    } else if (c.what === 'hug') {
       // 주인 가슴 앞, 주인과 같은 쪽을 본다 (화면 쪽으로 얼굴이 보이게)
       const o = owner.position, yaw = owner.rotation.y;
       pos.set(o.x + Math.sin(yaw) * 0.42, o.y + (k === 'parrot' ? 0.98 : k === 'chick' ? 0.95 : 0.82), o.z + Math.cos(yaw) * 0.42);
@@ -639,6 +946,7 @@ export class Follower {
       if (k === 'parrot') { this.fly = 0; this.wings[0].rotation.z = -0.1; this.wings[1].rotation.z = 0.1; }
       if (k === 'dog') this.tail.rotation.y = Math.sin(t * 18) * 0.6;
       else if (k === 'cat') this.tail.rotation.z = Math.sin(t * 2.5) * 0.4;
+      else if (WILD_TAIL.includes(k)) this.tail.rotation.y = Math.sin(t * 3) * 0.35;
       c.heartT -= dt;
       if (c.heartT <= 0) { c.heartT = 1.1; this.addHeart(); }
       if (!c.said && c.t > 0.5) { c.said = true; tell('hug'); } // 말풍선 없이 소리만 (얼굴을 가리지 않게)
@@ -661,8 +969,9 @@ export class Follower {
         const b = c.bowl.position;
         r.rotation.y = turn(r.rotation.y, Math.atan2(b.x - pos.x, b.z - pos.z), dt * 8);
         this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
-        this.head.rotation.x = 0.45 + Math.max(0, Math.sin(t * 11)) * 0.3;
+        this.head.rotation.x = k === 'giraffe' ? 0.62 + Math.max(0, Math.sin(t * 6)) * 0.12 : 0.45 + Math.max(0, Math.sin(t * 11)) * 0.3;
         if (k === 'dog') this.tail.rotation.y = Math.sin(t * 16) * 0.6;
+        else if (WILD_TAIL.includes(k)) this.tail.rotation.y = Math.sin(t * 4) * 0.3;
         if (!c.eatStart) { c.eatStart = c.t; tell('eat'); }
         const f = Math.min(1, (c.t - c.eatStart) / Math.max(0.5, c.dur - c.eatStart - 0.4));
         const food = c.bowl.userData.food;
@@ -761,6 +1070,7 @@ export class Follower {
       this.body.position.y = y - (sit ? 0.09 : 0);
       if (k === 'dog') this.tail.rotation.y = Math.sin(t * (this.react > 0 || d < 1.6 ? 18 : 7)) * 0.6;
       else if (k === 'cat') this.tail.rotation.z = Math.sin(t * 1.8) * 0.35;
+      else if (WILD_TAIL.includes(k)) this.tail.rotation.y = Math.sin(t * (moving ? 5 : 1.8)) * (k === 'trex' ? 0.18 : 0.3);
       // 병아리는 가끔 땅을 콕콕
       this.head.rotation.x = k === 'chick' && !moving && Math.sin(t * 1.3) > 0.85 ? 0.5 : (k === 'dog' && sit ? 0.15 : 0);
     }
@@ -776,12 +1086,12 @@ export class Follower {
     if (this.bubble) {
       this.bubble.life -= dt;
       if (this.bubble.life <= 0) { this.bubble.el.remove(); this.bubble = null; }
-      else { this.bubble.el.style.opacity = String(Math.min(1, this.bubble.life / 0.4)); v.placeLabel(this.bubble.el, pos, 1.0 * (this.size || 1) + lift); }
+      else { this.bubble.el.style.opacity = String(Math.min(1, this.bubble.life / 0.4)); v.placeLabel(this.bubble.el, pos, (this.top ? this.top + 0.12 : 1.0) * (this.size || 1) + lift); }
     }
     if (this.tag) {
       // 이름표 (말풍선이 떠 있을 때와 1인칭으로 볼 때는 감춘다)
       const show = this.root.visible && !this.bubble && !v.fp && !(this.care && this.care.what === 'hug');
-      if (show) v.placeLabel(this.tag, pos, (k === 'parrot' ? 0.8 : k === 'chick' ? 0.62 : k === 'rabbit' ? 0.82 : 0.95) * (this.size || 1) + lift);
+      if (show) v.placeLabel(this.tag, pos, (this.top || (k === 'parrot' ? 0.8 : k === 'chick' ? 0.62 : k === 'rabbit' ? 0.82 : 0.95)) * (this.size || 1) + lift);
       else this.tag.style.display = 'none';
     }
     if (this.hearts) {
@@ -789,7 +1099,7 @@ export class Follower {
         hh.life -= dt;
         if (hh.life <= 0) { hh.el.remove(); return false; }
         hh.el.style.opacity = String(Math.min(1, hh.life / 0.5));
-        v.placeLabel(hh.el, pos, 0.8 + lift + (1.3 - hh.life) * 0.9);
+        v.placeLabel(hh.el, pos, (this.top ? this.top * (this.size || 1) - 0.15 : 0.8) + lift + (1.3 - hh.life) * 0.9);
         return true;
       });
     }
