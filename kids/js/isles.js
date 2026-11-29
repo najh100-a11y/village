@@ -307,5 +307,6 @@ export function makeTree(kind = 'round', s = 1) {
   }
   g.scale.setScalar(s);
   mergeStatic(g);
+  g.userData.tree = { kind }; // 크리스마스 꾸미기가 나무를 찾는다 (xmas.js)
   return g;
 }

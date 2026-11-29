@@ -7,6 +7,7 @@ import { toon, toonGradient } from './avatar.js';
 
 export { HOUSE_STYLES, HOUSE_IDS, houseItem, isFreeHouse, ROOF_COLORS, lookOf, roofColor, HOUSE_ITEMS, HOUSE_ITEM_IDS } from './houses-data.js';
 import { HOUSE_STYLES, ROOF_COLORS, lookOf } from './houses-data.js';
+import { XMAS_ON, cottageXmas } from './xmas.js';
 
 // ---------- 무늬 (캔버스 그림을 되풀이) ----------
 const texCache = new Map();
@@ -224,7 +225,13 @@ function doorAt(p, style, x, y0, z, w = 1.0, hh = 1.7) {
 }
 
 // ---------- 마을의 '○○의 집' 한 채 (바닥 가운데가 0, 앞이 +z, 받침 5.0 x 4.4) ----------
+// 크리스마스 기간(xmas.js)에는 문에 화환을 달고, 맞배지붕 집은 앞 지붕 끝에 전구를 단다
 export function buildCottage(style, roofC) {
+  const g = cottageBody(style, roofC);
+  if (XMAS_ON) cottageXmas(g, HOUSE_STYLES[style] ? style : 'cabin');
+  return g;
+}
+function cottageBody(style, roofC) {
   const g = new THREE.Group();
   const S = HOUSE_STYLES[style] ? style : 'cabin';
   box(g, 5.0, 0.32, 4.4, '#D9C8A8', 0, 0.16, 0);

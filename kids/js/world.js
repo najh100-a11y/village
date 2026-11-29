@@ -26,6 +26,7 @@ import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE, raceBridgePoint } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
+import { Xmas, XMAS_ON } from './xmas.js';
 // 내 집(따로 된 장면) 근처 좌표인지: 마을 친구와 동물은 늘 마을 좌표라서 좌표로 가른다
 const nearHome = (p) => Math.abs(p.x - HOME_O.x) < 200 && Math.abs(p.z - HOME_O.z) < 200;
 
@@ -349,6 +350,9 @@ export class Village {
     this.homeSpace = null;
     this.house = null; // 지금 있는 집의 주인 id (친구 집에 놀러 가기)
     this.visiting = false;
+    this.lampSpots = []; // 가로등 자리 [x, z, 등불 높이, 기둥 굵기] (크리스마스 꾸미기)
+    this.pineSpots = []; // 마을 섬 소나무 [x, z, 크기]
+    this.glowLevel = 0; // 밤 불빛 세기 (낮 0 ~ 밤 1)
   }
 
   async init() {
@@ -448,6 +452,10 @@ export class Village {
       mergeStatic(sg);
       this.scene.add(sg);
       this.addObstacleCircle(x, z, 0.15);
+    }
+    // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
+    if (XMAS_ON) {
+      try { this.xmas = new Xmas(this, { signMesh }); } catch (e) { console.warn('xmas', e); this.xmas = null; }
     }
     this.critters = new Critters(this);
     this.critters.onSound = (kind, soft) => this.on.onCritterSound && this.on.onCritterSound(kind, soft);
@@ -638,6 +646,7 @@ export class Village {
     });
     const f = { x, z, r, mats, op: 1 };
     this.fadeables.push(f);
+    group.userData.fade = f;
     return f;
   }
 
@@ -1077,6 +1086,7 @@ export class Village {
     tree.position.set(0, 0, -4.4);
     mergeStatic(tree);
     this.scene.add(tree);
+    this.plazaTree = tree; // 크리스마스에는 큰 트리로 바뀐다
     this.addObstacleCircle(0, -4.4, 0.95);
     this.makeFadeable(tree, 0, -4.4, 3.2);
     // 둘레 의자 (앉을 수 있다)
@@ -1106,6 +1116,7 @@ export class Village {
       this.scene.add(cyl(0.09, 0.12, 2.6, toon('#4A4A55'), x, 1.3, z, 8));
       this.scene.add(ball(0.26, this.glow('#FFF4CF'), x, 2.75, z, 12));
       this.addObstacleCircle(x, z, 0.25);
+      this.lampSpots.push([x, z, 2.75, 0.12]);
     }
   }
 
@@ -2036,7 +2047,7 @@ export class Village {
       if (onNew(x, z, 1.2) || onNew(x, z - 1.2, 1.2)) { ghosts.push({ x, z, r: 0.38 * s }); continue; }
       inst.addGroup(t);
       this.addObstacleCircle(x, z, 0.38 * s);
-      if (!isPine) this.treeSpots.push([x, z, s]);
+      if (!isPine) this.treeSpots.push([x, z, s]); else this.pineSpots.push([x, z, s]);
       if (fruitLocal) {
         t.updateMatrixWorld(true);
         this.fruitTrees.push({ x, z, s, c: fruitLocal.c, pts: fruitLocal.pts.map(([lx, ly, lz]) => new THREE.Vector3(lx, ly, lz).applyMatrix4(t.matrixWorld)) });
@@ -2997,6 +3008,7 @@ export class Village {
       if (p.type === 'dig') { this.walkToDig(p.i); return; }
       if (p.type === 'dish') { this.walkToDish(p.i); return; }
       if (p.type === 'share') { this.walkToShare(p.i); return; }
+      if (p.type === 'xmas') { if (this.xmas) this.xmas.tap(p.what); if (this.on.onXmas) this.on.onXmas(p.what); return; }
     }
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const pt = new THREE.Vector3();
@@ -3663,7 +3675,8 @@ export class Village {
     // 비·눈이 오면 나비는 쉰다
     const still = ['drizzle', 'rain', 'snow', 'storm'].includes(this.wx.kind);
     for (const b of this.butterflies) b.g.visible = !still;
-    for (const mt of this.glowMats) mt.emissiveIntensity = Math.max(s.glow, w.glow);
+    this.glowLevel = Math.max(s.glow, w.glow);
+    for (const mt of this.glowMats) mt.emissiveIntensity = this.glowLevel;
   }
   // 날씨 바꾸기: kind clear·partly·cloudy·fog·drizzle·rain·snow·storm, level 비·눈 세기(0~1), wind 바람(m/s)
   setWeather(kind, level = 0.6, wind = 0) {
@@ -3812,6 +3825,7 @@ export class Village {
       if (this.bugs) this.bugs.update(T, dt);
     }
     this.tickFruit(dt);
+    if (this.xmas && !this.atHome) this.xmas.update(dt, t);
     // 불꽃놀이: 터질 때 마을이 잠깐 환해진다 (밤에 더)
     // 번개가 치면 하늘과 마을이 번쩍
     const wf = this.weatherFx;

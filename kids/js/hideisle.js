@@ -542,6 +542,7 @@ export function buildHideIsle(v, { signMesh } = {}) {
       lamp.position.set(x, 0, z);
       lamps.add(lamp);
       v.addObstacleCircle(x, z, 0.12);
+      v.lampSpots.push([x, z, 2.2, 0.08]); // 크리스마스 꾸미기
       break;
     }
   }

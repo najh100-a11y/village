@@ -26,7 +26,8 @@ import { createHomeUI, houseThumb } from './homeui.js';
 import { createHideGame } from './hide.js';
 import { HOUSE_STYLES, HOUSE_IDS, HOUSE_ITEMS, houseItem, isFreeHouse } from './houses-data.js';
 import { REWARD, setRewards } from './economy.js';
-import { initSound, startMusic, stopMusic, setScene, sfx, cycleSound, soundMode, setRain } from './sound.js';
+import { initSound, startMusic, stopMusic, setScene, sfx, cycleSound, soundMode, setRain, pianoKey } from './sound.js';
+import { XMAS_ON } from './xmas.js';
 import { TUBES } from './pool.js';
 import { createWeather, KINDS as WX_KINDS, KIND_IDS as WX_IDS, iconOf as wxIcon, WEATHER_CREDIT } from './weather.js';
 import { h, modal, toast, confetti, josa } from './ui.js';
@@ -74,12 +75,12 @@ async function boot() {
     document.documentElement.classList.add('is-demo');
   }
   village = new Village($('#world'), $('#labels'), {
-    onEnter, onNpc, onBoard: openBoard,
+    onEnter, onNpc, onBoard: openBoard, onXmas,
     onNearDoor: (d) => {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -616,6 +617,42 @@ function measureSafe() {
   return s;
 }
 
+// ---------- 휴대폰 정돈 ----------
+// 손가락 기기의 좁은 세로 화면(560px 이하)이나 낮은 가로 화면(500px 이하)에서는 body.tidy를 켠다:
+// 메뉴 단추 여섯(도장판, 가방, 꾸미기, 소리, 나가기)과 우산·줄넘기는 오른쪽 위 '메뉴' 안으로 접고, 말하기만 밖에 둔다(index.html).
+function setupTidy() {
+  const menuBtn = $('#btnMenu');
+  const apply = () => {
+    const on = document.documentElement.classList.contains('touch') && (innerWidth <= 560 || innerHeight <= 500);
+    document.body.classList.toggle('tidy', on);
+    if (!on) setMenu(false);
+  };
+  apply();
+  addEventListener('resize', apply);
+  menuBtn.addEventListener('click', () => { sfx.pop(); setMenu(!document.body.classList.contains('menu-open')); });
+  // 메뉴 안 우산·줄넘기는 원래 단추를 대신 누른다 (원래 단추는 정돈된 화면에서 숨어 있다)
+  $('#btnMUmb').addEventListener('click', () => { $('#btnUmb').click(); setMenu(false); });
+  $('#btnMRope').addEventListener('click', () => { setMenu(false); $('#btnRope').click(); });
+  for (const id of ['btnSay', 'btnStamps', 'btnBag', 'btnDress', 'btnOut']) $('#' + id).addEventListener('click', () => setMenu(false));
+  // 메뉴 밖을 누르면 접는다
+  document.addEventListener('pointerdown', (e) => {
+    if (document.body.classList.contains('menu-open') && !e.target.closest('.hud-btns')) setMenu(false);
+  }, true);
+}
+function setMenu(open) {
+  document.body.classList.toggle('menu-open', open);
+  const b = $('#btnMenu');
+  b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  b.setAttribute('aria-label', open ? '메뉴 접기' : '메뉴 펴기');
+  b.querySelector('.m-lab').textContent = open ? '접기' : '메뉴';
+  if (!open) return;
+  // 지금 쓸 수 있는 것만 보인다 (수영 중, 집 안, 놀이 중에는 원래 단추처럼 감춘다)
+  const can = (el) => getComputedStyle(el).display !== 'none';
+  $('#btnMUmb').hidden = !can($('#btnUmb'));
+  $('#btnMUmb').setAttribute('aria-pressed', $('#btnUmb').getAttribute('aria-pressed') || 'false');
+  $('#btnMRope').hidden = !can($('#btnRope'));
+}
+
 // ---------- 휴대폰·태블릿: 방향 단추(8방향)와 점프 ----------
 // 방향 단추는 화살표 자판을 누른 것처럼 알린다. 그래서 마을 걷기와 범퍼카가 같은 단추로 움직인다.
 function setupPad() {
@@ -679,6 +716,7 @@ function setupPad() {
     if (r && !r.ok && r.why) toast(r.why, 2200);
   });
   $('#btnRope').addEventListener('contextmenu', (e) => e.preventDefault());
+  setupTidy();
   const jump = $('#btnJump');
   jump.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -808,10 +846,11 @@ async function enterVillage(greet) {
   updateHud();
   $('#hud').hidden = false;
   if (greet) {
-    if (document.documentElement.classList.contains('touch')) $('#hint').textContent = '방향 단추로 걷고, 점프로 폴짝! · 가고 싶은 곳을 눌러도 가요';
+    if (document.documentElement.classList.contains('touch')) $('#hint').textContent = document.body.classList.contains('tidy') ? '방향 단추나 누른 곳으로 걸어요 · 두 손가락으로 벌리면 크게 보여요' : '방향 단추로 걷고, 점프로 폴짝! · 가고 싶은 곳을 눌러도 가요';
     $('#hint').hidden = false;
     $('#hint').classList.remove('gone');
     hintShown = true;
+    if (document.body.classList.contains('tidy')) setTimeout(hideHint, 8000); // 휴대폰에서는 잠깐만 보인다
   }
   memory.load().catch((e) => { if (e.code === 'SESSION') sessionLost(); });
   startStampWatch();
@@ -1960,6 +1999,11 @@ function showNews() {
   if (state.features.hair) news.push(['hairshop', "새 소식! 열매 상점에 '머리' 칸이 생겼어요. 뭉게구름 머리, 공룡 머리, 댕기 머리, 상투 머리처럼 여러 머리 모양을 사서 옷장의 머리 칸에서 바꿔 가며 해요."]);
   news.push(['bghouses', '새 소식! 보드게임 섬 놀이 탁자마다 그 놀이를 닮은 작은 집이 생겼어요. 줄무늬 과일 가게, 윷놀이 정자, 카드 집, 해와 달 지붕, 만칼라 돌 정원, 연필 공방을 찾아가 봐요.']);
   news.push(['clothes2', "새 소식! 옷장('꾸미기')에 옷이 많이 늘었어요. 이제 상의와 하의를 따로 골라 입어요. 치마, 반바지, 청바지, 한복 저고리와 한복 치마, 패딩, 야구 점퍼도 있어요."]);
+  if (XMAS_ON) {
+    const d = new Date(), y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear();
+    const before = d.getMonth() === 10 || (d.getMonth() === 11 && d.getDate() < 25);
+    news.unshift([`xmas${y}`, `새 소식! ${before ? '성탄을 기다리는 대림절이에요.' : '기쁜 성탄절이에요.'} 섬마다 크리스마스 꾸미기를 했어요. 광장의 큰 트리를 눌러 불빛을 반짝여 보고, 광장 남쪽 길가의 성탄 구유에도 들러 봐요!`]);
+  }
   news.unshift(['guide', "새 소식! 오른쪽 '마을 지도' 단추를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요. 가고 싶은 곳을 고르면 그곳까지 걸어가요."]);
   // 이 기기로 처음 들어왔으면 지난 소식을 한꺼번에 띄우지 않고 마을 지도만 알려 준다
   let firstHere = false;
@@ -3305,6 +3349,7 @@ function onEnter(id) {
   if (id.startsWith('hs_')) { hide.onSpot(Number(id.slice(3))); return; }
   if (hide && hide.active) { toast("숨바꼭질 중이에요! 그만하려면 아래 '그만하기'를 눌러요.", 2600); return; }
   if (nbr && nbr.onDoor(id)) return; // 이웃 마을: 안내판, 집, 우체통
+  if (id === 'xmas_nativity') { openNativity(); return; } // 크리스마스 기간: 광장 남쪽 성탄 구유
   if (id === 'jrlong') { play3d.longRope.enter(); return; } // 도서관 옆 잔디밭 긴 줄넘기
   if (id === 'dungeon') { openDungeon(); return; } // 새벽 동굴 (놀이 마당처럼 그날 말씀 활동을 해야 열린다)
   if (id === 'race') { openRace(); return; } // 레이싱 섬 출발선 (놀이 마당처럼 그날 말씀 활동을 해야 열린다)
@@ -3327,6 +3372,32 @@ function onEnter(id) {
       h('p', { class: 'note' }, '열매는 말씀 연습, 묵상, 필사를 하면 모을 수 있어요.'),
       h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => modal.close() }, '알겠어요'))), 'talk-sheet');
   }
+}
+
+// ---------- 크리스마스 (xmas.js: 대림절 첫째 주일부터 1월 6일까지) ----------
+// 성탄 구유: 누가복음 2장 이야기. 말씀은 앱의 다른 곳과 같은 개역한글판 본문을 고치지 않고 넣었다
+function openNativity() {
+  openSheet('성탄 구유', h('div', { class: 'talk xmas-card' },
+    h('p', { class: 'result-big' }, '아기 예수님이 태어나셨어요!'),
+    h('blockquote', { class: 'xmas-verse' }, '“오늘날 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라”',
+      h('cite', {}, '누가복음 2장 11절 · 성경전서 개역한글판 · 대한성서공회')),
+    h('p', {}, '마리아는 아기를 강보로 싸서 구유에 뉘었어요. 여관에 머물 곳이 없었거든요. (누가복음 2장 7절)'),
+    h('p', {}, '들에서 양 떼를 지키던 목자들은 천사의 말을 듣고 서둘러 가서, 구유에 누운 아기를 찾았어요. (누가복음 2장 8~16절)'),
+    h('p', { class: 'note' }, '구유는 말이나 소 같은 가축에게 먹이를 담아 주는 그릇이에요.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => modal.close() }, '알겠어요'))), 'talk-sheet');
+}
+// 광장 큰 트리를 누르면: 불빛이 무지개로 흐르고(world.js) '기쁘다 구주 오셨네'(ANTIOCH, 라장조) 첫 소절을 피아노 소리로 친다.
+// 음은 hymnary.org ANTIOCH 선율 첫머리(1 7 6 5 4 3 2 1)를 따르고, 박자는 4분음표를 1로 적었다
+const CAROL = [[74, 1], [73, 0.75], [71, 0.25], [69, 1.5], [67, 0.5], [66, 1], [64, 1], [62, 1.5]];
+let carolAt = 0;
+function onXmas(what) {
+  if (what !== 'tree') return;
+  const now = Date.now();
+  if (now - carolAt < 3500) return;
+  carolAt = now;
+  let at = 0;
+  for (const [m, d] of CAROL) { pianoKey(m, { delay: at, vel: 0.9 }); at += d * 0.42; }
+  toast('🎄 메리 크리스마스! 트리 불빛이 반짝반짝', 2200);
 }
 
 // 숲지기 솔의 날씨 이야기 (대구 지금 날씨)

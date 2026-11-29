@@ -33,6 +33,20 @@ export function mergeGeos(items) {
   out.setAttribute('position', new THREE.BufferAttribute(P, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  // 모두 같은 다른 속성(꼭짓점 색, 크리스마스 전구의 반짝임 aTw)은 그대로 이어 붙인다
+  for (const name of Object.keys(items[0].geo.attributes)) {
+    if (name === 'position' || name === 'normal' || name === 'uv') continue;
+    const k = items[0].geo.attributes[name].itemSize;
+    if (!items.every(({ geo }) => geo.attributes[name] && geo.attributes[name].itemSize === k)) continue;
+    const A = new Float32Array(vc * k);
+    let o = 0;
+    for (const { geo } of items) {
+      const at = geo.attributes[name];
+      for (let i = 0; i < at.count; i++) for (let j = 0; j < k; j++) A[(o + i) * k + j] = at.getComponent(i, j);
+      o += at.count;
+    }
+    out.setAttribute(name, new THREE.BufferAttribute(A, k));
+  }
   out.setIndex(new THREE.BufferAttribute(I, 1));
   out.computeBoundingSphere();
   return out;
@@ -73,7 +87,7 @@ export function mergeColored(root, vcMat) {
   root.traverse((o) => {
     if (o === root || !o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.userData.noMerge || !o.visible) return;
     const mt = o.material;
-    if (mt.map || mt.transparent || mt.alphaTest > 0 || mt.side !== vcMat.side || !mt.color) return;
+    if (mt.map || mt.transparent || mt.alphaTest > 0 || mt.side !== vcMat.side || !mt.color || mt.vertexColors) return;
     if (mt.emissive && mt.emissive.getHex() !== 0) return;
     items.push({ geo: o.geometry, m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), color: mt.color });
     cast = cast || o.castShadow;

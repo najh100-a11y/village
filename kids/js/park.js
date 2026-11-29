@@ -716,6 +716,7 @@ export class Park {
       merge(g);
       this.scene.add(g);
       this.v.addObstacleCircle(x, z, 0.25);
+      this.v.lampSpots.push([x, z, 2.75, 0.12]); // 크리스마스 꾸미기 (등불 높이, 기둥 굵기)
     }
   }
 

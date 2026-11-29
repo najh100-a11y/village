@@ -15,6 +15,7 @@ import { DIG_SPOTS } from './beach.js';
 import { PARK } from './park.js';
 import { VILLAGERS } from './villagers.js';
 import { REWARD } from './economy.js';
+import { XMAS_ON } from './xmas.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs = {}, ...kids) {
@@ -99,7 +100,12 @@ export function createGuide(o) {
         { icon: '🌲', name: '숲지기 솔', text: '오늘 할 일(묵상, 암송, 필사)을 알려 주고 그곳으로 데려다줘요.', go: { t: 'guide' } },
         { icon: '📋', name: '마을 게시판', text: '이번 주 이야기와 말씀, 오늘 묵상·이번 주 필사·암송을 했는지 한눈에 봐요.', go: { t: 'door', id: 'board' } },
         F.feedback ? { icon: '📮', name: '마을 건의함', text: '앱에 바라는 것이나 이상한 곳을 써서 선생님께 보내요. 친구들에게는 보이지 않아요.', go: { t: 'door', id: 'suggest' } } : null,
+        XMAS_ON ? { icon: '🎄', name: '크리스마스 트리', text: '트리를 누르면 불빛이 무지개로 반짝이고 찬송 \'기쁘다 구주 오셨네\' 첫 소절이 울려요. 1월 6일까지 있어요.', go: { t: 'point', x: 0, z: -1.9 } } : null,
       ].filter(Boolean) });
+    // 크리스마스 기간(대림절 첫째 주일부터 1월 6일까지)에만: 광장 남쪽 길가의 성탄 구유
+    if (XMAS_ON) add({ id: 'xmas_nativity', isle: 'main', cat: 'town', icon: '⭐', name: '성탄 구유', short: '아기 예수님 이야기 (1월 6일까지)', x: 4.6, z: 7.3, lbl: 'e',
+      lines: ['구유에 누운 아기 예수님과 마리아, 요셉, 목자, 양이 있어요.', '누르면 누가복음 2장 이야기와 말씀을 읽어요.'],
+      go: { t: 'door', id: 'xmas_nativity' } });
     add({ id: 'home', isle: 'main', cat: 'town', icon: '🏠', name: '내 집', short: F.home ? '방·마당·밭 꾸미기' : '주민 꾸미기', x: 0, z: -21, lbl: 's',
       lines: F.home ? ['내 방과 마당, 밭을 꾸며요. 꾸밀 물건은 열매 상점에서 사요.',
         F.expand ? `'집 넓히기 공사 터' 팻말을 누르면 거실, 주방, 방 2, 방 3${F.bath ? ', 화장실' : ''}을 지어요. 거실과 주방은 열매 20개, 방${F.bath ? '과 화장실' : ''}은 15개예요(선생님 할인이 있으면 더 싸요). 방마다 벽지와 바닥을 고르고, 주방 조리대에서 요리 놀이를 해요.${F.bath ? ' 화장실은 내 방 뒤에 생기고, 변기·세면대·욕조 같은 화장실 물건을 놓아요.' : ''}` : null,

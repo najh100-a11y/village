@@ -673,6 +673,7 @@ export function buildBoardIsle(v, { signMesh } = {}) {
     lamp.add(mk(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 8), toon('#3B3B42'), 0, 1.1, 0));
     lamp.add(mk(new THREE.SphereGeometry(0.2, 12, 10), v.glow('#FFF4CF'), 0, 2.3, 0));
     lamp.position.set(x, 0, z);
+    v.lampSpots.push([x, z, 2.3, 0.08]); // 크리스마스 꾸미기
     mergeStatic(lamp);
     scene.add(lamp);
     v.addObstacleCircle(x, z, 0.12);
