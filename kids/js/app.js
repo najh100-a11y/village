@@ -68,7 +68,7 @@ const DONE_TEXT = {
 
 async function boot() {
   // 크리스마스 기간(대림절 첫째 주일~1월 6일, js/xmas.js)에는 성탄 배경음악. 크기는 원래 곡에 맞춘다(-12.0 대 -12.4 LUFS)
-  initSound(XMAS_ON ? { src: 'audio/bgm-xmas.mp3', gain: 0.987 } : { src: 'audio/bgm.mp3' });
+  initSound(XMAS_ON ? { src: 'audio/bgm-xmas.mp3', gain: 0.991 } : { src: 'audio/bgm.mp3' });
   drawSoundBtn();
   if (DEMO) {
     $('#demoNote').hidden = false;
