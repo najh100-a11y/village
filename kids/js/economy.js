@@ -8,21 +8,24 @@ export const SELL_BUNDLE = { fish: [10, 5, 2, 1], bug: [10, 5, 2], treasure: [10
 export const SELL_DAY_DEFAULT = 5;
 export const SELL_DAY_CHOICES = [0, 3, 5, 10, 15, 20];
 // 말씀 활동으로 받는 열매. 선생님이 선생님 화면에서 바꾸고, 앱은 서버(kids_features의 rewards)에서 받아 온 숫자로 안내한다.
-// 처음 값(sql/2026-11-16-word-rewards.sql): 묵상 하루 5개, 암송 연습 구절마다 하루 2개(하루 3구절까지),
-// 필사 한 주 5개(공책 사진을 올리면 그 주 모두 15개), 선생님 도장 10개. 실제로 주는 열매는 서버가 정한다.
-export const REWARD = { memory: 2, verses: 3, qt: 5, copy: 5, photo: 15, stamp: 10 };
+// 처음 값(sql/2026-11-16-word-rewards.sql, sql/2026-11-30-word-bonus.sql): 묵상 하루 5개, 암송 연습 구절마다 하루 2개(하루 3구절까지),
+// 암송 100점(한 번도 안 틀림)이면 2개 더(구절마다 하루 한 번, 하루 3구절까지),
+// 필사 한 주 5개(공책 사진을 올리면 그 주 모두 20개), 선생님 도장 10개. 실제로 주는 열매는 서버가 정한다.
+// perfect 0은 100점 보너스가 없다는 뜻이다(선생님이 끄거나, 보너스가 없는 서버).
+export const REWARD = { memory: 2, verses: 3, perfect: 2, qt: 5, copy: 5, photo: 20, stamp: 10 };
 // 이 기능 전의 서버(rewards를 알려 주지 않는다)가 주는 열매. verses 0은 하루 구절 수 제한이 없다는 뜻
-const REWARD_OLD = { memory: 1, verses: 0, qt: 2, copy: 3, photo: 10, stamp: 10 };
+const REWARD_OLD = { memory: 1, verses: 0, perfect: 0, qt: 2, copy: 3, photo: 10, stamp: 10 };
 // 서버가 알려 준 숫자로 바꾼다 (모든 안내 글이 REWARD를 읽는다)
 export function setRewards(r) {
   if (!r || typeof r !== 'object') { Object.assign(REWARD, REWARD_OLD); return; }
   const n = (x, d) => (Number.isInteger(x) && x > 0 ? x : d);
   Object.assign(REWARD, { memory: n(r.memory, 2), verses: n(r.memory_verses, 3), qt: n(r.qt, 5), copy: n(r.copy, 5), stamp: n(r.stamp, 10) });
-  REWARD.photo = Math.max(REWARD.copy, n(r.photo, 15));
+  REWARD.photo = Math.max(REWARD.copy, n(r.photo, 20));
+  REWARD.perfect = Number.isInteger(r.memory_perfect) && r.memory_perfect >= 0 ? r.memory_perfect : 0;
 }
 // 선생님이 고르는 말씀 활동 열매 (서버 kids_t_set_rewards가 받는 범위 안)
 export const REWARD_CHOICES = {
-  qt: [1, 2, 3, 4, 5, 6, 7, 8, 10], memory: [1, 2, 3, 4, 5], verses: [1, 2, 3, 4, 5, 10],
+  qt: [1, 2, 3, 4, 5, 6, 7, 8, 10], memory: [1, 2, 3, 4, 5], verses: [1, 2, 3, 4, 5, 10], perfect: [0, 1, 2, 3, 4, 5],
   copy: [1, 2, 3, 4, 5, 6, 8, 10], photo: [5, 8, 10, 12, 15, 20, 25, 30], stamp: [5, 10, 15, 20, 25, 30],
 };
 // 선물: 한 번에 1~10개, 하루에 보내는 열매는 모두 10개까지

@@ -70,9 +70,13 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
     h('span', { class: 'stamp-state' }, v.passed ? '선생님 도장 받음' : v.practiced_today ? `오늘 연습했어요 (${v.practice_count}번)` : v.practice_count ? `연습 ${v.practice_count}번` : '아직이에요'))));
   }
 
+  // 100점 보너스 안내 (보너스가 있을 때만)
+  const perfectStep = () => (REWARD.perfect > 0 ? ['한 번도 안 틀리면 100점',
+    `빈칸 채우기와 순서대로 놓기를 한 번도 안 틀리고 마치면 100점이에요. 100점이면 열매 ${REWARD.perfect}개를 더 받아요(구절마다 하루 한 번${REWARD.verses ? `, 하루 ${REWARD.verses}구절까지` : ''}).`] : null);
+
   function showGuide(back) {
     modal.setTitle('암송의 집');
-    modal.setBody(h('div', { class: 'mem' }, guideCard('memory'),
+    modal.setBody(h('div', { class: 'mem' }, guideCard('memory', { extra: perfectStep() }),
       h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: back }, '알겠어요, 외워 볼래요'))));
   }
 
@@ -94,7 +98,7 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
       verses.length ? h('p', { class: 'stamp-legend' },
         h('span', {}, h('i', { style: 'background:#E3F3D6;border:2px solid #8BD46A;color:#2F7A3A' }, '✓'), '연습한 말씀'),
         h('span', {}, h('i', { style: 'background:#FFE3E1;border:2px solid #EF6461;color:#EF6461' }, '도'), '선생님 앞에서 외워 도장 받은 말씀')) : null,
-      h('p', { class: 'note' }, `외우기 연습을 끝까지 마치면 초록 ✓가 생기고, 하루에 한 구절마다 열매 ${REWARD.memory}개를 받아요${REWARD.verses ? `(하루 ${REWARD.verses}구절까지)` : ''}. 다 외우면 선생님 앞에서 외워 보세요. 선생님이 빨간 도장을 찍어 주고 열매 ${REWARD.stamp}개를 받아요.`)));
+      h('p', { class: 'note' }, `외우기 연습을 끝까지 마치면 초록 ✓가 생기고, 하루에 한 구절마다 열매 ${REWARD.memory}개를 받아요${REWARD.verses ? `(하루 ${REWARD.verses}구절까지)` : ''}.${REWARD.perfect > 0 ? ` 한 번도 안 틀리고 마치면(100점) 열매 ${REWARD.perfect}개를 더 받아요.` : ''} 다 외우면 선생님 앞에서 외워 보세요. 선생님이 빨간 도장을 찍어 주고 열매 ${REWARD.stamp}개를 받아요.`)));
     if (cur) {
       rpc('kids_house_memory', { p_token: getToken() }).then((r) => {
         if (!r || !r.verse) return;
@@ -113,6 +117,22 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
     modal.setBody(h('div', { class: 'mem' },
       verseCard(v),
       h('button', { class: 'btn btn-plain', type: 'button', onclick: showHome }, icon('back'), '도장판으로')));
+  }
+
+  // 연습을 마친 뒤 받은 열매 안내: 연습 열매(base)와 100점 보너스(bonus). 보너스가 없는 서버는 gained만 알려 준다.
+  function fruitLines(res, score) {
+    if (!res) return [];
+    const base = Number.isInteger(res.base) ? res.base : res.gained || 0;
+    const bonus = res.bonus || 0;
+    const verses = res.verses || REWARD.verses;
+    const L = [];
+    if (bonus > 0) L.push(h('p', { class: 'fruit-gain' }, icon('apple'), base > 0 ? `열매 ${base + bonus}개를 받았어요 (연습 ${base}개 + 100점 보너스 ${bonus}개)` : `100점 보너스로 열매 ${bonus}개를 받았어요`));
+    else if (base > 0) L.push(h('p', { class: 'fruit-gain' }, icon('apple'), `열매 ${base}개를 받았어요`));
+    if (res.capped) L.push(h('p', { class: 'fruit-none' }, `오늘은 ${verses}구절의 ${bonus > 0 ? '연습 ' : ''}열매를 다 받았어요. 연습은 얼마든지 해도 되고, 내일 또 열매를 받을 수 있어요.`));
+    else if (!base && !bonus) L.push(h('p', { class: 'fruit-none' }, '오늘 이 말씀의 열매는 벌써 받았어요. 내일 또 연습하면 받을 수 있어요.'));
+    if (REWARD.perfect > 0 && score === 100 && !bonus) L.push(h('p', { class: 'note' }, `100점 보너스는 구절마다 하루 한 번, 하루 ${verses}구절까지 받아요.`));
+    else if (REWARD.perfect > 0 && score < 100) L.push(h('p', { class: 'note' }, `한 번도 안 틀리고 마치면 100점이에요. 100점이면 열매 ${REWARD.perfect}개를 더 받아요(구절마다 하루 한 번).`));
+    return L;
   }
 
   // ---------- 연습: 1 읽기 → 2 빈칸 → 3 순서 ----------
@@ -240,10 +260,8 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
       modal.setTitle('잘했어요!');
       modal.setBody(h('div', { class: 'mem result' },
         h('div', { class: 'stars', 'aria-label': `별 ${stars}개` }, [1, 2, 3].map((i) => icon('star', 'ico star' + (i <= stars ? ' on' : '')))),
-        h('p', { class: 'result-big' }, run.mistakes === 0 ? '한 번도 안 틀렸어요!' : `${run.mistakes}번 다시 골랐어요. 잘 해냈어요!`),
-        res && res.gained ? h('p', { class: 'fruit-gain' }, icon('apple'), `열매 ${res.gained}개를 받았어요`) :
-          res && res.capped ? h('p', { class: 'fruit-none' }, `오늘은 ${res.verses || REWARD.verses}구절의 열매를 다 받았어요. 연습은 얼마든지 해도 되고, 내일 또 열매를 받을 수 있어요.`) :
-          h('p', { class: 'fruit-none' }, '오늘 이 말씀의 열매는 벌써 받았어요. 내일 또 연습하면 받을 수 있어요.'),
+        h('p', { class: 'result-big' }, run.mistakes === 0 ? '한 번도 안 틀렸어요! 100점!' : `${run.mistakes}번 다시 골랐어요. 잘 해냈어요!`),
+        ...fruitLines(res, score),
         fresh.passed ? h('p', { class: 'note' }, '이 말씀은 벌써 도장을 받았어요. 계속 기억해요!') :
           h('p', { class: 'note' }, `다 외웠으면 선생님 앞에서 외워 보세요. 도장과 열매 ${REWARD.stamp}개를 받아요.`),
         h('div', { class: 'row' },

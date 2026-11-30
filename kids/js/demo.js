@@ -368,7 +368,8 @@ export class DemoBackend {
     const r = this.villageConf().rewards;
     const n = (x, d, lo, hi) => (Number.isInteger(x) ? Math.max(lo, Math.min(hi, x)) : d);
     const copy = n(r.copy, 5, 1, 30);
-    return { qt: n(r.qt, 5, 1, 20), memory: n(r.memory, 2, 1, 10), memory_verses: n(r.memory_verses, 3, 1, 20), copy, photo: Math.max(copy, n(r.photo, 15, 1, 50)), stamp: n(r.stamp, 10, 1, 50) };
+    return { qt: n(r.qt, 5, 1, 20), memory: n(r.memory, 2, 1, 10), memory_verses: n(r.memory_verses, 3, 1, 20), memory_perfect: n(r.memory_perfect, 2, 0, 10),
+      copy, photo: Math.max(copy, n(r.photo, 20, 1, 50)), stamp: n(r.stamp, 10, 1, 50) };
   }
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
@@ -1508,13 +1509,18 @@ export class DemoBackend {
     // 구절마다 하루 한 번, 하루에 R.memory_verses구절까지
     const others = Object.entries(c.memory).filter(([id, x]) => id !== p_verse_id && x.last === today()).length;
     const capped = m.last !== today() && others >= R.memory_verses;
-    const gained = m.last === today() || capped ? 0 : R.memory;
+    const base = m.last === today() || capped ? 0 : R.memory;
+    // 100점 보너스: 구절마다 하루 한 번, 하루에 R.memory_verses구절까지 (연습 열매와 따로 센다)
+    const score = Math.max(0, Math.min(100, p_score | 0));
+    const perfOthers = Object.entries(c.memory).filter(([id, x]) => id !== p_verse_id && x.perfect === today()).length;
+    const bonus = score === 100 && R.memory_perfect > 0 && m.perfect !== today() && perfOthers < R.memory_verses ? R.memory_perfect : 0;
     m.practice_count += 1;
-    m.best_score = Math.max(m.best_score, Math.max(0, Math.min(100, p_score | 0)));
+    m.best_score = Math.max(m.best_score, score);
     m.last = today();
+    if (bonus) m.perfect = today();
     m.first = m.first || nowIso();
-    c.fruits += gained;
-    return { gained, fruits: c.fruits, capped, verses: R.memory_verses };
+    c.fruits += base + bonus;
+    return { gained: base + bonus, base, bonus, perfect: score === 100, fruits: c.fruits, capped, verses: R.memory_verses };
   }
   kids_village({ p_token }) {
     this.session(p_token, 'child');
@@ -2093,14 +2099,14 @@ export class DemoBackend {
     return this.kids_t_village({ p_token });
   }
   // 말씀 활동 열매 바꾸기 (서버 kids_t_set_rewards와 같다)
-  kids_t_set_rewards({ p_token, p_qt = null, p_memory = null, p_memory_verses = null, p_copy = null, p_photo = null, p_stamp = null }) {
+  kids_t_set_rewards({ p_token, p_qt = null, p_memory = null, p_memory_verses = null, p_copy = null, p_photo = null, p_stamp = null, p_memory_perfect = null }) {
     this.session(p_token, 'teacher');
     const R = this.rewards();
     const bad = (x, lo, hi) => x != null && (!Number.isInteger(x) || x < lo || x > hi);
-    if (bad(p_qt, 1, 20) || bad(p_memory, 1, 10) || bad(p_memory_verses, 1, 20) || bad(p_copy, 1, 30) || bad(p_photo, 1, 50) || bad(p_stamp, 1, 50)
+    if (bad(p_qt, 1, 20) || bad(p_memory, 1, 10) || bad(p_memory_verses, 1, 20) || bad(p_copy, 1, 30) || bad(p_photo, 1, 50) || bad(p_stamp, 1, 50) || bad(p_memory_perfect, 0, 10)
       || (p_photo ?? R.photo) < (p_copy ?? R.copy)) fail('BAD_REWARD');
     const v = this.villageConf();
-    for (const [k, x] of [['qt', p_qt], ['memory', p_memory], ['memory_verses', p_memory_verses], ['copy', p_copy], ['photo', p_photo], ['stamp', p_stamp]]) if (x != null) v.rewards[k] = x;
+    for (const [k, x] of [['qt', p_qt], ['memory', p_memory], ['memory_verses', p_memory_verses], ['copy', p_copy], ['photo', p_photo], ['stamp', p_stamp], ['memory_perfect', p_memory_perfect]]) if (x != null) v.rewards[k] = x;
     return this.kids_t_village({ p_token });
   }
   kids_t_chat_mute({ p_token, p_child, p_mute }) {

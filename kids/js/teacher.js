@@ -477,7 +477,7 @@ function pickSel(values, cur, label, fmt, onPick) {
   });
   return sel;
 }
-// 말씀 활동 열매: 묵상, 암송 연습(구절마다, 하루 구절 수), 필사, 공책 사진, 선생님 도장 (서버 kids_t_set_rewards)
+// 말씀 활동 열매: 묵상, 암송 연습(구절마다, 하루 구절 수, 100점 보너스), 필사, 공책 사진, 선생님 도장 (서버 kids_t_set_rewards)
 function renderRewards(v) {
   const box = $('#rewardBox');
   const note = $('#stampFruits');
@@ -492,14 +492,17 @@ function renderRewards(v) {
     h('div', {}, h('h3', { style: 'margin:0' }, title), h('p', { class: 'note' }, text)),
     h('div', { class: 'reward-sels' }, ...sels));
   const daily = r.qt + r.memory * r.memory_verses;
+  const perfect = Number.isInteger(r.memory_perfect) ? r.memory_perfect : null; // 100점 보너스가 없는 서버는 null
   box.replaceChildren(
     h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '말씀 활동 열매'),
-      h('p', { class: 'note' }, `아이들이 말씀 활동을 마치면 받는 열매예요. 바꾸면 그다음부터 받는 열매만 바뀌고, 이미 받은 열매는 그대로예요. 아이들 화면의 안내 글은 마을에 다시 들어오면 새 숫자로 보여요. 지금 숫자로는 날마다 묵상하고 암송을 ${r.memory_verses}구절 연습하면 하루 ${daily}개를 받고, 필사 공책 사진까지 올리면 한 주에 ${r.photo}개를 더 받아요. 놀이로 받는 열매(팔기 하루 ${v.sell_day}개까지, 숨바꼭질 하루 3개까지, 새벽 동굴 하루 5개까지)보다 적어지지 않게 정해 주세요.`)),
+      h('p', { class: 'note' }, `아이들이 말씀 활동을 마치면 받는 열매예요. 바꾸면 그다음부터 받는 열매만 바뀌고, 이미 받은 열매는 그대로예요. 아이들 화면의 안내 글은 마을에 다시 들어오면 새 숫자로 보여요. 지금 숫자로는 날마다 묵상하고 암송을 ${r.memory_verses}구절 연습하면 하루 ${daily}개${perfect ? `(${r.memory_verses}구절 모두 100점이면 ${daily + perfect * r.memory_verses}개)` : ''}를 받고, 필사 공책 사진까지 올리면 한 주에 ${r.photo}개를 더 받아요. 놀이로 받는 열매(팔기 하루 ${v.sell_day}개까지, 숨바꼭질 하루 3개까지, 새벽 동굴 하루 5개까지)보다 적어지지 않게 정해 주세요.`)),
     row('묵상', '하루에 처음 마칠 때 한 번 받아요.',
       pickSel(opts(REWARD_CHOICES.qt, r.qt), r.qt, '묵상 열매', (x) => `${x}개`, set('p_qt'))),
-    row('암송 연습', '외우기 연습을 끝까지 마치면 구절마다 하루 한 번 받아요. 하루에 열매를 받는 구절 수도 정해요.',
+    row('암송 연습', perfect == null ? '외우기 연습을 끝까지 마치면 구절마다 하루 한 번 받아요. 하루에 열매를 받는 구절 수도 정해요.'
+      : '외우기 연습을 끝까지 마치면 구절마다 하루 한 번 받아요. 하루에 열매를 받는 구절 수도 정해요. 빈칸 채우기와 순서대로 놓기를 한 번도 안 틀리고 마치면(100점) 보너스를 더 받아요(구절마다 하루 한 번, 같은 구절 수까지, 그날 연습 열매를 이미 받았어도 받아요).',
       pickSel(opts(REWARD_CHOICES.memory, r.memory), r.memory, '암송 연습 열매', (x) => `구절마다 ${x}개`, set('p_memory')),
-      pickSel(opts(REWARD_CHOICES.verses, r.memory_verses), r.memory_verses, '하루에 열매를 받는 구절 수', (x) => `하루 ${x}구절까지`, set('p_memory_verses'))),
+      pickSel(opts(REWARD_CHOICES.verses, r.memory_verses), r.memory_verses, '하루에 열매를 받는 구절 수', (x) => `하루 ${x}구절까지`, set('p_memory_verses')),
+      perfect == null ? null : pickSel(opts(REWARD_CHOICES.perfect, perfect), perfect, '암송 100점 보너스', (x) => (x ? `100점이면 ${x}개 더` : '100점 보너스 없음'), set('p_memory_perfect'))),
     row('필사', '한 주에 처음 마치면 받아요. 공책에 손으로 써서 사진을 올리면 그 주 필사 열매가 모두 오른쪽 숫자가 되도록 모자란 만큼 더 받아요.',
       pickSel(opts(REWARD_CHOICES.copy, r.copy).filter((x) => x <= r.photo), r.copy, '필사 열매', (x) => `마치면 ${x}개`, set('p_copy')),
       pickSel(opts(REWARD_CHOICES.photo, r.photo).filter((x) => x >= r.copy), r.photo, '공책 사진 열매', (x) => `사진이면 모두 ${x}개`, set('p_photo'))),

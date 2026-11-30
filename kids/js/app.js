@@ -1969,6 +1969,11 @@ function showNews() {
   if (state.features.rewards) {
     const up = REWARD.qt >= 2 && REWARD.memory >= 1 && REWARD.copy >= 3 && REWARD.photo >= 10 && REWARD.stamp >= 10; // 예전(묵상 2, 암송 1, 필사 3, 사진 10, 도장 10)보다 줄어든 것이 없으면
     news.push(['rewards1116', `새 소식! 말씀 활동 열매가 ${up ? '늘었어요' : '바뀌었어요'}. 묵상은 하루 ${REWARD.qt}개, 암송 연습은 구절마다 ${REWARD.memory}개(하루 ${REWARD.verses}구절까지), 필사는 ${REWARD.copy}개이고 공책 사진을 올리면 그 주 필사 열매가 모두 ${REWARD.photo}개예요. 선생님 도장은 ${REWARD.stamp}개예요.`]);
+    // 2026-11-30: 공책 사진 열매 20개, 암송 100점 보너스 (선생님이 바꾼 숫자로 알린다)
+    const bits = [];
+    if (REWARD.photo > 15) bits.push(`필사 공책 사진 열매가 늘었어요. 공책에 손으로 써서 사진을 올리면 그 주 필사 열매가 모두 ${REWARD.photo}개예요.`);
+    if (REWARD.perfect > 0) bits.push(`암송 외우기 연습을 한 번도 안 틀리고 마치면(100점) 열매 ${REWARD.perfect}개를 더 받아요(구절마다 하루 한 번, 하루 ${REWARD.verses}구절까지).`);
+    if (bits.length) news.push(['rewards1130', `새 소식! ${bits.join(' ')}`]);
   }
   if (state.features.bugs) news.push(['bugs25', '새 소식! 마을에 곤충이 14가지 더 왔어요. 노랑나비, 네발나비, 꽃등에, 꼬리박각시, 방아깨비, 귀뚜라미(밤), 홍줄노린재, 길앞잡이, 풍뎅이, 알락하늘소, 흰점박이꽃무지, 밀잠자리, 실잠자리, 소금쟁이(연못)를 잡아 곤충 도감을 채워 봐요.']);
   if (state.features.race) news.push(['race', "새 소식! 열매 상점에 '탈것' 칸이 생겼어요. 자전거(열매 50개), 오토바이(100개), 자동차(150개)를 사면 오른쪽 아래 '타기' 단추로 타고 다녀요. 마을 섬 북동쪽 다리를 건너면 레이싱 섬이 있어요. 출발선 부스를 누르면 친구와 함께(넷까지) 또는 혼자 세 바퀴 경주를 해요. 탈것이 없으면 자전거를 빌려 타요!"]);
