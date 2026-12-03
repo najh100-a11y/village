@@ -4,7 +4,7 @@
 // 날씨는 그대로 대구의 지금 날씨를 따른다(꾸미기 때문에 눈을 내리게 하지 않는다).
 //
 // 꾸미는 것
-//   마을 섬: 광장 큰 트리(누르면 불빛이 무지개로 반짝이고 '기쁘다 구주 오셨네' 첫 소절이 울린다), 성탄 구유(누르면 누가복음 2장 이야기),
+//   마을 섬: 광장 큰 트리(누르면 불빛이 무지개로 반짝이고 '기쁘다 구주 오셨네 만백성 맞으라' 두 소절이 울린다), 성탄 구유(누르면 누가복음 2장 이야기),
 //           건물마다 전구와 화환(암송의 집 종탑, 필사 도서관 사탕 기둥, 열매 상점 사과의 산타 모자, 묵상의 숲 처마), 소나무 장식, 나무 전구, 눈사람
 //   모든 섬: 가로등 사탕 줄무늬와 화환, 다리 난간 전구, 집집마다 문 화환과 지붕 전구(houses.js), 섬마다 작은 트리나 눈사람
 // 전구는 낮에는 알록달록한 구슬로, 저녁과 밤에는 빛 번짐까지 더해 반짝인다. 그리기 횟수를 줄이려고 같은 재질끼리 하나로 합친다.
@@ -37,6 +37,8 @@ const WARM = new THREE.Color('#FFE6A0');
 const ORN_COLS = ['#D9363E', '#F2B830', '#3F6FD6', '#E3E8EF', '#EF7FB6', '#8A63E6'];
 const RED = '#D3313A', GREEN = '#2E7A45', GREEN2 = '#3A9152', GOLD = '#F2B830', WHITE = '#FFFDF7';
 
+// 트리를 눌렀을 때 불빛이 무지개로 흐르는 시간(초). app.js의 찬송 두 소절(약 5초, 끝음 울림까지)과 맞춘다
+const TREE_FLASH = 6.2;
 // 전구가 반짝이는 셰이더: 전구마다 aTw(위상, 빠르기)로 밝기가 오르내리고, uFlash가 1이면 무지개로 흐른다
 // pull: 빛 번짐 점은 카메라 쪽으로 조금 당겨 그린다 (전구가 붙은 나무·지붕 면에 반쯤 묻히지 않게)
 function twinkle(sh, flash, pull = 0) {
@@ -986,16 +988,16 @@ export class Xmas {
     }
   }
 
-  // 광장 트리를 눌렀을 때: 불빛이 무지개로 흐르고 별이 빨리 돈다
+  // 광장 트리를 눌렀을 때: 불빛이 무지개로 흐르고 별이 빨리 돈다 (찬송 두 소절이 울리는 동안, 약 6초)
   tap(what) {
-    if (what === 'tree') this.flashT = 3.2;
+    if (what === 'tree') this.flashT = TREE_FLASH;
   }
 
   update(dt, t) {
     // 저녁·밤 빛 번짐 (v.glowLevel: 0 낮 ~ 1 밤)
     const gl = this.v.glowLevel || 0;
     if (this.flashT > 0) this.flashT = Math.max(0, this.flashT - dt);
-    const fl = this.flashT > 0 ? Math.min(1, this.flashT / 0.5, (3.2 - this.flashT) / 0.25) : 0;
+    const fl = this.flashT > 0 ? Math.min(1, this.flashT / 0.5, (TREE_FLASH - this.flashT) / 0.25) : 0;
     if (this.treeHost) {
       if (this.treeHost.bulbMat) this.treeHost.bulbMat.flash.value = fl;
       for (const hl of this.treeHost.halos) hl.mat.flash.value = fl;

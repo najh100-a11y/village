@@ -3424,14 +3424,16 @@ function openNativity() {
     h('p', { class: 'note' }, '구유는 말이나 소 같은 가축에게 먹이를 담아 주는 그릇이에요.'),
     h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => modal.close() }, '알겠어요'))), 'talk-sheet');
 }
-// 광장 큰 트리를 누르면: 불빛이 무지개로 흐르고(world.js) '기쁘다 구주 오셨네'(ANTIOCH, 라장조) 첫 소절을 피아노 소리로 친다.
-// 음은 hymnary.org ANTIOCH 선율 첫머리(1 7 6 5 4 3 2 1)를 따르고, 박자는 4분음표를 1로 적었다
-const CAROL = [[74, 1], [73, 0.75], [71, 0.25], [69, 1.5], [67, 0.5], [66, 1], [64, 1], [62, 1.5]];
+// 광장 큰 트리를 누르면: 불빛이 무지개로 흐르고(world.js) '기쁘다 구주 오셨네 만백성 맞으라'(ANTIOCH, 라장조) 두 소절을 피아노 소리로 친다.
+// 음은 hymnary.org ANTIOCH 선율 첫머리(1 7 6 5 4 3 2 1 / 5 6 6 7 7 1)를 따르고, 박자는 4분음표를 1로 적었다
+// (2/4박자 악보 'd2 c>B | A3 G | F2 E2 | D3 A | B3 B | c3 c | d4'와 같다). 마지막 음은 3.5박인데 끝음이라 2로 줄여 적었다.
+const CAROL = [[74, 1], [73, 0.75], [71, 0.25], [69, 1.5], [67, 0.5], [66, 1], [64, 1], [62, 1.5], // 기쁘다 구주 오셨네
+  [69, 0.5], [71, 1.5], [71, 0.5], [73, 1.5], [73, 0.5], [74, 2]]; // 만백성 맞으라
 let carolAt = 0;
 function onXmas(what) {
   if (what !== 'tree') return;
   const now = Date.now();
-  if (now - carolAt < 3500) return;
+  if (now - carolAt < 6500) return; // 노래(약 5초, 끝음 울림까지 6초쯤)가 끝나기 전에는 다시 치지 않는다
   carolAt = now;
   let at = 0;
   for (const [m, d] of CAROL) { pianoKey(m, { delay: at, vel: 0.9 }); at += d * 0.42; }

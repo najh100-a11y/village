@@ -100,7 +100,7 @@ export function createGuide(o) {
         { icon: '🌲', name: '숲지기 솔', text: '오늘 할 일(묵상, 암송, 필사)을 알려 주고 그곳으로 데려다줘요.', go: { t: 'guide' } },
         { icon: '📋', name: '마을 게시판', text: '이번 주 이야기와 말씀, 오늘 묵상·이번 주 필사·암송을 했는지 한눈에 봐요.', go: { t: 'door', id: 'board' } },
         F.feedback ? { icon: '📮', name: '마을 건의함', text: '앱에 바라는 것이나 이상한 곳을 써서 선생님께 보내요. 친구들에게는 보이지 않아요.', go: { t: 'door', id: 'suggest' } } : null,
-        XMAS_ON ? { icon: '🎄', name: '크리스마스 트리', text: '트리를 누르면 불빛이 무지개로 반짝이고 찬송 \'기쁘다 구주 오셨네\' 첫 소절이 울려요. 1월 6일까지 있어요.', go: { t: 'point', x: 0, z: -1.9 } } : null,
+        XMAS_ON ? { icon: '🎄', name: '크리스마스 트리', text: '트리를 누르면 불빛이 무지개로 반짝이고 찬송 \'기쁘다 구주 오셨네 만백성 맞으라\'가 울려요. 1월 6일까지 있어요.', go: { t: 'point', x: 0, z: -1.9 } } : null,
       ].filter(Boolean) });
     // 크리스마스 기간(대림절 첫째 주일부터 1월 6일까지)에만: 광장 남쪽 길가의 성탄 구유
     if (XMAS_ON) add({ id: 'xmas_nativity', isle: 'main', cat: 'town', icon: '⭐', name: '성탄 구유', short: '아기 예수님 이야기 (1월 6일까지)', x: 4.6, z: 7.3, lbl: 'e',
