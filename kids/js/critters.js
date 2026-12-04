@@ -252,7 +252,7 @@ export const PET_FOOD = {
 };
 // 커다란 특별한 친구는 받침대 위 그릇에서 먹는다 (기린은 동물원처럼 높은 먹이통). 받침대 높이와 그릇까지 떨어져 서는 거리는 크기를 곱한다
 const FEED_HIGH = { giraffe: 1.12, lion: 0.5, tiger: 0.5, bear: 0.42, trex: 0.48 };
-const FEED_REACH = { giraffe: 0.68, lion: 0.55, tiger: 0.55, bear: 0.55, trex: 0.52 };
+const FEED_REACH = { giraffe: 0.68, lion: 0.55, tiger: 0.55, bear: 0.55, trex: 0.58 }; // 티라노는 2026-12-04 주둥이가 길어져 0.52에서 늘렸다
 // 안아 주기에서 주인 옆에 설 때 몸 너비의 반 (크기를 곱한다)
 const HUG_SIDE = { giraffe: 0.16, lion: 0.21, tiger: 0.21, bear: 0.26, trex: 0.18 };
 const MEATY = ['dog', 'cat', 'lion', 'tiger', 'trex'];
@@ -686,69 +686,153 @@ function makeBear(d) {
   body.add(tail);
   return { root, body, head, legs, tail, H, top: H + 0.55 };
 }
-// 티라노사우루스: 두 발로 서고, 큰 머리, 짧은 앞발(발톱 둘), 긴 꼬리
+// 앞으로 갈수록 좁아지는 각진 상자 (티라노 주둥이와 아래턱). w·h: 뒤쪽과 앞쪽의 너비·높이, len: 길이, dy: 앞쪽을 내리는 만큼
+function wedge(mat, w1, w2, h1, h2, len, dy = 0, x = 0, y = 0, z = 0) {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const f = p.getZ(i) > 0;
+    p.setXYZ(i, p.getX(i) * (f ? w2 : w1), p.getY(i) * (f ? h2 : h1) + (f ? dy : 0), p.getZ(i) * len);
+  }
+  g.computeVertexNormals();
+  return mesh(g, mat, x, y, z);
+}
+// 티라노사우루스 (2026년 12월 4일 다시 만듦: 처음의 둥근 머리와 큰 흰 눈이 너무 귀엽다는 이야기에 사납게 바꿨다).
+// 화석 복원처럼 몸을 앞뒤로 눕혀 머리와 꼬리가 시소처럼 균형을 잡고, 길고 깊은 머리에 눈 위 뼈 돌기와 눈앞 돌기,
+// 작고 노란 눈(세로 눈동자), 조금 벌린 입과 위아래 이빨, 아주 짧은 앞발(발가락 둘), 굵은 허벅지와 세 발가락, 굵고 긴 꼬리
 function makeTrex(d) {
   const L = d.look || {};
-  const H = 0.34;
-  const coat = toon(d.coat), belly = toon(L.belly), back = toon(L.back), white = toon('#FFFDF5');
+  const H = 0.34, ty = H + 0.15, tilt = 0.15; // 엉덩이 높이, 몸통 가운데 높이, 몸통 기울기(가슴이 조금 높다)
+  const coat = toon(d.coat), belly = toon(L.belly), back = toon(L.back);
+  const tooth = toon('#F3EBD3'), claw = toon('#2A2420'), mouthC = toon('#6E2626'), eyeC = toon('#F2B21F'), pupil = toon('#120E0B');
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   const torsoG = new THREE.Group();
-  const torso = oval(torsoG, coat, 0.17, 0.19, 0.27, 0, H + 0.12, 0.02, 16);
-  torso.rotation.x = -0.3;
-  const bel = oval(torsoG, belly, 0.13, 0.15, 0.2, 0, H + 0.07, 0.09);
-  bel.rotation.x = -0.3;
-  for (const [y, z, r] of [[0.31, 0.1, 0.06], [0.3, -0.04, 0.065], [0.24, -0.17, 0.055]]) oval(torsoG, back, r, r * 0.5, r * 1.3, 0, H + y, z); // 등 무늬
-  for (const s of [-1, 1]) { // 짧은 앞발과 발톱 두 개
-    torsoG.add(rod(V(s * 0.1, H + 0.15, 0.2), V(s * 0.12, H + 0.06, 0.27), 0.024, coat));
+  const bw = 0.175, bh = 0.185, bl = 0.3;
+  const torso = oval(torsoG, coat, bw, bh, bl, 0, ty, 0, 16);
+  torso.rotation.x = -tilt;
+  const bel = oval(torsoG, belly, bw * 0.76, bh * 0.66, bl * 0.82, 0, ty - 0.07, 0.04);
+  bel.rotation.x = -tilt;
+  const neck = oval(torsoG, coat, 0.11, 0.13, 0.15, 0, ty + 0.08, 0.25, 12); // 굵은 목이 머리 쪽으로 올라간다
+  neck.rotation.x = -0.65;
+  oval(torsoG, belly, 0.075, 0.08, 0.11, 0, ty + 0.0, 0.28); // 목 아래
+  // 등을 가로지르는 어두운 줄무늬와 등뼈를 따라 난 작은 돌기
+  for (const k of [-0.62, -0.36, -0.1, 0.16, 0.42]) {
+    const f = Math.sqrt(1 - k * k);
+    oval(torsoG, back, bw * f * 1.05, bh * f * 0.82, 0.03, 0, ty + bh * f * 0.3 + bl * k * tilt, bl * k);
+  }
+  for (const k of [-0.85, -0.6, -0.35, 0.3, 0.55, 0.8]) { // 가운데(타는 자리)는 비운다
+    const f = Math.sqrt(1 - k * k);
+    const c = mesh(new THREE.ConeGeometry(0.02, 0.05, 5), back, 0, ty + bh * f + bl * k * tilt - 0.008, bl * k);
+    c.rotation.x = -0.35;
+    torsoG.add(c);
+  }
+  for (const s of [-1, 1]) { // 아주 짧은 앞발과 까만 발톱 두 개
+    torsoG.add(taper(V(s * 0.1, ty - 0.02, 0.25), V(s * 0.125, ty - 0.1, 0.31), 0.026, 0.018, coat));
     for (const dx of [-0.012, 0.012]) {
-      const c = mesh(new THREE.ConeGeometry(0.011, 0.035, 5), white, s * 0.12 + dx, H + 0.035, 0.28);
-      c.rotation.x = Math.PI;
+      const c = mesh(new THREE.ConeGeometry(0.01, 0.04, 5), claw, s * 0.125 + dx, ty - 0.12, 0.325);
+      c.rotation.x = Math.PI - 0.5;
       torsoG.add(c);
     }
   }
   merge(torsoG);
   body.add(torsoG);
+  // 머리: 길고 깊은 머리뼈와 주둥이, 조금 벌린 아래턱 (먹을 때 head째 숙인다)
   const head = new THREE.Group();
-  head.position.set(0, H + 0.36, 0.25);
-  oval(head, coat, 0.15, 0.14, 0.15, 0, 0, 0, 16);
-  oval(head, coat, 0.12, 0.085, 0.14, 0, -0.035, 0.14);
-  oval(head, belly, 0.105, 0.04, 0.13, 0, -0.105, 0.11); // 아래턱
+  head.position.set(0, ty + 0.2, 0.36);
+  oval(head, coat, 0.11, 0.1, 0.12, 0, 0, 0, 16); // 머리뼈
+  for (const s of [-1, 1]) oval(head, coat, 0.05, 0.065, 0.075, s * 0.085, -0.03, -0.02); // 턱 근육
+  const up = { w1: 0.17, w2: 0.1, h1: 0.1, h2: 0.07, len: 0.24, dy: -0.012, y: -0.01, z: 0.15 }; // 위턱(주둥이)
+  head.add(wedge(coat, up.w1, up.w2, up.h1, up.h2, up.len, up.dy, 0, up.y, up.z));
+  oval(head, coat, 0.075, 0.045, 0.14, 0, 0.03, 0.14); // 주둥이 위 둥근 등
   for (const s of [-1, 1]) {
-    for (const z of [0.12, 0.17, 0.22]) { // 이빨
-      const t = mesh(new THREE.ConeGeometry(0.012, 0.035, 5), white, s * (0.088 - (z - 0.12) * 0.25), -0.1, z);
-      t.rotation.x = Math.PI;
-      head.add(t);
+    const nose = ball(1, back, s * 0.038, 0.022, 0.266, 6, false); // 콧구멍 (앞에서 볼 때 눈처럼 보이지 않게 작고 어둡게)
+    nose.scale.set(0.012, 0.007, 0.006);
+    head.add(nose);
+    // 위 이빨: 주둥이 아래 가장자리를 따라 아래로
+    for (let i = 0; i < 6; i++) {
+      const z = 0.07 + i * 0.037, t = (z - (up.z - up.len / 2)) / up.len;
+      const hw = (up.w1 + (up.w2 - up.w1) * t) / 2, hh = (up.h1 + (up.h2 - up.h1) * t) / 2;
+      const c = mesh(new THREE.ConeGeometry(0.011, 0.042 - i * 0.002, 5), tooth, s * (hw - 0.012), up.y + up.dy * t - hh - 0.016, z);
+      c.rotation.x = Math.PI;
+      head.add(c);
     }
-    oval(head, coat, 0.04, 0.022, 0.05, s * 0.075, 0.1, 0.06); // 눈 위 볼록
-    head.add(ball(0.012, toon('#2E4A2A'), s * 0.03, 0.03, 0.265, 6, false)); // 콧구멍
+    // 눈: 작은 노란 눈에 세로 까만 눈동자, 위로 튀어나온 눈썹뼈가 눈을 덮어 노려본다
+    const ex = s * 0.088, ey = 0.022, ez = 0.06;
+    head.add(ball(0.023, eyeC, ex, ey, ez, 10, false));
+    const pu = ball(1, pupil, ex + s * 0.017, ey, ez + 0.014, 8, false);
+    pu.scale.set(0.006, 0.019, 0.007);
+    head.add(pu);
+    const brow = oval(head, back, 0.035, 0.022, 0.07, s * 0.083, ey + 0.033, ez + 0.005);
+    brow.rotation.set(0.32, 0, s * -0.45); // 앞쪽과 안쪽이 내려간 성난 눈썹
+    oval(head, coat, 0.02, 0.026, 0.035, s * 0.056, 0.066, 0.125); // 눈앞 돌기
+    oval(head, coat, 0.026, 0.024, 0.03, s * 0.084, 0.05, -0.03); // 눈 뒤 돌기
   }
-  petEyes(head, 0.088, 0.055, 0.1, 0.028, true);
+  for (const s of [-1, 1]) { // 앞니 (주둥이 끝)
+    const c = mesh(new THREE.ConeGeometry(0.008, 0.03, 5), tooth, s * 0.018, up.y + up.dy - up.h2 / 2 - 0.012, 0.262);
+    c.rotation.x = Math.PI;
+    head.add(c);
+  }
+  // 아래턱: 뒤끝에서 0.3 라디안 벌렸다. 입 안은 어두운 빨강
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.055, 0.0);
+  jaw.rotation.x = 0.3;
+  const lo = { w1: 0.15, w2: 0.09, h1: 0.06, h2: 0.04, len: 0.24, y: -0.02, z: 0.12 };
+  jaw.add(wedge(coat, lo.w1, lo.w2, lo.h1, lo.h2, lo.len, 0, 0, lo.y, lo.z));
+  jaw.add(wedge(belly, lo.w1 * 0.8, lo.w2 * 0.8, 0.02, 0.015, lo.len * 0.9, 0, 0, lo.y - lo.h1 / 2 + 0.006, lo.z)); // 턱 밑
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { // 아래 이빨: 위로
+    const z = 0.05 + i * 0.04, t = (z - (lo.z - lo.len / 2)) / lo.len;
+    const hw = (lo.w1 + (lo.w2 - lo.w1) * t) / 2, hh = (lo.h1 + (lo.h2 - lo.h1) * t) / 2;
+    jaw.add(mesh(new THREE.ConeGeometry(0.01, 0.034, 5), tooth, s * (hw - 0.014), lo.y + hh + 0.014, z));
+  }
+  head.add(jaw);
+  head.add(wedge(mouthC, 0.13, 0.075, 0.012, 0.08, 0.23, -0.025, 0, -0.06, 0.135)); // 벌린 입 안
+  oval(head, belly, 0.07, 0.05, 0.1, 0, -0.085, -0.01); // 목 아래로 이어지는 턱 밑
   merge(head);
+  head.scale.setScalar(1.1); // 몸에 비해 머리가 크다
   body.add(head);
-  // 다리: 굵은 허벅지, 정강이, 발가락 셋
+  // 다리: 굵은 허벅지, 뒤로 꺾인 정강이, 발등, 앞으로 뻗은 발가락 셋과 까만 발톱
   const legs = [];
   for (const s of [-1, 1]) {
     const g = new THREE.Group();
     g.position.y = H;
-    oval(g, coat, 0.075, 0.12, 0.1, s * 0.12, -0.02, 0);
-    g.add(taper(V(s * 0.12, -0.1, -0.01), V(s * 0.12, -H + 0.05, -0.03), 0.05, 0.035, coat));
-    oval(g, coat, 0.055, 0.03, 0.09, s * 0.12, -H + 0.03, 0.03);
-    for (const dx of [-0.03, 0, 0.03]) g.add(ball(0.018, white, s * 0.12 + dx, -H + 0.02, 0.11, 6));
+    oval(g, coat, 0.08, 0.13, 0.12, s * 0.125, 0.0, 0.01);
+    oval(g, back, 0.081, 0.04, 0.1, s * 0.125, 0.07, 0.0); // 허벅지 위 어두운 무늬
+    g.add(taper(V(s * 0.125, -0.09, 0.0), V(s * 0.125, -H + 0.09, -0.06), 0.055, 0.034, coat));
+    g.add(taper(V(s * 0.125, -H + 0.09, -0.06), V(s * 0.125, -H + 0.03, 0.0), 0.034, 0.03, coat));
+    oval(g, coat, 0.045, 0.026, 0.06, s * 0.125, -H + 0.026, 0.03); // 발등 (발가락이 붙는 곳)
+    for (const a of [-0.35, 0, 0.35]) {
+      const tx = s * 0.125 + Math.sin(a) * 0.05, tz = 0.02 + Math.cos(a) * 0.06;
+      const toe = oval(g, coat, 0.018, 0.018, 0.045, tx, -H + 0.02, tz);
+      toe.rotation.y = a;
+      const c = mesh(new THREE.ConeGeometry(0.011, 0.035, 5), claw, tx + Math.sin(a) * 0.045, -H + 0.018, tz + Math.cos(a) * 0.045);
+      c.rotation.set(Math.PI / 2, 0, -a);
+      g.add(c);
+    }
     merge(g);
     body.add(g);
     legs.push(g);
   }
+  // 꼬리: 엉덩이에서 뒤로 곧게 뻗는다 (머리와 균형). 어두운 띠와 등 돌기
   const tail = new THREE.Group();
-  tail.position.set(0, H + 0.12, -0.2);
-  const tc = mesh(new THREE.ConeGeometry(0.11, 0.55, 12), coat, 0, 0.0, -0.25);
-  tc.rotation.x = -Math.PI / 2 - 0.12;
-  tc.scale.set(1, 1, 0.9);
+  tail.position.set(0, ty + 0.02, -0.24);
+  const tl = 0.66;
+  const tc = mesh(new THREE.ConeGeometry(0.12, tl, 12), coat, 0, -0.01, -tl / 2);
+  tc.rotation.x = -Math.PI / 2 + 0.03;
+  tc.scale.set(1, 1, 0.85);
   tail.add(tc);
-  oval(tail, back, 0.04, 0.025, 0.12, 0, 0.065, -0.12);
+  for (const f of [0.18, 0.38, 0.58]) { // 어두운 띠 (꼬리 굵기에 맞춰 점점 작게)
+    const r = 0.12 * (1 - f) * 1.04;
+    oval(tail, back, r, r * 0.85, 0.028, 0, -0.01 + 0.03 * f * 0, -tl * f);
+  }
+  for (const f of [0.08, 0.28, 0.48, 0.68]) {
+    const c = mesh(new THREE.ConeGeometry(0.016, 0.04, 5), back, 0, -0.01 + 0.12 * (1 - f) * 0.85 - 0.004, -tl * f);
+    c.rotation.x = -0.5;
+    tail.add(c);
+  }
   merge(tail);
   body.add(tail);
-  return { root, body, head, legs, tail, H, top: H + 0.52 };
+  return { root, body, head, legs, tail, H, top: H + 0.5 };
 }
 // 기린: 긴 다리, 긴 목(head 무리가 어깨에서 목째 움직인다), 갈색 얼룩, 끝이 까만 뿔 둘
 function makeGiraffe(d) {

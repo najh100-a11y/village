@@ -104,9 +104,9 @@ export const PET_ITEMS = {
   pet_bear: { kind: 'bear', ride: true, name: '반달가슴곰', price: 100, coat: '#3B3535', ear: '#3B3535', collar: '#F6D55C',
     desc: '가슴에 반달 모양 흰 무늬가 있는 곰이에요. 우리나라 천연기념물이고, 2004년부터 지리산에서 다시 살 수 있게 보살피고 있어요. 날카로운 발톱으로 나무를 잘 타요. 이 친구는 등에 태워 줄 만큼 커다란 반달가슴곰이에요.',
     look: { size: 2.4, moon: '#F4F1EA', muzzle: '#C9A57C' } },
-  pet_trex: { kind: 'trex', ride: true, name: '티라노사우루스', price: 100, coat: '#78C25B', ear: '#4E9A45',
+  pet_trex: { kind: 'trex', ride: true, name: '티라노사우루스', price: 100, coat: '#5E6B47', ear: '#39412C',
     desc: '공룡 시대가 끝날 무렵(약 6600만 년 전까지) 북아메리카 서쪽에 살던 커다란 육식 공룡이에요. 이름은 \'폭군 도마뱀 왕\'이라는 뜻이고, 짧은 앞발에 발톱이 두 개씩 있어요. 이 친구는 등에 태워 줄 만큼 커다란 티라노예요.',
-    look: { size: 2.6, belly: '#E3EFA8', back: '#4E9A45' } },
+    look: { size: 2.6, belly: '#C9B78C', back: '#39412C' } }, // 2026-12-04: 짙은 올리브색 몸, 어두운 등 무늬, 황갈색 배 (처음은 연두색)
   pet_giraffe: { kind: 'giraffe', ride: true, name: '기린', price: 100, coat: '#F2C46B', ear: '#F2C46B',
     desc: '땅 위에 사는 동물 가운데 키가 가장 커요. 아프리카의 나무가 드문드문한 들판에 살고, 아카시아 나뭇잎을 좋아해요. 목이 길어도 목뼈는 사람처럼 일곱 개이고, 머리에 털로 덮인 뿔(오시콘)이 두 개 있어요. 이 친구는 등에 태워 주는 기린이에요.',
     look: { size: 2.4, patch: '#A8622E', muzzle: '#EFD9B0', knob: '#4A3426' } },
