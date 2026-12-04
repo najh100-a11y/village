@@ -1055,7 +1055,10 @@ export class Follower {
     if (near > 0) tr.splice(0, near);
     while (tr.length && Math.hypot(tr[0].x - pos.x, tr[0].z - pos.z) < 0.5) tr.shift();
     const od = Math.hypot(o.x - pos.x, o.z - pos.z);
-    if (od > 2.2 && tr.length) { tx = tr[0].x; tz = tr[0].z; }
+    // 주인에게서 제자리(setSlot)보다 꽤 멀어졌을 때만 발자국을 따라간다. 커다란 특별한 친구는 제자리가 주인에게서 2.2보다 멀어서,
+    // 예전처럼 2.2로 정해 두면 멈춘 주인 곁에서 제자리와 발자국 사이를 번갈아 가며 부들부들 떨었다 (2026-12-04 고침)
+    const trailAt = Math.max(2.2, Math.hypot(this.back, this.lat) + 0.6);
+    if (od > trailAt && tr.length) { tx = tr[0].x; tz = tr[0].z; }
     let moving = false;
     if (this.react > 0) this.react -= dt;
     const d = Math.hypot(tx - pos.x, tz - pos.z);
