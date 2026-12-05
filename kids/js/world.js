@@ -3306,8 +3306,8 @@ export class Village {
     this.showTapMark(pos);
     this.reportMove(pos.x, pos.z);
   }
-  // ---------- 애완동물: 주인('me' 또는 친구 id)을 따라다닌다 (세 마리까지) ----------
-  // 순서대로 주인 왼쪽 뒤, 오른쪽 뒤, 가운데 조금 더 뒤에서 따라온다
+  // ---------- 애완동물: 주인('me' 또는 친구 id)을 따라다닌다 (수 제한 없음. 2026-12-05 전에는 세 마리까지) ----------
+  // 순서대로 주인 왼쪽 뒤, 오른쪽 뒤, 가운데 조금 더 뒤에서 따라오고, 넷째부터는 그 뒤에 세 마리씩 줄지어 따라온다 (layoutPets)
   petsOf(owner) { return (this.followers && this.followers.get(owner)) || []; }
   petOf(owner, item) {
     const list = this.petsOf(owner);
@@ -3320,7 +3320,7 @@ export class Village {
     for (const p of pets || []) {
       if (!p || !PET_ITEMS[p.item] || want.some((w) => w.item === p.item)) continue;
       want.push(p);
-      if (want.length >= 3) break;
+      if (want.length >= 100) break; // 서버와 같은 울타리 (애완동물은 35가지라 사실상 제한 없음)
     }
     const cur = this.followers.get(owner) || [];
     for (const f of cur) {
@@ -3338,14 +3338,32 @@ export class Village {
         else if (owner !== 'me') { const r = this.remotes.get(owner); if (r && r.inHouse && this.homeSpace) this.homeSpace.scene.add(f.root); }
       }
       f.setName(w.name || '');
-      f.setSlot(i);
       return f;
     });
     if (out.length) this.followers.set(owner, out);
     else this.followers.delete(owner);
+    this.layoutPets(owner);
   }
   // 예전처럼 한 마리만 (item이 없으면 모두 집에서 쉰다)
   setPet(owner, item, name = '') { this.setPets(owner, item ? [{ item, name }] : []); }
+  // 따라오는 자리: 첫 줄(셋)은 예전 그대로 동물마다 크기에 맞춰 왼쪽 뒤, 오른쪽 뒤, 가운데 조금 더 뒤.
+  // 넷째부터는 세 마리씩 한 줄로 나란히(왼쪽, 가운데, 오른쪽) 앞줄 뒤에 선다. 줄 사이는 그 줄과 앞줄의 가장 큰 동물 몸 크기만큼 띄운다
+  // (집 안에서는 커다란 동물도 작아지므로 setIndoor가 다시 부른다)
+  layoutPets(owner) {
+    const list = this.petsOf(owner);
+    const bigOf = (f) => Math.max(1, (f.size || 1) * 0.85);
+    let rowEnd = 0;
+    for (let r = 0; r * 3 < list.length; r++) {
+      const row = list.slice(r * 3, r * 3 + 3);
+      if (r === 0) row.forEach((f, i) => f.setSlot(i));
+      else {
+        const bg = Math.max(...row.map(bigOf));
+        const back = rowEnd + 0.5 * bg;
+        row.forEach((f, i) => f.setSlot(r * 3 + i, { back, lat: (i === 0 ? -1 : i === 1 ? 1 : 0) * 0.8 * bg }));
+      }
+      rowEnd = Math.max(rowEnd, ...row.map((f) => f.back + 0.5 * bigOf(f)));
+    }
+  }
   updateFollowers(dt) {
     if (!this.followers) return;
     for (const [owner, list] of this.followers) {

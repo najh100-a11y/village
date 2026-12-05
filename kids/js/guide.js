@@ -120,7 +120,7 @@ export function createGuide(o) {
         lines: [`모은 열매로 불꽃${F.pets ? ', 애완동물' : ''}, 꾸미기 물건${F.home ? ', 집 꾸미기 물건과 씨앗' : ''}${F.race ? ', 탈것(자전거·오토바이·자동차 열세 가지)과 탈것 부품' : ''}을 사요.`,
           F.race ? "탈것 색은 '탈것 꾸미기'에서 공짜로 바꾸고, 산 부품(바퀴, 무늬, 꾸미개, 부스터 불꽃, 경적)을 달아요." : null,
           F.sell ? `${sells.join(', ')}을 팔아 열매로 바꿔요.` : null, F.gift ? '친구에게 열매를 선물해요.' : null,
-          F.pets3 ? '애완동물은 세 마리까지 데리고 다니고, 반값(열매 15개)에 다시 팔거나 친구에게 선물할 수 있어요.' : null].filter(Boolean),
+          F.pets3 ? `애완동물은 ${F.petsall ? '데려온 친구를 모두' : '세 마리까지'} 데리고 다니고, 반값(열매 15개)에 다시 팔거나 친구에게 선물할 수 있어요.` : null].filter(Boolean),
         go: { t: 'door', id: 'shop' } });
     }
     add({ id: 'fruit', isle: 'main', cat: 'town', icon: '🍎', name: '열매 나무', short: '열매 따 먹기', tree: true,

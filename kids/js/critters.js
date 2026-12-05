@@ -948,12 +948,15 @@ export class Follower {
     this.care = null;
   }
   // 따라다니는 자리: 0 주인 왼쪽 뒤, 1 오른쪽 뒤, 2 가운데 조금 더 뒤 (세 마리가 겹치지 않게)
-  setSlot(i) {
+  // 따라오는 자리 i (0 왼쪽 뒤, 1 오른쪽 뒤, 2 가운데 조금 더 뒤). 넷째부터는 world.layoutPets가 자리(at: back, lat)를 정해 준다
+  setSlot(i, at = null) {
     this.slot = i;
-    this.side = i === 1 ? 1 : -1; // 먹이 먹을 때 그릇 옆쪽
+    this.side = (at ? at.lat > 0 : i === 1) ? 1 : -1; // 먹이 먹을 때 그릇 옆쪽
     const big = Math.max(1, (this.size || 1) * 0.85); // 커다란 동물은 조금 더 떨어져 따라온다
-    this.back = (i === 2 ? 1.75 : 1.0) * big;
-    this.lat = i === 2 ? 0 : 0.7 * this.side * big;
+    this.back = at ? at.back : (i === 2 ? 1.75 : 1.0) * big;
+    this.lat = at ? at.lat : i === 2 ? 0 : 0.7 * this.side * big;
+    // 따라잡는 빠르기를 셈할 때 뺄 거리: 첫 줄은 예전과 같이 1.2, 뒷줄은 자기 자리까지 거리만큼 (멀리 선 동물이 멈춘 주인 쪽으로 내달리지 않게)
+    this.far = Math.max(1.2, Math.hypot(this.back, this.lat) - 1.0);
   }
   // 집 안에서는 커다란 특별한 친구도 1.3배까지만 (방에 맞게)
   setIndoor(on) {
@@ -961,7 +964,8 @@ export class Follower {
     this.indoor = !!on;
     this.size = on ? Math.min(this.baseSize, 1.3) : this.baseSize;
     this.root.scale.setScalar(this.size * (this.def.kind === 'parrot' ? 1.3 : 1));
-    this.setSlot(this.slot);
+    if (this.v.layoutPets && this.v.petsOf(this.ownerId).includes(this)) this.v.layoutPets(this.ownerId);
+    else this.setSlot(this.slot);
   }
   // 아이가 지어 준 이름 (머리 위 작은 이름표)
   setName(name) {
@@ -1147,7 +1151,7 @@ export class Follower {
     if (this.react > 0) this.react -= dt;
     const d = Math.hypot(tx - pos.x, tz - pos.z);
     if (!wait && d > 0.45 && this.react <= 0) {
-      const sp = Math.min(16, Math.max(1.6, d * 2.4, (od - 1.2) * 3.4)) /* 탈것을 탄 주인도 따라간다 */ * (this.def.kind === 'chick' ? 0.9 : this.def.kind === 'parrot' ? 1.15 : 1);
+      const sp = Math.min(16, Math.max(1.6, d * 2.4, (od - (this.far || 1.2)) * 3.4)) /* 탈것을 탄 주인도 따라간다 */ * (this.def.kind === 'chick' ? 0.9 : this.def.kind === 'parrot' ? 1.15 : 1);
       const step = Math.min(d, sp * dt);
       const nx = pos.x + ((tx - pos.x) / d) * step, nz = pos.z + ((tz - pos.z) / d) * step;
       if (!inPool(nx, nz)) {

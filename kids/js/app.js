@@ -1410,7 +1410,15 @@ async function openBag(focusBug, focusTreasure) {
     const pets = h('section', { class: 'bag-sec' }, h('h3', {}, '🐾 우리 집 친구'));
     if (!owned.length) pets.append(h('p', { class: 'note' }, '아직 애완동물이 없어요. 열매 상점에서 열매 30개로 데려올 수 있어요.'));
     else {
-      if (state.features.pets3) pets.append(h('p', { class: 'note' }, `함께 다니는 친구 ${myPets().length}/${PET_MAX}마리 · 세 마리까지 데리고 다닐 수 있어요.`));
+      if (state.features.petsall) {
+        const n = myPets().length;
+        pets.append(h('p', { class: 'note' }, `함께 다니는 친구 ${n}마리 · 우리 집 친구는 모두 데리고 다닐 수 있어요.`));
+        // 한꺼번에: 쉬고 있는 동물이 둘 이상이면 '모두 데리고 다니기', 함께 다니는 동물이 둘 이상이면 '모두 집에서 쉬게 하기'
+        const all = h('div', { class: 'row' },
+          owned.length - n >= 2 ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => setAllPets(owned) }, '🐾 모두 데리고 다니기') : null,
+          n >= 2 ? h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => setAllPets([]) }, '모두 집에서 쉬게 하기') : null);
+        if (all.childElementCount) pets.append(all);
+      } else if (state.features.pets3) pets.append(h('p', { class: 'note' }, `함께 다니는 친구 ${myPets().length}/3마리 · 세 마리까지 데리고 다닐 수 있어요.`));
       pets.append(h('div', { class: 'shop-list' }, owned.map((id) => petRow(id, { owned: true, back: 'bag' }))));
     }
     secs.push(pets);
@@ -1573,10 +1581,11 @@ function petSound(kind) {
   else if (kind === 'lion' || kind === 'tiger') sfx.cubRoar(); else if (kind === 'bear') sfx.grumble(); else if (kind === 'trex') sfx.dinoRoar(); else if (kind === 'giraffe') sfx.snort();
   else sfx.bark();
 }
-// ---------- 내 애완동물: 세 마리까지 데리고 다닌다 ----------
-const PET_MAX = 3;
+// ---------- 내 애완동물: 가진 동물은 모두 데리고 다닌다 (서버에 petsall이 없으면 예전처럼 세 마리까지) ----------
+// 2026-12-05 '애완동물 제한 없이 데리고 다니게 해 줘'에 따라 세 마리 제한을 풀었다 (sql/2026-12-05-pets-all.sql)
+const petMax = () => (state.features.petsall ? Infinity : 3);
 const PET_GIFT_DAY = 3;
-// state.me.pets: 데리고 다니는 동물 id 목록 (순서대로 내 왼쪽 뒤, 오른쪽 뒤, 가운데 뒤)
+// state.me.pets: 데리고 다니는 동물 id 목록 (순서대로 내 왼쪽 뒤, 오른쪽 뒤, 가운데 뒤, 넷째부터는 그 뒤에 세 마리씩 줄지어)
 function myPets() {
   const m = state.me;
   if (!m) return [];
@@ -1773,8 +1782,8 @@ async function buyPet(id) {
     if (homeUI && homeUI.refreshRest) homeUI.refreshRest([id]); // 새 동물도 우리 집 동물 (집에서 쉬면 애완동물 집에 온다)
     let home = false;
     if (state.features.pets3) {
-      // 함께 다니는 동물이 세 마리보다 적으면 바로 따라다닌다
-      if (myPets().length < PET_MAX) await togglePet(id, true, true);
+      // 바로 따라다닌다 (예전 서버는 함께 다니는 동물이 세 마리보다 적을 때만)
+      if (myPets().length < petMax()) await togglePet(id, true, true);
       else { home = true; redrawPetViews(); }
     } else await choosePet(id, true);
     const homeNote = home ? ` 지금은 세 마리가 함께 다녀서 새 친구는 집에서 기다려요.` : '';
@@ -1786,13 +1795,33 @@ async function buyPet(id) {
     toast(message(e), 3000);
   } finally { petBusy = false; }
 }
-// 데리고 다니기 켜고 끄기 (세 마리까지). 서버가 예전 것이면 한 마리만
+// 한꺼번에 데리고 다니기 / 모두 집에서 쉬게 하기 (가방의 '우리 집 친구'. 이미 함께 다니는 동물은 앞 순서를 그대로 둔다)
+async function setAllPets(owned) {
+  if (petBusy || !state.features.petsall) return;
+  const cur = myPets();
+  const list = owned.length ? [...cur, ...owned.filter((id) => !cur.includes(id))] : [];
+  petBusy = true;
+  try {
+    const r = await rpc('kids_pets_set', { p_token: token(), p_pets: list });
+    takeMyPets(state.me, r);
+    if (shopData) { shopData.pet = state.me.pet; shopData.pets = r.pets; }
+    showMyPets();
+    if (net) net.send('av', {});
+    if (list.length) { const last = list[list.length - 1]; petSound(PET_ITEMS[last].kind); toast(`우리 집 친구 ${list.length}마리가 모두 함께 다녀요!`, 3000); }
+    else toast('애완동물이 모두 집에서 쉬고 있어요.', 2400);
+    redrawPetViews();
+  } catch (e) {
+    if (e.code === 'SESSION') { sessionLost(); return; }
+    toast(message(e), 3000);
+  } finally { petBusy = false; }
+}
+// 데리고 다니기 켜고 끄기 (제한 없음. petsall이 없는 서버는 세 마리까지, 더 예전 서버는 한 마리만)
 async function togglePet(id, on, fresh = false) {
   if (!state.features.pets3) return choosePet(on ? id : null, fresh);
   if (petBusy) return;
   const cur = myPets();
   if (on && cur.includes(id)) return;
-  if (on && cur.length >= PET_MAX) { toast(`애완동물은 세 마리까지 함께 다녀요. 한 마리를 집에서 쉬게 하고 데려가요.`, 3400); return; }
+  if (on && cur.length >= petMax()) { toast(`애완동물은 세 마리까지 함께 다녀요. 한 마리를 집에서 쉬게 하고 데려가요.`, 3400); return; }
   const list = on ? [...cur, id] : cur.filter((x) => x !== id);
   petBusy = true;
   try {
@@ -1802,7 +1831,7 @@ async function togglePet(id, on, fresh = false) {
     showMyPets();
     if (net) net.send('av', {});
     const p = PET_ITEMS[id], nm = petCall(id);
-    if (on) { petSound(p.kind); if (!fresh) toast(`${josa(nm, '이랑', '랑')} 함께 다녀요! (함께 다니는 친구 ${myPets().length}/${PET_MAX})`, 3000); }
+    if (on) { petSound(p.kind); if (!fresh) toast(`${josa(nm, '이랑', '랑')} 함께 다녀요! (함께 다니는 친구 ${myPets().length}${state.features.petsall ? '마리' : '/3'})`, 3000); }
     else toast(`${josa(nm, '이', '가')} 집에서 쉬고 있어요.`, 2400);
     redrawPetViews();
   } catch (e) {
@@ -1959,6 +1988,7 @@ function showNews() {
   if (state.features.arkboard) news.push(['arkboard', '새 소식! 노아의 방주 짝 맞추기에 이번 주 기록판이 생겼어요. 혼자 하기를 빨리 마치면 난이도마다 10위까지 이름이 올라가요.']);
   if (state.features.pets) news.push(['petcare', '새 소식! 데리고 다니는 애완동물을 누르면 안아 주거나 먹이를 줄 수 있어요.']);
   if (state.features.pets3) news.push(['pets3', "새 소식! 애완동물을 세 마리까지 데리고 다닐 수 있어요. 가방의 '우리 집 친구'에서 열매 15개(반값)에 다시 팔거나 친구에게 선물할 수도 있어요."]);
+  if (state.features.petsall) news.push(['petsall', "새 소식! 이제 우리 집 애완동물을 몇 마리든 모두 데리고 다닐 수 있어요. 가방의 '우리 집 친구'에서 '모두 데리고 다니기'를 누르면 한꺼번에 함께 다녀요."]);
   if (state.features.petname) news.push(['petname', '새 소식! 애완동물에게 이름을 지어 줄 수 있어요(가방에서). 내 말을 따라 하는 앵무새도 열매 상점에 왔어요.']);
   news.push(['weather', "새 소식! 마을 날씨가 대구의 지금 날씨를 따라 바뀌어요. 대구에 비가 오면 마을에도 비가, 눈이 오면 눈이 내려요. 위쪽 열매 옆의 날씨를 누르면 자세히 볼 수 있어요."]);
   news.push(['boardisle', '새 소식! 마을 서쪽 다리를 건너면 보드게임 섬이 있어요. 과일 종 치기, 77 피하기, 숫자 암호, 만칼라, 윷놀이, 땅따먹기를 컴퓨터 친구나 마을 친구와 해 봐요.']);
@@ -2069,7 +2099,7 @@ const SHOP_NOTE = {
   gift: '모은 열매를 친구에게 선물해요. 한 번에 1~10개, 하루에 모두 열매 10개까지 보낼 수 있어요. 선생님도 선물 기록을 볼 수 있어요.',
   xmas: "성탄 꾸미기 물건은 대림절 첫째 주일부터 1월 6일까지 팔아요. 산 물건은 그 뒤에도 계속 내 것이고, 내 집 '집 꾸미기'에서 언제든 놓고 치울 수 있어요.",
 };
-const PET_NOTE3 = `애완동물은 한 번 데려오면 계속 우리 집 친구예요. 세 마리까지 함께 다닐 수 있어요. 다시 팔면 데려올 때 값의 반(열매 15개, 특별한 친구는 50개)을 받고, 친구에게 선물할 수도 있어요.`;
+const PET_NOTE3 = (all) => `애완동물은 한 번 데려오면 계속 우리 집 친구예요. ${all ? '데려온 친구는 모두 함께 다닐 수 있어요.' : '세 마리까지 함께 다닐 수 있어요.'} 다시 팔면 데려올 때 값의 반(열매 15개, 특별한 친구는 50개)을 받고, 친구에게 선물할 수도 있어요.`;
 // 원래 값과 지금 값 (선생님이 할인을 켜면 지금 값이 싸다)
 function basePrice(id) { if (id === XMAS_SET.id) return XMAS_SET.price; return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
 function priceOf(id, shop) { const p = shop && shop.prices && shop.prices[id]; return Number.isFinite(p) ? p : basePrice(id); }
@@ -2357,7 +2387,7 @@ function drawShop(body, shop) {
     h('p', { class: 'shop-fruit' }, `내 열매 🍎 ${shop.fruits}개`),
     tabs, sale,
     h('div', { class: 'shop-list' }, rows),
-    h('p', { class: 'note' }, `${['sell', 'gift'].includes(shopTab) ? '' : '열매는 암송 연습, 묵상, 필사를 하면 모여요. '}${shopTab === 'pet' && f.pets3 ? PET_NOTE3 : shopTab === 'room' && f.expand ? SHOP_NOTE.room2 + (f.bath ? ' 변기, 세면대, 욕조 같은 화장실 물건은 화장실에만 놓아요.' : '') : shopTab === 'veh' && ['w', 's', 'd', 'f', 'h'].includes(vehTab) ? SHOP_NOTE.vpart : SHOP_NOTE[shopTab]}`)].filter(Boolean));
+    h('p', { class: 'note' }, `${['sell', 'gift'].includes(shopTab) ? '' : '열매는 암송 연습, 묵상, 필사를 하면 모여요. '}${shopTab === 'pet' && f.pets3 ? PET_NOTE3(f.petsall) : shopTab === 'room' && f.expand ? SHOP_NOTE.room2 + (f.bath ? ' 변기, 세면대, 욕조 같은 화장실 물건은 화장실에만 놓아요.' : '') : shopTab === 'veh' && ['w', 's', 'd', 'f', 'h'].includes(vehTab) ? SHOP_NOTE.vpart : SHOP_NOTE[shopTab]}`)].filter(Boolean));
 }
 function redrawShop(r) {
   if (r) shopData = r;

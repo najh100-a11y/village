@@ -150,10 +150,10 @@ function seedDrawings() {
   return [church, rainbow];
 }
 
-// 데리고 다니는 애완동물 (세 마리까지). 예전 체험판 자료는 pet 한 마리만 있다
+// 데리고 다니는 애완동물 (제한 없음, 2026-12-05 전에는 세 마리까지). 예전 체험판 자료는 pet 한 마리만 있다
 function petsOf(c) {
   if (!c) return [];
-  if (Array.isArray(c.pets)) return c.pets.filter((x) => ITEM_PRICE[x] && String(x).startsWith('pet_')).slice(0, 3);
+  if (Array.isArray(c.pets)) return c.pets.filter((x) => ITEM_PRICE[x] && String(x).startsWith('pet_')).slice(0, 100);
   return c.pet ? [c.pet] : [];
 }
 function petsJson(c) { return petsOf(c).map((item) => ({ item, name: ((c && c.pet_names) || {})[item] || null })); }
@@ -374,7 +374,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true }; }
   // 쪽지함: 친구별 마지막 쪽지와 안 읽은 수 (최근 30일)
   kids_dm_box({ p_token }) {
     const me = this.session(p_token, 'child');
@@ -1055,11 +1055,11 @@ export class DemoBackend {
     c.pets = p_pet ? [p_pet] : [];
     return { pet: p_pet || null };
   }
-  // 데리고 다닐 애완동물 (세 마리까지, 순서대로)
+  // 데리고 다닐 애완동물 (가진 동물 모두, 순서대로. 서버처럼 100마리를 울타리로 둔다)
   kids_pets_set({ p_token, p_pets }) {
     const me = this.session(p_token, 'child');
     const list = p_pets || [];
-    if (!Array.isArray(list) || list.length > 3 || list.some((x) => !x) || new Set(list).size !== list.length) fail('BAD_PETS');
+    if (!Array.isArray(list) || list.length > 100 || list.some((x) => !x) || new Set(list).size !== list.length) fail('BAD_PETS');
     const bag = (this.db.items || {})[me] || {};
     if (list.some((x) => !String(x).startsWith('pet_') || !(bag[x] > 0))) fail('NO_PET');
     const c = this.child(me);
@@ -1107,7 +1107,7 @@ export class DemoBackend {
     to.pet_names = { ...(to.pet_names || {}) };
     if (name) to.pet_names[p_pet] = name; else delete to.pet_names[p_pet];
     const tl = petsOf(to);
-    if (tl.length < 3 && !tl.includes(p_pet)) tl.push(p_pet);
+    if (!tl.includes(p_pet)) tl.push(p_pet); // 받은 동물은 늘 따라다닌다 (2026-12-05 전에는 세 마리보다 적을 때만)
     to.pets = tl;
     to.pet = tl[0] || null;
     this.db.gifts.push({ id: Date.now(), from: me, to: p_to, n: 0, item: p_pet, msg: p_msg, at: nowIso(), seen: false });
