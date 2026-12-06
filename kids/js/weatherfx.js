@@ -1,4 +1,4 @@
-// 진숲 어린이 마을 — 날씨 모습: 비, 눈, 구름, 번개
+// 진숲 어린이 마을 — 날씨 모습: 비, 눈, 구름, 번개 (천둥번개 때, 그리고 2026-12-06부터 비가 올 때도 가끔 번쩍하고 번개 줄기가 보인다)
 // 빗줄기와 눈송이는 카메라가 보는 곳 둘레의 상자 안에서만 내리고, 상자 밖으로 나가면 반대쪽으로 다시 들어온다.
 // (마을이든 내 집이든 지금 보이는 장면에 root를 넣는다)
 import * as THREE from './three.module.min.js';
@@ -92,6 +92,79 @@ export class WeatherFx {
     this.flash = 0;     // 번개 밝기 (0~1)
     this.nextBolt = 6;  // 다음 번개까지 초
     this.onThunder = null;
+    // 번개 줄기: 번쩍할 때 먼 하늘에서 땅으로 지그재그로 내려오는 빛 (0.2초쯤 보인다). 2026-12-06 더함
+    this.boltMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, depthWrite: false, toneMapped: false, fog: false });
+    this.glowMat = new THREE.MeshBasicMaterial({ color: '#7FA6FF', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, fog: false, blending: THREE.AdditiveBlending });
+    this.bolt = new THREE.Group();
+    this.bolt.visible = false;
+    this.root.add(this.bolt);
+    this.boltShow = 0;
+    // 기기에서 '동작 줄이기'를 켜 두었으면 번쩍임을 약하게 (빛에 예민한 아이를 위해)
+    this.calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  // 번개 줄기 모양을 새로 만든다: S(하늘)에서 G(땅)까지 지그재그 한 줄기와 짧은 가지 둘. side: 지그재그가 흔들리는 방향,
+  // r: 줄기 굵기. 마을 카메라는 땅을 내려다보므로 줄기를 카메라를 마주 보는 면에 그려서 화면 위 끝에서 땅까지 길게 보이게 한다
+  makeBolt(S, G, side, r) {
+    for (const m of this.bolt.children) m.geometry.dispose();
+    this.bolt.clear();
+    const segs = [];
+    const span = S.distanceTo(G), n = 10;
+    const main = [S.clone()];
+    for (let i = 1; i < n; i++) main.push(S.clone().lerp(G, i / n).addScaledVector(side, (Math.random() - 0.5) * span * 0.14));
+    main.push(G.clone());
+    for (let i = 0; i < n; i++) segs.push([main[i], main[i + 1], r]);
+    for (const k of [3, 6]) { // 가지: 줄기 중간에서 옆으로 비스듬히 아래로
+      const dir = Math.random() < 0.5 ? -1 : 1, down = G.clone().sub(S).normalize();
+      let p = main[k];
+      for (let i = 0; i < 3; i++) {
+        const q = p.clone().addScaledVector(down, span * (0.05 + Math.random() * 0.04)).addScaledVector(side, dir * span * (0.04 + Math.random() * 0.04));
+        segs.push([p, q, r * 0.55]);
+        p = q;
+      }
+    }
+    const items = (scale) => segs.map(([a, b, rr]) => {
+      const geo = new THREE.CylinderGeometry(rr * scale, rr * scale, a.distanceTo(b) + rr * scale, 5, 1, true);
+      const m = new THREE.Matrix4().compose(a.clone().lerp(b, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1));
+      return { geo, m };
+    });
+    const core = new THREE.Mesh(mergeGeos(items(1)), this.boltMat);
+    const glow = new THREE.Mesh(mergeGeos(items(3.2)), this.glowMat);
+    for (const m of [glow, core]) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; this.bolt.add(m); }
+  }
+  // 번개 줄기를 놓는다: 화면 가운데보다 조금 위, 왼쪽이나 오른쪽에 보이는 땅 G에 떨어지고(가운데의 내 아바타에는 떨어지지 않는다),
+  // 위쪽은 화면 위 끝 밖에서 시작한다. 카메라가 없으면 G 위 하늘에서 곧게 내려온다
+  placeBolt(focus, camera) {
+    const V = THREE.Vector3;
+    let G = null, S = null, side = new V(1, 0, 0), r = 0.16;
+    if (camera) {
+      this.ray = this.ray || new THREE.Raycaster();
+      const sx = (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.4);
+      this.ray.setFromCamera(new THREE.Vector2(sx, 0.12 + Math.random() * 0.28), camera);
+      G = this.ray.ray.intersectPlane(new THREE.Plane(new V(0, 1, 0), 0), new V());
+      if (G && G.distanceTo(focus) < 70) {
+        const fwd = camera.getWorldDirection(new V());
+        const depth = G.clone().sub(camera.position).dot(fwd);
+        this.ray.setFromCamera(new THREE.Vector2(sx + (Math.random() - 0.5) * 0.35, 1.15), camera);
+        const k = depth / this.ray.ray.direction.dot(fwd);
+        S = this.ray.ray.origin.clone().addScaledVector(this.ray.ray.direction, k);
+        side = new V().crossVectors(fwd, G.clone().sub(S)).normalize();
+        r = Math.max(0.06, depth * 0.0045); // 화면에서 굵기가 비슷하게
+      } else G = null;
+    }
+    if (!G) {
+      const a = Math.random() * TAU;
+      G = new V(focus.x + Math.sin(a) * 18, 0, focus.z + Math.cos(a) * 18);
+      S = G.clone().setY(31);
+    }
+    this.makeBolt(S, G, side, r);
+  }
+  // 번개 한 번: flashes 번쩍이는 때(초), power 밝기, far 천둥까지 걸리는 시간이 길고 소리가 작다
+  strike(flashes, power, far) {
+    this.boltAt = flashes.slice();
+    this.boltClock = 0;
+    this.boltPower = power * (this.calm ? 0.4 : 1);
+    this.boltPlace = true; // 다음 update에서 카메라를 보고 놓는다 (placeBolt)
+    if (this.onThunder) setTimeout(() => this.onThunder(far ? 0.6 : 1), (far ? 1400 : 500) + Math.random() * 1400);
   }
   // kind: clear, partly, cloudy, fog, drizzle, rain, snow, storm. level: 비·눈 세기 (0~1)
   set(kind, level = 0.6, wind = 0) {
@@ -108,7 +181,8 @@ export class WeatherFx {
     const mat = kind === 'storm' ? this.cloudMatD : wet || kind === 'cloudy' || kind === 'snow' ? this.cloudMatG : this.cloudMatW;
     this.clouds.forEach((c, i) => { c.visible = i < nClouds; c.material = mat; });
     this.placed = false;
-    if (kind !== 'storm') this.flash = 0;
+    if (kind !== 'storm' && kind !== 'rain') { this.flash = 0; this.boltShow = 0; this.boltAt = null; }
+    if (kind === 'rain') this.nextBolt = Math.max(this.nextBolt, 8 + Math.random() * 10); // 비가 오기 시작하고 조금 뒤부터
   }
   // 상자 안에 다시 뿌린다 (처음, 또는 장면이 바뀌었을 때)
   scatter(f) {
@@ -132,7 +206,8 @@ export class WeatherFx {
     p[k + 3] = x - this.wind * len * 0.5; p[k + 4] = y + len; p[k + 5] = z;
   }
   // focus: 카메라가 보는 곳 (Vector3), t: 시간, far: 섬 전체처럼 멀리서 볼 때 (빗줄기·눈송이는 감추고 구름만)
-  update(dt, focus, t, far = false) {
+  // camera: 장면 카메라 (번개 줄기가 화면 위쪽에 보이도록 놓는다)
+  update(dt, focus, t, far = false, camera = null) {
     if (!focus) return;
     if (far !== this.far) {
       this.far = far;
@@ -178,21 +253,28 @@ export class WeatherFx {
       c.position.x += c.userData.sp * (0.6 + Math.abs(this.wind) * 2) * dt;
       if (c.position.x > 96) c.position.x -= 192;
     }
-    // 번개: 천둥번개일 때 6~16초마다 두 번 번쩍, 조금 뒤에 우르릉
-    if (this.kind === 'storm') {
+    // 번개: 천둥번개일 때 6~16초마다 두 번 번쩍, 조금 뒤에 우르릉.
+    // 비가 올 때도(2026-12-06부터) 가끔 친다: 비가 셀수록 자주(약 20~45초마다), 한 번(가끔 두 번) 번쩍, 천둥은 조금 멀리서 작게
+    if (this.kind === 'storm' || this.kind === 'rain') {
       this.nextBolt -= dt;
       if (this.nextBolt <= 0) {
-        this.nextBolt = 6 + Math.random() * 10;
-        this.boltAt = [0, 0.22];
-        this.boltClock = 0;
-        if (this.onThunder) setTimeout(() => this.onThunder(), 500 + Math.random() * 1400);
+        if (this.kind === 'storm') { this.nextBolt = 6 + Math.random() * 10; this.strike([0, 0.22], 1, false); }
+        else { this.nextBolt = 32 - 12 * this.level + Math.random() * 13; this.strike(Math.random() < 0.35 ? [0, 0.2] : [0], 0.75, true); }
       }
     }
+    if (this.boltPlace && focus) { this.boltPlace = false; this.placeBolt(focus, camera); }
     if (this.boltAt) {
       this.boltClock += dt;
-      while (this.boltAt.length && this.boltClock >= this.boltAt[0]) { this.flash = 1; this.boltAt.shift(); }
+      while (this.boltAt.length && this.boltClock >= this.boltAt[0]) { this.flash = this.boltPower || 1; this.boltShow = 0.18; this.boltAt.shift(); }
       if (!this.boltAt.length) this.boltAt = null;
     }
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 7);
+    if (this.boltShow > 0) {
+      this.boltShow = Math.max(0, this.boltShow - dt);
+      const o = Math.min(1, this.boltShow / 0.06);
+      this.boltMat.opacity = o;
+      this.glowMat.opacity = 0.6 * o;
+    }
+    this.bolt.visible = this.boltShow > 0;
   }
 }

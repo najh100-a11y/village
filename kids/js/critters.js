@@ -68,8 +68,142 @@ const PETS = [
 ];
 const CYCLE = 15, WALK = 10; // 15초마다 10초 걷고 5초 쉰다
 
-// 개와 고양이. d.look이 있으면 품종 모양 (값은 js/pets-data.js 맨 위 설명). 없으면 처음 모양 그대로
+// 고양이 (2026년 12월 6일 새로 만듦: 예전에는 강아지와 같은 몸에 귀만 달라서 '더 고양이답게' 해 달라는 이야기를 들었다).
+// 날씬한 몸과 엉덩이 근육, 가는 다리와 동그란 발, 볼이 통통한 넓적한 얼굴, 수염 패드 둘과 작은 분홍 세모 코, 수염,
+// 아몬드 모양 눈과 세로로 길쭉한 눈동자, 안쪽이 분홍인 납작한 세모 귀, 물음표처럼 끝이 말린 긴 꼬리, 목걸이 방울.
+// 품종 모양(d.look)은 예전과 같은 이름을 쓴다: stripes(태비 줄무늬)·mark(이마 M자)·chest(가슴과 배)·mitts(흰 발)·points(샴·랙돌의 진한 얼굴·귀·발·꼬리)
+// ·fluff 'puff'(목둘레 긴 털과 통통한 볼)·tail 'fluffy'·eye(눈 색)·muzzle(수염 패드 색)·earS(귀 크기)·wide·leg·len·snout(짧으면 납작한 얼굴)
+function makeCat(d) {
+  const L = d.look || {};
+  const H = 0.25 * (L.leg || 1); // 엉덩이 높이 (몸에 비해 다리가 짧은 편)
+  const len = L.len || 1, wide = L.wide || 1, puff = L.fluff === 'puff';
+  const coat = toon(d.coat), dark = toon('#231E1E');
+  const pointC = L.points ? toon(L.points) : null;
+  const legC = pointC || coat, pawC = L.mitts ? toon(L.mitts) : legC, tailC = pointC || coat;
+  const earC = pointC || toon(d.ear || d.coat);
+  const padC = toon(L.muzzle || '#FFF6E8');
+  const lum = (hex) => { const c = new THREE.Color(hex); return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; };
+  const noseC = toon(L.nose || (L.points ? '#3A2A24' : lum(d.coat) < 0.25 ? '#3B3131' : lum(d.coat) < 0.5 ? '#7E6E72' : '#EE97A3'));
+  const inEar = toon(lum(d.coat) < 0.25 ? '#C98F96' : '#F2AEB6');
+  const whiskC = toon('#FBF8F2');
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const bw = 0.135 * wide, bh = 0.14 * wide, bl = 0.33 * len;
+  const ty = H + 0.075;
+  const torsoG = new THREE.Group();
+  const shell = (c, sx, sy, sz, x, y, z, g = torsoG) => { const m = ball(1, c, x, y, z, 12); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  shell(coat, bw, bh, bl, 0, ty, 0);
+  shell(coat, bw * 0.95, bh * 1.02, bl * 0.42, 0, ty + 0.02, bl * 0.55); // 가슴과 어깨 (조금 높다)
+  for (const s of [-1, 1]) shell(coat, bw * 0.55, bh * 0.85, bl * 0.4, s * bw * 0.55, ty - 0.01, -bl * 0.55); // 엉덩이 근육
+  if (L.chest) {
+    shell(toon(L.chest), bw * 0.72, bh * 0.75, bl * 0.36, 0, ty - bh * 0.1, bl * 0.72);
+    shell(toon(L.chest), bw * 0.8, bh * 0.55, bl * 0.72, 0, ty - bh * 0.48, bl * 0.06);
+  }
+  if (L.stripes) { // 태비 줄무늬: 등과 옆구리를 감싸는 가는 띠
+    const sc = toon(L.stripes);
+    for (const k of [-0.7, -0.48, -0.26, -0.04, 0.18, 0.4]) {
+      const f = Math.sqrt(1 - k * k);
+      shell(sc, bw * f * 1.05, bh * f * 0.9, 0.018, 0, ty + bh * f * 0.24, bl * k);
+    }
+    for (const s of [-1, 1]) shell(sc, bw * 0.5, bh * 0.75, 0.016, s * bw * 0.62, ty - 0.01, -bl * 0.55).rotation.y = s * 0.5; // 엉덩이 줄
+  }
+  if (puff) shell(coat, 0.15 * wide, 0.14, 0.11, 0, H + 0.17, bl * 0.78); // 목둘레 긴 털
+  if (puff && L.chest) shell(toon(L.chest), 0.12 * wide, 0.11, 0.07, 0, H + 0.13, bl * 0.88);
+  if (d.collar) {
+    const c = mesh(new THREE.TorusGeometry(0.085 * wide, 0.018, 6, 18), toon(d.collar), 0, H + 0.19, bl * 0.86);
+    c.rotation.x = Math.PI / 2 + 0.55;
+    torsoG.add(c);
+    torsoG.add(ball(0.022, toon('#F2C14E'), 0, H + 0.115, bl * 0.86 + 0.07, 8)); // 방울
+  }
+  merge(torsoG);
+  body.add(torsoG);
+  // 머리: 앞에서 보면 아래(볼)가 넓은 둥근 얼굴
+  const head = new THREE.Group();
+  head.position.set(0, H + 0.245, bl * 0.98);
+  const hw = puff ? 1.12 : 1, flat = Math.max(0.45, L.snout || 1); // 페르시안은 얼굴이 납작하다
+  shell(coat, 0.15 * hw, 0.13, 0.13, 0, 0, 0, head);
+  for (const s of [-1, 1]) shell(coat, 0.075 * hw, 0.065, 0.07, s * 0.08 * hw, -0.045, 0.045, head); // 통통한 볼
+  if (pointC) shell(pointC, 0.1, 0.085, 0.07, 0, -0.035, 0.07, head); // 샴·랙돌: 얼굴 가운데 진한 무늬
+  const fz = 0.12 + 0.012 * flat; // 얼굴 앞면
+  // 수염 패드 둘과 턱, 코, 입
+  for (const s of [-1, 1]) shell(padC, 0.034, 0.028, 0.026 * flat + 0.01, s * 0.024, -0.05, fz - 0.006, head);
+  shell(padC, 0.026, 0.02, 0.022, 0, -0.078, fz - 0.02, head);
+  const nose = mesh(new THREE.ConeGeometry(0.017, 0.02, 3), noseC, 0, -0.026, fz + 0.012);
+  nose.rotation.set(Math.PI / 2 + 0.4, Math.PI, 0); // 아래를 가리키는 세모
+  nose.scale.set(1.1, 1, 0.7);
+  head.add(nose);
+  head.add(rod(V(0, -0.036, fz + 0.016), V(0, -0.05, fz + 0.019), 0.0035, dark));
+  for (const s of [-1, 1]) {
+    // 수염: 볼에서 양옆으로 세 가닥
+    for (const k of [-1, 0, 1]) head.add(rod(V(s * 0.04, -0.048 + k * 0.009, fz), V(s * 0.16, -0.042 + k * 0.026, fz - 0.035), 0.0028, whiskC));
+    // 눈: 아몬드 모양에 세로로 길쭉한 눈동자와 반짝이는 점
+    const ex = s * 0.058, ey = 0.018, ez = fz - 0.012 - (puff ? 0 : 0.004);
+    const eye = ball(1, toon(L.eye || '#C9B93C'), ex, ey, ez, 12, false);
+    eye.scale.set(0.034 * (puff ? 1.1 : 1), 0.028 * (puff ? 1.15 : 1), 0.018);
+    eye.rotation.set(0, s * 0.3, s * 0.22);
+    head.add(eye);
+    const pu = ball(1, dark, ex + s * 0.004, ey, ez + 0.012, 8, false);
+    pu.scale.set(0.009, 0.024, 0.008);
+    pu.rotation.y = s * 0.3;
+    head.add(pu);
+    head.add(ball(0.0075, toon('#FFFFFF'), ex + s * 0.012, ey + 0.012, ez + 0.016, 6, false));
+    // 귀: 납작한 세모, 안쪽은 분홍
+    const es = L.earS || 1;
+    const ear = mesh(new THREE.ConeGeometry(0.072 * es, 0.135 * es, 12), earC, s * 0.078 * hw, 0.112 + 0.045 * (es - 1), -0.01);
+    ear.scale.z = 0.5;
+    ear.rotation.set(-0.08, s * 0.12, -s * 0.3);
+    head.add(ear);
+    const ein = mesh(new THREE.ConeGeometry(0.047 * es, 0.092 * es, 12), inEar, s * 0.077 * hw, 0.103 + 0.04 * (es - 1), 0.008);
+    ein.scale.z = 0.32;
+    ein.rotation.copy(ear.rotation);
+    head.add(ein);
+    if (L.stripes) shell(toon(L.stripes), 0.012, 0.03, 0.008, s * 0.115 * hw, -0.005, 0.06, head).rotation.set(0, s * 0.9, s * 0.9); // 볼의 줄
+  }
+  if (L.mark) for (const x of [-0.034, 0, 0.034]) shell(toon(L.stripes), 0.009, 0.035, 0.01, x, 0.085, 0.095, head).rotation.x = -0.7; // 이마 M자 무늬
+  if (puff) shell(coat, 0.17 * hw, 0.08, 0.09, 0, -0.07, -0.02, head); // 얼굴 둘레 긴 털
+  merge(head);
+  head.scale.setScalar(1.12); // 몸에 비해 머리가 조금 크다 (귀엽게)
+  body.add(head);
+  // 다리: 가늘고 곧다. 대각선 두 짝씩 함께 움직인다 (앞왼+뒤오, 앞오+뒤왼)
+  const lr = puff ? 1.3 : 1;
+  const legGeo = new THREE.CylinderGeometry(0.035 * lr, 0.03 * lr, H, 8);
+  const legs = [];
+  for (const pair of [[[-1, 1], [1, -1]], [[1, 1], [-1, -1]]]) {
+    const g = new THREE.Group();
+    g.position.y = H;
+    for (const [sx, sz] of pair) {
+      const x = sx * 0.085 * wide, z = sz * 0.2 * len;
+      g.add(mesh(legGeo, legC, x, -H / 2, z));
+      const paw = ball(1, pawC, x, -H + 0.022, z + 0.015, 10);
+      paw.scale.set(0.038 * lr, 0.026, 0.048 * lr);
+      g.add(paw);
+    }
+    merge(g);
+    body.add(g);
+    legs.push(g);
+  }
+  // 꼬리: 엉덩이에서 뒤로 나와 위로 올라가 끝이 앞으로 살짝 말린다 (물음표 모양)
+  const tail = new THREE.Group();
+  tail.position.set(0, ty + 0.03, -bl * 0.95);
+  const tr = L.tail === 'fluffy' ? 0.048 : 0.026;
+  const pts = [V(0, 0, 0), V(0, 0.07, -0.11), V(0, 0.2, -0.17), V(0, 0.33, -0.15), V(0, 0.4, -0.08)];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const r0 = tr * (1 - i * 0.08), r1 = tr * (1 - (i + 1) * 0.08);
+    tail.add(rod(pts[i], pts[i + 1], (r0 + r1) / 2, tailC));
+    tail.add(ball(r1 * 1.02, tailC, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z, 8));
+  }
+  if (L.stripes) for (const [a, b] of [[1, 2], [2, 3], [3, 4]]) {
+    const m = pts[a].clone().lerp(pts[b], 0.5);
+    tail.add(ball(tr * 0.86 + 0.004, toon(L.stripes), m.x, m.y, m.z, 8));
+  }
+  merge(tail);
+  body.add(tail);
+  return { root, body, head, legs, tail, H };
+}
+
+// 개(와 2026-12-06 전의 고양이). d.look이 있으면 품종 모양 (값은 js/pets-data.js 맨 위 설명). 없으면 처음 모양 그대로
 function makePet(d) {
+  if (d.kind === 'cat') return makeCat(d);
   const cat = d.kind === 'cat';
   const L = d.look || {};
   const H = (cat ? 0.32 : 0.38) * (L.leg || 1); // 엉덩이 높이
@@ -1203,6 +1337,7 @@ export class Follower {
       if (this.hop > 0) { this.hop = Math.max(0, this.hop - dt * 2.4); y += Math.sin((1 - this.hop) * Math.PI) * 0.3; }
       const sit = !moving && this.idle > 1.5 && (k === 'dog' || k === 'cat');
       this.body.rotation.x += ((sit ? -0.32 : 0) - this.body.rotation.x) * Math.min(1, dt * 6);
+      if (k === 'cat' && !moving) { this.legs[0].rotation.x = -this.body.rotation.x; this.legs[1].rotation.x = -this.body.rotation.x; } // 고양이는 다리를 곧게 세운 채 엉덩이를 땅에 대고 앉는다
       this.body.rotation.z = k === 'chick' && moving ? Math.sin(this.walk) * 0.12 : 0;
       this.body.position.y = y - (sit ? 0.09 : 0);
       if (k === 'dog') this.tail.rotation.y = Math.sin(t * (this.react > 0 || d < 1.6 ? 18 : 7)) * 0.6;
@@ -1369,6 +1504,7 @@ export class Critters {
       p.legs[1].rotation.x = -sw;
       const sit = !walking && p.react <= 0 && p.def.kind === 'cat';
       p.body.rotation.x += ((sit ? -0.32 : 0) - p.body.rotation.x) * Math.min(1, dt * 6);
+      if (p.def.kind === 'cat' && !walking) { p.legs[0].rotation.x = -p.body.rotation.x; p.legs[1].rotation.x = -p.body.rotation.x; } // 다리는 곧게 세운 채 앉는다
       let y = walking ? Math.abs(Math.sin(p.walk)) * 0.03 : 0;
       if (p.hop > 0) { p.hop = Math.max(0, p.hop - dt * 2.4); y += Math.sin((1 - p.hop) * Math.PI) * 0.3; }
       p.body.position.y = y - (sit ? 0.09 : 0); // 앉으면 엉덩이를 낮춘다

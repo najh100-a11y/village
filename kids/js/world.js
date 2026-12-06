@@ -387,7 +387,7 @@ export class Village {
     // 날씨 (대구 지금 날씨를 setWeather로 받는다. 받기 전에는 맑음)
     this.wx = { kind: 'clear', level: 0, wind: 0 };
     this.weatherFx = new WeatherFx({ coarse });
-    this.weatherFx.onThunder = () => { if (this.on.onThunder) this.on.onThunder(); };
+    this.weatherFx.onThunder = (v) => { if (this.on.onThunder) this.on.onThunder(v); };
     scene.add(this.weatherFx.root);
 
     this.buildGround();
@@ -3848,7 +3848,7 @@ export class Village {
     // 불꽃놀이: 터질 때 마을이 잠깐 환해진다 (밤에 더)
     // 번개가 치면 하늘과 마을이 번쩍
     const wf = this.weatherFx;
-    wf.update(dt, this.camLook, t, this.camPos.distanceTo(this.camLook) > 58);
+    wf.update(dt, this.camLook, t, this.camPos.distanceTo(this.camLook) > 58, this.camera);
     let fwF = 0;
     if (this.fireworks) { this.fireworks.update(dt); fwF = this.fireworks.flash; }
     const bolt = wf.flash;

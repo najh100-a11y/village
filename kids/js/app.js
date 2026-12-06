@@ -126,7 +126,7 @@ async function boot() {
     onPet: (r) => { if (r.busy) return; petSound(r.kind); if (r.mine) showPetBar(r.item); },
     onRestPet: (info) => homeUI && homeUI.onRestPet(info),
     onPetCare: (e) => onPetCare(e),
-    onThunder: () => sfx.thunder(),
+    onThunder: (v) => sfx.thunder(v),
     onBug: (i, kind) => onBug(i, kind),
     onNet: (on) => setActivity(on ? 'bug' : ''),
     onDig: (i) => onDig(i),

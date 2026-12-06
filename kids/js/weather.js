@@ -14,7 +14,7 @@ export const KINDS = {
   cloudy: { name: '흐림', icon: '☁️', line: '구름이 잔뜩 끼어 마을 하늘도 흐려요.' },
   fog: { name: '안개', icon: '🌫️', line: '안개가 껴서 멀리 있는 곳이 뿌옇게 보여요.' },
   drizzle: { name: '이슬비', icon: '🌦️', line: '이슬비가 보슬보슬 내려요.' },
-  rain: { name: '비', icon: '🌧️', line: '마을에도 비가 주룩주룩 내려요.' },
+  rain: { name: '비', icon: '🌧️', line: '마을에도 비가 주룩주룩 내려요. 가끔 먼 하늘에서 번개가 번쩍해요.' },
   snow: { name: '눈', icon: '🌨️', line: '마을에도 하얀 눈이 펑펑 내려요.' },
   storm: { name: '천둥번개', icon: '⛈️', line: '번쩍! 우르릉! 천둥번개가 쳐요. 진짜로 천둥이 치면 밖에 나가지 말고 집 안에 있어요.' },
 };

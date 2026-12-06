@@ -394,11 +394,11 @@ export function pianoKey(midi, { vel = 1, delay = 0 } = {}) {
 }
 
 export const sfx = {
-  // 천둥: 멀리서 우르릉 (휴대폰 스피커에도 들리게 낮은 소리에 조금 높은 소리를 섞는다)
-  thunder: play(() => {
-    fxNoise({ dur: 2.6, vol: 0.5, freq: 160, freq2: 70, q: 0.7, kind: 'lowpass', attack: 0.08, hold: 0.5 });
-    fxNoise({ dur: 1.4, vol: 0.18, freq: 900, freq2: 260, q: 0.6, kind: 'lowpass', attack: 0.02, delay: 0.05 });
-    fxNoise({ dur: 1.8, vol: 0.28, freq: 120, q: 0.8, kind: 'lowpass', attack: 0.2, delay: 0.6 });
+  // 천둥: 멀리서 우르릉 (휴대폰 스피커에도 들리게 낮은 소리에 조금 높은 소리를 섞는다). v: 크기 (비 올 때 치는 먼 번개는 0.6)
+  thunder: play((v = 1) => {
+    fxNoise({ dur: 2.6, vol: 0.5 * v, freq: 160, freq2: 70, q: 0.7, kind: 'lowpass', attack: 0.08, hold: 0.5 });
+    fxNoise({ dur: 1.4, vol: 0.18 * v, freq: 900, freq2: 260, q: 0.6, kind: 'lowpass', attack: 0.02, delay: 0.05 });
+    fxNoise({ dur: 1.8, vol: 0.28 * v, freq: 120, q: 0.8, kind: 'lowpass', attack: 0.2, delay: 0.6 });
   }),
   tap: play(() => tone({ f: 760, f2: 1050, dur: 0.07, vol: 0.09 })),
   pop: play((soft = false) => tone({ f: rnd(480, 560), f2: rnd(880, 980), dur: 0.09, vol: soft ? 0.07 : 0.14 })),
