@@ -215,7 +215,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     game.debug = () => debug();
     const side = [['swap', '탈것 바꾸기', () => pickVehicle()]];
     if (R.host) side.push(['leaf', '친구 부르기', () => pickFriend()]);
-    begin('race', '레이싱 섬 경주', game, side, Math.max(0, mySlot()), [['star', '기록판', () => board()]]);
+    begin('race', '레이싱 경주', game, side, Math.max(0, mySlot()), [['star', '기록판', () => board()]]);
     R.vk[Math.max(0, mySlot())] = R.myN;
     R.vl[Math.max(0, mySlot())] = R.myCode;
     if (pl) attachRide(pl, R.myN, R.myCode);
@@ -253,7 +253,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
   function freshAd() { return ad && nowS() - ad.at < 40 && getPerson && getPerson(ad.host) && ad.s !== 2 ? ad : null; }
   function enter() {
     if (R) { sayLobby(); return; }
-    if (!features().race) { toast('레이싱 섬 경주는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
+    if (!features().race) { toast('레이싱 경주는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
     if (canPlay && !canPlay()) return;
     const a = freshAd();
     if (a && a.host !== me()) {

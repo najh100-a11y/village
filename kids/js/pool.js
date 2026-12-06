@@ -3,10 +3,10 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic, mergeColored } from './merge.js';
-import { POOL_ISLE, makeIsle, makeTree } from './isles.js';
+import { POOL_ISLE, POOL_OFF, makeIsle, makeTree } from './isles.js';
 
 // 수영장 섬(마을 동쪽 다리 건너) 한가운데의 커다란 수영장
-export const POOL = { x: 56, z: -3.6, hw: 6.5, hd: 3.4, deck: 1.3 };
+export const POOL = { x: 56 + POOL_OFF.x, z: -3.6 + POOL_OFF.z, hw: 6.5, hd: 3.4, deck: 1.3 }; // 예전 수영장 섬 자리(56, -3.6)에서 바닷가 마을로 옮겼다
 // 선베드: 수영장 북쪽 둘레(z)에 동서로 놓인다. 길이 len, 등받이 기울기 back(라디안), 발 쪽 방향 ry(동쪽)
 export const LOUNGER = { z: -POOL.hd - 1.0, len: 1.8, back: 0.32, ry: Math.PI / 2 };
 export const SWIM_Y = -0.95; // 헤엄칠 때 발밑 높이 (머리와 어깨만 물 위)

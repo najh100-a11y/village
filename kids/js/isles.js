@@ -1,72 +1,147 @@
-// 진숲 어린이 마을 — 섬과 다리
-// 큰 마을 섬 남쪽에 놀이동산 섬, 동쪽에 수영장 섬, 서쪽에 보드게임 섬, 북쪽에 숨바꼭질 섬, 남서쪽에 이웃 마을 섬, 북동쪽에 레이싱 섬이 있고 나무 다리로 이어진다.
-// 걸을 수 있는 곳은 섬 일곱과 다리 여섯을 합친 곳이다. 이웃 마을 다리와 레이싱 섬 다리는 비스듬하다
-// (이웃 마을 다리는 마을 섬 가운데에서 138도 쪽으로, 레이싱 섬 다리는 마을 섬 동쪽 길이 꺾이는 곳에서 레이싱 섬 가운데 쪽으로 곧게 뻗는다).
+// 진숲 어린이 마을 — 한 섬 도시의 땅, 길, 구역 자리
+// 가운데 시내 남쪽에 놀이동산, 남동쪽 바닷가에 바닷가 마을, 남서쪽에 이웃 마을, 서쪽에 보드게임 공원, 북쪽에 숨바꼭질 숲, 북동쪽에 레이싱 경기장이 있고,
+// 시내 둘레 길에서 큰길로 이어진다. 예전(2026년 12월 전)에는 섬 일곱이 나무 다리 여섯으로 이어져 있었다.
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic } from './merge.js';
 
-export const MAIN_WALK = 30.2; // 마을 섬에서 걸을 수 있는 반지름
-export const PARK_ISLE = { x: 0, z: 62.5, r: 20.5, walk: 18.9, seed: 3 }; // 범퍼카 장이 넓어서 섬도 넉넉하게
-export const POOL_ISLE = { x: 56, z: -4, r: 13.5, walk: 12.0, seed: 7 };
-export const BOARD_ISLE = { x: -56, z: -4, r: 14, walk: 12.5, seed: 11 }; // 보드게임 섬 (수영장 섬과 마주 보는 서쪽)
-export const HIDE_ISLE = { x: 0, z: -72.5, r: 30, walk: 28.5, seed: 13 }; // 숨바꼭질 섬 (마을 섬 북쪽, 내 집 뒤로 다리를 건넌다. 마을 섬만큼 넓다)
-// 이웃 마을 섬: 마을 섬 가운데에서 138도(동쪽 0도, 남쪽 90도) 쪽으로 69 떨어진 곳 (보드게임 섬과 놀이동산 섬 사이)
-const NB_A = (138 * Math.PI) / 180;
-export const NBR_ISLE = { x: Math.cos(NB_A) * 69, z: Math.sin(NB_A) * 69, r: 25, walk: 23.5, seed: 17, deg: 138 };
-// 레이싱 섬: 마을 섬 북동쪽, 수영장 섬과 숨바꼭질 섬 너머 바다. 경주로가 넓어서 섬 일곱 가운데 가장 크다
-// (수영장 섬, 숨바꼭질 섬과 모래밭끼리도 닿지 않는다. 땅끼리는 둘 다 10.7쯤 떨어진다)
-export const RACE_ISLE = { x: 84.5, z: -66, r: 44, walk: 42.5, seed: 19 };
-// 레이싱 섬 다리: 마을 섬 동쪽 길이 꺾이는 곳(RB0)에서 레이싱 섬 가운데 쪽(RB_U)으로 곧게 간다.
-// 마을 섬 걷는 곳 끝(반지름 29)에서 시작해 레이싱 섬 걷는 곳 안쪽 0.6까지. 나무 판은 마을 섬 땅 끝(반지름 31.9)부터 레이싱 섬 땅 안쪽 0.8까지
-export const RB0 = { x: 22, z: -5.5 };
-export const RB_U = (() => { const dx = RACE_ISLE.x - RB0.x, dz = RACE_ISLE.z - RB0.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; })();
-const rayOut = (R) => { const b = RB0.x * RB_U.x + RB0.z * RB_U.z, c = RB0.x * RB0.x + RB0.z * RB0.z - R * R; return -b + Math.sqrt(b * b - c); }; // RB0에서 RB_U 쪽으로 가서 반지름 R 원을 나가는 거리
-const RB_T0 = rayOut(29.0), RB_TC = Math.hypot(RACE_ISLE.x - RB0.x, RACE_ISLE.z - RB0.z);
-const RB_LEN = RB_TC - RACE_ISLE.walk + 0.6 - RB_T0;
-// 다리 (걷는 곳은 x0~x1, z0~z1 네모)
-export const BRIDGES = [
-  { id: 'park', x0: -1.1, x1: 1.1, z0: 29.0, z1: 44.2, deck: [32.2, 42.8], along: 'z' },
-  { id: 'pool', x0: 29.0, x1: 44.6, z0: -5.1, z1: -2.9, deck: [33.4, 43.3], along: 'x' },
-  { id: 'board', x0: -44.6, x1: -29.0, z0: -5.1, z1: -2.9, deck: [-43.3, -33.4], along: 'x' },
-  { id: 'hide', x0: -1.1, x1: 1.1, z0: -44.6, z1: -29.0, deck: [-43.3, -32.2], along: 'z' },
-  // 비스듬한 다리: (sx, sz)에서 (ux, uz) 쪽으로 len만큼, 반너비 hw. deck은 (sx, sz)에서 잰 거리
-  { id: 'nbr', along: 'u', sx: Math.cos(NB_A) * 29.0, sz: Math.sin(NB_A) * 29.0, ux: Math.cos(NB_A), uz: Math.sin(NB_A), len: 17.1, hw: 1.1, deck: [2.9, 15.8] },
-  { id: 'race', along: 'u', sx: RB0.x + RB_U.x * RB_T0, sz: RB0.z + RB_U.z * RB_T0, ux: RB_U.x, uz: RB_U.z, len: RB_LEN, hw: 1.1,
-    deck: [rayOut(31.9) - RB_T0, RB_TC - RACE_ISLE.r + 0.8 - RB_T0] },
-];
-// 레이싱 섬 다리 위 자리 (마을 섬 쪽 끝에서 d만큼)
-export function raceBridgePoint(d) { const b = BRIDGES[BRIDGES.length - 1]; return { x: b.sx + b.ux * d, z: b.sz + b.uz * d }; }
-// 다리 위 자리 (a: 다리를 따라 간 거리, c: 옆으로 벗어난 거리). 곧은 다리도 같은 꼴로 바꿔 쓴다
-function bridgeFrame(b) {
-  if (b.along === 'u') return b;
-  if (!b.frame) {
-    b.frame = b.along === 'z'
-      ? { sx: (b.x0 + b.x1) / 2, sz: b.z0, ux: 0, uz: 1, len: b.z1 - b.z0, hw: (b.x1 - b.x0) / 2 }
-      : { sx: b.x0, sz: (b.z0 + b.z1) / 2, ux: 1, uz: 0, len: b.x1 - b.x0, hw: (b.z1 - b.z0) / 2 };
-  }
-  return b.frame;
-}
-export function onBridge(b, x, z, m = 0) {
-  const f = bridgeFrame(b), dx = x - f.sx, dz = z - f.sz;
-  const a = dx * f.ux + dz * f.uz, c = -dx * f.uz + dz * f.ux;
-  return a >= -m && a <= f.len + m && Math.abs(c) <= f.hw + m;
-}
-// 다리 위에서 (x, z)에 가장 가까운 자리
-export function bridgeClamp(b, x, z) {
-  const f = bridgeFrame(b), dx = x - f.sx, dz = z - f.sz;
-  const a = Math.max(0, Math.min(f.len, dx * f.ux + dz * f.uz)), c = Math.max(-f.hw, Math.min(f.hw, -dx * f.uz + dz * f.ux));
-  return { x: f.sx + f.ux * a - f.uz * c, z: f.sz + f.uz * a + f.ux * c };
-}
-// 지도 전체를 볼 때 바라보는 가운데와 반 너비 (섬 일곱과 둘레 얕은 물까지. 서쪽 끝은 이웃 마을 섬 x -86쯤, 동쪽 끝은 레이싱 섬 x 138.5쯤,
-// 북쪽 끝은 레이싱 섬 z -120쯤, 남쪽 끝은 놀이동산 섬 z 93쯤)
-export const WORLD_CENTER = { x: 26, z: -13.5 };
-export const WORLD_HALF = { w: 113, h: 107 };
+// 2026-12 새 지도: 섬 일곱 사이 바다를 메워 한 섬 도시로 지었다.
+// 가운데 시내(말씀 광장, 반지름 26.5까지 집과 놀이터) 둘레에 둘레 길(반지름 31, 반너비 2.5)이 있고,
+// 둘레 길에서 큰길 여섯이 구역 여섯(예전 섬)의 입구 문으로 곧게 간다. 구역 안쪽 배치는 예전 섬 그대로다.
+// 구역 이름은 예전 섬 이름을 따라 PARK_ISLE처럼 그대로 쓴다 (안쪽 배치가 이 가운데를 기준으로 지어진다).
+// 걸을 수 있는 곳은 땅 모양(landF: 바닷가에서 잰 거리, 땅 안이 음수)이 -WALK_IN보다 작은 곳과 나루터 둘이다.
 
-// 바다 낚시 나루터: 마을 섬 남동쪽(45도) 바닷가에서 바다로 곧게 뻗은 나무 다리.
-// (x, z)는 섬 안쪽 시작점, (ux, uz)는 바다 쪽 방향. 길이 len, 걷는 반너비 hw. 끝 end만큼은 hw2로 넓은 마당(배 타는 곳)이다.
-const PA = Math.PI / 4;
-export const PIER = { x: Math.cos(PA) * 28.4, z: Math.sin(PA) * 28.4, ux: Math.cos(PA), uz: Math.sin(PA), len: 14.6, hw: 0.95, end: 3.2, hw2: 1.75 };
+export const TOWN_R = 26.5; // 시내에 집과 나무를 두는 반지름
+export const RING_ROAD = { r: 31, hw: 2.5 }; // 둘레 길 (가운데 반지름, 반너비)
+export const WALK_IN = 2.2; // 바닷가 풀밭 끝에서 이만큼 안쪽까지 걷는다
+export const PARK_ISLE = { x: 0, z: 62.5, r: 20.5, walk: 18.9, seed: 3 }; // 놀이동산 (예전 자리 그대로)
+// 바닷가 마을: 수영장, 모래사장, 물수제비 터, 노아의 방주가 예전 수영장 섬(56, -4)에서 남동쪽 바닷가로 옮겨 왔다.
+// 예전 좌표로 적힌 것은 POOL_OFF만큼 옮겨 쓴다 (pool.js, ark.js, beach.js, villagers.js)
+const OLD_POOL = { x: 56, z: -4 };
+export const POOL_ISLE = { x: 45, z: 26, r: 13.5, walk: 12.0, seed: 7 };
+export const POOL_OFF = { x: POOL_ISLE.x - OLD_POOL.x, z: POOL_ISLE.z - OLD_POOL.z };
+export const BOARD_ISLE = { x: -51, z: 0, r: 14, walk: 12.5, seed: 11 }; // 보드게임 공원 (서쪽)
+export const HIDE_ISLE = { x: -6, z: -68.7, r: 30, walk: 28.5, seed: 13 }; // 숨바꼭질 숲 (북쪽, 내 집 뒤)
+// 이웃 마을: 시내 가운데에서 138도(동쪽 0도, 남쪽 90도) 쪽으로 63 떨어진 곳
+const NB_A = (138 * Math.PI) / 180;
+export const NBR_ISLE = { x: Math.cos(NB_A) * 63, z: Math.sin(NB_A) * 63, r: 25, walk: 23.5, seed: 17, deg: 138 };
+// 레이싱 경기장: 북동쪽. 경주로 방향(RB_U)은 예전 다리 방향 그대로 둔다 (경주로와 기록이 그대로 이어지게)
+export const RACE_ISLE = { x: 71.3, z: -48.1, r: 44, walk: 42.5, seed: 19 };
+export const RB_U = (() => { const dx = 84.5 - 22, dz = -66 + 5.5, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; })();
+export const BRIDGES = []; // 다리는 없다 (예전 코드가 목록을 돌 때 빈 목록)
+
+// 구역 입구 문 (예전 다리가 섬에 닿던 곳). 큰길이 둘레 길에서 여기까지 간다
+export const DISTRICTS = [
+  { id: 'pool', name: '바닷가 마을', I: POOL_ISLE, gate: { x: POOL_ISLE.x - 11.6, z: POOL_ISLE.z } },
+  { id: 'park', name: '놀이동산', I: PARK_ISLE, gate: { x: 0, z: 43.4 } },
+  { id: 'nbr', name: '이웃 마을', I: NBR_ISLE, gate: { x: Math.cos(NB_A) * 39.8, z: Math.sin(NB_A) * 39.8 } },
+  { id: 'board', name: '보드게임 공원', I: BOARD_ISLE, gate: { x: BOARD_ISLE.x + 11.6, z: BOARD_ISLE.z } },
+  { id: 'hide', name: '숨바꼭질 숲', I: HIDE_ISLE, gate: { x: HIDE_ISLE.x, z: HIDE_ISLE.z + 28.1 } },
+  { id: 'race', name: '레이싱 경기장', I: RACE_ISLE, gate: { x: RACE_ISLE.x - RB_U.x * 42.2, z: RACE_ISLE.z - RB_U.z * 42.2 } },
+];
+export const districtById = (id) => DISTRICTS.find((d) => d.id === id);
+// 예전 섬 가운데 (예전 좌표로 적힌 꾸미기를 새 자리로 옮길 때: fromOld)
+const OLD_ISLE = { pool: OLD_POOL, park: { x: 0, z: 62.5 }, board: { x: -56, z: -4 }, hide: { x: 0, z: -72.5 }, nbr: { x: Math.cos(NB_A) * 69, z: Math.sin(NB_A) * 69 }, race: { x: 84.5, z: -66 } };
+export function fromOld(id, x, z) { const o = OLD_ISLE[id], d = districtById(id); return [x - o.x + d.I.x, z - o.z + d.I.z]; }
+// 새벽 언덕 (새벽 동굴): 시내 북서쪽 222도, 둘레 길 바깥
+const CA = (222 * Math.PI) / 180;
+export const CAVE_HILL = { x: Math.cos(CA) * 44.5, z: Math.sin(CA) * 44.5 };
+// 큰길: 둘레 길 바깥 가장자리에서 구역 문까지 (반너비 2.0). 새벽 언덕 길은 반너비 1.6
+export const AVENUES = [
+  ...DISTRICTS.map((d) => { const L = Math.hypot(d.gate.x, d.gate.z), ux = d.gate.x / L, uz = d.gate.z / L; const r0 = RING_ROAD.r + RING_ROAD.hw - 0.3;
+    return { id: d.id, x0: ux * r0, z0: uz * r0, x1: d.gate.x, z1: d.gate.z, hw: 2.0, deg: (Math.atan2(uz, ux) * 180) / Math.PI }; }),
+  { id: 'cave', x0: Math.cos(CA) * 33.2, z0: Math.sin(CA) * 33.2, x1: Math.cos(CA) * 39.5, z1: Math.sin(CA) * 39.5, hw: 1.6, deg: 222 },
+];
+// (x, z)에서 선분까지 거리
+export function segDist(x, z, x0, z0, x1, z1) {
+  const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2));
+  return Math.hypot(x - x0 - dx * t, z - z0 - dz * t);
+}
+// 길 위인지 (pad만큼 넓혀서): 둘레 길과 큰길
+export function onRoad(x, z, pad = 0) {
+  if (Math.abs(Math.hypot(x, z) - RING_ROAD.r) < RING_ROAD.hw + pad) return true;
+  return AVENUES.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + pad);
+}
+
+// ---------- 땅 모양 ----------
+// 시내 원(반지름 38), 구역 원, 시내에서 구역으로 가는 띠를 부드럽게 합친다. 바닷가 마을은 바다에 바짝 붙게 덜 합친다
+function smin(a, b, k) { const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k)); return b * (1 - h) + a * h - k * h * (1 - h); }
+function rawLand(x, z) {
+  let F = Math.hypot(x, z) - 38;
+  for (const d of DISTRICTS) {
+    const I = d.I, R = d.id === 'pool' ? I.r : I.r + 2;
+    const c = Math.hypot(x - I.x, z - I.z) - R;
+    const cap = segDist(x, z, 0, 0, I.x, I.z) - 8;
+    F = smin(F, smin(c, cap, 8), d.id === 'pool' ? 5 : 22);
+  }
+  F = smin(F, Math.hypot(x - CAVE_HILL.x, z - CAVE_HILL.z) - 8, 10); // 새벽 언덕
+  const a = Math.atan2(z, x);
+  return F + 1.2 * Math.sin(5 * a + 0.7) + 0.8 * Math.sin(9 * a + 2.1);
+}
+// 1칸 그물에 미리 셈해 두고 사이는 고르게 잇는다
+export const LAND_BOX = { x0: -110, z0: -135, x1: 150, z1: 115 };
+const GW = LAND_BOX.x1 - LAND_BOX.x0 + 1, GH = LAND_BOX.z1 - LAND_BOX.z0 + 1;
+const LGRID = (() => {
+  const g = new Float32Array(GW * GH);
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) g[j * GW + i] = rawLand(LAND_BOX.x0 + i, LAND_BOX.z0 + j);
+  return g;
+})();
+export function landF(x, z) {
+  const fx = x - LAND_BOX.x0, fz = z - LAND_BOX.z0;
+  if (fx < 0 || fz < 0 || fx >= GW - 1 || fz >= GH - 1) return 60;
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * GW + i;
+  return (LGRID[k] * (1 - u) + LGRID[k + 1] * u) * (1 - v) + (LGRID[k + GW] * (1 - u) + LGRID[k + GW + 1] * u) * v;
+}
+// 땅 모양의 높이선 (level 0이 바닷가 풀밭 끝). 가장 긴 고리 하나를 점 목록 [x, z]로 (네모 칸 따라 그리기)
+export function landLoop(level = 0, step = 1) {
+  const segs = new Map(), key = (x, z) => `${x.toFixed(3)},${z.toFixed(3)}`;
+  const val = (i, j) => landF(LAND_BOX.x0 + i * step, LAND_BOX.z0 + j * step) - level;
+  const NX = Math.floor((LAND_BOX.x1 - LAND_BOX.x0) / step), NZ = Math.floor((LAND_BOX.z1 - LAND_BOX.z0) / step);
+  const P = (i, j, i2, j2) => { const a = val(i, j), b = val(i2, j2), t = a / (a - b); return [LAND_BOX.x0 + (i + (i2 - i) * t) * step, LAND_BOX.z0 + (j + (j2 - j) * t) * step]; };
+  const edges = [];
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const c = [val(i, j) < 0, val(i + 1, j) < 0, val(i + 1, j + 1) < 0, val(i, j + 1) < 0];
+    const pts = [];
+    if (c[0] !== c[1]) pts.push(P(i, j, i + 1, j));
+    if (c[1] !== c[2]) pts.push(P(i + 1, j, i + 1, j + 1));
+    if (c[2] !== c[3]) pts.push(P(i + 1, j + 1, i, j + 1));
+    if (c[3] !== c[0]) pts.push(P(i, j + 1, i, j));
+    if (pts.length === 2) edges.push(pts);
+    else if (pts.length === 4) { edges.push([pts[0], pts[1]]); edges.push([pts[2], pts[3]]); }
+  }
+  for (const [a, b] of edges) {
+    for (const [p, q] of [[a, b], [b, a]]) { const k = key(...p); if (!segs.has(k)) segs.set(k, []); segs.get(k).push(q); }
+  }
+  const used = new Set(), loops = [];
+  for (const [a, b] of edges) {
+    const k0 = key(...a) + '|' + key(...b);
+    if (used.has(k0)) continue;
+    const loop = [a];
+    let prev = a, cur = b;
+    used.add(k0);
+    for (let n = 0; n < 100000; n++) {
+      loop.push(cur);
+      const nx = (segs.get(key(...cur)) || []).find((q) => !used.has(key(...cur) + '|' + key(...q)) && !used.has(key(...q) + '|' + key(...cur)) && key(...q) !== key(...prev));
+      if (!nx) break;
+      used.add(key(...cur) + '|' + key(...nx));
+      prev = cur; cur = nx;
+      if (key(...cur) === key(...a)) break;
+    }
+    loops.push(loop);
+  }
+  loops.sort((p, q) => q.length - p.length);
+  return loops[0] || [];
+}
+
+// 지도 전체를 볼 때 바라보는 가운데와 반 너비 (땅과 둘레 얕은 물까지)
+export const WORLD_CENTER = { x: 23.5, z: -10 };
+export const WORLD_HALF = { w: 104, h: 100 };
+
+// 바다 낚시 나루터: 바닷가 마을 남동쪽(바닷가 마을 가운데에서 60도) 바닷가에서 바다로 곧게 뻗은 나무 다리.
+// (x, z)는 땅 쪽 시작점, (ux, uz)는 바다 쪽 방향. 길이 len, 걷는 반너비 hw. 끝 end만큼은 hw2로 넓은 마당(배 타는 곳)이다.
+const PA = Math.PI / 3;
+export const PIER = { x: POOL_ISLE.x + Math.cos(PA) * 10.4, z: POOL_ISLE.z + Math.sin(PA) * 10.4, ux: Math.cos(PA), uz: Math.sin(PA), len: 14.6, hw: 0.95, end: 3.2, hw2: 1.75 };
 // 나루터 자리(u: 바다 쪽으로 간 거리, w: 오른쪽 옆, 배가 묶인 쪽)를 마을 좌표로
 export function pierPoint(u, w = 0) { return { x: PIER.x + PIER.ux * u - PIER.uz * w, z: PIER.z + PIER.uz * u + PIER.ux * w }; }
 export function pierLocal(x, z) { const dx = x - PIER.x, dz = z - PIER.z; return { u: dx * PIER.ux + dz * PIER.uz, w: -dx * PIER.uz + dz * PIER.ux }; }
@@ -76,63 +151,34 @@ export function onPier(x, z, m = 0) {
   return PIER_RECTS.some(([u0, u1, hw]) => u >= u0 - m && u <= u1 + m && Math.abs(w) <= hw + m);
 }
 
-// 물수제비 터: 수영장 섬 동쪽 모래밭에서 바다로 곧게 뻗은 작은 나무 다리 (동쪽 +x로, 가운데 줄 z, 반너비 hw)
-export const JETTY = { x0: 65.4, x1: 75.6, z: -4.8, hw: 0.8 };
+// 물수제비 터: 바닷가 마을 동쪽 모래밭에서 바다로 곧게 뻗은 작은 나무 다리 (동쪽 +x로, 가운데 줄 z, 반너비 hw)
+export const JETTY = { x0: 65.4 + POOL_OFF.x, x1: 75.6 + POOL_OFF.x, z: -4.8 + POOL_OFF.z, hw: 0.8 };
 export function onJetty(x, z, m = 0) { return x >= JETTY.x0 - m && x <= JETTY.x1 + m && Math.abs(z - JETTY.z) <= JETTY.hw + m; }
 
-// 작은 섬은 모두 마을 섬과 다리 하나로 이어진다 (놀이동산 섬은 남쪽, 수영장 섬은 동쪽, 보드게임 섬은 서쪽, 숨바꼭질 섬은 북쪽, 이웃 마을 섬은 남서쪽, 레이싱 섬은 북동쪽)
-// 서로 다른 곳으로 갈 때는 다리 끝을 거쳐 간다. isle: 작은 섬 쪽 다리 끝, main: 마을 섬 쪽 다리 끝
-const LEGS = {
-  park: { isle: { x: 0, z: 43.8 }, main: { x: 0, z: 29.6 } },
-  pool: { isle: { x: 44.4, z: -4 }, main: { x: 29.6, z: -4 } },
-  board: { isle: { x: -44.4, z: -4 }, main: { x: -29.6, z: -4 } },
-  hide: { isle: { x: 0, z: -44.4 }, main: { x: 0, z: -29.6 } },
-  nbr: { isle: { x: Math.cos(NB_A) * 45.8, z: Math.sin(NB_A) * 45.8 }, main: { x: Math.cos(NB_A) * 29.6, z: Math.sin(NB_A) * 29.6 } },
-  race: { isle: raceBridgePoint(RB_LEN - 0.3), main: raceBridgePoint(0.6) },
-};
+// 어느 구역에 있는지 ('main'은 시내와 그 밖의 땅)
 export function regionOf(x, z) {
-  if (Math.hypot(x - PARK_ISLE.x, z - PARK_ISLE.z) <= PARK_ISLE.walk + 0.3) return 'park';
-  if (Math.hypot(x - POOL_ISLE.x, z - POOL_ISLE.z) <= POOL_ISLE.walk + 0.3 || onJetty(x, z, 0.3)) return 'pool';
-  if (Math.hypot(x - BOARD_ISLE.x, z - BOARD_ISLE.z) <= BOARD_ISLE.walk + 0.3) return 'board';
-  if (Math.hypot(x - HIDE_ISLE.x, z - HIDE_ISLE.z) <= HIDE_ISLE.walk + 0.3) return 'hide';
-  if (Math.hypot(x - NBR_ISLE.x, z - NBR_ISLE.z) <= NBR_ISLE.walk + 0.3) return 'nbr';
-  if (Math.hypot(x - RACE_ISLE.x, z - RACE_ISLE.z) <= RACE_ISLE.walk + 0.3) return 'race';
-  if (Math.hypot(x, z) <= MAIN_WALK + 0.3) return 'main';
-  for (const b of BRIDGES) if (onBridge(b, x, z, 0.3)) return 'b-' + b.id;
+  for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
+  if (onJetty(x, z, 0.3)) return 'pool';
   return 'main';
 }
-// (fx, fz)에서 (tx, tz)로 갈 때 거쳐 갈 다리 끝들 (같은 곳이면 빈 목록)
-export function route(fx, fz, tx, tz) {
-  const a = regionOf(fx, fz), b = regionOf(tx, tz);
-  if (a === b) return [];
-  const isle = (r) => (r.startsWith('b-') ? r.slice(2) : r);
-  // 같은 작은 섬과 그 다리 사이
-  if (a !== 'main' && b !== 'main' && isle(a) === isle(b)) return [LEGS[isle(a)].isle];
-  const out = [];
-  if (a !== 'main') { if (!a.startsWith('b-')) out.push(LEGS[a].isle); out.push(LEGS[isle(a)].main); }
-  if (b !== 'main') { out.push(LEGS[isle(b)].main); if (!b.startsWith('b-')) out.push(LEGS[b].isle); }
-  return out;
-}
-
+// 예전에는 섬 사이를 다리 끝을 거쳐 갔다. 지금은 한 땅이라 거쳐 갈 곳이 없다
+export function route() { return []; }
+// 걸을 수 있는 곳인지 (땅 안쪽, 나루터 둘)
+export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z);
 // p(x, z)를 걸을 수 있는 가장 가까운 곳으로 옮긴다
 export function clampWalk(p) {
-  const circles = [{ x: 0, z: 0, r: MAIN_WALK }, { x: PARK_ISLE.x, z: PARK_ISLE.z, r: PARK_ISLE.walk }, { x: POOL_ISLE.x, z: POOL_ISLE.z, r: POOL_ISLE.walk },
-    { x: BOARD_ISLE.x, z: BOARD_ISLE.z, r: BOARD_ISLE.walk }, { x: HIDE_ISLE.x, z: HIDE_ISLE.z, r: HIDE_ISLE.walk }, { x: NBR_ISLE.x, z: NBR_ISLE.z, r: NBR_ISLE.walk },
-    { x: RACE_ISLE.x, z: RACE_ISLE.z, r: RACE_ISLE.walk }];
-  for (const c of circles) if (Math.hypot(p.x - c.x, p.z - c.z) <= c.r) return p;
-  for (const b of BRIDGES) if (onBridge(b, p.x, p.z)) return p;
-  if (onPier(p.x, p.z) || onJetty(p.x, p.z)) return p;
+  if (walkable(p.x, p.z)) return p;
   let bx = p.x, bz = p.z, bd = Infinity;
-  for (const c of circles) {
-    const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 1;
-    const qx = c.x + (dx / d) * c.r, qz = c.z + (dz / d) * c.r;
-    const e = Math.hypot(p.x - qx, p.z - qz);
-    if (e < bd) { bd = e; bx = qx; bz = qz; }
-  }
-  for (const b of BRIDGES) {
-    const q = bridgeClamp(b, p.x, p.z);
-    const e = Math.hypot(p.x - q.x, p.z - q.z);
-    if (e < bd) { bd = e; bx = q.x; bz = q.z; }
+  // 땅: 바다 쪽으로 기울기를 따라 거슬러 안쪽으로
+  {
+    let x = p.x, z = p.z;
+    for (let it = 0; it < 6; it++) {
+      const f = landF(x, z) + WALK_IN;
+      if (f <= 0) break;
+      const gx = (landF(x + 0.25, z) - landF(x - 0.25, z)) / 0.5, gz = (landF(x, z + 0.25) - landF(x, z - 0.25)) / 0.5, gl = Math.hypot(gx, gz) || 1;
+      x -= (gx / gl) * (f + 0.01); z -= (gz / gl) * (f + 0.01);
+    }
+    if (landF(x, z) <= -WALK_IN + 0.02) { bd = Math.hypot(p.x - x, p.z - z); bx = x; bz = z; }
   }
   const { u, w } = pierLocal(p.x, p.z);
   for (const [u0, u1, hw] of PIER_RECTS) {
@@ -184,37 +230,20 @@ export function makeIsle(scene, isle, { ground = '#8DCC5F', draw, layer = 1, siz
   });
   tex.repeat.set(1 / SPAN, 1 / SPAN);
   tex.offset.set(0.5, 0.5);
+  // 한 섬 도시에서는 구역 바닥만 깐다: 둥근 판(땅 위 아주 조금, 구역마다 높이를 달리해 겹쳐도 깜빡이지 않게).
+  // 바닷가와 둘레 꽃길은 world.js가 땅 모양으로 짓는다
   const shape = new THREE.Shape();
-  const ph = isle.seed;
-  const rad = (a) => isle.r + 0.6 * Math.sin(3 * a + ph) + 0.35 * Math.sin(7 * a + ph * 2);
-  for (let i = 0; i <= 96; i++) {
-    const a = (i / 96) * Math.PI * 2;
-    const rr = rad(a);
-    i ? shape.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : shape.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * Math.PI * 2;
+    i ? shape.lineTo(Math.cos(a) * isle.r, Math.sin(a) * isle.r) : shape.moveTo(Math.cos(a) * isle.r, Math.sin(a) * isle.r);
   }
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.35, bevelSegments: 3, curveSegments: 4 });
-  const top = new THREE.MeshToonMaterial({ map: tex, gradientMap: toonGradient() });
-  const land = new THREE.Mesh(geo, [top, toon('#B88A5C')]);
+  const top = new THREE.MeshToonMaterial({ map: tex, gradientMap: toonGradient(), polygonOffset: true, polygonOffsetFactor: -1 - layer * 0.2, polygonOffsetUnits: -2 - layer });
+  const land = new THREE.Mesh(new THREE.ShapeGeometry(shape, 1), top);
   land.rotation.x = -Math.PI / 2;
-  land.position.set(isle.x, -0.9 - 0.25, isle.z);
+  land.position.set(isle.x, 0.004 + layer * 0.0015, isle.z);
   land.receiveShadow = true;
   scene.add(land);
-  // 모래, 얕은 물, 물거품 (섬마다 높이를 조금씩 달리해 겹쳐도 깜빡이지 않게)
-  const dy = layer * 0.004;
-  const sand = new THREE.Mesh(new THREE.CircleGeometry(isle.r + 4.5, 64), toon('#F3E2B4'));
-  sand.rotation.x = -Math.PI / 2;
-  sand.position.set(isle.x, -0.95 - dy, isle.z);
-  sand.receiveShadow = true;
-  scene.add(sand);
-  const shallow = new THREE.Mesh(new THREE.RingGeometry(isle.r + 4.2, isle.r + 10, 64), toon('#8FDDF0', { transparent: true, opacity: 0.85 }));
-  shallow.rotation.x = -Math.PI / 2;
-  shallow.position.set(isle.x, -1.1 - dy, isle.z);
-  scene.add(shallow);
-  const foam = new THREE.Mesh(new THREE.RingGeometry(isle.r + 4.6, isle.r + 5.2, 64), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.7 }));
-  foam.rotation.x = -Math.PI / 2;
-  foam.position.set(isle.x, -1.0 - dy, isle.z);
-  scene.add(foam);
-  return { land, foam, tex };
+  return { land, foam: null, tex };
 }
 
 // 나무 다리 (난간과 기둥). 비스듬한 다리는 곧은 다리(z 방향)로 지어서 돌려 놓는다

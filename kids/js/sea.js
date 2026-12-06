@@ -1,11 +1,11 @@
 // 진숲 어린이 마을 — 바다 낚시 나루터
-// 마을 섬 남동쪽 바닷가에서 바다로 뻗은 나무 다리(나루터) 끝에 작은 배가 묶여 있다.
+// 바닷가 마을 남동쪽 바닷가에서 바다로 뻗은 나무 다리(나루터) 끝에 작은 배가 묶여 있다.
 // 배에 타면 노를 저어 바다로 나가 낚시를 한다. 놀이는 play3d.js의 낚시와 같고 바다 물고기가 나온다.
 // 이 파일은 나루터와 배 모형, 배가 물 위를 오가는 움직임을 맡는다 (내 배와 친구 배 모두).
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic, mergeColored, mergeGeos } from './merge.js';
-import { PIER, pierPoint, onPier, onJetty, PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE } from './isles.js';
+import { PIER, pierPoint, onPier, onJetty, landF, WORLD_CENTER } from './isles.js';
 
 export const SEA_Y = -1.15; // 바다 물 높이 (마을 둘레 바다 면)
 const BOAT_Y = SEA_Y - 0.13; // 배 바닥 높이 (물에 0.13만큼 잠긴다)
@@ -26,17 +26,10 @@ export const SEA_SPOTS = [spot(PIER.len + 8, 3, 0.25), spot(PIER.len + 11, 9, 0.
 export const BOAT_FACE = HEAD0;
 
 // ---------- 바닷길 ----------
-// 배가 못 가는 곳: 섬 일곱의 모래밭(놀이동산 섬은 롤러코스터 기둥까지)과 나루터. 모래밭에서 SEA_FAR보다 멀리는 나가지 않는다
-const SHORES = [{ x: 0, z: 0, r: 39.5 }, { x: PARK_ISLE.x, z: PARK_ISLE.z, r: PARK_ISLE.r + 5.1 }, { x: POOL_ISLE.x, z: POOL_ISLE.z, r: POOL_ISLE.r + 4.5 },
-  { x: BOARD_ISLE.x, z: BOARD_ISLE.z, r: BOARD_ISLE.r + 4.5 }, { x: HIDE_ISLE.x, z: HIDE_ISLE.z, r: HIDE_ISLE.r + 4.5 }, { x: NBR_ISLE.x, z: NBR_ISLE.z, r: NBR_ISLE.r + 4.5 },
-  { x: RACE_ISLE.x, z: RACE_ISLE.z, r: RACE_ISLE.r + 4.5 }];
+// 배가 못 가는 곳: 한 섬 도시의 모래밭(바닷가 풀밭 끝에서 5까지, isles.js landF)과 나루터. 모래밭에서 SEA_FAR보다 멀리는 나가지 않는다
 export const SEA_FAR = 24;
 // 가장 가까운 모래밭 끝까지 거리 (땅 위면 0보다 작다)
-export function shoreGap(x, z) {
-  let g = Infinity;
-  for (const L of SHORES) g = Math.min(g, Math.hypot(x - L.x, z - L.z) - L.r);
-  return g;
-}
+export function shoreGap(x, z) { return landF(x, z) - 5; }
 // 배 가운데가 (x, z)에 있어도 되는지. 왜 안 되는지도 알려 준다 ('land', 'far', 'pier')
 export function seaBlock(x, z, m = 1.0) {
   const g = shoreGap(x, z);
@@ -53,7 +46,7 @@ function clearLine(a, b, m = 1.0) {
 }
 // 섬 일곱 바깥을 한 바퀴 도는 바닷길 고리 (가운데에서 바깥으로 그은 줄마다, 마지막 땅에서 조금 더 나간 곳)
 const RING = (() => {
-  const C = { x: 15, z: 22 }, N = 96, out = [];
+  const C = { x: WORLD_CENTER.x, z: WORLD_CENTER.z }, N = 96, out = [];
   const land = (x, z) => shoreGap(x, z) < 0 || onPier(x, z, 0.75) || onJetty(x, z, 0.75);
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
@@ -120,12 +113,12 @@ export const SEA_RING = RING;
 // 모든 기기가 같은 시계(Date.now)로 움직여서 친구 화면에서도 같은 곳에 있다. 물고기 떼 가까이에서 낚시하면 물고기가 더 많이, 빨리 온다
 // (잡히는 물고기 종류와 확률은 서버가 정하고 어디서나 같다).
 export const SCHOOLS = [
-  { x: 40, z: 36, r: 4, T: 260, ph: 0.4 }, // 나루터 앞바다
-  { x: -82, z: 14, r: 5, T: 300, ph: 2.1 }, // 보드게임 섬 남서쪽 (처음 자리 -50, 8은 보드게임 섬 모래밭, 그다음 자리 -46, 26은 이웃 마을 섬이 되어 옮겼다)
-  { x: -36, z: -46, r: 5, T: 280, ph: 4.0 }, // 마을 섬 북서쪽 (북쪽에는 숨바꼭질 섬이 생겼다)
-  { x: -30, z: 86, r: 4, T: 240, ph: 1.2 }, // 놀이동산 섬 서남쪽 (이웃 마을 섬 남쪽. 처음 자리 -34, 44는 이웃 마을 섬이 되어 옮겼다)
-  { x: 84, z: -6, r: 4, T: 320, ph: 5.3 }, // 수영장 섬 동쪽
-];
+  { x: 60, z: 53, r: 4, T: 260, ph: 0.4 }, // 나루터 앞바다 (2026-12 새 지도: 나루터가 바닷가 마을 남동쪽으로 옮겨 왔다)
+  { x: -82, z: 14, r: 5, T: 300, ph: 2.1 }, // 보드게임 공원 서쪽 바다
+  { x: -52, z: -44, r: 5, T: 280, ph: 4.0 }, // 새벽 언덕 북서쪽 바다
+  { x: -30, z: 86, r: 4, T: 240, ph: 1.2 }, // 이웃 마을과 놀이동산 남쪽 바다
+  { x: 77, z: 11, r: 4, T: 320, ph: 5.3 }, // 레이싱 경기장과 바닷가 마을 사이 만
+]
 export function schoolAt(i, tSec = Date.now() / 1000) {
   const S = SCHOOLS[i], a = S.ph + ((tSec % S.T) / S.T) * Math.PI * 2;
   return { x: S.x + Math.cos(a) * S.r, z: S.z + Math.sin(a) * S.r };

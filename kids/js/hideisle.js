@@ -427,7 +427,7 @@ export function buildHideIsle(v, { signMesh } = {}) {
     const en = new THREE.Group();
     en.add(mk(new THREE.BoxGeometry(0.12, 1.9, 0.12), '#8B5E3C', -1.3, 0.95, 0));
     en.add(mk(new THREE.BoxGeometry(0.12, 1.9, 0.12), '#8B5E3C', 1.3, 0.95, 0));
-    const es = signMesh('숨바꼭질 섬', 2.7, { bg: '#5DB760', fg: '#FFFDF7', border: '#3F7A4A' });
+    const es = signMesh('숨바꼭질 숲', 2.7, { bg: '#5DB760', fg: '#FFFDF7', border: '#3F7A4A' });
     es.position.set(0, 1.95, 0);
     en.add(es);
     en.position.set(I.x, 0, I.z + I.walk - 1.3);

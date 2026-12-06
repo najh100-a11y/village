@@ -10,6 +10,7 @@ import { h, josa, confetti, modal } from './ui.js';
 import { sfx } from './sound.js';
 import { store, message } from './api.js';
 import { drawFaceIcon, normalizeAvatar } from './face.js';
+import { POOL_OFF } from './isles.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
@@ -24,9 +25,10 @@ function mk(geo, mat, x = 0, y = 0, z = 0) {
 }
 
 // 방주와 탁자 자리 (방주는 남쪽 수영장을 본다). 아이들은 탁자 남쪽 긴 의자에 나란히 앉아 북쪽(방주 쪽)을 본다
-export const ARK = { x: 56, z: -13.4 };
-export const TABLE = { x: 56, z: -11.3, y: 0.86, hw: 0.8, hd: 0.75 };
-export const ARK_SEATS = [{ x: 55.45, z: -10.1, rot: Math.PI }, { x: 56.55, z: -10.1, rot: Math.PI }];
+// 바닷가 마을 북쪽 (예전 수영장 섬 좌표에 POOL_OFF를 더한다)
+export const ARK = { x: 56 + POOL_OFF.x, z: -13.4 + POOL_OFF.z };
+export const TABLE = { x: 56 + POOL_OFF.x, z: -11.3 + POOL_OFF.z, y: 0.86, hw: 0.8, hd: 0.75 };
+export const ARK_SEATS = [{ x: 55.45 + POOL_OFF.x, z: -10.1 + POOL_OFF.z, rot: Math.PI }, { x: 56.55 + POOL_OFF.x, z: -10.1 + POOL_OFF.z, rot: Math.PI }];
 
 export const ARK_LEVELS = [
   ['easy', '쉬움', '카드 12장, 6쌍', 4, 3],

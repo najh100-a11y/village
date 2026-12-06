@@ -1320,7 +1320,7 @@ export function createPlay3D(ctx) {
     }
     const BLOCK = {
       land: '앗, 더 가면 모래밭에 닿아요. 배를 바다 쪽으로 돌려요.',
-      far: '너무 멀리 나왔어요. 섬 쪽으로 돌아가요.',
+      far: '너무 멀리 나왔어요. 바닷가 쪽으로 돌아가요.',
       pier: '나무 다리에 부딪히겠어요. 조금 떨어져서 저어요.',
     };
     function blocked(why) {
@@ -1437,7 +1437,7 @@ export function createPlay3D(ctx) {
         if (!ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -SEA_Y), pt)) return;
         const why = seaBlock(pt.x, pt.z, 1.0);
         if (why === 'land') say('배는 바다로만 갈 수 있어요. 물을 눌러요.');
-        else if (why === 'far') say('그곳은 너무 멀어요. 섬 가까운 바다를 눌러요.');
+        else if (why === 'far') say('그곳은 너무 멀어요. 바닷가 가까운 바다를 눌러요.');
         else if (why === 'pier') say('나무 다리 옆은 좁아요. 조금 떨어진 바다를 눌러요.');
         else {
           sea.sail(boat, seaRoute(boat.position, pt), { speed: ROW_V });

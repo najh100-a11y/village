@@ -236,7 +236,7 @@ class SupabaseNet {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       realtime: { params: { eventsPerSecond: 8 } },
     });
-    const ch = this.client.channel(`kv-${room}`, { config: { broadcast: { self: false }, presence: { key: myId, enabled: true } } });
+    const ch = this.client.channel(`kv2-${room}`, { config: { broadcast: { self: false }, presence: { key: myId, enabled: true } } });
     this.ch = ch;
     for (const ev of EVENTS) {
       ch.on('broadcast', { event: ev }, (msg) => {
@@ -267,7 +267,7 @@ class SupabaseNet {
   // 두 사람만 쓰는 놀이 채널 (오목, 함께 요리)
   openGame(gid, onMsg, onReady) {
     if (!this.client) return null;
-    const ch = this.client.channel(`kv-${this.room}-g-${gid}`, { config: { broadcast: { self: false } } });
+    const ch = this.client.channel(`kv2-${this.room}-g-${gid}`, { config: { broadcast: { self: false } } });
     ch.on('broadcast', { event: 'g' }, (msg) => {
       const p = msg && msg.payload;
       if (p && typeof p === 'object' && p._f !== this.myId) onMsg(p);

@@ -11,7 +11,7 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeColored, mergeStatic } from './merge.js';
-import { BRIDGES, RACE_ISLE, RB_U, regionOf } from './isles.js';
+import { BRIDGES, RACE_ISLE, RB_U, regionOf, fromOld } from './isles.js';
 
 // ---------- 기간 ----------
 // 대림절 첫째 주일: 성탄절(12월 25일) 바로 앞 주일에서 3주 앞 (성탄절이 주일이면 그 앞 주일부터 센다)
@@ -939,10 +939,10 @@ export class Xmas {
     // 섬마다 작은 트리와 눈사람 (설 수 있는 빈자리인지 확인하고 놓는다)
     const spots = [
       ['tree', -6.8, 49.2, 0.4, 0.5], ['snow', 6.8, 49.0, -0.4], // 놀이동산 섬 문 안쪽 양옆
-      ['tree', 61.5, 3.6, -0.5, 0.48], ['snowg', 50.6, 3.4, 0.5], // 수영장 섬 (선글라스 눈사람)
-      ['tree', -46.9, -10.6, -0.6, 0.48], ['snow', -47.4, 1.2, -0.8], // 보드게임 섬 다리 앞 양옆
-      ['snow', 2.9, -63.6, 0.2], // 숨바꼭질 섬 다리에서 들어오는 길가
-      ['tree', -45.2, 39.9, -2.4, 0.5], // 이웃 마을 섬 다리 앞
+      ['tree', ...fromOld('pool', 61.5, 3.6), -0.5, 0.48], ['snowg', ...fromOld('pool', 50.6, 3.4), 0.5], // 바닷가 마을 (선글라스 눈사람)
+      ['tree', ...fromOld('board', -46.9, -10.6), -0.6, 0.48], ['snow', ...fromOld('board', -47.4, 1.2), -0.8], // 보드게임 공원 입구 양옆
+      ['snow', ...fromOld('hide', 2.9, -63.6), 0.2], // 숨바꼭질 숲 입구에서 들어오는 길가
+      ['tree', ...fromOld('nbr', -45.2, 39.9), -2.4, 0.5], // 이웃 마을 입구
       ['tree', ...race(-17.5, -34.5), 0.6, 0.55], ['snow', ...race(10, -37.5), 0.3], // 레이싱 섬 마당 (다리에서 들어와 양옆)
     ];
     for (const [kind, x0, z0, ry, s] of spots) {

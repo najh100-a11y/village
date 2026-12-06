@@ -8,7 +8,7 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic, mergeColored } from './merge.js';
-import { JETTY } from './isles.js';
+import { JETTY, POOL_OFF } from './isles.js';
 import { SEA_Y } from './sea.js';
 import { h, josa, confetti, modal } from './ui.js';
 import { sfx } from './sound.js';
@@ -34,7 +34,7 @@ function mk(geo, mat, x = 0, y = 0, z = 0) {
 export const DIG_SPOTS = [
   [51.5, 3.6], [55.2, 4.6], [58.8, 3.8], [61.8, 2.6], [65.2, -0.4], [64.6, -8.8],
   [61.5, -11.8], [57.0, 6.6], [51.0, -11.2], [46.2, -8.6], [45.4, 0.8], [47.5, 2.6],
-].map(([x, z]) => ({ x, z }));
+].map(([x, z]) => ({ x: x + POOL_OFF.x, z: z + POOL_OFF.z })); // 예전 수영장 섬 좌표에서 바닷가 마을로 옮긴다
 export const DIG_WINDOW = 40; // 초
 const DIG_ACTIVE = 4;
 export const digWindow = (tSec = Date.now() / 1000) => Math.floor(tSec / DIG_WINDOW);
@@ -126,7 +126,7 @@ export class Beach {
       for (let i = 0; i <= m; i++) {
         const x = R0 + (i / m) * (R1 - R0);
         g.add(mk(new THREE.BoxGeometry(0.13, 0.95, 0.13), dark, x, 0.46, z));
-        if (x > 69.5) g.add(mk(new THREE.CylinderGeometry(0.11, 0.13, 1.9, 8), pile, x, -0.98, z));
+        if (x > 69.5 + POOL_OFF.x) g.add(mk(new THREE.CylinderGeometry(0.11, 0.13, 1.9, 8), pile, x, -0.98, z));
       }
       // 끝 모서리 말뚝 (낮게)
       g.add(mk(new THREE.BoxGeometry(0.14, 0.4, 0.14), dark, J.x1 - 0.08, 0.2, z));

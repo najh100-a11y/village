@@ -194,7 +194,7 @@ export function buildRaceIsle(v, { signMesh } = {}) {
       const fl = mk(new THREE.PlaneGeometry(0.8, 0.55), new THREE.MeshToonMaterial({ map: checkerTex(64, 44, 16, 11), gradientMap: toonGradient(), side: THREE.DoubleSide }), s * 2.1 + s * 0.42, 2.85, 0);
       g.add(fl);
     }
-    const bm = texMat(bannerTex('레이싱 섬', { sub: '출발선 부스를 누르면 경주해요' }));
+    const bm = texMat(bannerTex('레이싱 경기장', { sub: '출발선 부스를 누르면 경주해요' }));
     const banner = mk(new THREE.BoxGeometry(4.0, 1.0, 0.12), [toon('#2F2C2C'), toon('#2F2C2C'), toon('#2F2C2C'), toon('#2F2C2C'), bm, bm]);
     banner.position.set(0, 2.45, 0);
     g.add(banner);
@@ -227,7 +227,7 @@ export function buildRaceIsle(v, { signMesh } = {}) {
     const p = toWorld(BOOTH.a, BOOTH.b);
     v.addObstacleBox(p.x, p.z, 1.05, 0.65, FACE_BRIDGE);
     const d = toWorld(BOOTH.a, BOOTH.b - 1.6);
-    v.doors.push({ id: 'race', name: '레이싱 섬 출발선', pos: new THREE.Vector3(d.x, 0, d.z), group: g });
+    v.doors.push({ id: 'race', name: '레이싱 경기장 출발선', pos: new THREE.Vector3(d.x, 0, d.z), group: g });
   }
   // ---------- 기록판 ('race_board') ----------
   {

@@ -7,6 +7,7 @@ import { Avatar, toon } from './avatar.js';
 import { normalizeAvatar } from './face.js';
 import { resetLimbs } from './park.js';
 import { inPool, swimPose, SWIM_Y } from './pool.js';
+import { POOL_OFF } from './isles.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
@@ -15,13 +16,13 @@ const SWIM_SPEED = 1.1; // 헤엄치는 빠르기 (초당)
 
 // 섬마다 한 명씩 산다. isle: main 마을 섬, park 놀이동산 섬, pool 수영장 섬
 export const VILLAGERS = [
-  { id: 'bom', name: '봄이', isle: 'main', snack: 'strawberry', about: '열매 따 먹기를 제일 좋아해요. 마을 섬에 살아요.',
+  { id: 'bom', name: '봄이', isle: 'main', snack: 'strawberry', about: '열매 따 먹기를 제일 좋아해요. 시내에 살아요.',
     av: { skin: 1, eyes: 'sparkle', eyeColor: 1, brows: 'arch', nose: 'dot', mouth: 'grin', cheek: 'pink', hair: 'pigtails', hairColor: 3,
       outfit: 'dress', outfitColor: 10, bottomColor: 4, shoeColor: 6, hat: 'flower', hatColor: 2 } },
-  { id: 'teun', name: '튼튼이', isle: 'park', snack: 'tomato', about: '줄넘기와 공놀이 대장이에요. 놀이동산 섬에 살아요.',
+  { id: 'teun', name: '튼튼이', isle: 'park', snack: 'tomato', about: '줄넘기와 공놀이 대장이에요. 놀이동산에 살아요.',
     av: { skin: 3, eyes: 'big', eyeColor: 1, brows: 'brave', nose: 'button', mouth: 'teeth', cheek: 'freckle', hair: 'spiky', hairColor: 1,
       outfit: 'sporty', outfitColor: 0, bottom: 'jogger', bottomColor: 2, shoeColor: 3, hat: 'cap', hatColor: 2 } },
-  { id: 'noeul', name: '노을이', isle: 'pool', snack: 'carrot', about: '노래하고 헤엄치는 걸 좋아해요. 수영장 섬에 살아요.',
+  { id: 'noeul', name: '노을이', isle: 'pool', snack: 'carrot', about: '노래하고 헤엄치는 걸 좋아해요. 바닷가 마을에 살아요.',
     av: { skin: 0, eyes: 'lash', eyeColor: 4, brows: 'soft', nose: 'dot', mouth: 'cat', cheek: 'peach', hair: 'long', hairColor: 5,
       outfit: 'stripe', outfitColor: 1, bottom: 'shorts', bottomColor: 1, shoeColor: 1, hat: 'ribbon', hatColor: 9 } },
 ];
@@ -37,12 +38,13 @@ const TOURS = {
   noeul: [['plShell', 'shell', 40], ['plSwim', 'swim', SWIM_STAY], ['plLie', 'lie', 45], ['plArk', 'look', 40]],
 };
 // 수영장 섬은 물을 가로지르지 않게 지나갈 점을 정해 둔다 (놀이동산 섬은 마을 길 찾기를 쓴다)
-const VIA = {
+// (예전 수영장 섬 좌표로 적고 바닷가 마을 자리로 옮긴다: POOL_OFF)
+const VIA = Object.fromEntries(Object.entries({
   'plShell>plSwim': [[56, 2.6], [47.2, 2.1], [47.2, -3.6], [48.4, -3.6]],
   'plSwim>plLie': [[48.4, -3.6], [47.2, -3.6], [47.2, -9.3], [60.8, -9.3]],
   'plLie>plArk': [[60.8, -9.3], [52.6, -9.3]],
   'plArk>plShell': [[47.2, -9.3], [47.2, 2.1], [56, 2.6]],
-};
+}).map(([k, pts]) => [k, pts.map(([x, z]) => [x + POOL_OFF.x, z + POOL_OFF.z])]));
 
 // 혼잣말: 자리에 따라(없으면 하는 일에 따라). 자리에 닿고 5초 뒤 한 번, 그 뒤로는 40초마다
 const SAY_FIRST = 5, SAY_EVERY = 40;
@@ -211,10 +213,11 @@ export class Villagers {
     bench('pkBenchE', 'park', 11.6, 69.5);
     bench('pkBenchW', 'park', -5, 50);
     // ----- 수영장 섬 (노을이)
-    put('plShell', 'pool', 63.2, 5.0, 0.5); // 남쪽 바닷가 조개껍데기 줍기
-    put('plSwim', 'pool', 50.8, -3.6, Math.PI / 2, { swim: { x0: 50.8, x1: 50.8 + SWIM_LEN } }); // 가운데 줄을 따라 왕복
-    bench('plLie', 'pool', 60.8, -8, true, { x: 60.8, z: -10 }); // 동쪽 선베드 (북쪽 옆에 서서 눕는다)
-    put('plArk', 'pool', 51.2, -12.6, face(51.2, -12.6, 56, -13.4)); // 방주와 무지개를 본다
+    const OX = POOL_OFF.x, OZ = POOL_OFF.z; // 예전 수영장 섬 좌표에 더한다
+    put('plShell', 'pool', 63.2 + OX, 5.0 + OZ, 0.5); // 남쪽 바닷가 조개껍데기 줍기
+    put('plSwim', 'pool', 50.8 + OX, -3.6 + OZ, Math.PI / 2, { swim: { x0: 50.8 + OX, x1: 50.8 + OX + SWIM_LEN } }); // 가운데 줄을 따라 왕복
+    bench('plLie', 'pool', 60.8 + OX, -8 + OZ, true, { x: 60.8 + OX, z: -10 + OZ }); // 동쪽 선베드 (북쪽 옆에 서서 눕는다)
+    put('plArk', 'pool', 51.2 + OX, -12.6 + OZ, face(51.2 + OX, -12.6 + OZ, 56 + OX, -13.4 + OZ)); // 방주와 무지개를 본다
     return s;
   }
 

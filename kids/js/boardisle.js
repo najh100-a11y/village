@@ -683,7 +683,7 @@ export function buildBoardIsle(v, { signMesh } = {}) {
     const g = new THREE.Group();
     g.add(mk(new THREE.BoxGeometry(0.12, 1.9, 0.12), toon('#8B5E3C'), -1.3, 0.95, 0));
     g.add(mk(new THREE.BoxGeometry(0.12, 1.9, 0.12), toon('#8B5E3C'), 1.3, 0.95, 0));
-    const sg = signMesh('보드게임 섬', 2.7, { bg: '#4D7DDB', fg: '#FFFDF7', border: '#30477F' });
+    const sg = signMesh('보드게임 공원', 2.7, { bg: '#4D7DDB', fg: '#FFFDF7', border: '#30477F' });
     sg.position.set(0, 1.95, 0);
     g.add(sg);
     g.position.set(I.x + I.walk - 1.2, 0, I.z);

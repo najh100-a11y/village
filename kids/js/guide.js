@@ -3,14 +3,15 @@
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, BRIDGES, PIER, JETTY, pierPoint, regionOf, raceBridgePoint } from './isles.js';
+import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, PIER, JETTY, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
 import { HS_SPOTS, HS_TREE, HS_KINDS, PATH_R } from './hideisle.js';
 import { BG_TABLES, PAD_R } from './boardisle.js';
-import { PATHS, PLAZA, YARD, islandRadius } from './world.js';
+import { PATHS, PLAZA, YARD, CAVE } from './world.js';
 import { POOL } from './pool.js';
+import { ARK } from './ark.js';
 import { DIG_SPOTS } from './beach.js';
 import { PARK } from './park.js';
 import { VILLAGERS } from './villagers.js';
@@ -29,16 +30,16 @@ const WALK = 5.2; // 걷는 빠르기 (world.js WALK_SPEED)
 
 // 보는 칸: 왼쪽 x, 위쪽 z, 너비, 높이 (북쪽(-z)이 위). r은 표시 크기
 const VIEWS = [
-  { id: 'main', name: '마을 섬', tab: '마을 섬', box: [-31, -28, 64, 63], r: 2.6 },
-  { id: 'park', name: '놀이동산 섬', tab: '놀이동산', box: [-27, 36, 54, 54], r: 2.2 },
-  { id: 'pool', name: '수영장 섬', tab: '수영장', box: [38, -21, 42, 36], r: 1.75 },
-  { id: 'board', name: '보드게임 섬', tab: '보드게임', box: [-76, -22, 42, 36], r: 1.6 },
-  { id: 'hide', name: '숨바꼭질 섬', tab: '숨바꼭질', box: [-38, -108, 76, 72], r: 2.6 },
-  { id: 'nbr', name: '이웃 마을 섬', tab: '이웃 마을', box: [-84, 13, 66, 66], r: 2.2 },
-  { id: 'race', name: '레이싱 섬', tab: '레이싱', box: [34, -116, 101, 101], r: 3.4 },
-  { id: 'all', name: '전체', tab: '전체', box: [-92, -124, 234, 220], r: 5.2 },
+  { id: 'main', name: '시내', tab: '시내', box: [-40, -40, 80, 80], r: 2.8 },
+  { id: 'park', name: '놀이동산', tab: '놀이동산', box: [-27, 36, 54, 54], r: 2.2 },
+  { id: 'pool', name: '바닷가 마을', tab: '바닷가', box: [29, 9, 38, 42], r: 1.75 },
+  { id: 'board', name: '보드게임 공원', tab: '보드게임', box: [-71, -18, 42, 36], r: 1.6 },
+  { id: 'hide', name: '숨바꼭질 숲', tab: '숨바꼭질', box: [-44, -104.2, 76, 72], r: 2.6 },
+  { id: 'nbr', name: '이웃 마을', tab: '이웃 마을', box: [-79.5, 9, 66, 66], r: 2.2 },
+  { id: 'race', name: '레이싱 경기장', tab: '레이싱', box: [20.8, -98.1, 101, 101], r: 3.4 },
+  { id: 'all', name: '전체', tab: '전체', box: [-86, -116, 219, 214], r: 5.2 },
 ];
-const ISLE_NAME = { main: '마을 섬', park: '놀이동산 섬', pool: '수영장 섬', board: '보드게임 섬', hide: '숨바꼭질 섬', nbr: '이웃 마을 섬', race: '레이싱 섬' };
+const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장' };
 // 보드게임 섬 탁자 (지도에 쓰는 소개)
 const BG_SPOTS = {
   fruit: ['🔔', '같은 과일 다섯 개면 종 치기', ['펼쳐진 카드에 같은 과일이 꼭 다섯 개면 가운데 종을 먼저 쳐요. 다섯 개가 아닌데 치면 다른 사람에게 한 장씩 줘요.', '카드가 없으면 나가고, 마지막까지 남거나 3분 뒤 카드가 가장 많은 사람이 이겨요.']],
@@ -56,16 +57,9 @@ const CAT = {
 };
 const UNLOCK = { qt: '묵상의 숲으로', memory: '암송의 집으로', library: '필사 도서관으로' };
 
-// 섬 둘레 (마을 섬은 world.js islandRadius, 작은 섬은 isles.js makeIsle과 같은 식)
-function outline(cx, cz, rad, n = 120) {
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, r = rad(a);
-    pts.push(`${n2(cx + Math.cos(a) * r)},${n2(cz - Math.sin(a) * r)}`); // 땅 모양은 x축으로 눕혀서 z = -sin
-  }
-  return pts.join(' ');
-}
-const isleRad = (I) => (a) => I.r + 0.6 * Math.sin(3 * a + I.seed) + 0.35 * Math.sin(7 * a + I.seed * 2);
+// 땅 모양 (isles.js landLoop): 바닷가 풀밭 끝(0), 모래 끝(5), 얕은 물 끝(12). 처음 한 번 셈해 둔다
+let LAND = null;
+const landPts = () => LAND || (LAND = [0, 5, 12].map((lv) => landLoop(lv, 1.5).map(([x, z]) => `${n2(x)},${n2(z)}`).join(' ')));
 
 export function createGuide(o) {
   const v = o.village;
@@ -145,7 +139,7 @@ export function createGuide(o) {
       lines: ['필사 도서관 옆 잔디밭에서 마을 친구 하랑이와 다온이가 긴 줄을 돌려요. 여섯 명까지 줄 안에 나란히 서서 함께 뛰어요.',
         '한 명이라도 걸리면 끝나고, 모두 함께 넘은 수가 모둠 기록이 돼요. 혼자 연습해도 되고, 그날 말씀 활동을 안 해도 할 수 있어요.'],
       go: { t: 'door', id: 'jrlong' } });
-    add({ id: 'dungeon', isle: 'main', cat: 'play', icon: '🛡️', name: '새벽 동굴', short: '하나님의 전신갑주 입고 동굴 깨기', x: -23.2, z: -16.0, lbl: 'e', lock: true, need: 'dungeon',
+    add({ id: 'dungeon', isle: 'main', cat: 'play', icon: '🛡️', name: '새벽 동굴', short: '하나님의 전신갑주 입고 동굴 깨기', x: n2(CAVE.x), z: n2(CAVE.z), lbl: 'e', lock: true, need: 'dungeon',
       lines: ['갑주의 방에서 진리의 허리띠, 의의 흉배, 평안의 복음의 신, 믿음의 방패, 구원의 투구, 성령의 검을 입고(엡 6:14-17) 기도한 뒤 동굴에 들어가요.',
         '방마다 갑주 하나로 이기는 시험이 있어요. 거짓말 문 피하기, 쏟아지는 참소 속에서 빛 안에 서기, 불화살 막기, 의심 방울 터뜨리기, 말씀 카드로 그림자 물리치기, 빛의 징검다리 건너기.',
         '오락실 방에서는 화면을 누른 채 밀며 뛰어다니고, 말씀의 빛으로 그림자 떼와 큰 그림자를 물리쳐요. 물결을 이길 때마다 갑주 기술을 하나씩 골라요. 친구를 부르면 한 판에서 함께 싸워요(넷까지). 그림자 떼 굴을 깨면 도전 모드로 끝없는 물결에 도전해요.',
@@ -166,7 +160,7 @@ export function createGuide(o) {
         lines: ['친구들이 밭에서 거둔 것을 바구니에 담아 올려요(최근 바구니 넷, 일주일 동안).', '바구니마다 하나씩 먹을 수 있어요. 내 수확 바구니에서 올릴 수도 있어요.'],
         go: { t: 'share' } });
     }
-    add({ id: 'sea', isle: 'main', cat: 'play', icon: '⛵', name: '바다 낚시 나루터', label: '바다 낚시', short: '배 타고 바다 낚시', x: 28.5, z: 30.2, lbl: 'n', lock: true, need: 'sea',
+    add({ id: 'sea', isle: 'pool', cat: 'play', icon: '⛵', name: '바다 낚시 나루터', label: '바다 낚시', short: '배 타고 바다 낚시', x: n2(pierPoint(PIER.len - 1.5).x), z: n2(pierPoint(PIER.len - 1.5).z), lbl: 'e', lock: true, need: 'sea',
       lines: ['나무 다리 끝에서 배를 타고 바다로 노를 저어 나가요.', '갈매기가 맴도는 곳에 물고기 떼가 있어요. 그 근처에서 낚시하면 물고기가 더 많이, 더 빨리 다가와요.',
         '물고기가 물면 줄다리기로 감아 올려요.'],
       go: { t: 'door', id: 'sea' } });
@@ -178,23 +172,23 @@ export function createGuide(o) {
       ['ferris', '🎡', '대관람차', -10.5, 59.5, 's', ['곤돌라 여섯 개가 50초에 한 바퀴 돌아요.', '한 곤돌라에 둘이 나란히 앉을 수 있어요.']],
       ['viking', '🚢', '바이킹', 10.5, 60.5, 's', ['여덟 자리 배가 점점 크게 흔들렸다가(가장 크게 약 49도) 다시 잦아들어요.']],
       ['bumper', '🚗', '범퍼카', 0, 69.5, 's', ['내가 직접 몰아요. 벽이나 다른 차에 부딪히면 쿵! 하고 튕겨요.', '곰 친구들이 모는 차 다섯 대도 함께 달려요.']],
-      ['coaster', '🎢', '롤러코스터', -18.3, 63.3, 'n', ['섬 둘레 바다 위를 한 바퀴 달리고, 거꾸로 한 바퀴 도는 고리도 있어요.', '열차는 47초쯤마다 한 번 출발해요. 승강장에서 기다렸다가 타요.']],
+      ['coaster', '🎢', '롤러코스터', -18.3, 63.3, 'n', ['놀이동산 둘레 바다 위를 한 바퀴 달리고, 거꾸로 한 바퀴 도는 고리도 있어요.', '열차는 47초쯤마다 한 번 출발해요. 승강장에서 기다렸다가 타요.']],
     ];
     for (const [id, icon, name, x, z, lbl, lines] of rides) {
       add({ id, isle: 'park', cat: 'ride', icon, name, short: lines[0].replace(/\.$/, ''), x, z, lbl, lock: true,
         lines: [...lines, '타는 동안 1인칭 단추를 누르면 내 눈높이로 봐요.'], go: { t: 'door', id } });
     }
     // 수영장 섬
-    add({ id: 'pool', isle: 'pool', cat: 'town', icon: '🏊', name: '진숲 수영장', label: '수영장', short: '헤엄치기', x: 56, z: -3.6, lbl: 's',
+    add({ id: 'pool', isle: 'pool', cat: 'town', icon: '🏊', name: '진숲 수영장', label: '수영장', short: '헤엄치기', x: POOL.x, z: POOL.z, lbl: 's',
       lines: ['물로 걸어 들어가면 헤엄쳐요. 자유형, 배영, 접영 가운데 골라요.', '북쪽 선베드에 누워 쉴 수도 있어요.'],
       go: { t: 'point', x: POOL.x - POOL.hw + 1.6, z: POOL.z } });
     add({ id: 'dig', isle: 'pool', cat: 'play', icon: '✨', name: '모래사장 보물 캐기', short: '반짝이는 모래 파기', lock: true, need: 'beach', dig: true,
       lines: ['모래밭 열두 자리 가운데 넷이 40초마다 바뀌며 반짝여요(지도의 ✨). 반짝이는 곳을 누르면 삽으로 파요.', '조개껍데기, 불가사리, 진주가 나오고, 아주 가끔 보물 상자도 나와요. 캔 보물은 가방의 보물 도감에 모여요.'],
       go: { t: 'dig' }, goText: '반짝이는 곳으로' });
-    add({ id: 'skip', isle: 'pool', cat: 'play', icon: '🌊', name: '물수제비 터', label: '물수제비', short: '돌 튀기기', x: 75, z: -4.8, lbl: 's', lock: true, need: 'skip',
+    add({ id: 'skip', isle: 'pool', cat: 'play', icon: '🌊', name: '물수제비 터', label: '물수제비', short: '돌 튀기기', x: JETTY.x1 - 0.6, z: JETTY.z, lbl: 's', lock: true, need: 'skip',
       lines: ['다리 끝에서 막대 위 바늘이 가운데 초록 칸에 올 때 던질수록 돌이 많이 튀어요.', "'오늘 기록'에서 오늘 가장 많이 튄 친구 다섯 명을 봐요."],
       go: { t: 'door', id: 'skip' } });
-    add({ id: 'ark', isle: 'pool', cat: 'play', icon: '🌈', name: '노아의 방주 짝 맞추기', label: '노아의 방주', short: '동물 카드 짝 맞추기', x: 56, z: -13.4, lbl: 'n', lock: true, need: 'ark',
+    add({ id: 'ark', isle: 'pool', cat: 'play', icon: '🌈', name: '노아의 방주 짝 맞추기', label: '노아의 방주', short: '동물 카드 짝 맞추기', x: ARK.x, z: ARK.z, lbl: 'n', lock: true, need: 'ark',
       lines: ['탁자 위 동물 카드를 두 장씩 뒤집어 같은 동물 짝을 찾아요. 동물들이 둘씩 방주에 들어간 이야기(창세기 7장)에서 따왔어요.',
         '혼자 하면 쉬움(12장), 보통(16장), 어려움(20장)을 고르고, 친구와 하면 20장으로 번갈아 뒤집어요.',
         F.arkboard ? '혼자 하기 기록은 이번 주 기록판에 올라가요. 난이도마다 가장 빠른 10명이 보이고, 일요일마다 새로 시작해요.' : null].filter(Boolean),
@@ -220,8 +214,8 @@ export function createGuide(o) {
     // 레이싱 섬: 출발선 부스와 기록판
     {
       const b = raceWorld(RC_BOOTH.a, RC_BOOTH.b), r = raceWorld(RC_BOARD.a, RC_BOARD.b);
-      add({ id: 'race', isle: 'race', cat: 'play', icon: '🏁', name: '레이싱 섬 출발선', label: '경주', short: '탈것 타고 세 바퀴 경주', x: b.x, z: b.z, lbl: 'w', lock: true, need: 'race',
-        lines: ['출발선 부스를 누르면 경주 방이 열려요. 섬에 있는 친구는 출발선을 눌러 들어오고, 다른 곳에 있는 친구는 ‘친구 부르기’로 불러요(넷까지, 혼자도 돼요).',
+      add({ id: 'race', isle: 'race', cat: 'play', icon: '🏁', name: '레이싱 경기장 출발선', label: '경주', short: '탈것 타고 세 바퀴 경주', x: b.x, z: b.z, lbl: 'w', lock: true, need: 'race',
+        lines: ['출발선 부스를 누르면 경주 방이 열려요. 경기장에 있는 친구는 출발선을 눌러 들어오고, 다른 곳에 있는 친구는 ‘친구 부르기’로 불러요(넷까지, 혼자도 돼요).',
           '열매 상점에서 산 탈것으로 달려요. 자동차가 가장 빠르고 오토바이, 자전거 차례예요. 탈것이 없으면 자전거를 빌려 타요.',
           '초록불이 켜지면 오른쪽 ‘가속’을 누르고 있어요. 왼쪽 핸들의 오른쪽·왼쪽을 눌러 방향을 잡고, ‘브레이크’로 멈춰요(자판은 ↑ ← → ↓).',
           '부스터는 8초마다 다 차요. 누르면 3초 동안 더 빨라져요(자판은 스페이스). 바퀴와 날개 부품을 달면 조금 더 빨라요. 흙길은 느리고 벽에 부딪히면 느려져요. 한 바퀴 약 220인 경주로를 세 바퀴 먼저 돌면 1등!'],
@@ -266,16 +260,7 @@ export function createGuide(o) {
     const r = v.player && v.player.root;
     return r ? { x: r.position.x, z: r.position.z, ry: r.rotation.y } : { x: 0, z: 0, ry: 0 };
   }
-  function isleOf(p) {
-    const g = regionOf(p.x, p.z);
-    if (g === 'b-park') return p.z > 36 ? 'park' : 'main';
-    if (g === 'b-pool') return p.x > 38 ? 'pool' : 'main';
-    if (g === 'b-board') return p.x < -38 ? 'board' : 'main';
-    if (g === 'b-hide') return p.z < -38 ? 'hide' : 'main';
-    if (g === 'b-nbr') return Math.hypot(p.x, p.z) > 37.5 ? 'nbr' : 'main';
-    if (g === 'b-race') return Math.hypot(p.x - RACE_ISLE.x, p.z - RACE_ISLE.z) < Math.hypot(p.x, p.z) ? 'race' : 'main';
-    return g;
-  }
+  function isleOf(p) { return regionOf(p.x, p.z); }
 
   // ---------- 상태 ----------
   function status(sp, c) {
@@ -289,31 +274,23 @@ export function createGuide(o) {
   function baseLayer() {
     const g = sv('g', { class: 'gm-base', 'aria-hidden': 'true' });
     g.append(sv('rect', { x: -100, y: -135, width: 250, height: 265, fill: '#5FC3E6' }));
-    const isles = [[0, 0, islandRadius, 39.5, 47, '#8DCC5F', 'main'], [PARK_ISLE.x, PARK_ISLE.z, isleRad(PARK_ISLE), PARK_ISLE.r + 4.5, PARK_ISLE.r + 10, '#8DCC5F', 'park'],
-      [POOL_ISLE.x, POOL_ISLE.z, isleRad(POOL_ISLE), POOL_ISLE.r + 4.5, POOL_ISLE.r + 10, '#EDCF92', 'pool'],
-      [BOARD_ISLE.x, BOARD_ISLE.z, isleRad(BOARD_ISLE), BOARD_ISLE.r + 4.5, BOARD_ISLE.r + 10, '#8DCC5F', 'board'],
-      [HIDE_ISLE.x, HIDE_ISLE.z, isleRad(HIDE_ISLE), HIDE_ISLE.r + 4.5, HIDE_ISLE.r + 10, '#8DCC5F', 'hide'],
-      [NBR_ISLE.x, NBR_ISLE.z, isleRad(NBR_ISLE), NBR_ISLE.r + 4.5, NBR_ISLE.r + 10, '#8DCC5F', 'nbr'],
-      [RACE_ISLE.x, RACE_ISLE.z, isleRad(RACE_ISLE), RACE_ISLE.r + 4.5, RACE_ISLE.r + 10, '#8DCC5F', 'race']];
-    for (const [x, z, , , sh] of isles) g.append(sv('circle', { cx: x, cy: z, r: sh, fill: '#8FDDF0' }));
-    for (const [x, z, , sd] of isles) g.append(sv('circle', { cx: x, cy: z, r: sd, fill: '#F3E2B4' }));
+    const [land, sand, shallow] = landPts();
+    g.append(sv('polygon', { points: shallow, fill: '#8FDDF0' }));
+    g.append(sv('polygon', { points: sand, fill: '#F3E2B4' }));
     // 나루터와 물수제비 다리 (모래 위, 땅 아래)
     const pier = (u0, u1, w) => [pierPoint(u0, -w), pierPoint(u1, -w), pierPoint(u1, w), pierPoint(u0, w)].map((p) => `${n2(p.x)},${n2(p.z)}`).join(' ');
     g.append(sv('polygon', { points: pier(0, PIER.len, PIER.hw), fill: '#B07F4E' }));
     g.append(sv('polygon', { points: pier(PIER.len - PIER.end, PIER.len, PIER.hw2), fill: '#B07F4E' }));
     g.append(sv('rect', { x: JETTY.x0, y: JETTY.z - JETTY.hw, width: JETTY.x1 - JETTY.x0, height: JETTY.hw * 2, fill: '#B07F4E' }));
-    for (const [x, z, rad, , , fill, id] of isles) g.append(sv('polygon', { class: 'gm-land', 'data-isle': id, points: outline(x, z, rad), fill }));
-    // 다리
-    for (const b of BRIDGES) {
-      const [d0, d1] = b.deck;
-      if (b.along === 'u') { // 비스듬한 다리: 곧은 다리를 그려 돌린다 (지도의 y가 z)
-        const deg = n2((Math.atan2(-b.ux, b.uz) * 180) / Math.PI);
-        g.append(sv('rect', { x: -b.hw, y: d0, width: b.hw * 2, height: d1 - d0, transform: `translate(${n2(b.sx)} ${n2(b.sz)}) rotate(${deg})`, fill: '#C99862', stroke: '#8F6239', 'stroke-width': 0.25 }));
-        continue;
-      }
-      g.append(b.along === 'z' ? sv('rect', { x: b.x0, y: d0, width: b.x1 - b.x0, height: d1 - d0, fill: '#C99862', stroke: '#8F6239', 'stroke-width': 0.25 })
-        : sv('rect', { x: d0, y: b.z0, width: d1 - d0, height: b.z1 - b.z0, fill: '#C99862', stroke: '#8F6239', 'stroke-width': 0.25 }));
-    }
+    g.append(sv('polygon', { class: 'gm-land', 'data-isle': 'main', points: land, fill: '#8DCC5F' }));
+    // 구역 바닥 (전체 보기에서 누르면 그 구역 보기). 바닷가 마을은 모래색
+    for (const d of DISTRICTS) g.append(sv('circle', { class: 'gm-land', 'data-isle': d.id, cx: n2(d.I.x), cy: n2(d.I.z), r: d.I.r, fill: d.id === 'pool' ? '#EDCF92' : '#93D166', stroke: '#E6DCC6', 'stroke-width': 0.4 }));
+    // 둘레 길과 큰길 (아스팔트, 가운데 흰 점선)
+    for (const [w, col] of [[RING_ROAD.hw * 2 + 0.4, '#E6DCC6'], [RING_ROAD.hw * 2, '#7E838B']]) g.append(sv('circle', { cx: 0, cy: 0, r: RING_ROAD.r, fill: 'none', stroke: col, 'stroke-width': w }));
+    for (const a of AVENUES) for (const [w, col] of [[a.hw * 2 + 0.4, '#E6DCC6'], [a.hw * 2, '#7E838B']]) g.append(sv('line', { x1: n2(a.x0), y1: n2(a.z0), x2: n2(a.x1), y2: n2(a.z1), stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' }));
+    g.append(sv('circle', { cx: 0, cy: 0, r: RING_ROAD.r, fill: 'none', stroke: '#F4F4EE', 'stroke-width': 0.25, 'stroke-dasharray': '1 1.4' }));
+    // 새벽 언덕 (바위 언덕)
+    g.append(sv('circle', { cx: n2(CAVE.x), cy: n2(CAVE.z), r: 3.2, fill: '#958EAA', stroke: '#766E8A', 'stroke-width': 0.3 }));
     // 마을 섬 길, 광장, 놀이 마당, 연못
     for (const [w, col] of [[2.7, '#CDB27C'], [2.3, '#EAD7A8']]) {
       for (const p of PATHS) g.append(sv('polyline', { points: p.map(([x, z]) => `${x},${z}`).join(' '), fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
@@ -328,7 +305,7 @@ export function createGuide(o) {
     g.append(sv('circle', { cx: PARK.x, cy: PARK.z, r: PARK.r, fill: '#F3DDBF' }));
     // 수영장: 둘레 바닥, 선베드 자리, 물, 다리에서 오는 나무 길
     const P = POOL, dx = P.hw + P.deck, dz = P.hd + P.deck, nx = dx - 0.6;
-    g.append(sv('rect', { x: POOL_ISLE.x - POOL_ISLE.r - 1, y: -5, width: P.x - dx - (POOL_ISLE.x - POOL_ISLE.r - 1) + 0.2, height: 2, fill: '#C99862' }));
+    g.append(sv('rect', { x: POOL_ISLE.x - POOL_ISLE.r - 1, y: POOL_ISLE.z - 1, width: P.x - dx - (POOL_ISLE.x - POOL_ISLE.r - 1) + 0.2, height: 2, fill: '#C99862' }));
     g.append(sv('rect', { x: P.x - dx, y: P.z - dz, width: dx * 2, height: dz * 2, rx: 0.5, fill: '#ECE7DC', stroke: '#CFC6B4', 'stroke-width': 0.2 }));
     g.append(sv('rect', { x: P.x - nx, y: P.z - dz - 0.75, width: nx * 2, height: 1.25, rx: 0.4, fill: '#ECE7DC' }));
     g.append(sv('rect', { x: P.x - P.hw, y: P.z - P.hd, width: P.hw * 2, height: P.hd * 2, fill: '#2E9BD0' }));
@@ -455,37 +432,31 @@ export function createGuide(o) {
       if (!all) kids.push(lbl(sp.label || sp.name, sp.lbl, r, sp.mini ? R * 0.62 : R * 0.8));
       g.append(pin(sp, sp.x, sp.z, r, 'place', kids));
     }
-    // 섬 이름 (전체 보기)
+    // 구역 이름 (전체 보기)
     if (all) {
-      for (const [id, x, z] of [['main', -20, -25], ['park', 0, 89.5], ['pool', 56, 15.5], ['board', -56, 16], ['hide', 0, -96], ['nbr', NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 8], ['race', RACE_ISLE.x, RACE_ISLE.z - RACE_ISLE.r - 5]]) {
-        const t = sv('text', { class: 'gm-isle', x, y: z, 'text-anchor': 'middle', 'font-size': 4.2, 'stroke-width': 1.1, 'data-isle': id }, ISLE_NAME[id]);
+      const at = { main: [-17, -27], park: [0, PARK_ISLE.z + PARK_ISLE.r + 5], pool: [POOL_ISLE.x + 4, POOL_ISLE.z + POOL_ISLE.r + 5], board: [BOARD_ISLE.x, BOARD_ISLE.z + BOARD_ISLE.r + 5],
+        hide: [HIDE_ISLE.x, HIDE_ISLE.z - HIDE_ISLE.r - 3], nbr: [NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 6], race: [RACE_ISLE.x, RACE_ISLE.z - RACE_ISLE.r - 3] };
+      for (const [id, [x, z]] of Object.entries(at)) {
+        const t = sv('text', { class: 'gm-isle', x: n2(x), y: n2(z), 'text-anchor': 'middle', 'font-size': 4.2, 'stroke-width': 1.1, 'data-isle': id }, ISLE_NAME[id]);
         t.addEventListener('click', () => setView(id));
         g.append(t);
       }
     } else {
-      // 다리 끝 이름표: 어느 섬으로 가는 다리인지
+      // 큰길 이름표: 시내 보기에서는 둘레 길 바깥에 어느 구역으로 가는 큰길인지, 구역 보기에서는 입구 문 앞에 '시내 가는 큰길'
+      const note = (x, z, text, anchor, k = 0.7) => g.append(sv('text', { class: 'gm-note', x: n2(x), y: n2(z), 'text-anchor': anchor, 'font-size': n2(R * k), 'stroke-width': n2(R * k * 0.3) }, text));
       if (view === 'main') {
-        g.append(sv('text', { class: 'gm-note', x: -1.8, y: 32.4, 'text-anchor': 'end', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '놀이동산 섬 가는 다리'));
-        g.append(sv('text', { class: 'gm-note', x: 31.2, y: -6.6, 'text-anchor': 'end', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '수영장 섬 가는 다리'));
-        g.append(sv('text', { class: 'gm-note', x: -31.2, y: -6.6, 'text-anchor': 'start', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '보드게임 섬 가는 다리'));
-        g.append(sv('text', { class: 'gm-note', x: 1.8, y: -30.6, 'text-anchor': 'start', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '숨바꼭질 섬 가는 다리'));
-        g.append(sv('text', { class: 'gm-note', x: -30.4, y: 29.6, 'text-anchor': 'start', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '이웃 마을 가는 다리'));
-        { const q = raceBridgePoint(0.4); g.append(sv('text', { class: 'gm-note', x: n2(q.x - 1.6), y: n2(q.z - 0.6), 'text-anchor': 'end', 'font-size': n2(R * 0.7), 'stroke-width': n2(R * 0.7 * 0.3) }, '레이싱 섬 가는 다리')); }
-      } else if (view === 'park') {
-        g.append(sv('text', { class: 'gm-note', x: 1.8, y: 40.2, 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
-        g.append(sv('text', { class: 'gm-note', x: 0, y: 46.4, 'text-anchor': 'middle', 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '놀이동산 입구'));
-      } else if (view === 'hide') {
-        g.append(sv('text', { class: 'gm-note', x: 1.8, y: -40.2, 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
-      } else if (view === 'race') {
-        const q = raceBridgePoint(BRIDGES[BRIDGES.length - 1].len - 6);
-        g.append(sv('text', { class: 'gm-note', x: n2(q.x + 1.8), y: n2(q.z + 1.2), 'text-anchor': 'start', 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
-      } else if (view === 'nbr') {
-        g.append(sv('text', { class: 'gm-note', x: -31.5, y: 24.6, 'text-anchor': 'start', 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
-      } else if (view === 'board') {
-        g.append(sv('text', { class: 'gm-note', x: -39, y: -6.2, 'text-anchor': 'end', 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
-      } else if (view === 'pool') {
-        g.append(sv('text', { class: 'gm-note', x: 39, y: -6.2, 'font-size': n2(R * 0.72), 'stroke-width': n2(R * 0.72 * 0.3) }, '마을 섬 가는 다리'));
-        g.append(sv('text', { class: 'gm-note', x: 56, y: -8.9, 'text-anchor': 'middle', 'font-size': n2(R * 0.62), 'stroke-width': n2(R * 0.62 * 0.3) }, '선베드'));
+        for (const a of AVENUES) {
+          const d = districtById(a.id), an = (a.deg * Math.PI) / 180, x = Math.cos(an) * 36.4, z = Math.sin(an) * 36.4 + 0.8;
+          note(x, z, `${d ? d.name : '새벽 언덕'} 가는 큰길`, Math.abs(Math.cos(an)) < 0.3 ? 'middle' : Math.cos(an) > 0 ? 'end' : 'start');
+        }
+      } else {
+        const d = districtById(view);
+        if (d) {
+          const L = Math.hypot(d.gate.x, d.gate.z), x = d.gate.x - (d.gate.x / L) * 3.2, z = d.gate.z - (d.gate.z / L) * 3.2;
+          note(x, z, '시내 가는 큰길', Math.abs(d.gate.x / L) < 0.3 ? 'middle' : d.gate.x > d.I.x ? 'start' : 'end', 0.72);
+        }
+        if (view === 'park') note(0, 46.4, '놀이동산 입구', 'middle', 0.72);
+        if (view === 'pool') note(POOL.x, POOL.z - 5.3, '선베드', 'middle', 0.62);
       }
     }
     // 북쪽 표시
@@ -680,11 +651,12 @@ export function createGuide(o) {
       ['말씀 활동 (상점에서 쓰는 열매를 모아요)', (s) => s.cat === 'word'],
       ['마을', (s) => s.cat === 'town' && s.isle === 'main'],
       [`놀이 마당 ${c.open ? '(오늘은 열려 있어요)' : `(${c.hint} 열려요)`}`, (s) => s.cat === 'play' && s.isle === 'main'],
-      ['놀이동산 섬 (남쪽 다리 건너)', (s) => s.isle === 'park'],
-      ['수영장 섬 (동쪽 다리 건너)', (s) => s.isle === 'pool'],
-      ['보드게임 섬 (서쪽 다리 건너)', (s) => s.isle === 'board'],
-      ['숨바꼭질 섬 (북쪽 다리 건너, 내 집 뒤)', (s) => s.isle === 'hide'],
-      ['이웃 마을 섬 (남서쪽 다리 건너, 묵상의 숲 앞 길)', (s) => s.isle === 'nbr' && !s.mini],
+      ['놀이동산 (남쪽 큰길)', (s) => s.isle === 'park'],
+      ['바닷가 마을 (남동쪽 큰길)', (s) => s.isle === 'pool'],
+      ['보드게임 공원 (서쪽 큰길)', (s) => s.isle === 'board'],
+      ['숨바꼭질 숲 (북쪽 큰길, 내 집 뒤)', (s) => s.isle === 'hide'],
+      ['이웃 마을 (남서쪽 큰길)', (s) => s.isle === 'nbr' && !s.mini],
+      ['레이싱 경기장 (북동쪽 큰길)', (s) => s.isle === 'race'],
     ];
     const row = (sp) => {
       const st = status(sp, c);
@@ -698,7 +670,7 @@ export function createGuide(o) {
         const items = spots.filter(f);
         return items.length ? h('section', {}, h('h3', {}, title), h('div', { class: 'gm-rows' }, items.map(row))) : null;
       }),
-      v.villagers ? h('section', {}, h('h3', {}, '마을 친구 (섬마다 한 명, 🌱 이름표)'), h('div', { class: 'gm-rows' }, VILLAGERS.map((d, i) => row(npcSpot(i))))) : null);
+      v.villagers ? h('section', {}, h('h3', {}, '마을 친구 (구역마다 한 명, 🌱 이름표)'), h('div', { class: 'gm-rows' }, VILLAGERS.map((d, i) => row(npcSpot(i))))) : null);
   }
 
   // ---------- 열기 ----------
@@ -718,7 +690,7 @@ export function createGuide(o) {
       if (view === 'all' && land) setView(land.dataset.isle);
     });
     const tabs = h('div', { class: 'gm-tabs', role: 'group', 'aria-label': '지도 보는 곳' },
-      VIEWS.map((x) => h('button', { type: 'button', 'data-v': x.id, 'aria-pressed': x.id === view ? 'true' : 'false', 'aria-label': x.id === 'all' ? '섬 일곱 모두 보기' : `${x.name} 보기`, onclick: () => setView(x.id) }, x.tab)));
+      VIEWS.map((x) => h('button', { type: 'button', 'data-v': x.id, 'aria-pressed': x.id === view ? 'true' : 'false', 'aria-label': x.id === 'all' ? '마을 전체 보기' : `${x.name} 보기`, onclick: () => setView(x.id) }, x.tab)));
     const cardBox = h('div', { class: 'gm-side', 'aria-live': 'polite' });
     const wrap = h('div', { class: 'gm-wrap' }, h('div', { class: 'gm-map' }, svg), cardBox);
     const legend = h('div', { class: 'gm-legend', 'aria-hidden': 'true' },

@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, makeBridge, BRIDGES, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -24,7 +24,7 @@ import { buildBoardIsle, BG_TABLES, BG_GAPS } from './boardisle.js';
 import { buildHideIsle, HS_SPOTS } from './hideisle.js';
 import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
-import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE, raceBridgePoint } from './isles.js';
+import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
 import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
 // 내 집(따로 된 장면) 근처 좌표인지: 마을 친구와 동물은 늘 마을 좌표라서 좌표로 가른다
@@ -241,9 +241,10 @@ function signMesh(text, width, opts) {
   return o;
 }
 
-// 길: 꺾은선 목록 (x, z)
+// 시내 길: 꺾은선 목록 (x, z). 2026-12 새 지도: 예전 섬 다리로 가던 길은 둘레 길(반지름 31) 안쪽 가장자리에서 끝나고,
+// 둘레 길에서 큰길(isles.js AVENUES)이 구역 문으로 간다
 export const PATHS = [
-  [[0, 32.5], [0, 6], [0, 1]], // 남쪽 끝은 놀이동산 섬 다리
+  [[0, 28.6], [0, 6], [0, 1]], // 남쪽: 놀이동산 큰길로
   [[-2.5, -5.5], [-6.5, -7.8], [-9.3, -9.4]],
   [[2.5, -5.5], [6.5, -7.8], [9.3, -9.4]],
   [[0, -7], [0, -12], [0, -17.4]],
@@ -251,17 +252,26 @@ export const PATHS = [
   [[4.5, -1.2], [9, 1.0], [13.7, 4.1]],
   [[0, 10.5], [-3, 11.7], [-5.4, 12.7]], // 연못 낚시터로
   [[0, 11], [5, 12.9], [9.4, 14.4]], // 놀이 마당으로
-  [[9, 1.0], [14, -4.5], [22, -5.5], [34, -4.0]], // 동쪽 끝은 수영장 섬 다리
-  [[-9, 1.2], [-14, -4.5], [-22, -5.5], [-34, -4.0]], // 서쪽 끝은 보드게임 섬 다리 (나중에 낸 길)
-  [[-13.6, 4.2], [-16.35, 14.72], [-24.9, 22.4]], // 묵상의 숲 앞에서 남서쪽 이웃 마을 섬 다리로 (나중에 낸 길, 마지막 토막은 다리와 한 줄)
-  [[-20.6, -5.4], [-21.0, -8.5], [-21.3, -11.4]], // 서쪽 길에서 북쪽 새벽 동굴 앞으로 (나중에 낸 길)
-  [[22, -5.5], [24.37, -7.8], [26.74, -10.09]], // 동쪽 길이 꺾이는 곳에서 북동쪽 레이싱 섬 다리로 (나중에 낸 길, 다리와 한 줄)
+  [[9, 1.0], [14, -4.5], [22, -5.5]], // 열매 은행 앞
+  [[-9, 1.2], [-14, -4.5], [-22, -5.5], [-28.6, -2.6]], // 서쪽: 보드게임 공원 큰길로
+  [[-13.6, 4.2], [-16.35, 14.72], [-21.2, 19.1]], // 남서쪽: 이웃 마을 큰길로
+  [[-20.6, -5.4], [-21, -8.5], [-21.3, -11.4], [-21.2, -19.2]], // 북서쪽: 새벽 언덕 길로
+  [[22, -5.5], [24.37, -7.8], [26.0, -11.5]], // 북동쪽: 레이싱 경기장 큰길로
+  [[13.7, 4.1], [18.5, 10.5], [22.4, 17.4]], // 남동쪽: 바닷가 마을 큰길로
+  [[0, -17.4], [-4.4, -18.4], [-4.6, -24.5], [-4.2, -28.4]], // 북쪽: 내 집 옆으로 숨바꼭질 숲 큰길로
 ];
-// 나중에 낸 길: 나무·덤불·돌·꽃은 이 길이 없던 때와 같은 자리에 두고, 이 길 위에 있던 것만 뺀다 (마을 숲 모습이 바뀌지 않게)
-const NEW_PATHS = PATHS.slice(-4);
-const OLD_PATHS = PATHS.slice(0, -4);
-// 새벽 동굴 (하나님의 전신갑주): 마을 섬 북서쪽 바위 언덕. 입구는 남동쪽(길 쪽)을 본다. 이 둘레 나무도 나중에 낸 길처럼 뺀다
-export const CAVE = { x: -23.2, z: -16.0, r: 3.6, rot: 0.45, door: 4.3 };
+// 예전(2026-12 전) 길 목록: 시내 나무·덤불·돌·꽃은 이 길을 피해 심은 자리 그대로 두고, 새 길과 둘레 길에 걸린 것만 뺀다 (시내 숲 모습이 바뀌지 않게)
+const ORIG_PATHS = [
+  [[0, 32.5], [0, 6], [0, 1]], PATHS[1], PATHS[2], PATHS[3], PATHS[4], PATHS[5], PATHS[6], PATHS[7],
+  [[9, 1.0], [14, -4.5], [22, -5.5], [34, -4.0]],
+];
+const OLD_PATHS = ORIG_PATHS;
+const NEW_PATHS = [
+  [[-9, 1.2], [-14, -4.5], [-22, -5.5], [-28.6, -2.6]], [[-13.6, 4.2], [-16.35, 14.72], [-21.2, 19.1]], [[-20.6, -5.4], [-21, -8.5], [-21.3, -11.4], [-21.2, -19.2]], [[22, -5.5], [24.37, -7.8], [26.0, -11.5]],
+  [[13.7, 4.1], [18.5, 10.5], [22.4, 17.4]], [[0, -17.4], [-4.4, -18.4], [-4.6, -24.5], [-4.2, -28.4]],
+];
+// 새벽 동굴 (하나님의 전신갑주): 시내 북서쪽 둘레 길 바깥 '새벽 언덕'(isles.js CAVE_HILL). 입구는 시내 쪽(새벽 언덕 길)을 본다
+export const CAVE = { x: CAVE_HILL.x, z: CAVE_HILL.z, r: 3.6, rot: Math.atan2(-CAVE_HILL.x, -CAVE_HILL.z), door: 4.3 };
 // 열매 은행 (2026-12-06): 열매 상점 동쪽, 동쪽 길 남쪽에서 길을 보고 선다(문이 북쪽). 나눔 분수 터는 상점과 은행 사이 작은 마당.
 // 나무를 심은 뒤에 짓고, 그 자리에 있던 나무·덤불·돌·꽃만 뺀다 (마을 숲 모습이 바뀌지 않게)
 export const BANK = { x: 23.4, z: -1.2, rot: Math.PI, hw: 2.5, hd: 2.2, door: 2.9 };
@@ -283,6 +293,7 @@ function nearPath(x, z, pad, paths = PATHS, places = true) {
   return false;
 }
 
+// 예전 마을 섬 둘레 (지도는 이제 땅 모양 landLoop를 쓴다)
 export function islandRadius(a) {
   return 32.6 + 1.1 * Math.sin(3 * a + 0.4) + 0.7 * Math.sin(7 * a + 1.3) + 0.4 * Math.sin(11 * a);
 }
@@ -396,68 +407,24 @@ export class Village {
 
     this.buildGround();
     this.buildWater();
+    this.buildStreets(); // 둘레 길과 큰길 (2026-12 새 지도)
     this.buildBuildings();
     this.buildPlaza();
     this.buildPlayground();
     this.buildBenches();
     this.park = new Park(this, { signMesh });
     this.pool = new Pool(this);
-    // 다리 둘과 갈림길 표지판
-    for (const b of BRIDGES) makeBridge(this.scene, b);
-    for (const [text, x, z, ry] of [['놀이동산 섬', 2.2, 27.5, 0], ['수영장 섬', 27.0, -1.6, -Math.PI / 2]]) {
-      const sg = this.postSign(text, 1.7);
-      sg.position.set(x, 0, z);
-      sg.rotation.y = ry;
-      mergeStatic(sg);
-      this.scene.add(sg);
-      this.addObstacleCircle(x, z, 0.15);
-    }
     this.buildNature();
     this.buildCave(); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
     this.buildBank(); // 열매 은행과 나눔 분수 터 (나무를 심은 뒤에 짓는다)
     this.sea = new Sea(this, { signMesh }); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
-    this.beach = new Beach(this); // 수영장 섬 보물 캐기 자리와 물수제비 터
-    buildBoardIsle(this, { signMesh }); // 보드게임 섬 (서쪽 다리 건너)
-    {
-      const sg = this.postSign('보드게임 섬', 1.7);
-      sg.position.set(-27.0, 0, -1.6);
-      sg.rotation.y = Math.PI / 2;
-      mergeStatic(sg);
-      this.scene.add(sg);
-      this.addObstacleCircle(-27.0, -1.6, 0.15);
-    }
-    this.hideIsle = buildHideIsle(this, { signMesh }); // 숨바꼭질 섬 (북쪽 다리 건너, 내 집 뒤)
-    {
-      const sg = this.postSign('숨바꼭질 섬', 1.7);
-      sg.position.set(-2.5, 0, -27.0);
-      mergeStatic(sg);
-      this.scene.add(sg);
-      this.addObstacleCircle(-2.5, -27.0, 0.15);
-    }
-    this.nbrIsle = buildNbrIsle(this, { signMesh }); // 이웃 마을 섬 (남서쪽 비스듬한 다리 건너, 아이들 집이 모두 모여 있다)
-    {
-      // 갈림길 표지판: 다리 앞 길 오른쪽(마을 섬 가운데에서 보아), 광장 쪽을 본다
-      const a = (NBR_ISLE.deg * Math.PI) / 180, ux = Math.cos(a), uz = Math.sin(a);
-      const x = ux * 27.5 - uz * 2.2, z = uz * 27.5 + ux * 2.2;
-      const sg = this.postSign('이웃 마을', 1.7);
-      sg.position.set(x, 0, z);
-      sg.rotation.y = Math.atan2(-ux, -uz);
-      mergeStatic(sg);
-      this.scene.add(sg);
-      this.addObstacleCircle(x, z, 0.15);
-    }
-    this.raceIsle = buildRaceIsle(this, { signMesh }); // 레이싱 섬 (북동쪽 비스듬한 다리 건너, 경주로와 관람석)
-    {
-      // 갈림길 표지판: 다리로 가는 길 왼쪽, 길 쪽을 본다
-      const q = raceBridgePoint(-2.2), b = BRIDGES[BRIDGES.length - 1];
-      const x = q.x + b.uz * 1.9, z = q.z - b.ux * 1.9;
-      const sg = this.postSign('레이싱 섬', 1.7);
-      sg.position.set(x, 0, z);
-      sg.rotation.y = Math.atan2(-b.ux, -b.uz);
-      mergeStatic(sg);
-      this.scene.add(sg);
-      this.addObstacleCircle(x, z, 0.15);
-    }
+    this.beach = new Beach(this); // 바닷가 마을 보물 캐기 자리와 물수제비 터
+    buildBoardIsle(this, { signMesh }); // 보드게임 공원 (서쪽 큰길)
+    this.hideIsle = buildHideIsle(this, { signMesh }); // 숨바꼭질 숲 (북쪽 큰길, 내 집 뒤)
+    this.nbrIsle = buildNbrIsle(this, { signMesh }); // 이웃 마을 (남서쪽 큰길, 아이들 집이 모두 모여 있다)
+    this.raceIsle = buildRaceIsle(this, { signMesh }); // 레이싱 경기장 (북동쪽 큰길, 경주로와 관람석)
+    this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
+    this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
     // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
     if (XMAS_ON) {
       try { this.xmas = new Xmas(this, { signMesh }); } catch (e) { console.warn('xmas', e); this.xmas = null; }
@@ -556,15 +523,44 @@ export class Village {
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.repeat.set(1 / SPAN, 1 / SPAN);
     tex.offset.set(0.5, 0.5);
-    const shape = new THREE.Shape();
+    // 시내 바닥 그림(길, 광장, 연못 둘레)은 둘레 길 안쪽 둥근 판에 붙인다 (2026-12 새 지도)
+    const disk = new THREE.Shape();
     for (let i = 0; i <= 160; i++) {
-      const a = (i / 160) * Math.PI * 2;
-      const r = islandRadius(a);
-      const x = Math.cos(a) * r, y = Math.sin(a) * r;
-      i ? shape.lineTo(x, y) : shape.moveTo(x, y);
+      const a = (i / 160) * Math.PI * 2, r = RING_ROAD.r - RING_ROAD.hw + 0.15;
+      i ? disk.lineTo(Math.cos(a) * r, Math.sin(a) * r) : disk.moveTo(Math.cos(a) * r, Math.sin(a) * r);
     }
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.35, bevelSegments: 3, curveSegments: 4 });
-    const top = new THREE.MeshToonMaterial({ map: tex, gradientMap: toonGradient() });
+    const town = new THREE.Mesh(new THREE.ShapeGeometry(disk, 1), new THREE.MeshToonMaterial({ map: tex, gradientMap: toonGradient(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    town.rotation.x = -Math.PI / 2;
+    town.position.y = 0.002;
+    town.receiveShadow = true;
+    this.scene.add(town);
+    // 땅: 바닷가 높이선(landLoop)으로 만든 한 섬. 풀밭 그림은 14마다 되풀이한다
+    const grass = canvasTexture(512, 512, (ctx) => {
+      ctx.fillStyle = '#8DCC5F';
+      ctx.fillRect(0, 0, 512, 512);
+      const rr = rng(23), greens = ['#97D468', '#83C457', '#9BD971', '#7CBD52'];
+      for (let i = 0; i < 150; i++) {
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = greens[i % 4];
+        const x = rr() * 512, y = rr() * 512, w = 10 + rr() * 40, h = 8 + rr() * 26, an = rr() * 3;
+        for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) { ctx.beginPath(); ctx.ellipse(x + ox, y + oy, w, h, an, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(70,140,60,.35)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 90; i++) {
+        const x = 6 + rr() * 500, y = 6 + rr() * 500;
+        ctx.beginPath(); ctx.moveTo(x - 4, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + 4, y - 5); ctx.stroke();
+      }
+    });
+    grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
+    grass.repeat.set(1 / 14, 1 / 14);
+    const loop = landLoop(0, 1);
+    this.coast = loop;
+    const shape = new THREE.Shape();
+    loop.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.35, bevelSegments: 2, curveSegments: 1 });
+    const top = new THREE.MeshToonMaterial({ map: grass, gradientMap: toonGradient() });
     const side = toon('#B88A5C');
     const island = new THREE.Mesh(geo, [top, side]);
     island.rotation.x = -Math.PI / 2;
@@ -575,23 +571,331 @@ export class Village {
   }
 
   buildWater() {
-    const sand = new THREE.Mesh(new THREE.RingGeometry(28, 39.5, 96), toon('#F3E2B4'));
-    sand.rotation.x = -Math.PI / 2;
+    // 땅 모양 높이선으로 모래(바닷가에서 5까지), 얕은 물(12까지), 물거품(5 언저리)을 짓는다
+    const flat = (pts, holes = []) => {
+      const sh = new THREE.Shape();
+      pts.forEach(([x, z], i) => (i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)));
+      for (const h of holes) { const p = new THREE.Path(); h.forEach(([x, z], i) => (i ? p.lineTo(x, -z) : p.moveTo(x, -z))); sh.holes.push(p); }
+      const g = new THREE.ShapeGeometry(sh, 1);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    };
+    const sand = new THREE.Mesh(flat(landLoop(5, 1)), toon('#F3E2B4'));
     sand.position.y = -0.95;
     sand.receiveShadow = true;
     this.scene.add(sand);
     const sea = new THREE.Mesh(new THREE.CircleGeometry(420, 72), toon("#5FC3E6"));
     sea.rotation.x = -Math.PI / 2;
-    sea.position.y = -1.15;
+    sea.position.set(WORLD_CENTER.x, -1.15, WORLD_CENTER.z);
     this.scene.add(sea);
-    const shallow = new THREE.Mesh(new THREE.RingGeometry(38.8, 47, 96), toon('#8FDDF0', { transparent: true, opacity: 0.85 }));
-    shallow.rotation.x = -Math.PI / 2;
+    const shallow = new THREE.Mesh(flat(landLoop(12, 1.5)), toon('#8FDDF0', { transparent: true, opacity: 0.85 }));
     shallow.position.y = -1.1;
     this.scene.add(shallow);
-    this.foam = new THREE.Mesh(new THREE.RingGeometry(39.2, 39.9, 96), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.7 }));
-    this.foam.rotation.x = -Math.PI / 2;
+    this.foam = new THREE.Mesh(flat(landLoop(5.6, 1), [landLoop(4.9, 1)]), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.7 }));
     this.foam.position.y = -1.0;
     this.scene.add(this.foam);
+  }
+
+  // ---------- 둘레 길과 큰길 (2026-12 새 지도) ----------
+  // 둘레 길: 시내를 도는 아스팔트 길(차로 두 줄, 가운데 흰 점선, 양쪽 연석). 큰길: 둘레 길에서 구역 문까지.
+  // 큰길과 시내 길이 만나는 곳에는 둘레 길을 가로지르는 건널목이 있다. 바깥 둘레에는 가로수, 안쪽에는 가로등.
+  buildStreets() {
+    const R = RING_ROAD, asph = toon('#7E838B'), curb = toon('#E9E2D2'), white = new THREE.MeshBasicMaterial({ color: '#F4F4EE' });
+    const lift = (mat, k) => { mat.polygonOffset = true; mat.polygonOffsetFactor = -2 - k; mat.polygonOffsetUnits = -4 - k * 2; return mat; };
+    lift(asph, 0); lift(curb, 1); lift(white, 2);
+    const flat = (geo, mat, y) => { const o = new THREE.Mesh(geo, mat); o.rotation.x = -Math.PI / 2; o.position.y = y; o.receiveShadow = true; return o; };
+    const g = new THREE.Group();
+    g.add(flat(new THREE.RingGeometry(R.r - R.hw, R.r + R.hw, 200), asph, 0.012));
+    for (const r of [R.r - R.hw, R.r + R.hw]) g.add(flat(new THREE.RingGeometry(r - 0.12, r + 0.12, 200), curb, 0.016));
+    // 가운데 점선 (건널목은 비운다)
+    const cross = AVENUES.map((a) => (a.deg * Math.PI) / 180);
+    const nearCross = (an, w) => cross.some((c) => Math.abs(Math.atan2(Math.sin(an - c), Math.cos(an - c))) < w);
+    const dash = new THREE.PlaneGeometry(0.9, 0.12);
+    const dashes = [];
+    for (let k = 0; k < 120; k++) {
+      const an = (k / 120) * Math.PI * 2;
+      if (nearCross(an, 0.09)) continue;
+      dashes.push([Math.cos(an) * R.r, Math.sin(an) * R.r, -an + Math.PI / 2]);
+    }
+    const dm = new THREE.InstancedMesh(dash, white, dashes.length);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S1 = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
+    dashes.forEach(([x, z, yaw], i) => { dm.setMatrixAt(i, M.compose(P.set(x, 0.02, z), Q.setFromEuler(E.set(-Math.PI / 2, 0, 0, 'YXZ').set(-Math.PI / 2, 0, yaw)), S1)); });
+    g.add(dm);
+    // 큰길: 둘레 길 바깥 가장자리에서 구역 문까지 (끝은 둥글게)
+    const zebra = [];
+    for (const a of AVENUES) {
+      const dx = a.x1 - a.x0, dz = a.z1 - a.z0, L = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(a.hw * 2, L + 0.6), asph);
+      strip.rotation.set(-Math.PI / 2, 0, yaw, 'YXZ');
+      strip.rotation.order = 'YXZ'; strip.rotation.set(-Math.PI / 2, yaw, 0);
+      strip.position.set(a.x0 + dx / 2, 0.011, a.z0 + dz / 2);
+      strip.receiveShadow = true;
+      g.add(strip);
+      for (const sd of [-1, 1]) {
+        const c = new THREE.Mesh(new THREE.PlaneGeometry(0.24, L + 0.2), curb);
+        c.rotation.order = 'YXZ'; c.rotation.set(-Math.PI / 2, yaw, 0);
+        const ox = (dz / L) * sd * a.hw, oz = (-dx / L) * sd * a.hw;
+        c.position.set(a.x0 + dx / 2 + ox, 0.016, a.z0 + dz / 2 + oz);
+        g.add(c);
+      }
+      const end = flat(new THREE.CircleGeometry(a.hw, 24), asph, 0.0115);
+      end.position.set(a.x1, 0.0115, a.z1);
+      g.add(end);
+      for (let d = 1.2; d < L - 0.6; d += 1.8) zebra.push([a.x0 + (dx / L) * d, a.z0 + (dz / L) * d, yaw, 0.12, 0.9]); // 큰길 가운데 점선
+      // 건널목: 둘레 길을 가로질러 시내 길과 큰길을 잇는다 (흰 띠 여러 줄)
+      const an = (a.deg * Math.PI) / 180, ux = Math.cos(an), uz = Math.sin(an), tx = -uz, tz = ux;
+      for (let k = -3; k <= 3; k++) {
+        const w = k * 0.5;
+        zebra.push([ux * R.r + tx * w, uz * R.r + tz * w, Math.atan2(ux, uz), 0.3, R.hw * 2 - 0.5]);
+      }
+    }
+    const zm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), white, zebra.length);
+    zebra.forEach(([x, z, yaw, w, l], i) => { E.set(-Math.PI / 2, yaw, 0, 'YXZ'); zm.setMatrixAt(i, M.compose(P.set(x, 0.021, z), Q.setFromEuler(E), new THREE.Vector3(w, l, 1))); });
+    g.add(zm);
+    this.scene.add(g);
+    // 가로수(바깥 둘레, 반지름 34.6)와 가로등(안쪽 둘레, 반지름 27.9): 건널목과 큰길 둘레는 비운다
+    const inst = new Instancer(this.scene);
+    const trunk = toon('#8A5A3B'), leaf = [toon('#5FAE4E'), toon('#6DBE5A')];
+    const tGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.3, 8), cGeo = new THREE.SphereGeometry(0.95, 14, 10);
+    for (let k = 0; k < 30; k++) {
+      const an = ((k + 0.5) / 30) * Math.PI * 2;
+      if (nearCross(an, 0.16)) continue;
+      const x = Math.cos(an) * 34.6, z = Math.sin(an) * 34.6;
+      if (landF(x, z) > -3.2) continue;
+      const t = new THREE.Group();
+      t.add(m(tGeo, trunk, 0, 0.65, 0));
+      const c = m(cGeo, leaf[k % 2], 0, 1.95, 0);
+      c.scale.set(1, 1.1, 1);
+      t.add(c);
+      t.position.set(x, 0, z);
+      inst.addGroup(t);
+      this.addObstacleCircle(x, z, 0.3);
+    }
+    inst.build();
+    const pole = toon('#5B6470'), lampTop = this.glow('#FFF1B8');
+    const lamps = new THREE.Group();
+    for (let k = 0; k < 18; k++) {
+      const an = ((k + 0.5) / 18) * Math.PI * 2;
+      if (nearCross(an, 0.14)) continue;
+      const x = Math.cos(an) * 28.05, z = Math.sin(an) * 28.05;
+      const l = new THREE.Group();
+      l.add(m(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 8), pole, 0, 1.3, 0));
+      l.add(m(new THREE.BoxGeometry(0.5, 0.08, 0.08), pole, 0.22, 2.55, 0));
+      l.add(m(new THREE.SphereGeometry(0.17, 12, 8), lampTop, 0.45, 2.45, 0));
+      l.position.set(x, 0, z);
+      l.rotation.y = Math.atan2(-Math.cos(an), -Math.sin(an)) - Math.PI / 2;
+      lamps.add(l);
+      this.addObstacleCircle(x, z, 0.15);
+    }
+    mergeStatic(lamps);
+    this.scene.add(lamps);
+  }
+
+  // ---------- 구역 둘레와 입구 문 (2026-12 새 지도) ----------
+  // 구역 바닥 둘레에 낮은 돌 연석과 꽃을 두르고(입구 쪽은 비운다), 바닷가 마을·이웃 마을·보드게임 공원·숨바꼭질 숲 입구에 이름 문을 세운다
+  // (놀이동산과 레이싱 경기장은 안에 제 문이 있다). 둘레 길에서 큰길이 갈라지는 곳마다 이정표를 둔다
+  buildGates() {
+    const curb = toon('#E6DCC6');
+    curb.polygonOffset = true; curb.polygonOffsetFactor = -3; curb.polygonOffsetUnits = -6;
+    const COL = { pool: '#7FD3EF', park: '#F6B9CF', nbr: '#F7D58A', board: '#C9B6F2', hide: '#7CC46F', race: '#F0A46C' };
+    const flowers = [], fr = rng(515), cols = ['#EF6461', '#F6D55C', '#F6A2C4', '#FFFDF7', '#A07FE3', '#7EC8F2'];
+    for (const d of DISTRICTS) {
+      const I = d.I, ga = Math.atan2(d.gate.z - I.z, d.gate.x - I.x), gap = 3.4 / I.r;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(I.r - 0.1, I.r + 0.25, 140, 1, -(ga + Math.PI * 2 - gap), Math.PI * 2 - gap * 2), curb);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(I.x, 0.03, I.z);
+      ring.receiveShadow = true;
+      this.scene.add(ring);
+      // 꽃: 둘레 바깥 0.9에 2.4마다 한 무더기 (바다와 길 위는 빼고)
+      const n = Math.floor((Math.PI * 2 * I.r) / 3.0);
+      for (let k = 0; k < n; k++) {
+        const an = ga + gap + 0.15 + (k / n) * (Math.PI * 2 - gap * 2 - 0.3);
+        const x = I.x + Math.cos(an) * (I.r + 0.95), z = I.z + Math.sin(an) * (I.r + 0.95);
+        if (landF(x, z) > -2.6 || onRoad(x, z, 0.6)) continue;
+        if (DISTRICTS.some((o) => o !== d && Math.hypot(x - o.I.x, z - o.I.z) < o.I.r + 0.8)) continue;
+        const col = cols[Math.floor(fr() * cols.length)];
+        for (let j = 0; j < 2; j++) flowers.push([x + (fr() - 0.5) * 0.9, z + (fr() - 0.5) * 0.9, col]);
+      }
+      // 이름 문: 큰길 끝에서 큰길을 가로질러 (기둥 둘, 들보, 간판)
+      if (d.id !== 'park' && d.id !== 'race') {
+        const L = Math.hypot(d.gate.x, d.gate.z), ux = d.gate.x / L, uz = d.gate.z / L, yaw = Math.atan2(ux, uz);
+        const g = new THREE.Group(), post = toon('#FFFDF7'), top = toon(COL[d.id]);
+        for (const sx of [-1, 1]) {
+          g.add(cyl(0.2, 0.24, 2.9, post, sx * 2.55, 1.45, 0, 12));
+          g.add(ball(0.26, top, sx * 2.55, 3.0, 0, 12));
+        }
+        g.add(box(5.6, 0.32, 0.34, top, 0, 2.75, 0));
+        const sg = signMesh(d.name, 3.0, { bg: '#FFFDF7', fg: '#4E3626', border: COL[d.id] });
+        sg.position.set(0, 3.25, 0.05);
+        g.add(sg);
+        const back = signMesh(d.name, 3.0, { bg: '#FFFDF7', fg: '#4E3626', border: COL[d.id] });
+        back.position.set(0, 3.25, -0.05);
+        back.rotation.y = Math.PI;
+        g.add(back);
+        g.position.set(d.gate.x - ux * 0.6, 0, d.gate.z - uz * 0.6);
+        g.rotation.y = yaw + Math.PI; // 간판 앞면이 시내 쪽을 본다
+        mergeStatic(g);
+        this.scene.add(g);
+        for (const sx of [-1, 1]) this.addObstacleCircle(g.position.x + Math.cos(yaw) * sx * 2.55, g.position.z - Math.sin(yaw) * sx * 2.55, 0.28);
+      }
+    }
+    // 이정표: 큰길이 둘레 길에서 갈라지는 곳 오른쪽(시내에서 보아)
+    for (const a of AVENUES) {
+      const d = DISTRICTS.find((o) => o.id === a.id);
+      const name = d ? d.name : '새벽 언덕';
+      const an = (a.deg * Math.PI) / 180, ux = Math.cos(an), uz = Math.sin(an);
+      const x = ux * 36.0 - uz * (a.hw + 1.2), z = uz * 36.0 + ux * (a.hw + 1.2);
+      if (landF(x, z) > -2.4) continue;
+      const sg = this.postSign(name, 1.8);
+      sg.position.set(x, 0, z);
+      sg.rotation.y = Math.atan2(-ux, -uz);
+      mergeStatic(sg);
+      this.scene.add(sg);
+      this.addObstacleCircle(x, z, 0.15);
+    }
+    this.addFlowers(flowers);
+  }
+  // 꽃 무더기 (인스턴스): [x, z, 색] 목록. 시내 가운데 기준 부채꼴 여덟 조각으로 나눠 그린다 (화면 밖 조각은 그리지 않게)
+  addFlowers(spots) {
+    if (!spots.length) return;
+    const petalGeo = this.flowerGeo || (this.flowerGeo = [new THREE.IcosahedronGeometry(0.09, 0), new THREE.IcosahedronGeometry(0.07, 0), new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4)]);
+    const mats = this.flowerMats || (this.flowerMats = [toon('#FFFFFF'), toon('#F4C542'), toon('#4E9A45')]);
+    const buckets = Array.from({ length: 8 }, () => []);
+    for (const sp of spots) buckets[Math.floor(((Math.atan2(sp[1], sp[0]) + Math.PI) / (Math.PI * 2)) * 8) % 8].push(sp);
+    const mat4 = new THREE.Matrix4(), col = new THREE.Color();
+    for (const list of buckets) {
+      if (!list.length) continue;
+      const petals = new THREE.InstancedMesh(petalGeo[0], mats[0], list.length * 5);
+      const centers = new THREE.InstancedMesh(petalGeo[1], mats[1], list.length);
+      const stems = new THREE.InstancedMesh(petalGeo[2], mats[2], list.length);
+      list.forEach(([x, z, c], i) => {
+        const h = 0.28 + (i % 3) * 0.04;
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          mat4.makeTranslation(x + Math.cos(a) * 0.1, h, z + Math.sin(a) * 0.1);
+          petals.setMatrixAt(i * 5 + k, mat4);
+          petals.setColorAt(i * 5 + k, col.set(c));
+        }
+        mat4.makeTranslation(x, h + 0.02, z);
+        centers.setMatrixAt(i, mat4);
+        mat4.makeTranslation(x, h / 2, z);
+        stems.setMatrixAt(i, mat4);
+      });
+      petals.castShadow = false;
+      for (const o of [petals, centers, stems]) { o.computeBoundingSphere(); this.scene.add(o); }
+    }
+  }
+  // ---------- 시내와 구역 밖 빈 땅 (2026-12 새 지도) ----------
+  // 숲(북쪽은 바늘잎나무가 많다), 덤불, 돌, 꽃밭, 풀포기. 숲은 크게 모였다가 빈터가 있게 한다. 둘레 길, 큰길, 구역, 바닷가는 비운다
+  buildCountry() {
+    const r = rng(901);
+    const trunk = toon('#8A5A3B');
+    const leaves = [toon('#5FAE4E'), toon('#6DBE5A'), toon('#7ACB66'), toon('#57A148')];
+    const pine = [toon('#3F8F55'), toon('#4A9C5F')];
+    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 1.5, 8);
+    const crownGeo = new THREE.SphereGeometry(1.15, 11, 8), crownGeo2 = new THREE.SphereGeometry(0.75, 9, 6);
+    const coneGeo = [new THREE.ConeGeometry(1.3, 1.6, 9), new THREE.ConeGeometry(1.05, 1.4, 9), new THREE.ConeGeometry(0.75, 1.2, 9)];
+    const free = (x, z, pad) => {
+      if (landF(x, z) > -3.0 - pad * 0.5) return false;
+      if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
+      for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) return false;
+      for (const a of AVENUES) if (segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) return false;
+      if (Math.hypot(x - CAVE.x, z - CAVE.z) < 7.5 + pad) return false;
+      if (Math.hypot(x - pierPoint(0).x, z - pierPoint(0).z) < 4 + pad) return false;
+      return true;
+    };
+    // 숲이 모이는 정도 (0~1): 느린 물결 둘을 곱한다
+    const dense = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.085 + 1.3) * Math.sin(z * 0.07 - 0.4);
+    // 부채꼴 여덟 조각(시내 가운데 기준)마다 따로 모아 그린다: 화면 밖 조각은 그리지 않는다
+    const insts = Array.from({ length: 8 }, () => new Instancer(this.scene));
+    const instAt = (x, z) => insts[Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 8) % 8];
+    const cell = new Map(), C = 3.2, ck = (x, z) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
+    const tooClose = (x, z, d) => {
+      const i = Math.floor(x / C), j = Math.floor(z / C);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [px, pz] of cell.get(`${i + a},${j + b}`) || []) if (Math.hypot(px - x, pz - z) < d) return true;
+      return false;
+    };
+    const W = LAND_BOX.x1 - LAND_BOX.x0, H = LAND_BOX.z1 - LAND_BOX.z0;
+    let made = 0;
+    for (let tries = 0; tries < 26000 && made < 340; tries++) {
+      const x = LAND_BOX.x0 + r() * W, z = LAND_BOX.z0 + r() * H;
+      if (r() > 0.18 + dense(x, z) * 0.82) continue;
+      if (!free(x, z, 0) || tooClose(x, z, 2.9)) continue;
+      const k = ck(x, z);
+      if (!cell.has(k)) cell.set(k, []);
+      cell.get(k).push([x, z]);
+      made++;
+      const t = new THREE.Group(), s = 0.85 + r() * 0.45;
+      const isPine = r() < (z < -35 ? 0.65 : 0.25);
+      t.add(m(trunkGeo, trunk, 0, 0.75, 0));
+      if (isPine) { const pm = pine[made % 2]; coneGeo.forEach((g, i) => t.add(m(g, pm, 0, 1.9 + i * 0.85, 0))); }
+      else {
+        const lm = leaves[made % 4], c1 = m(crownGeo, lm, 0, 2.35, 0);
+        c1.scale.set(1, 0.9, 1);
+        t.add(c1, m(crownGeo2, lm, 0.55, 2.9, 0.2), m(crownGeo2, lm, -0.5, 2.75, -0.25));
+      }
+      t.position.set(x, 0, z);
+      t.scale.setScalar(s);
+      t.rotation.y = r() * Math.PI * 2;
+      instAt(x, z).addGroup(t);
+      this.addObstacleCircle(x, z, 0.38 * s);
+    }
+    // 덤불과 돌
+    const bushGeo = new THREE.SphereGeometry(0.55, 12, 9), rockGeo = new THREE.DodecahedronGeometry(0.5, 0), rockM = toon('#B7B4AC');
+    for (let i = 0, n = 0; i < 4000 && n < 70; i++) {
+      const x = LAND_BOX.x0 + r() * W, z = LAND_BOX.z0 + r() * H;
+      if (!free(x, z, 0.2) || tooClose(x, z, 1.6)) continue;
+      n++;
+      const b = new THREE.Group(), lm = leaves[n % 4];
+      b.add(m(bushGeo, lm, 0, 0.35, 0));
+      const b2 = m(bushGeo, lm, 0.5, 0.28, 0.1);
+      b2.scale.setScalar(0.75);
+      b.add(b2);
+      b.position.set(x, 0, z);
+      instAt(x, z).addGroup(b);
+      this.addObstacleCircle(x, z, 0.6);
+    }
+    for (let i = 0, n = 0; i < 3000 && n < 26; i++) {
+      const x = LAND_BOX.x0 + r() * W, z = LAND_BOX.z0 + r() * H;
+      if (!free(x, z, 0) || tooClose(x, z, 1.4)) continue;
+      n++;
+      const rk = m(rockGeo, rockM, x, 0.2, z);
+      rk.scale.set(1 + r() * 0.6, 0.6 + r() * 0.4, 1 + r() * 0.5);
+      rk.rotation.y = r() * 3;
+      instAt(x, z).addGroup(rk);
+      this.addObstacleCircle(x, z, 0.55);
+    }
+    for (const it of insts) it.build();
+    this.countryTrees = made;
+    // 꽃밭: 빈터에 둥근 꽃 무더기 (한 가지 색씩), 큰길 가에 한 줄
+    const flowers = [], cols = ['#EF6461', '#F6D55C', '#F6A2C4', '#FFFDF7', '#A07FE3', '#7EC8F2'];
+    for (let i = 0, n = 0; i < 6000 && n < 46; i++) {
+      const cx = LAND_BOX.x0 + r() * W, cz = LAND_BOX.z0 + r() * H;
+      if (dense(cx, cz) > 0.45 || !free(cx, cz, 1.2) || tooClose(cx, cz, 2.4)) continue;
+      n++;
+      const col = cols[n % cols.length];
+      for (let k = 0; k < 10; k++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 1.6; const fx = cx + Math.cos(a) * d, fz = cz + Math.sin(a) * d; if (free(fx, fz, 0)) flowers.push([fx, fz, col]); }
+    }
+    for (const a of AVENUES) {
+      const dx = a.x1 - a.x0, dz = a.z1 - a.z0, L = Math.hypot(dx, dz), nx = dz / L, nz = -dx / L;
+      for (let d = 1.5; d < L - 1; d += 1.3) for (const sd of [-1, 1]) {
+        const x = a.x0 + (dx / L) * d + nx * sd * (a.hw + 0.7), z = a.z0 + (dz / L) * d + nz * sd * (a.hw + 0.7);
+        if (landF(x, z) < -2.6 && !DISTRICTS.some((o) => Math.hypot(x - o.I.x, z - o.I.z) < o.I.r + 0.6)) flowers.push([x, z, cols[(Math.round(d) + (sd > 0 ? 2 : 0)) % cols.length]]);
+      }
+    }
+    this.addFlowers(flowers);
+    // 풀포기
+    const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.09, 0.32, 4), toon('#5FA64A'), 1500);
+    const mat4 = new THREE.Matrix4();
+    let ti = 0;
+    for (let i = 0; i < 9000 && ti < 1500; i++) {
+      const x = LAND_BOX.x0 + r() * W, z = LAND_BOX.z0 + r() * H;
+      if (!free(x, z, -1.2)) continue;
+      for (let k = 0; k < 3 && ti < 1500; k++) { mat4.makeRotationZ((k - 1) * 0.35); mat4.setPosition(x + (k - 1) * 0.1, 0.12, z); tufts.setMatrixAt(ti++, mat4); }
+    }
+    tufts.count = ti;
+    tufts.computeBoundingSphere();
+    this.scene.add(tufts);
   }
 
   // ---------- 건물 ----------
@@ -1994,7 +2298,7 @@ export class Village {
     const coneGeo = [new THREE.ConeGeometry(1.3, 1.6, 10), new THREE.ConeGeometry(1.05, 1.4, 10), new THREE.ConeGeometry(0.75, 1.2, 10)];
     const fruitGeo = new THREE.SphereGeometry(0.15, 10, 8);
     const ghosts = []; // 새 길 때문에 뺀 것들 (자리 계산에는 있는 것처럼 둔다)
-    const onNew = (x, z, pad) => nearPath(x, z, pad, NEW_PATHS, false) || Math.hypot(x - CAVE.x, z - CAVE.z) < CAVE.r + pad
+    const onNew = (x, z, pad) => nearPath(x, z, pad, NEW_PATHS, false) || Math.hypot(x, z) > TOWN_R + 0.3
       || (Math.abs(x - BANK.x) < BANK.hw + 0.6 + pad && Math.abs(z - BANK.z) < BANK.hd + 0.8 + pad) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.5 + pad;
     const blocked = (x, z, pad) => {
       if (Math.hypot(x, z) > 29.5) return true;
@@ -2111,13 +2415,14 @@ export class Village {
     this.scene.add(ball(0.12, toon('#F6A2C4'), -8.3, 0.14, 13.8, 10));
     this.addObstacleCircle(-9.5, 13, 3.3);
     // 꽃 (인스턴스)
-    const petalGeo = new THREE.SphereGeometry(0.09, 8, 6);
-    const centerGeo = new THREE.SphereGeometry(0.07, 8, 6);
+    const petalGeo = new THREE.IcosahedronGeometry(0.09, 0); // 꽃잎 (2026-12: 8×6 구에서 20면체로, 삼각형이 약 1/5)
+    const centerGeo = new THREE.IcosahedronGeometry(0.07, 0);
     const flowerCols = ['#EF6461', '#F6D55C', '#F6A2C4', '#FFFDF7', '#A07FE3', '#7EC8F2'];
     const spots = [];
     for (let i = 0; i < 4000 && spots.length < 190; i++) {
       const cx = (r() - 0.5) * 58, cz = (r() - 0.5) * 58;
       if (Math.hypot(cx, cz) > 28.5 || nearPath(cx, cz, 0.15, OLD_PATHS) || Math.hypot(cx + 9.5, cz - 13) < 4.3) continue;
+      if (Math.hypot(cx, cz) > TOWN_R + 1.2) continue; // 둘레 길에 걸린 꽃 (2026-12)
       if (this.obstacles.some((o) => Math.hypot(cx - o.x, cz - o.z) < (o.t === 'b' ? Math.max(o.hw, o.hd) + 0.6 : o.r + 0.3))) continue;
       if (ghosts.some((o) => Math.hypot(cx - o.x, cz - o.z) < o.r + 0.3)) continue;
       const near = nearPath(cx, cz, 1.6, OLD_PATHS);
@@ -2155,7 +2460,7 @@ export class Village {
     for (let i = 0; i < 3000 && ti < 500; i++) {
       const x = (r() - 0.5) * 58, z = (r() - 0.5) * 58;
       if (Math.hypot(x, z) > 29 || nearPath(x, z, 0.1, OLD_PATHS)) continue;
-      if (onNew(x, z, 0.1)) continue;
+      if (onNew(x, z, 0.1) || Math.hypot(x, z) > TOWN_R + 1.5) continue;
       if (i % 5 === 0) this.grassSpots.push([x, z]);
       for (let k = 0; k < 3 && ti < 500; k++) {
         mat4.makeRotationZ((k - 1) * 0.35);
@@ -2416,7 +2721,7 @@ export class Village {
   setPlayer(data) {
     if (!this.player) {
       this.player = new Avatar(data);
-      this.player.root.position.set(0, 0, 11);
+      this.player.root.position.set(0, 0, 4.5); // 말씀 광장 남쪽 (2026-12 새 지도)
       this.player.root.rotation.y = 0;
       this.scene.add(this.player.root);
     } else {
@@ -3642,12 +3947,23 @@ export class Village {
         for (let j = 1; j <= m; j++) add(x0 + ((x1 - x0) * j) / (m + 1), z0 + ((z1 - z0) * j) / (m + 1));
       }
     }
-    for (const [x, z] of [[0, 29.6], [0, 37], [0, 43.8], [29.6, -4], [37, -4], [44.4, -4], [-29.6, -4], [-37, -4], [-44.4, -4], [0, -29.6], [0, -37], [0, -44.2]]) add(x, z);
-    // 이웃 마을: 비스듬한 다리 위 세 점, 분수 마당 둘레, 둥근 골목, 집 앞과 우체통 앞
-    { const a = (NBR_ISLE.deg * Math.PI) / 180; for (const r of [29.6, 37.5, 45.8]) add(Math.cos(a) * r, Math.sin(a) * r); }
+    // 둘레 길 (가운데 줄 6마다)과 큰길 (5마다, 구역 문까지)
+    for (let k = 0; k < 32; k++) { const a = (k / 32) * Math.PI * 2; add(Math.cos(a) * RING_ROAD.r, Math.sin(a) * RING_ROAD.r); }
+    for (const a of AVENUES) {
+      const L = Math.hypot(a.x1 - a.x0, a.z1 - a.z0), n = Math.max(1, Math.round(L / 5));
+      for (let k = 0; k <= n; k++) add(a.x0 + ((a.x1 - a.x0) * k) / n, a.z0 + ((a.z1 - a.z0) * k) / n);
+      const an = (a.deg * Math.PI) / 180;
+      add(Math.cos(an) * (RING_ROAD.r - RING_ROAD.hw - 0.4), Math.sin(an) * (RING_ROAD.r - RING_ROAD.hw - 0.4));
+    }
+    // 시내와 구역 밖 빈 땅: 8마다 한 점 (숲 사이로도 갈 수 있게)
+    for (let x = LAND_BOX.x0; x <= LAND_BOX.x1; x += 8) for (let z = LAND_BOX.z0; z <= LAND_BOX.z1; z += 8) {
+      if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 1 || landF(x, z) > -WALK_IN - 0.6) continue;
+      if (DISTRICTS.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r - 1)) continue;
+      add(x, z);
+    }
+    // 이웃 마을: 분수 마당 둘레, 둥근 골목, 집 앞과 우체통 앞
     for (const [x, z] of nbRoadPoints()) add(x, z);
-    // 레이싱 섬: 비스듬한 다리 위 7.4마다, 마당, 경주로, 잔디밭, 섬 둘레
-    { const L = BRIDGES[BRIDGES.length - 1].len; for (let d = 0.6; d < L - 4; d += 7.4) { const q = raceBridgePoint(d); add(q.x, q.z); } const q = raceBridgePoint(L - 0.3); add(q.x, q.z); }
+    // 레이싱 경기장: 마당, 경주로, 잔디밭, 둘레
     for (const [x, z] of raceRoadPoints()) add(x, z);
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
@@ -3664,6 +3980,8 @@ export class Village {
     for (const t of BG_TABLES) { add(t.x + t.dx * 1.35, t.z + t.dz * 1.35); add(t.x + t.dx * 2.9, t.z + t.dz * 2.9); }
     for (const deg of BG_GAPS) { const a = (deg * Math.PI) / 180; add(BOARD_ISLE.x + Math.cos(a) * 7.4, BOARD_ISLE.z + Math.sin(a) * 7.4); }
     for (const u of [-1.0, 3.5, 8.0, 12.5]) { const q = pierPoint(u, 0); add(q.x, q.z); } // 바다 낚시 나루터
+    add(CAVE.x + Math.sin(CAVE.rot) * (CAVE.door + 0.6), CAVE.z + Math.cos(CAVE.rot) * (CAVE.door + 0.6)); // 새벽 동굴 앞
+    for (const x of [JETTY.x0 - 1.2, JETTY.x0 + 2.5, JETTY.x1 - 2.2]) add(x, JETTY.z); // 물수제비 다리
     // 큰 네모(집, 놀이기구) 모서리 바깥: 이 점들로 집 뒤를 돌아간다
     for (const o of this.obstacles) {
       if (o.t !== 'b' || Math.max(o.hw, o.hd) < 1.2) continue;
@@ -3935,7 +4253,6 @@ export class Village {
     const t = this.time;
     if (Math.floor(t) % 30 === 0 && Math.floor(t - dt) % 30 !== 0) this.applyTimeOfDay();
     this.foam.material.opacity = 0.45 + Math.sin(t * 1.4) * 0.25;
-    this.foam.scale.setScalar(1 + Math.sin(t * 1.4) * 0.006);
 
     // 나비
     for (const b of this.butterflies) {
