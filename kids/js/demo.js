@@ -374,7 +374,151 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone() }; }
+
+  // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
+  bankConf() {
+    const b = this.villageConf().bank || {};
+    const n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
+    return { rate: n(b.rate, 5, 0, 20), cap: n(b.cap, 10, 1, 50), sv_bonus: n(b.sv_bonus, 20, 0, 50), sv_weeks: n(b.sv_weeks, 4, 2, 8), nanum_target: n(b.nanum_target, 300, 50, 5000) };
+  }
+  bankWeek() { return weekOf(iso(new Date())); } // 은행은 실제 오늘의 주 (일요일에 시작)
+  nanumDone() { return (this.db.nanumDone || []).map((d) => d.goal); }
+  nanumGoal() { return ['fountain'].find((g) => !this.nanumDone().includes(g)) || null; }
+  bankLog(me, kind, n) {
+    const L = this.db.bankLog || (this.db.bankLog = []);
+    L.push({ child: me, kind, n, at: nowIso() });
+    if (L.length > 600) L.splice(0, L.length - 600);
+  }
+  // 지난 주(들)의 이자: 첫 주는 그 주에 가장 적었던 잔액, 다음 주부터는 잔액에 (52주까지)
+  bankAccrue(me) {
+    const b = (this.db.bank || {})[me], cur = this.bankWeek();
+    if (!b || b.week >= cur) return;
+    const { rate, cap } = this.bankConf();
+    const weeks = Math.min(52, Math.floor((new Date(cur) - new Date(b.week)) / 604800000));
+    let bal = b.balance, total = 0;
+    for (let i = 1; i <= weeks; i++) {
+      const base = i === 1 ? b.low : bal;
+      const it = rate === 0 ? 0 : Math.min(cap, Math.max(base >= 10 ? 1 : 0, Math.round((base * rate) / 100)));
+      bal += it;
+      total += it;
+    }
+    Object.assign(b, { balance: bal, low: bal, week: cur, earned: b.earned + total, last_interest: total > 0 ? total : b.last_interest });
+    if (total > 0) this.bankLog(me, 'interest', total);
+  }
+  bankJson(me) {
+    const b = (this.db.bank || {})[me], c = this.bankConf(), cur = this.bankWeek(), g = this.nanumGoal();
+    const s = (this.db.savings || []).find((x) => x.child === me && x.status === 'open');
+    const est = b && c.rate > 0 ? Math.min(c.cap, Math.max(b.low >= 10 ? 1 : 0, Math.round((b.low * c.rate) / 100))) : 0;
+    const nl = (this.db.nanum || []).filter((x) => x.goal === g);
+    return {
+      fruits: this.child(me).fruits, balance: b ? b.balance : 0, low: b ? b.low : 0, earned: b ? b.earned : 0, last_interest: b ? b.last_interest : 0, next_interest: est, week: cur, conf: c,
+      savings: s ? { weekly: s.weekly, weeks: s.weeks, paid: s.paid, bonus_pct: s.bonus_pct, total: s.paid * s.weekly, bonus: Math.round((s.weekly * s.weeks * s.bonus_pct) / 100),
+        can_pay: s.paid < s.weeks && (!s.last_week || s.last_week < cur), can_claim: s.paid >= s.weeks && s.last_week < cur } : null,
+      nanum: { goal: g, target: c.nanum_target, total: nl.reduce((a, x) => a + x.n, 0), mine: nl.filter((x) => x.child === me).reduce((a, x) => a + x.n, 0),
+        friends: new Set(nl.map((x) => x.child)).size, done: this.nanumDone() },
+      log: (this.db.bankLog || []).filter((l) => l.child === me).slice(-8).reverse().map(({ kind, n, at }) => ({ kind, n, at })),
+    };
+  }
+  takeFruits(me, n) { const c = this.child(me); if (c.fruits < n) fail('NO_FRUIT'); c.fruits -= n; }
+  openSavings(me) { return (this.db.savings || []).find((x) => x.child === me && x.status === 'open'); }
+  kids_bank({ p_token }) { const me = this.session(p_token, 'child'); this.bankAccrue(me); return this.bankJson(me); }
+  kids_bank_in({ p_token, p_n }) {
+    const me = this.session(p_token, 'child');
+    if (!Number.isInteger(p_n) || p_n < 1 || p_n > 9999) fail('BAD_N');
+    this.bankAccrue(me);
+    this.takeFruits(me, p_n);
+    const B = this.db.bank || (this.db.bank = {});
+    if (B[me]) B[me].balance += p_n;
+    else B[me] = { balance: p_n, low: 0, week: this.bankWeek(), earned: 0, last_interest: 0 };
+    this.bankLog(me, 'in', p_n);
+    return this.bankJson(me);
+  }
+  kids_bank_out({ p_token, p_n }) {
+    const me = this.session(p_token, 'child');
+    if (!Number.isInteger(p_n) || p_n < 1 || p_n > 9999) fail('BAD_N');
+    this.bankAccrue(me);
+    const b = (this.db.bank || {})[me];
+    if (!b || b.balance < p_n) fail('NO_BANK');
+    b.balance -= p_n;
+    b.low = Math.min(b.low, b.balance);
+    this.child(me).fruits += p_n;
+    this.bankLog(me, 'out', p_n);
+    return this.bankJson(me);
+  }
+  kids_sv_open({ p_token, p_weekly }) {
+    const me = this.session(p_token, 'child'), c = this.bankConf();
+    if (![5, 10, 20, 30].includes(p_weekly)) fail('BAD_N');
+    if (this.openSavings(me)) fail('HAVE_SAVINGS');
+    this.takeFruits(me, p_weekly);
+    (this.db.savings || (this.db.savings = [])).push({ child: me, weekly: p_weekly, weeks: c.sv_weeks, bonus_pct: c.sv_bonus, paid: 1, last_week: this.bankWeek(), status: 'open', at: nowIso() });
+    this.bankLog(me, 'sv_pay', p_weekly);
+    this.bankAccrue(me);
+    return this.bankJson(me);
+  }
+  kids_sv_pay({ p_token }) {
+    const me = this.session(p_token, 'child'), cur = this.bankWeek();
+    const s = this.openSavings(me) || fail('NO_SAVINGS');
+    if (s.paid >= s.weeks) fail('SV_FULL');
+    if (s.last_week >= cur) fail('SV_WEEK');
+    this.takeFruits(me, s.weekly);
+    s.paid++;
+    s.last_week = cur;
+    this.bankLog(me, 'sv_pay', s.weekly);
+    this.bankAccrue(me);
+    return this.bankJson(me);
+  }
+  kids_sv_claim({ p_token }) {
+    const me = this.session(p_token, 'child'), cur = this.bankWeek();
+    const s = this.openSavings(me) || fail('NO_SAVINGS');
+    if (s.paid < s.weeks || s.last_week >= cur) fail('SV_NOT_YET');
+    const got = s.paid * s.weekly + Math.round((s.weekly * s.weeks * s.bonus_pct) / 100);
+    Object.assign(s, { status: 'done', got });
+    this.child(me).fruits += got;
+    this.bankLog(me, 'sv_done', got);
+    this.bankAccrue(me);
+    return { ...this.bankJson(me), got };
+  }
+  kids_sv_break({ p_token }) {
+    const me = this.session(p_token, 'child');
+    const s = this.openSavings(me) || fail('NO_SAVINGS');
+    const got = s.paid * s.weekly;
+    Object.assign(s, { status: 'broken', got });
+    this.child(me).fruits += got;
+    this.bankLog(me, 'sv_break', got);
+    this.bankAccrue(me);
+    return { ...this.bankJson(me), got };
+  }
+  kids_nanum_give({ p_token, p_n }) {
+    const me = this.session(p_token, 'child');
+    if (!Number.isInteger(p_n) || p_n < 1 || p_n > 50) fail('BAD_N');
+    const g = this.nanumGoal() || fail('NANUM_DONE');
+    this.takeFruits(me, p_n);
+    (this.db.nanum || (this.db.nanum = [])).push({ goal: g, child: me, n: p_n, at: nowIso() });
+    this.bankLog(me, 'nanum', p_n);
+    let reached = null;
+    const total = this.db.nanum.filter((x) => x.goal === g).reduce((a, x) => a + x.n, 0);
+    if (total >= this.bankConf().nanum_target) { (this.db.nanumDone || (this.db.nanumDone = [])).push({ goal: g, total, at: nowIso() }); reached = g; }
+    return { ...this.bankJson(me), reached };
+  }
+  kids_t_bank({ p_token }) {
+    this.session(p_token, 'teacher');
+    const B = this.db.bank || {}, g = this.nanumGoal(), nl = (this.db.nanum || []).filter((x) => x.goal === g);
+    const kids = this.db.children.filter((c) => c.village_name && (B[c.id] || this.openSavings(c.id))).map((c) => {
+      const s = this.openSavings(c.id);
+      return { name: c.village_name, fruits: c.fruits, balance: B[c.id] ? B[c.id].balance : 0, earned: B[c.id] ? B[c.id].earned : 0, savings: s ? { weekly: s.weekly, paid: s.paid, weeks: s.weeks } : null };
+    }).sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
+    return { conf: this.bankConf(), kids, total_balance: Object.values(B).reduce((a, b) => a + b.balance, 0), total_interest: Object.values(B).reduce((a, b) => a + b.earned, 0),
+      nanum: { goal: g, total: nl.reduce((a, x) => a + x.n, 0), friends: new Set(nl.map((x) => x.child)).size, done: this.nanumDone() } };
+  }
+  kids_t_set_bank({ p_token, p_rate = null, p_cap = null, p_sv_bonus = null, p_sv_weeks = null, p_nanum_target = null }) {
+    this.session(p_token, 'teacher');
+    const bad = (x, lo, hi) => x != null && (!Number.isInteger(x) || x < lo || x > hi);
+    if (bad(p_rate, 0, 20) || bad(p_cap, 1, 50) || bad(p_sv_bonus, 0, 50) || bad(p_sv_weeks, 2, 8) || bad(p_nanum_target, 50, 5000)) fail('BAD_BANK');
+    const v = this.villageConf(), b = v.bank || (v.bank = {});
+    for (const [k, x] of [['rate', p_rate], ['cap', p_cap], ['sv_bonus', p_sv_bonus], ['sv_weeks', p_sv_weeks], ['nanum_target', p_nanum_target]]) if (x != null) b[k] = x;
+    return this.kids_t_bank({ p_token });
+  }
   // 쪽지함: 친구별 마지막 쪽지와 안 읽은 수 (최근 30일)
   kids_dm_box({ p_token }) {
     const me = this.session(p_token, 'child');

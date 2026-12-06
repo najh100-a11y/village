@@ -159,6 +159,11 @@ dialog::backdrop { background: rgba(60, 45, 30, .35); }
 .village-row select { flex: none; min-height: 44px; border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 6px 10px; }
 .reward-sels { display: flex; flex-direction: column; gap: 8px; flex: none; }
 @media (max-width: 560px) { .village-row:has(.reward-sels) { flex-direction: column; align-items: stretch; } .reward-sels select { width: 100%; } }
+.bank-kids { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.bank-kids th, .bank-kids td { padding: 7px 6px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.bank-kids th:first-child, .bank-kids td:first-child { text-align: left; }
+.bank-kids th { font-weight: 600; color: var(--ink-soft); }
+@media (max-width: 560px) { .bank-kids { font-size: 13px; } .bank-kids th, .bank-kids td { padding: 6px 3px; } }
 .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: var(--display); font-size: 15px; }
 .switch input { appearance: none; width: 50px; height: 30px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
 .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
@@ -322,6 +327,7 @@ dialog::backdrop { background: rgba(60, 45, 30, .35); }
       <div class="bar"><h2>마을 설정과 대화</h2><button class="btn btn-sm" id="chatRefresh" type="button">새로 보기</button></div>
       <div class="card signup-card" id="villageBox" style="margin-bottom:16px"></div>
       <div class="card signup-card" id="rewardBox" style="margin-bottom:16px" hidden></div>
+      <div class="card signup-card" id="bankBox" style="margin-bottom:16px" hidden></div>
       <p class="note" style="margin-bottom:12px">아이들이 마을에서 직접 쓴 글과 둘이 나눈 대화(‘→ 누구에게’ 표시)예요. 거친 말, 놀리는 말, 전화번호, 인터넷 주소는 보내기 전에 ♡나 ***로 가려지고, 가려진 글에는 ‘가림’ 표시가 붙어요. 기록은 30일 동안 남아요. 아이가 글로 친구를 힘들게 하면 그 아이 옆의 ‘글 대화 막기’를 눌러 주세요. 그 아이는 정해진 말풍선으로만 말할 수 있게 돼요.</p>
       <div class="chat-list" id="chatList"></div>
       <h3 style="margin:22px 0 8px;font-family:var(--display);font-weight:400">그림 댓글</h3>

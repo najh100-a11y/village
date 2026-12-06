@@ -206,7 +206,8 @@ async function refresh() {
     rpc('kids_t_signup', { p_token: token }).catch(() => null),
     rpc('kids_t_village', { p_token: token }).catch(() => null),
     rpc('kids_t_feedback', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; return r; });
+    rpc('kids_t_bank', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -372,6 +373,7 @@ const stampN = () => (villageConf && villageConf.rewards && Number.isInteger(vil
 const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
+  bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
   renderVillage();
 }
 function renderVillage() {
@@ -380,6 +382,7 @@ function renderVillage() {
   const v = villageConf;
   if (!v) { box.replaceChildren(h('p', { class: 'note' }, '마을 설정을 불러오지 못했어요.')); list.replaceChildren(); return; }
   renderRewards(v);
+  renderBank();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
   const sw = (checked, label, onChange) => {
     const input = h('input', { type: 'checkbox', checked, 'aria-label': label });
@@ -508,6 +511,53 @@ function renderRewards(v) {
       pickSel(opts(REWARD_CHOICES.photo, r.photo).filter((x) => x >= r.copy), r.photo, '공책 사진 열매', (x) => `사진이면 모두 ${x}개`, set('p_photo'))),
     row('선생님 도장', "'말씀 도장'에서 도장을 찍으면 받아요. 도장을 지우면 그때 받은 열매만큼 다시 빠져요.",
       pickSel(opts(REWARD_CHOICES.stamp, r.stamp), r.stamp, '선생님 도장 열매', (x) => `${x}개`, set('p_stamp'))));
+}
+
+// 열매 은행: 이자, 적금, 나눔 통장 숫자와 아이들 통장 (서버 kids_t_bank, kids_t_set_bank. 2026-12-06)
+let bankData = null;
+const BANK_CHOICES = { rate: [0, 2, 3, 5, 7, 10], cap: [3, 5, 10, 15, 20], sv_bonus: [0, 10, 15, 20, 30], sv_weeks: [3, 4, 5, 6, 8], nanum_target: [100, 200, 300, 500, 1000] };
+function renderBank() {
+  const box = $('#bankBox');
+  if (!box) return;
+  const b = bankData;
+  if (!b || !b.conf) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = b.conf;
+  const opts = (list, cur) => (list.includes(cur) ? list : [...list, cur].sort((x, y) => x - y));
+  const sel = (key, label, fmt) => {
+    const cur = c[key];
+    const el = h('select', { 'aria-label': label }, opts(BANK_CHOICES[key], cur).map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => {
+      el.disabled = true;
+      try { bankData = await call('kids_t_set_bank', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; }
+      renderBank();
+    });
+    return el;
+  };
+  const row = (title, text, ...sels) => h('div', { class: 'village-row' },
+    h('div', {}, h('h3', { style: 'margin:0' }, title), h('p', { class: 'note' }, text)),
+    h('div', { class: 'reward-sels' }, ...sels));
+  const ex = (n) => (c.rate ? Math.min(c.cap, Math.max(n >= 10 ? 1 : 0, Math.round((n * c.rate) / 100))) : 0);
+  const svGet = c.sv_weeks * 10 + Math.round((c.sv_weeks * 10 * c.sv_bonus) / 100);
+  const nn = b.nanum || {};
+  const kids = b.kids || [];
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🏦 열매 은행'),
+      h('p', { class: 'note' }, `아이들이 맡긴 열매 모두 ${b.total_balance}개 · 지금까지 붙은 이자 모두 ${b.total_interest}개. 이자는 아이가 은행을 열거나 넣고 뺄 때 지난 주(들) 몫을 셈해 붙여요. 은행은 마을 열매가 너무 빨리 늘지 않게, 이자를 한 주 상한으로 막아 두었어요.`)),
+    row('보통 예금 이자', `일요일에 시작하는 한 주 동안 가장 적었던 잔액에 이자가 붙어요(넣고 빼기는 언제든). 맡긴 열매가 10개 이상이면 적어도 1개예요. 지금 숫자로는 50개면 한 주에 ${ex(50)}개, 100개면 ${ex(100)}개, 300개면 ${ex(300)}개가 붙어요.`,
+      sel('rate', '보통 예금 이자', (x) => (x ? `한 주 ${x}%` : '이자 쉬기')),
+      sel('cap', '한 주 이자 상한', (x) => `한 주 ${x}개까지`)),
+    row('적금', `매주 한 번 같은 수를 넣고, 정한 주만큼 다 넣으면 그다음 주부터 넣은 열매와 보너스를 함께 찾아요. 지금 숫자로 매주 10개를 넣으면 ${c.sv_weeks}주 뒤에 ${svGet}개를 찾아요. 중간에 깨면 넣은 열매만 돌려받아요. 바꾸면 새로 드는 적금부터 바뀌고, 이미 든 적금은 들 때의 숫자 그대로예요.`,
+      sel('sv_weeks', '적금 주 수', (x) => `${x}주`),
+      sel('sv_bonus', '적금 보너스', (x) => (x ? `보너스 ${x}%` : '보너스 없음'))),
+    row('나눔 통장', nn.goal ? `지금 목표는 나눔 분수예요. 아이 ${nn.friends}명이 ${nn.total}개를 모았어요. 목표를 채우면 열매 상점과 은행 사이 마당에 분수가 생겨요. 목표를 지금 모인 열매보다 낮추면, 다음에 누가 한 번 더 나눌 때 채워져요. 나눈 열매는 돌려주지 않아요.`
+      : `나눔 분수를 다 지었어요. 다음 목표는 아직 없어서 아이들은 지금 나눌 수 없어요.`,
+      nn.goal ? sel('nanum_target', '나눔 통장 목표', (x) => `열매 ${x}개`) : null),
+    kids.length ? h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['아이', '가진 열매', '은행', '받은 이자', '적금'].map((t) => h('th', {}, t)))),
+      h('tbody', {}, kids.map((k) => h('tr', {}, h('td', {}, k.name), h('td', {}, String(k.fruits)), h('td', {}, String(k.balance)), h('td', {}, String(k.earned)),
+        h('td', {}, k.savings ? `매주 ${k.savings.weekly}개 · ${k.savings.paid}/${k.savings.weeks}번` : '-')))))
+      : h('p', { class: 'note' }, '아직 은행을 쓴 아이가 없어요.'));
 }
 
 // 열매 상점 할인과 하루에 팔아서 받는 열매

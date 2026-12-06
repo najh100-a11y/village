@@ -35,6 +35,7 @@ import { drawFaceIcon, normalizeAvatar, defaultAvatar } from './face.js';
 import { BG_IDS, BG_INFO, bgIdOf, bgKind } from './boardgames.js';
 import { VILLAGERS, TALK } from './villagers.js';
 import { createGuide } from './guide.js';
+import { createBank, NANUM_GOALS } from './bank.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
 import { VEHICLES, VEH_IDS, vehicleModel, makeVehicle, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS, VEH_COLORS, defaultLook, lookCode, parseLook, lookBonus, lookOwned, lookToSaved, lookFromSaved, hornOf } from './vehicles.js';
@@ -50,7 +51,7 @@ let memory = null;
 let qt = null;
 let copy = null;
 let net = null;
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null;
 const online = new Set();
 let hintShown = false;
 
@@ -59,6 +60,8 @@ const token = () => state.token;
 const SOON = {
   shop: ['열매 상점', '모은 열매로 옷과 모자, 꾸미기 도구를 사는 곳이에요.'],
   sea: ['바다 낚시 나루터', '배를 타고 바다에 나가 바다 물고기를 낚는 곳이에요.'],
+  bank: ['열매 은행', '모은 열매를 맡기면 이자가 붙고, 적금으로 꾸준히 모으고, 나눔 통장으로 친구들과 함께 나누는 곳이에요.'],
+  nanum: ['나눔 분수 지을 곳', '마을 친구들이 열매 은행의 나눔 통장에 열매를 함께 모으면 여기에 분수가 생겨요.'],
 };
 const DONE_TEXT = {
   memory: '이번 주 말씀을 연습했어요',
@@ -233,6 +236,12 @@ async function boot() {
   nbr = createNbrUI({
     village, rpc, getToken: token, getMe: () => state.me, features: () => state.features || {}, homeUI: () => homeUI,
     modal, openSheet, message, onSessionLost: sessionLost, sfx, onlineIds: () => [...online],
+  });
+  // 열매 은행: 보통 예금, 적금, 나눔 통장 (숫자와 규칙은 모두 서버가 정한다)
+  bank = createBank({
+    rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet,
+    onGive: (n) => { if (net) net.send('nanum', { n }); logLine(state.me.village_name, `💝 나눔 통장에 열매 ${n}개`, true); },
+    onReached: (g) => { village.setNanum([g]); if (net) net.send('nanum', { r: 1 }); },
   });
   // 마을 지도: 어디에 무엇이 있고 무엇을 할 수 있는지 (누르면 그곳으로 걸어간다)
   guide = createGuide({
@@ -834,6 +843,7 @@ async function enterVillage(greet) {
     setBathOn(!!state.features.bath); // 집 넓히기에 화장실 (서버에 있을 때만)
     if (state.features.hlock) startHere(); // 집 잠그기: 마을에 있다고 1분마다 알린다
     setRewards(state.features.rewards); // 말씀 활동 열매 (선생님이 정한 숫자)
+    village.setNanum(state.features.nanum); // 나눔 통장 목표를 채웠으면 열매 은행 옆에 나눔 분수
     showNews(); checkFeedbackReply(); checkGifts(); loadMail(true);
     if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
     // 마을의 '○○의 집'을 고른 집 모양으로
@@ -994,6 +1004,16 @@ async function startNet() {
         if (me && village.mode === 'play' && Math.hypot(me.x - p.x, me.z - p.z) < 22) village.lookUp(p.k === 'fw_volley' ? 9 : 4.5);
         const fw = FIREWORKS[p.k];
         if (fw) logLine(person.name, `🎆 ${fw.name}을 터트렸어요`, false);
+      } else if (type === 'nanum') {
+        if (p.r) {
+          // 목표를 채웠다는 알림은 서버에서 다시 확인한 뒤에 분수를 세운다
+          rpc('kids_features').then((f) => {
+            if (!f || !Array.isArray(f.nanum) || !village.setNanum(f.nanum)) return;
+            state.features.nanum = f.nanum;
+            const G = NANUM_GOALS[f.nanum[f.nanum.length - 1]];
+            if (G) { sfx.success(); toast(`🎉 마을 친구들이 나눔 통장을 다 채웠어요! ${G.done}`, 4600); }
+          }).catch(() => {});
+        } else logLine(person.name, `💝 나눔 통장에 열매 ${p.n}개`, false);
       } else if (type === 'ate') {
         const mine = (village.dishList || []).find((d) => d.id === p.d && d.me);
         if (mine) { sfx.ding(); toast(`${josa(person.name, '이가', '가')} 내 ${josa(mine.name, '을', '를')} 먹었어요! 맛있대요.`, 3600); }
@@ -2005,6 +2025,7 @@ function showNews() {
     if (REWARD.perfect > 0) bits.push(`암송 외우기 연습을 한 번도 안 틀리고 마치면(100점) 열매 ${REWARD.perfect}개를 더 받아요(구절마다 하루 한 번, 하루 ${REWARD.verses}구절까지).`);
     if (bits.length) news.push(['rewards1130', `새 소식! ${bits.join(' ')}`]);
   }
+  if (state.features.bank) news.push(['bank', '새 소식! 열매 상점 옆에 열매 은행이 생겼어요. 열매를 맡기면 매주 일요일 이자가 붙고, 적금으로 꾸준히 모으면 보너스를 받아요. 나눔 통장에 친구들과 함께 열매를 모으면 은행 옆 마당에 나눔 분수가 생겨요!']);
   if (state.features.bugs) news.push(['bugs25', '새 소식! 마을에 곤충이 14가지 더 왔어요. 노랑나비, 네발나비, 꽃등에, 꼬리박각시, 방아깨비, 귀뚜라미(밤), 홍줄노린재, 길앞잡이, 풍뎅이, 알락하늘소, 흰점박이꽃무지, 밀잠자리, 실잠자리, 소금쟁이(연못)를 잡아 곤충 도감을 채워 봐요.']);
   if (state.features.race) news.push(['race', "새 소식! 열매 상점에 '탈것' 칸이 생겼어요. 자전거(열매 50개), 오토바이(100개), 자동차(150개)를 사면 오른쪽 아래 '타기' 단추로 타고 다녀요. 마을 섬 북동쪽 다리를 건너면 레이싱 섬이 있어요. 출발선 부스를 누르면 친구와 함께(넷까지) 또는 혼자 세 바퀴 경주를 해요. 탈것이 없으면 자전거를 빌려 타요!"]);
   if (state.features.race) news.push(['race2', "새 소식! 레이싱 섬이 커지고 경주로가 두 배 넘게 길어졌어요. S자 길과 U자 머리핀도 있어요. 왼쪽 핸들로 방향을 잡고 오른쪽 ‘가속’을 누르고 있으면 달려요. 8초마다 차는 🔥 부스터도 눌러 봐요! 새 경주로라 기록판도 새로 시작해요."]);
@@ -3432,6 +3453,7 @@ function onEnter(id) {
   if (GAMES[id] && NEED[id] && !state.features[NEED[id]]) { toast('곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (GAMES[id]) return openGame(id);
   if (id === 'shop' && state.features.shop) return openShop();
+  if ((id === 'bank' || id === 'nanum') && state.features.bank) return bank.open(id === 'nanum' ? 'nanum' : null); // 열매 은행, 나눔 분수 (터)
   const s = SOON[id];
   if (s) {
     openSheet(s[0], h('div', { class: 'talk' },

@@ -262,6 +262,10 @@ const NEW_PATHS = PATHS.slice(-4);
 const OLD_PATHS = PATHS.slice(0, -4);
 // 새벽 동굴 (하나님의 전신갑주): 마을 섬 북서쪽 바위 언덕. 입구는 남동쪽(길 쪽)을 본다. 이 둘레 나무도 나중에 낸 길처럼 뺀다
 export const CAVE = { x: -23.2, z: -16.0, r: 3.6, rot: 0.45, door: 4.3 };
+// 열매 은행 (2026-12-06): 열매 상점 동쪽, 동쪽 길 남쪽에서 길을 보고 선다(문이 북쪽). 나눔 분수 터는 상점과 은행 사이 작은 마당.
+// 나무를 심은 뒤에 짓고, 그 자리에 있던 나무·덤불·돌·꽃만 뺀다 (마을 숲 모습이 바뀌지 않게)
+export const BANK = { x: 23.4, z: -1.2, rot: Math.PI, hw: 2.5, hd: 2.2, door: 2.9 };
+export const FOUNTAIN = { x: 19.2, z: -2.4, r: 1.05 };
 export const PLAZA = { x: 0, z: -2.5, r: 5.4 };
 export const YARD = { x: 11.2, z: 16.4, r: 3.4 }; // 놀이 마당
 
@@ -410,6 +414,7 @@ export class Village {
     }
     this.buildNature();
     this.buildCave(); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
+    this.buildBank(); // 열매 은행과 나눔 분수 터 (나무를 심은 뒤에 짓는다)
     this.sea = new Sea(this, { signMesh }); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
     this.beach = new Beach(this); // 수영장 섬 보물 캐기 자리와 물수제비 터
     buildBoardIsle(this, { signMesh }); // 보드게임 섬 (서쪽 다리 건너)
@@ -1989,7 +1994,8 @@ export class Village {
     const coneGeo = [new THREE.ConeGeometry(1.3, 1.6, 10), new THREE.ConeGeometry(1.05, 1.4, 10), new THREE.ConeGeometry(0.75, 1.2, 10)];
     const fruitGeo = new THREE.SphereGeometry(0.15, 10, 8);
     const ghosts = []; // 새 길 때문에 뺀 것들 (자리 계산에는 있는 것처럼 둔다)
-    const onNew = (x, z, pad) => nearPath(x, z, pad, NEW_PATHS, false) || Math.hypot(x - CAVE.x, z - CAVE.z) < CAVE.r + pad;
+    const onNew = (x, z, pad) => nearPath(x, z, pad, NEW_PATHS, false) || Math.hypot(x - CAVE.x, z - CAVE.z) < CAVE.r + pad
+      || (Math.abs(x - BANK.x) < BANK.hw + 0.6 + pad && Math.abs(z - BANK.z) < BANK.hd + 0.8 + pad) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.5 + pad;
     const blocked = (x, z, pad) => {
       if (Math.hypot(x, z) > 29.5) return true;
       if (nearPath(x, z, pad, OLD_PATHS)) return true;
@@ -2177,6 +2183,114 @@ export class Village {
 
   // ---------- 사람들 ----------
   // ---------- 새벽 동굴 입구 (동굴 안은 dungeon.js의 따로 된 장면) ----------
+  // ---------- 열매 은행 (2026-12-06) ----------
+  // 크림색 돌벽, 앞에 흰 기둥 넷, 초록빛 세모 지붕에 금빛 사과 동전 표지, '열매 은행' 간판, 계단 옆 금화 더미
+  buildBank() {
+    const B = BANK, g = new THREE.Group();
+    const stone = toon('#E9DDC6'), wall = toon('#F8EEDC'), white = toon('#FFFDF7'), roof = toon('#3E8E7E'), gold = toon('#F2C14E'), wood = toon('#8B5E3C');
+    g.add(box(5.0, 0.3, 4.4, stone, 0, 0.15, 0)); // 바닥돌
+    g.add(box(3.0, 0.15, 0.5, stone, 0, 0.08, 2.45)); // 계단
+    g.add(box(4.4, 2.6, 3.2, wall, 0, 1.6, -0.3)); // 벽 (앞은 기둥이 선 복도)
+    for (const x of [-1.8, -0.65, 0.65, 1.8]) { // 흰 기둥
+      g.add(cyl(0.17, 0.19, 2.5, white, x, 1.55, 1.75, 14));
+      g.add(box(0.48, 0.12, 0.48, white, x, 2.86, 1.75));
+      g.add(box(0.46, 0.12, 0.46, white, x, 0.36, 1.75));
+    }
+    g.add(box(4.9, 0.6, 4.0, white, 0, 3.22, 0.05)); // 기둥 위 가로대 (간판 자리)
+    const ped = prism(5.2, 1.1, 4.3, roof); // 세모 지붕
+    ped.position.set(0, 3.52, 0.05);
+    g.add(ped);
+    const tym = prism(4.3, 0.82, 0.12, white); // 앞 세모 벽
+    tym.position.set(0, 3.58, 2.2);
+    g.add(tym);
+    const coin = cyl(0.34, 0.34, 0.08, gold, 0, 3.92, 2.3, 24); // 금빛 동전 표지와 사과
+    coin.rotation.x = Math.PI / 2;
+    g.add(coin);
+    const ap = ball(0.15, toon('#EF6461'), 0, 3.9, 2.36, 14);
+    ap.scale.z = 0.55;
+    g.add(ap);
+    g.add(box(0.03, 0.09, 0.03, wood, 0, 4.06, 2.36));
+    g.add(box(1.1, 1.85, 0.1, wood, 0, 1.22, 1.32)); // 문
+    g.add(ball(0.05, gold, 0.38, 1.2, 1.4, 8));
+    g.add(this.windowMesh(0.8, 1.0, -1.45, 1.75, 1.33), this.windowMesh(0.8, 1.0, 1.45, 1.75, 1.33));
+    const sign = signMesh('열매 은행', 2.7, { bg: '#FFFDF7', fg: '#2F6F62', border: '#3E8E7E' });
+    sign.position.set(0, 3.22, 2.1);
+    g.add(sign);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g.add(cyl(0.17, 0.17, 0.06, gold, s * 2.05 + (i % 2) * 0.03, 0.34 + i * 0.065, 2.0, 14)); // 금화 더미
+    this.placeBuilding('bank', g, { x: B.x, z: B.z, rot: B.rot, hw: B.hw, hd: B.hd, doorZ: B.door, name: '열매 은행', fade: 4.4 });
+    this.buildNanumSite();
+  }
+  // 나눔 분수 터: 나눔 통장 목표를 채우기 전에는 둥근 돌테두리와 흙, '나눔 분수 지을 곳' 팻말 (누르면 은행의 나눔 통장)
+  buildNanumSite() {
+    const F = FOUNTAIN, g = new THREE.Group();
+    g.add(cyl(F.r, F.r + 0.05, 0.16, toon('#D8CCB6'), 0, 0.08, 0, 28));
+    g.add(cyl(F.r - 0.14, F.r - 0.14, 0.17, toon('#C9A26B'), 0, 0.09, 0, 28));
+    for (const [x, z] of [[-0.45, 0.2], [0.4, -0.3]]) g.add(m(new THREE.ConeGeometry(0.14, 0.38, 10), toon('#F49A4C'), x, 0.35, z));
+    const sg = this.postSign('나눔 분수 지을 곳', 1.9);
+    sg.position.set(0, 0, -F.r - 0.25);
+    sg.rotation.y = Math.PI; // 길(북쪽)을 본다
+    g.add(sg);
+    this.nanumPlace(g, false);
+  }
+  nanumPlace(g, built) {
+    const F = FOUNTAIN;
+    g.position.set(F.x, 0, F.z);
+    g.userData.pick = { type: 'building', id: 'nanum' };
+    if (this.nanumG) { this.scene.remove(this.nanumG); this.pickRoots = this.pickRoots.filter((o) => o !== this.nanumG); }
+    mergeStatic(g);
+    this.scene.add(g);
+    this.pickRoots.push(g);
+    this.nanumG = g;
+    if (!this.nanumDoor) {
+      this.addObstacleCircle(F.x, F.z, F.r + 0.05);
+      this.nanumDoor = { id: 'nanum', name: '나눔 분수', pos: new THREE.Vector3(F.x, 0, F.z - F.r - 0.9), group: g };
+      this.doors.push(this.nanumDoor);
+    }
+    this.nanumDoor.group = g;
+    this.nanumDoor.name = built ? '나눔 분수' : '나눔 분수 지을 곳';
+  }
+  // 나눔 통장 목표를 채웠다 (서버 kids_features의 nanum 목록): 분수를 세운다
+  setNanum(done) {
+    if (!Array.isArray(done) || !done.includes('fountain') || this.fountainOn) return false;
+    this.fountainOn = true;
+    const F = FOUNTAIN, g = new THREE.Group();
+    const stone = toon('#D8CCB6'), water = new THREE.MeshToonMaterial({ color: '#7EC8F2', gradientMap: toonGradient(), transparent: true, opacity: 0.88 });
+    // 물받이와 위 그릇은 테두리가 물보다 높게 (돌림판 모양), 물은 그림자를 드리우지 않는다 (물결 줄무늬가 생기지 않게)
+    const bowl = (pts, seg) => m(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), stoneIn);
+    const stoneIn = toon('#D8CCB6');
+    stoneIn.side = THREE.DoubleSide;
+    g.add(bowl([[0, 0.3], [F.r - 0.12, 0.3], [F.r - 0.12, 0.5], [F.r, 0.5], [F.r + 0.08, 0]], 32)); // 아래 물받이
+    g.add(m(new THREE.CylinderGeometry(F.r - 0.12, F.r - 0.12, 0.04, 32), water, 0, 0.4, 0, false));
+    g.add(cyl(0.16, 0.22, 1.1, stone, 0, 0.85, 0, 16)); // 가운데 기둥
+    g.add(bowl([[0, 1.46], [0.42, 1.46], [0.42, 1.58], [0.5, 1.58], [0.3, 1.38], [0, 1.38]], 24)); // 위 그릇
+    g.add(m(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 24), water, 0, 1.52, 0, false));
+    const heart = new THREE.Shape(); // 물받이 앞(길 쪽)의 하트
+    heart.moveTo(0, -0.12); heart.bezierCurveTo(-0.2, 0.02, -0.12, 0.16, 0, 0.07); heart.bezierCurveTo(0.12, 0.16, 0.2, 0.02, 0, -0.12);
+    const hm = m(new THREE.ExtrudeGeometry(heart, { depth: 0.04, bevelEnabled: false }), toon('#EF6461'), 0, 0.27, -F.r - 0.06);
+    hm.rotation.y = Math.PI;
+    g.add(hm);
+    const sg = this.postSign('나눔 분수', 1.5);
+    sg.position.set(-F.r - 0.55, 0, -0.35);
+    sg.rotation.y = Math.PI;
+    g.add(sg);
+    this.nanumPlace(g, true);
+    // 물줄기: 위 그릇 가운데에서 솟아 둥글게 떨어지는 물방울
+    const spout = m(new THREE.ConeGeometry(0.07, 0.42, 10), new THREE.MeshBasicMaterial({ color: '#CFEFFF', transparent: true, opacity: 0.8 }), F.x, 1.78, F.z, false);
+    this.scene.add(spout);
+    const dropGeo = new THREE.SphereGeometry(0.045, 6, 5), dropMat = new THREE.MeshBasicMaterial({ color: '#BFE6FA' });
+    const drops = Array.from({ length: 18 }, (_, i) => { const d = m(dropGeo, dropMat, F.x, 1.6, F.z, false); this.scene.add(d); return { d, a: (i / 18) * Math.PI * 2, ph: i / 18 }; });
+    this.tickers = this.tickers || [];
+    this.tickers.push(() => {
+      const t = this.time;
+      spout.scale.y = 1 + Math.sin(t * 9) * 0.08;
+      for (const q of drops) {
+        const p = (t * 0.8 + q.ph) % 1, rr = 0.42 + p * 0.45;
+        q.d.position.set(F.x + Math.cos(q.a) * rr, 1.6 + p * 0.3 - p * p * 1.45, F.z + Math.sin(q.a) * rr);
+      }
+    });
+    return true;
+  }
+
   buildCave() {
     const C = CAVE;
     const g = new THREE.Group();

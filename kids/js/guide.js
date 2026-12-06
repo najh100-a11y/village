@@ -123,6 +123,15 @@ export function createGuide(o) {
           F.pets3 ? `애완동물은 ${F.petsall ? '데려온 친구를 모두' : '세 마리까지'} 데리고 다니고, 반값(열매 15개)에 다시 팔거나 친구에게 선물할 수 있어요.` : null].filter(Boolean),
         go: { t: 'door', id: 'shop' } });
     }
+    if (F.bank) {
+      const built = Array.isArray(F.nanum) && F.nanum.includes('fountain');
+      add({ id: 'bank', isle: 'main', cat: 'town', icon: '🏦', name: '열매 은행', short: '열매 맡기기, 적금, 나눔 통장', x: 23.4, z: -1.2, lbl: 'e',
+        lines: ['보통 예금에 열매를 맡기면 한 주 내내 맡겨 둔 열매에 매주 일요일 이자가 붙어요. 넣고 빼기는 언제든 돼요.',
+          '적금은 매주 같은 수의 열매를 넣고, 정해진 주만큼 다 넣으면 보너스를 더해 찾아요.',
+          '나눔 통장에 마을 친구들과 함께 열매를 모아요. 목표를 채우면 마을에 모두를 위한 것이 생겨요.'],
+        subs: [{ icon: '⛲', name: built ? '나눔 분수' : '나눔 분수 지을 곳', text: built ? '마을 친구들이 나눔 통장으로 함께 지은 분수예요.' : '나눔 통장을 다 채우면 여기에 분수가 생겨요.', go: { t: 'door', id: 'nanum' } }],
+        go: { t: 'door', id: 'bank' } });
+    }
     add({ id: 'fruit', isle: 'main', cat: 'town', icon: '🍎', name: '열매 나무', short: '열매 따 먹기', tree: true,
       lines: ['사과, 감, 복숭아가 달린 나무를 누르면 하나 따서 냠냠 먹어요. 딴 열매는 75초쯤 뒤에 다시 열려요.', '먹는 놀이예요. 상점에서 쓰는 열매는 늘지 않아요.'],
       go: { t: 'fruit' }, goText: '가까운 열매 나무로' });

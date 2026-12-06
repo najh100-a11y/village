@@ -2019,6 +2019,35 @@ button.fr-deck:disabled { opacity: .85; }
   .c77.back { width: 32px; height: 46px; }
   .n77-hand { padding-top: 4px; }
 }
+/* 열매 은행 (2026-12-06): 보통 예금, 적금, 나눔 통장 */
+.modal.bank-sheet .sheet { width: min(560px, 100%); }
+.bank { gap: 14px; font-size: 17px; }
+.bank-top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.bank .pill { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--line); font-size: 16px; color: var(--ink); }
+.bank-sec { display: grid; gap: 10px; background: #fff; border-radius: 22px; padding: 14px 16px 16px; box-shadow: inset 0 0 0 2px #F1E6CF; text-align: left; }
+.bank-sec h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 21px; color: var(--leaf-deep); }
+.bank-sec .note { font-size: 15px; }
+.bank-sec .row { justify-content: flex-start; gap: 8px; }
+.bank .big-n { margin: 0; font-family: var(--display); font-size: 34px; line-height: 1.1; color: var(--sun-deep); }
+.bank-good { margin: 0; padding: 10px 14px; border-radius: 14px; background: #EAF6E3; color: var(--leaf-deep); font-size: 15px; }
+.amts { display: flex; flex-wrap: wrap; gap: 6px; }
+.amts button { min-width: 52px; min-height: 44px; border: 0; border-radius: 14px; background: var(--paper-2); color: var(--ink); font-family: var(--display); font-size: 18px; cursor: pointer; box-shadow: inset 0 0 0 2px var(--line); }
+.amts button.on { background: var(--sun); box-shadow: inset 0 0 0 2px var(--sun-deep); }
+.sv-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sv-pick .btn { width: 100%; }
+.sv-pick small { color: var(--ink-soft); font-size: 14px; margin-left: 4px; }
+.dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.dots i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--paper-2); color: var(--ink-soft); font-style: normal; font-size: 15px; box-shadow: inset 0 0 0 2px var(--line); }
+.dots i.on { background: var(--leaf); color: #fff; box-shadow: none; }
+.sv-break { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: #FFE7E4; }
+.sv-break p { margin: 0; font-size: 15px; }
+.bank-sec .bar { height: 18px; border-radius: 999px; background: var(--paper-2); box-shadow: inset 0 0 0 2px var(--line); overflow: hidden; }
+.bank-sec .bar > b { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #F49AB0, var(--apple)); min-width: 6px; transition: width .6s; }
+.bank-sec .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 15px; }
+.bank-sec .log li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.bank-sec .log li:first-child { border-top: 0; }
+.bank-sec .log li span:last-child { color: var(--ink-soft); white-space: nowrap; }
+@media (max-width: 420px) { .sv-pick { grid-template-columns: 1fr; } .bank .big-n { font-size: 30px; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
