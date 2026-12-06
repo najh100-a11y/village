@@ -1483,6 +1483,17 @@ export class HomeSpace {
     G.add(sh);
     this.fadeShell(1); // 지금 자리에 맞게 바로
   }
+  // 비·눈이 방 안에 내리는 것처럼 보이지 않게: 방에 들어가거나 꾸미기를 해서 지붕이 걷혔을 때 방 넓이(세계 좌표, 처마만큼 조금 넓게)를 알려 준다.
+  // 지붕이 덮여 있으면(마당에 있을 때) null: 그때는 지붕이 빗줄기를 가린다 (js/weatherfx.js의 cover)
+  rainCover() {
+    if (!this.rects || !this.rects.length) return null;
+    if (this.shell && this.shell.op >= 0.5) return null;
+    if (this.coverOf !== this.rects) {
+      this.coverOf = this.rects;
+      this.coverW = this.rects.map((r) => ({ x0: r.x0 + HOME_O.x - 0.3, x1: r.x1 + HOME_O.x + 0.3, z0: r.z0 + HOME_O.z - 0.3, z1: r.z1 + HOME_O.z + 0.3 }));
+    }
+    return this.coverW;
+  }
   shellWant() {
     const v = this.v;
     if (this.forceShell) return 1;

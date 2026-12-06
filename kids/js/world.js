@@ -3848,6 +3848,7 @@ export class Village {
     // 불꽃놀이: 터질 때 마을이 잠깐 환해진다 (밤에 더)
     // 번개가 치면 하늘과 마을이 번쩍
     const wf = this.weatherFx;
+    wf.cover = this.atHome && this.homeSpace && this.homeSpace.rainCover ? this.homeSpace.rainCover() : null; // 지붕이 걷힌 내 집 방에는 비가 안 보이게
     wf.update(dt, this.camLook, t, this.camPos.distanceTo(this.camLook) > 58, this.camera);
     let fwF = 0;
     if (this.fireworks) { this.fireworks.update(dt); fwF = this.fireworks.flash; }

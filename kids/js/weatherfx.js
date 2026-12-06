@@ -89,6 +89,8 @@ export class WeatherFx {
       this.root.add(m);
       this.clouds.push(m);
     }
+    // 지붕이 걷힌 집의 방 넓이 (세계 좌표 {x0, x1, z0, z1} 목록). 카메라에서 볼 때 방 위에 겹쳐 보이는 빗줄기와 눈송이는 그리지 않는다 (2026-12-06)
+    this.cover = null;
     this.flash = 0;     // 번개 밝기 (0~1)
     this.nextBolt = 6;  // 다음 번개까지 초
     this.onThunder = null;
@@ -217,6 +219,15 @@ export class WeatherFx {
     }
     if (!this.placed) this.scatter(focus);
     const half = BOX / 2;
+    // 카메라에서 (x, y, z)를 지나 땅까지 이은 곳이 방 안이면 true: 화면에서 방 위에 겹쳐 보인다
+    const cover = this.cover && this.cover.length && camera ? this.cover : null;
+    const cp = camera ? camera.position : null;
+    const hides = (x, y, z) => {
+      if (y >= cp.y) return false;
+      const k = cp.y / (cp.y - y), gx = cp.x + (x - cp.x) * k, gz = cp.z + (z - cp.z) * k;
+      for (const r of cover) if (gx >= r.x0 && gx <= r.x1 && gz >= r.z0 && gz <= r.z1) return true;
+      return false;
+    };
     const wrap = (v, c) => (v - c > half ? v - BOX : v - c < -half ? v + BOX : v);
     if (this.rain.visible) {
       // 세기에 따라 보이는 빗줄기 수를 줄인다
@@ -230,6 +241,7 @@ export class WeatherFx {
         x += this.wind * fall * 0.35;
         if (y < 0) { y += TOP; x = focus.x + (Math.random() - 0.5) * BOX; z = focus.z + (Math.random() - 0.5) * BOX; }
         x = wrap(x, focus.x); z = wrap(z, focus.z);
+        if (cover && hides(x, y, z)) y = -2; // 땅 밑에 두면 다음 화면에서 하늘 위에서 다시 떨어진다
         this.setDrop(i, x, y, z);
       }
       this.rain.geometry.attributes.position.needsUpdate = true;
@@ -245,6 +257,7 @@ export class WeatherFx {
         let z = p[k + 2] + Math.cos(t * 0.7 + ph) * 0.4 * dt;
         if (y < 0) { y += TOP; x = focus.x + (Math.random() - 0.5) * BOX; z = focus.z + (Math.random() - 0.5) * BOX; }
         p[k] = wrap(x, focus.x); p[k + 1] = y; p[k + 2] = wrap(z, focus.z);
+        if (cover && hides(p[k], y, p[k + 2])) p[k + 1] = -1;
       }
       this.snow.geometry.attributes.position.needsUpdate = true;
     }
