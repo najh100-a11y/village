@@ -1494,6 +1494,13 @@ export class HomeSpace {
     }
     return this.coverW;
   }
+  // 방 안을 가까이 보기 (2026-12-06): 주민이 방(마당이 아닌 곳)에 있으면 그 방 네모(세계 좌표)를 알려 준다. 마당이면 null
+  roomAt(p) {
+    if (!this.rects || !this.rects.length) return null;
+    const l = this.toLocal(p);
+    const r = this.rects.find((q) => l.x >= q.x0 - 0.12 && l.x < q.x1 + 0.12 && l.z >= q.z0 - 0.12 && l.z < q.z1 + 0.08);
+    return r ? { id: r.id, x0: r.x0 + HOME_O.x, x1: r.x1 + HOME_O.x, z0: r.z0 + HOME_O.z, z1: r.z1 + HOME_O.z } : null;
+  }
   shellWant() {
     const v = this.v;
     if (this.forceShell) return 1;
@@ -1506,7 +1513,8 @@ export class HomeSpace {
     if (!f) return;
     const want = this.shellWant();
     if (f.op === want) return;
-    f.op = f.op < 0 ? want : f.op + (want - f.op) * Math.min(1, dt * 5);
+    // 방에 들어가면 지붕과 앞벽을 바로 감춘다 (반쯤 비치는 지붕이 남지 않게). 마당으로 나오면 빨리 다시 덮는다
+    f.op = f.op < 0 || want === 0 ? want : f.op + (want - f.op) * Math.min(1, dt * 8);
     if (Math.abs(f.op - want) < 0.01) f.op = want;
     const tr = f.op < 0.999;
     for (const mt of f.mats) {

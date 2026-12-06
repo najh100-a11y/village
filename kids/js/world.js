@@ -4362,10 +4362,19 @@ export class Village {
       const sky = this.skyLook;
       const v = sky > 0.001 ? { yaw: v0.yaw, zoom: v0.zoom, elev: v0.elev - sky * 0.45 } : v0;
       const near = Math.min(1, v.zoom);
-      const ahead = 3.2 * near;
-      this.wantLook.set(p.x - Math.sin(v.yaw) * ahead, 0.6 + (1 - near) * 0.9 + sky * 4.5, p.z - Math.cos(v.yaw) * ahead);
-      const dist = 23.83 * (this.camera.aspect < 1 ? 1.25 : 1);
-      const base = this.wantPos.set(this.wantLook.x, this.wantLook.y + 15.4 / 23.83 * dist, this.wantLook.z + 18.2 / 23.83 * dist);
+      // 내 집 방 안 (2026-12-06): 방에 들어가면 그 방을 가까이, 조금 더 위에서 본다 (방 가운데 쪽으로 반쯤 옮겨 방 하나가 화면에 차게)
+      const room = this.atHome && this.homeSpace && this.mode === 'play' && !this.homeSpace.fx && !this.sitting && !this.sliding ? this.homeSpace.roomAt(p) : null;
+      this.roomK = (this.roomK || 0) + ((room ? 1 : 0) - (this.roomK || 0)) * Math.min(1, dt * 3);
+      if (room) this.roomFocus = { x: (room.x0 + room.x1) / 2, z: (room.z0 + room.z1) / 2, w: room.x1 - room.x0, d: room.z1 - room.z0 };
+      const rk = this.roomK, rf = this.roomFocus;
+      const ahead = 3.2 * near * (1 - rk);
+      const fx = rf ? p.x + (rf.x - p.x) * 0.5 * rk : p.x, fz = rf ? p.z + (rf.z - p.z) * 0.5 * rk : p.z;
+      this.wantLook.set(fx - Math.sin(v.yaw) * ahead, 0.6 + (1 - near) * 0.9 + sky * 4.5 - 0.2 * rk, fz - Math.cos(v.yaw) * ahead);
+      // 방 크기에 맞춘 거리: 작은 방(8×6)은 처음 거리의 0.5배쯤, 넓은 방은 조금 더 멀리
+      const fit = rf ? Math.min(0.72, Math.max(0.46, Math.max(rf.w / 16, rf.d / 11))) : 1;
+      const dist = 23.83 * (this.camera.aspect < 1 ? 1.25 : 1) * (1 + (fit - 1) * rk);
+      const up = 15.4 / 23.83 + 0.16 * rk, back = 18.2 / 23.83 - 0.1 * rk; // 방 안에서는 조금 더 내려다본다 (벽에 덜 가리게)
+      const base = this.wantPos.set(this.wantLook.x, this.wantLook.y + up * dist, this.wantLook.z + back * dist);
       this.orbit(this.wantLook.clone(), base.clone(), v, this.wantPos, this.wantLook);
       const k = this.rotating ? 14 : 4;
       this.camPos.lerp(this.wantPos, 1 - Math.exp(-dt * k));
