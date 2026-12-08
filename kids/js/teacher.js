@@ -210,7 +210,8 @@ async function refresh() {
     rpc('kids_t_trade', { p_token: token }).catch(() => null),
     rpc('kids_t_notices', { p_token: token }).catch(() => null),
     rpc('kids_t_tithe', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; return r; });
+    rpc('kids_t_kingdom', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -377,8 +378,8 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
-  [tradeData, noticeData, titheData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
-    rpc('kids_t_tithe', { p_token: token }).catch(() => titheData)]);
+  [tradeData, noticeData, titheData, kingdomData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
+    rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData)]);
   renderVillage();
 }
 function renderVillage() {
@@ -391,6 +392,7 @@ function renderVillage() {
   renderNotices();
   renderTrade();
   renderTithe();
+  renderKingdom();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
   const sw = (checked, label, onChange) => {
     const input = h('input', { type: 'checkbox', checked, 'aria-label': label });
@@ -619,6 +621,42 @@ function renderTithe() {
       h('thead', {}, h('tr', {}, ...['주 (일요일부터)', '마을이 번 열매', '드린 십일조', '드린 아이'].map((x) => h('th', {}, x)))),
       h('tbody', {}, t.weeks.map((w) => h('tr', {}, h('td', {}, md(w.week)), h('td', {}, String(w.earned)), h('td', {}, String(w.given)), h('td', {}, `${w.givers}명`))))),
     h('p', { class: 'note' }, `지금까지 드린 십일조 모두 열매 ${t.total}개`));
+}
+
+// 우리 교회가 함께하는 사역: 아이들의 감사 헌금함 '하나님 나라의 일' 게시판에 함께 보인다 (서버 kids_t_kingdom_*. 2026-12-08)
+let kingdomData = null;
+function renderKingdom() {
+  const box = $('#kingdomBox');
+  if (!box) return;
+  if (!Array.isArray(kingdomData)) { box.hidden = true; return; }
+  box.hidden = false;
+  const field = (label, el) => h('label', { class: 'field' }, h('span', {}, label), el);
+  const title = h('input', { maxlength: 40, placeholder: '예: 김○○ 선교사님 (아시아)', 'aria-label': '카드 제목' });
+  const body = h('textarea', { rows: 3, maxlength: 400, placeholder: '예: 아이들에게 한글과 성경을 가르쳐요. 우리 교회가 매달 함께 기도하고 돕고 있어요.', 'aria-label': '카드 내용', style: 'width:100%;font:inherit;padding:10px;border-radius:12px;border:2px solid var(--line)' });
+  const link = h('input', { maxlength: 300, placeholder: 'https:// (비워 두어도 돼요)', 'aria-label': '연결 주소' });
+  const add = h('button', { class: 'btn btn-sm', type: 'button' }, '카드 올리기');
+  add.addEventListener('click', async () => {
+    if (!title.value.trim() || !body.value.trim()) { (title.value.trim() ? body : title).focus(); return; }
+    add.disabled = true;
+    try { kingdomData = await call('kids_t_kingdom_add', { p_title: title.value, p_body: body.value, p_link: link.value }); toast('카드를 올렸어요. 아이들의 하나님 나라 게시판에 보여요.'); } catch (e) { add.disabled = false; return; }
+    renderKingdom();
+  });
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🤝 우리 교회가 함께하는 사역'),
+      h('p', { class: 'note' }, "교회가 후원하는 선교사님이나 함께하는 사역을 카드로 올리면, 아이들의 감사 헌금함 '하나님 나라의 일' 게시판 가운데 '헌신한 이들의 삶과 사역을 돕는 일' 칸에 보이고, 주마다 돌아가며 '이번 주 함께 기도할 일'이 되기도 해요."),
+      h('p', { class: 'note', style: 'color:#B4463A' }, '보안이 필요한 지역에서 일하시는 선교사님은 실명, 정확한 나라와 도시, 사진을 쓰지 말고 아이들이 알아도 되는 만큼만 적어 주세요. 이 게시판은 마을에 들어온 아이 누구나 볼 수 있어요.')),
+    field('제목 (40자까지)', title), field('내용 (400자까지)', body), field('연결 주소 (선택)', link),
+    h('div', { class: 'verse-head', style: 'justify-content:flex-end' }, add),
+    kingdomData.length ? h('ul', { class: 'chat-list', style: 'list-style:none;padding:0;margin:8px 0 0' }, kingdomData.map((c) => {
+      const b = h('button', { class: 'btn btn-sm', type: 'button' }, c.hidden ? '다시 보이기' : '숨기기');
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        try { kingdomData = await call('kids_t_kingdom_hide', { p_id: c.id, p_hide: !c.hidden }); } catch (e) { b.disabled = false; return; }
+        renderKingdom();
+      });
+      return h('li', { style: `display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-top:1px dashed var(--line);${c.hidden ? 'opacity:.55' : ''}` },
+        h('div', {}, h('b', {}, c.title, c.hidden ? ' (숨김)' : ''), h('p', { style: 'margin:2px 0 0;white-space:pre-wrap' }, c.body), c.link ? h('small', { class: 'note' }, c.link) : null), b);
+    })) : h('p', { class: 'note' }, '아직 올린 카드가 없어요.'));
 }
 
 // 무역 항구: 최근 7일 배 주문과 함께 채운 아이, 주문 크기·보너스·시세 숫자 (서버 kids_t_trade, kids_t_set_trade. 2026-12-08)

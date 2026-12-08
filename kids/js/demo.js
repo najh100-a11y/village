@@ -1290,6 +1290,24 @@ export class DemoBackend {
     }
     return { weeks, total: (this.db.offerings || []).reduce((a, o) => a + o.n, 0) };
   }
+  // ---------- 우리 교회가 함께하는 사역 카드 (서버 kids_kingdom, kids_t_kingdom_*와 같다) ----------
+  kingdomList(all) { return (this.db.kingdom || []).filter((c) => all || !c.hidden).slice(0, 30).map((c) => ({ ...c })); }
+  kids_kingdom({ p_token }) { this.session(p_token, 'child'); return this.kingdomList(false); }
+  kids_t_kingdom({ p_token }) { this.session(p_token, 'teacher'); return this.kingdomList(true); }
+  kids_t_kingdom_add({ p_token, p_title, p_body, p_link }) {
+    this.session(p_token, 'teacher');
+    const t = String(p_title || '').trim(), b = String(p_body || '').trim(), l = String(p_link || '').trim() || null;
+    if (t.length < 1 || t.length > 40 || b.length < 1 || b.length > 400) fail('BAD_CARD');
+    if (l && (l.length > 300 || !/^https:\/\/[^\s<>"]+$/.test(l))) fail('BAD_LINK');
+    (this.db.kingdom || (this.db.kingdom = [])).push({ id: Date.now(), title: t, body: b, link: l, at: nowIso(), hidden: false });
+    return this.kingdomList(true);
+  }
+  kids_t_kingdom_hide({ p_token, p_id, p_hide }) {
+    this.session(p_token, 'teacher');
+    const c = (this.db.kingdom || []).find((x) => x.id === p_id);
+    if (c) c.hidden = p_hide !== false;
+    return this.kingdomList(true);
+  }
   // ---------- 선생님 공지 (서버 kids_notices, kids_t_notice_*와 같다) ----------
   noticeList(all) {
     const since = Date.now() - 60 * 86400000;

@@ -1,5 +1,6 @@
 // 진숲 어린이 마을 — 하나님 나라의 일 (청지기 헌금 창의 게시판, 2026-12-08)
-// 세상 곳곳에서 하나님 나라를 위해 일하는 모습을 아이들이 알고 함께 기도하도록 고른 일곱 가지.
+// 목사님의 틀: 하나님 나라는 정의로운 일을 이루어 가고, 사랑을 나누는 일을 넓혀 가는 것이며, 그 일에 헌신한 이들의 생계와 사역을 돕는 것도 포함한다.
+// 그 세 갈래(GROUPS)로 아홉 가지를 골랐다. 선생님이 '우리 교회가 함께하는 사역' 카드를 더 올릴 수 있다(서버 kids_kingdom).
 // 숫자는 모두 그 단체나 유엔 기관이 직접 낸 자료에서 확인했고, 언제 기준인지 함께 적었다 (2026년 12월 8일에 확인).
 // 그림은 이 앱에서 직접 그린 것이다 (단체의 사진이나 영상은 가져오지 않고, 공식 누리집으로 가는 연결만 단다).
 // 성경 구절은 개역한글판 그대로다 (bible.com KRV에서 확인).
@@ -53,6 +54,20 @@ const ART = {
     <path d="M100 76 L120 48 L140 76z" fill="#A98BE0"/>
     <path d="M14 70 q6 -10 12 -4 q4 4 -2 10z" fill="#F2C9A5"/>
     <path d="M44 22 c-3 -4 -9 -2 -8 3 c1 4 8 8 8 8 s7 -4 8 -8 c1 -5 -5 -7 -8 -3z" fill="#EF6461"/>`),
+  // 저울과 책가방을 멘 아이 (일 대신 학교로)
+  justice: svg(`${bg('#EEF1FF', '#C9E6A5')}
+    <path d="M80 14 V60 M56 60 H104" stroke="#6B4429" stroke-width="4" stroke-linecap="round"/><path d="M40 26 H120" stroke="#6B4429" stroke-width="4" stroke-linecap="round"/>
+    <path d="M40 26 L28 48 H52z M120 26 L108 48 H132z" fill="none" stroke="#6B4429" stroke-width="2"/>
+    <path d="M26 48 a14 6 0 0 0 28 0z" fill="#F2C14E"/><path d="M106 48 a14 6 0 0 0 28 0z" fill="#F2C14E"/>
+    <circle cx="80" cy="12" r="5" fill="#F2C14E"/>
+    <circle cx="132" cy="64" r="6" fill="#C98E62"/><rect x="126" y="70" width="12" height="13" rx="4" fill="#7EC8F2"/><rect x="137" y="70" width="7" height="10" rx="2" fill="#EF6461"/>`),
+  // 짐을 멘 선교사와 그를 받쳐 주는 손들
+  workers: svg(`${bg('#FFF6E3', '#C9E6A5')}
+    <circle cx="80" cy="30" r="9" fill="#F2C9A5"/><rect x="71" y="39" width="18" height="24" rx="6" fill="#3E8E7E"/><rect x="88" y="41" width="10" height="16" rx="3" fill="#B98A55"/>
+    <path d="M74 63 V74 M86 63 V74" stroke="#6B4429" stroke-width="4" stroke-linecap="round"/>
+    <path d="M40 82 Q60 70 80 76 Q100 70 120 82" stroke="#F49A4C" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M34 86 q6 -10 14 -6 M126 86 q-6 -10 -14 -6" stroke="#C98E62" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M120 22 c-3 -4 -9 -2 -8 3 c1 4 8 8 8 8 s7 -4 8 -8 c1 -5 -5 -7 -8 -3z" fill="#EF6461"/>`),
   // 우리 동네 집들과 하트
   town: svg(`${bg('#E8F6EA', '#BFE39A')}
     <rect x="18" y="46" width="34" height="28" fill="#FFF6E0"/><path d="M14 48 L35 30 L56 48z" fill="#3E8E7E"/>
@@ -64,8 +79,17 @@ const ART = {
 
 export const KINGDOM = [
   {
+    id: 'justice', title: '억울한 사람의 편에 서기', art: ART.justice,
+    text: '가난하다는 이유로 억지로 일하거나, 물건처럼 팔려 가거나, 폭력을 당하는 사람들이 있어요. 그런 사람들을 지키고, 나쁜 일이 다시 일어나지 않게 세상을 바꾸는 일이에요. IJM(International Justice Mission) 같은 단체는 1997년부터 강제로 일하게 하는 것과 사람을 사고파는 일에서 사람들을 지켜 왔어요.',
+    fact: '2024년에 학교 대신 일을 해야 했던 어린이(아동 노동)는 약 1억 3,800만 명이에요. 그 가운데 약 5,400만 명은 건강과 안전을 해칠 수 있는 위험한 일을 했어요.',
+    src: '국제노동기구(ILO)·유니세프 「아동 노동: 2024 세계 추정」, 2025년 6월 발표',
+    verse: ['아모스 5장 24절', '오직 공법을 물 같이, 정의를 하수 같이 흘릴찌로다'],
+    pray: '억지로 일하는 어린이들이 학교에 가고, 억울한 사람들이 보호받게 해 주세요.',
+    links: [['IJM (영어)', 'https://ijm.org/creating-safer-world-together'], ['국제노동기구 발표 (영어)', 'https://www.ilo.org/resource/news/despite-progress-child-labour-still-affects-138-million-children-globally']],
+  },
+  {
     id: 'bible', title: '모든 말로 읽는 성경', art: ART.bible,
-    text: '성경 번역 선교사들은 아직 성경이 없는 말을 쓰는 사람들이 자기 말로 하나님 말씀을 읽을 수 있게, 그곳 사람들과 함께 오랫동안 번역해요.',
+    text: '성경 번역 선교사들은 아직 성경이 없는 말을 쓰는 사람들이 자기 말로 하나님 말씀을 읽을 수 있게, 그곳에서 오래 살며 그곳 사람들과 함께 번역해요. 그분들의 생활과 일을 돕는 것도 하나님 나라의 일이에요.',
     fact: '세상에는 지금 쓰는 말(언어)이 7,396개 있어요. 그 가운데 4,457개 말로 번역이 진행되고 있고, 544개 말은 아직 번역을 시작하지 못했어요. 이 544개 말을 쓰는 사람은 3,680만 명이에요.',
     src: '위클리프 국제연대(Wycliffe Global Alliance), 2025년 8월 1일 기준',
     verse: ['시편 119편 105절', '주의 말씀은 내 발에 등이요 내 길에 빛이니이다'],
@@ -118,6 +142,15 @@ export const KINGDOM = [
     links: [['유엔난민기구 (영어)', 'https://www.unhcr.org/about-unhcr/who-we-are/figures-glance']],
   },
   {
+    id: 'workers', title: '선교사님과 사역자의 삶과 일 돕기', art: ART.workers,
+    text: '하나님 나라의 일에 삶을 드린 선교사님과 사역자들이 있어요. 그분들이 먹고 지내며 일을 계속할 수 있도록 교회와 성도들이 함께 돕는 것도 하나님 나라의 일이에요.',
+    fact: "바울도 빌립보 교회가 보낸 도움으로 복음을 전했어요. '데살로니가에 있을 때에도 너희가 한번 두번 나의 쓸 것을 보내었도다' (빌립보서 4장 16절)",
+    src: '',
+    verse: ['고린도전서 9장 14절', '이와 같이 주께서도 복음 전하는 자들이 복음으로 말미암아 살리라 명하셨느니라'],
+    pray: '선교사님과 사역자들이 필요한 것을 채움 받고, 기쁘게 일하게 해 주세요.',
+    links: [],
+  },
+  {
     id: 'town', title: '우리 동네 이웃 섬기기', art: ART.town,
     text: '하나님 나라의 일은 먼 나라에서만 하는 일이 아니에요. 혼자 계신 어르신께 먼저 인사하고, 아픈 친구를 찾아가고, 동네를 깨끗하게 하는 것도 하나님 나라의 일이에요.',
     fact: '이번 주에 우리 동네에서 할 수 있는 일을 하나 정해 봐요.',
@@ -127,11 +160,26 @@ export const KINGDOM = [
     links: [],
   },
 ];
-// 이번 주에 함께 기도할 일 (주마다 돌아가며, 일요일에 바뀐다)
-export function weekFocus(weekIso) {
+// 세 갈래 (게시판 차례)
+export const GROUPS = [
+  { id: 'justice', icon: '⚖️', title: '정의로운 일을 이루어 가는 일', ids: ['justice', 'tent'] },
+  { id: 'love', icon: '💗', title: '사랑을 나누는 일을 넓혀 가는 일', ids: ['water', 'food', 'kids', 'ship', 'town'] },
+  { id: 'support', icon: '🤝', title: '헌신한 이들의 삶과 사역을 돕는 일', ids: ['bible', 'workers'], church: true },
+];
+export const INTRO = {
+  text: '하나님 나라는 정의로운 일을 이루어 가고, 사랑을 나누는 일을 넓혀 가는 거예요. 그 일에 삶을 드린 사람들이 살아가며 일할 수 있게 돕는 것도 하나님 나라의 일이에요.',
+  verse: ['미가 6장 8절', '사람아 주께서 선한 것이 무엇임을 네게 보이셨나니 여호와께서 네게 구하시는 것이 오직 공의를 행하며 인자를 사랑하며 겸손히 네 하나님과 함께 행하는 것이 아니냐'],
+};
+// 선생님이 올린 '우리 교회가 함께하는 사역' 카드를 게시판 카드 모양으로
+export function churchCard(c) {
+  return { id: `c${c.id}`, title: c.title, art: ART.workers, text: c.body, fact: '', src: '', church: true,
+    verse: null, pray: '이 사역과 함께하는 분들을 위해 함께 기도해요.', links: c.link ? [['더 알아보기', c.link]] : [] };
+}
+// 이번 주에 함께 기도할 일 (주마다 돌아가며, 일요일에 바뀐다). list: 기본 카드와 교회 카드
+export function weekFocus(weekIso, list = KINGDOM) {
   const t = Date.parse(`${weekIso}T12:00:00Z`);
   const n = Number.isFinite(t) ? Math.round(t / (7 * 86400000)) : 0;
-  return KINGDOM[((n % KINGDOM.length) + KINGDOM.length) % KINGDOM.length];
+  return list[((n % list.length) + list.length) % list.length];
 }
 export const OFFER_VERSES = {
   all: ['역대상 29장 14절', '나와 나의 백성이 무엇이관대 이처럼 즐거운 마음으로 드릴 힘이 있었나이까 모든 것이 주께로 말미암았사오니 우리가 주의 손에서 받은 것으로 주께 드렸을 뿐이니이다'],

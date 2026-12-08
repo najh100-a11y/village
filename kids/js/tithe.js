@@ -6,7 +6,7 @@ import { h, modal, toast } from './ui.js';
 import { sfx } from './sound.js';
 import { message } from './api.js';
 import { guideCard, firstVisit } from './social.js';
-import { KINGDOM, weekFocus, OFFER_VERSES } from './kingdom.js';
+import { KINGDOM, GROUPS, INTRO, churchCard, weekFocus, OFFER_VERSES } from './kingdom.js';
 
 const dayText = (iso) => { const [, m, d] = String(iso).split('-').map(Number); return m ? `${m}월 ${d}일` : ''; };
 const verseBox = ([ref, text], cls = '') => h('blockquote', { class: 'tithe-verse ' + cls }, h('p', {}, `"${text}"`), h('cite', {}, ref));
@@ -17,22 +17,27 @@ export function kingdomCard(k, big = false) {
   art.innerHTML = k.art;
   return h('article', { class: 'kg-card' + (big ? ' big' : '') }, art,
     h('div', { class: 'kg-body' },
+      k.church ? h('span', { class: 'kg-church' }, '우리 교회가 함께하는 사역') : null,
       h('h4', {}, k.title),
       h('p', {}, k.text),
       k.fact ? h('p', { class: 'kg-fact' }, k.fact, k.src ? h('small', {}, ` (${k.src})`) : null) : null,
-      verseBox(k.verse, 'small'),
+      k.verse ? verseBox(k.verse, 'small') : null,
       h('p', { class: 'kg-pray' }, `🙏 ${k.pray}`),
       k.links.length ? h('p', { class: 'kg-links' }, '사진과 영상은 어른과 함께 보아요: ', ...k.links.map(([name, url], i) => [i ? ' · ' : '',
         h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, name)]).flat()) : null));
 }
 
 export function createTithe({ rpc, getToken, onFruits, onSessionLost, openSheet, onBless = () => {} }) {
-  let data = null, busy = false, body = null;
+  let data = null, busy = false, body = null, church = [];
 
   async function open() {
     body = h('div', { class: 'talk tithe' }, h('p', { class: 'fb-empty' }, '헌금함 앞에 서는 중…'));
     openSheet('💝 감사 헌금함', body, 'bank-sheet');
-    try { data = await rpc('kids_tithe', { p_token: getToken() }); } catch (e) {
+    try {
+      const [t, c] = await Promise.all([rpc('kids_tithe', { p_token: getToken() }), rpc('kids_kingdom', { p_token: getToken() }).catch(() => [])]);
+      data = t;
+      church = (Array.isArray(c) ? c : []).map(churchCard);
+    } catch (e) {
       if (e.code === 'SESSION') { modal.close(); onSessionLost(); return; }
       body.replaceChildren(h('p', { class: 'fb-empty' }, message(e)));
       return;
@@ -61,8 +66,13 @@ export function createTithe({ rpc, getToken, onFruits, onSessionLost, openSheet,
       sec.append(h('p', { class: 'bank-good' }, '이번 주 십일조를 드렸어요. 하나님께서 기뻐하세요!'));
     }
     sec.append(h('p', { class: 'note' }, '번 열매는 말씀 활동, 팔기, 항구 주문, 놀이에서 받은 열매예요. 은행에서 꺼낸 열매와 친구가 준 선물은 빼요.'));
-    const focus = weekFocus(data.week);
-    const others = KINGDOM.filter((k) => k.id !== focus.id);
+    const all = [...KINGDOM, ...church];
+    const focus = weekFocus(data.week, all);
+    const byId = Object.fromEntries(all.map((k) => [k.id, k]));
+    const groups = GROUPS.map((g) => {
+      const list = [...g.ids.map((id) => byId[id]), ...(g.church ? church : [])].filter((k) => k && k.id !== focus.id);
+      return h('details', { class: 'kg-more' }, h('summary', {}, `${g.icon} ${g.title} (${list.length})`), h('div', { class: 'kg-list' }, list.map((k) => kingdomCard(k))));
+    });
     body.replaceChildren(
       verseBox(OFFER_VERSES.all),
       sec,
@@ -72,8 +82,10 @@ export function createTithe({ rpc, getToken, onFruits, onSessionLost, openSheet,
         h('span', { class: 'pill' }, `내가 지금까지 드린 열매 ${data.mine || 0}개`)),
       h('p', { class: 'note' }, '누가 얼마를 드렸는지는 친구들에게 보이지 않아요. 하나님은 다 아세요.'),
       verseBox(OFFER_VERSES.joy, 'small'),
-      h('section', { class: 'bank-sec' }, h('h3', {}, '이번 주 함께 기도할 하나님 나라의 일'), kingdomCard(focus, true)),
-      h('details', { class: 'kg-more' }, h('summary', {}, `다른 하나님 나라의 일 ${others.length}가지 더 보기`), h('div', { class: 'kg-list' }, others.map((k) => kingdomCard(k)))),
+      h('section', { class: 'bank-sec kg-board' }, h('h3', {}, '하나님 나라의 일'),
+        h('p', {}, INTRO.text), verseBox(INTRO.verse, 'small'),
+        h('h4', { class: 'kg-sub' }, '이번 주 함께 기도할 일'), kingdomCard(focus, true),
+        h('h4', { class: 'kg-sub' }, '세 갈래로 더 보기'), ...groups),
       h('p', { class: 'note tithe-honest' }, '마을 열매는 진짜 돈이 아니라서 이 단체들에 보내지지는 않아요. 마을에서 드리는 십일조는 모든 것을 주신 하나님께 감사하며 드리는 연습이고, 하나님 나라의 일을 알고 함께 기도해요. 진짜 헌금은 교회에서 드려요.'));
   }
 
