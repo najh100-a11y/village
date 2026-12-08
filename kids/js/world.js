@@ -276,6 +276,8 @@ export const CAVE = { x: CAVE_HILL.x, z: CAVE_HILL.z, r: 3.6, rot: Math.atan2(-C
 // 나무를 심은 뒤에 짓고, 그 자리에 있던 나무·덤불·돌·꽃만 뺀다 (마을 숲 모습이 바뀌지 않게)
 export const BANK = { x: 23.4, z: -1.2, rot: Math.PI, hw: 2.5, hd: 2.2, door: 2.9 };
 export const FOUNTAIN = { x: 19.2, z: -2.4, r: 1.05 };
+// 감사 헌금함과 하나님 나라 게시판 (2026-12-08): 광장 큰 나무 서쪽, 마을 게시판과 마주 본다
+export const OFFERING = { x: -4.6, z: -6.2, rot: 0.35 };
 export const PLAZA = { x: 0, z: -2.5, r: 5.4 };
 export const YARD = { x: 11.2, z: 16.4, r: 3.4 }; // 놀이 마당
 
@@ -418,6 +420,7 @@ export class Village {
     this.buildCave(); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
     this.buildBank(); // 열매 은행과 나눔 분수 터 (나무를 심은 뒤에 짓는다)
     this.buildHarbor(); // 무역 항구 (시내 동쪽 만)
+    this.buildOffering(); // 감사 헌금함과 하나님 나라 게시판 (광장)
     this.sea = new Sea(this, { signMesh }); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
     this.beach = new Beach(this); // 바닷가 마을 보물 캐기 자리와 물수제비 터
     buildBoardIsle(this, { signMesh }); // 보드게임 공원 (서쪽 큰길)
@@ -2301,7 +2304,8 @@ export class Village {
     const fruitGeo = new THREE.SphereGeometry(0.15, 10, 8);
     const ghosts = []; // 새 길 때문에 뺀 것들 (자리 계산에는 있는 것처럼 둔다)
     const onNew = (x, z, pad) => nearPath(x, z, pad, NEW_PATHS, false) || Math.hypot(x, z) > TOWN_R + 0.3
-      || (Math.abs(x - BANK.x) < BANK.hw + 0.6 + pad && Math.abs(z - BANK.z) < BANK.hd + 0.8 + pad) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.5 + pad;
+      || (Math.abs(x - BANK.x) < BANK.hw + 0.6 + pad && Math.abs(z - BANK.z) < BANK.hd + 0.8 + pad) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.5 + pad
+      || Math.hypot(x - OFFERING.x, z - OFFERING.z) < 2.0 + pad;
     const blocked = (x, z, pad) => {
       if (Math.hypot(x, z) > 29.5) return true;
       if (nearPath(x, z, pad, OLD_PATHS)) return true;
@@ -2526,6 +2530,99 @@ export class Village {
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g.add(cyl(0.17, 0.17, 0.06, gold, s * 2.05 + (i % 2) * 0.03, 0.34 + i * 0.065, 2.0, 14)); // 금화 더미
     this.placeBuilding('bank', g, { x: B.x, z: B.z, rot: B.rot, hw: B.hw, hd: B.hd, doorZ: B.door, name: '열매 은행', fade: 4.4 });
     this.buildNanumSite();
+  }
+  // ---------- 감사 헌금함과 하나님 나라 게시판 (2026-12-08) ----------
+  // 광장 큰 나무 서쪽. 뒤에 초록 지붕 게시판('하나님 나라의 일' 그림 여섯 칸), 앞에 금빛 십자가를 단 나무 헌금함. 누르면 청지기 헌금 창
+  buildOffering() {
+    const O = OFFERING, g = new THREE.Group();
+    const wood = toon('#8B5E3C'), light = toon('#C99862'), gold = toon('#F2C14E'), roofC = toon('#3E8E7E');
+    g.add(box(0.16, 2.3, 0.16, wood, -1.3, 1.15, -0.35));
+    g.add(box(0.16, 2.3, 0.16, wood, 1.3, 1.15, -0.35));
+    const tex = canvasTexture(512, 288, (ctx, w, hh) => {
+      ctx.fillStyle = '#FFFBEF'; ctx.fillRect(0, 0, w, hh);
+      ctx.fillStyle = '#2F6F62'; ctx.textAlign = 'center';
+      ctx.font = `44px ${FONT}`;
+      ctx.fillText('하나님 나라의 일', w / 2, 58);
+      const cols = ['#7EC8F2', '#F6D55C', '#F49A4C', '#9BD971', '#F6A2C4', '#A98BE0'];
+      cols.forEach((c, i) => {
+        const x = 34 + (i % 3) * 152, y = 86 + Math.floor(i / 3) * 96;
+        ctx.fillStyle = c; ctx.beginPath(); // 둥근 네모 (예전 기기에도 되게 roundRect 없이)
+        ctx.moveTo(x + 14, y); ctx.arcTo(x + 140, y, x + 140, y + 84, 14); ctx.arcTo(x + 140, y + 84, x, y + 84, 14); ctx.arcTo(x, y + 84, x, y, 14); ctx.arcTo(x, y, x + 140, y, 14); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x + 70, y + 42, 22, 0, Math.PI * 2); ctx.fill();
+      });
+    });
+    g.add(box(2.9, 1.65, 0.14, wood, 0, 1.72, -0.37));
+    g.add(m(new THREE.PlaneGeometry(2.7, 1.5), new THREE.MeshToonMaterial({ map: tex, gradientMap: toonGradient() }), 0, 1.72, -0.29));
+    const rf = prism(3.3, 0.5, 0.6, roofC);
+    rf.position.set(0, 2.68, -0.35);
+    g.add(rf);
+    // 헌금함: 돌 받침 위 나무 상자, 위에 금빛 넣는 곳, 앞에 금빛 십자가
+    g.add(box(1.2, 0.16, 0.9, toon('#D8CCB6'), 0, 0.08, 0.5));
+    g.add(box(0.86, 0.8, 0.62, light, 0, 0.56, 0.5));
+    g.add(box(0.92, 0.08, 0.68, wood, 0, 0.99, 0.5));
+    g.add(box(0.42, 0.04, 0.08, toon('#3A2A1C'), 0, 1.04, 0.5));
+    g.add(box(0.08, 0.42, 0.04, gold, 0, 0.6, 0.83));
+    g.add(box(0.28, 0.08, 0.04, gold, 0, 0.68, 0.83));
+    g.position.set(O.x, 0, O.z);
+    g.rotation.y = O.rot;
+    g.userData.pick = { type: 'building', id: 'offering' };
+    mergeStatic(g);
+    this.scene.add(g);
+    this.pickRoots.push(g);
+    this.addObstacleBox(O.x, O.z, 1.5, 0.75, O.rot);
+    this.doors.push({ id: 'offering', name: '감사 헌금함', pos: new THREE.Vector3(O.x + Math.sin(O.rot) * 1.7, 0, O.z + Math.cos(O.rot) * 1.7), group: g });
+  }
+  // 십일조를 드리면: 따뜻한 빛이 하늘에서 내려와 나를 감싸고, 마을 전체로 둥글게 퍼진다 (나에게만 보인다. 누가 드렸는지는 친구들에게 알리지 않는다)
+  blessLight() {
+    const root = this.player && this.player.root;
+    if (!root || this.blessing) return;
+    const P = root.position.clone();
+    const add = THREE.AdditiveBlending;
+    const domeMat = new THREE.MeshBasicMaterial({ color: '#FFE3A0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: add });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+    dome.position.set(P.x, 0.05, P.z);
+    const beamMat = new THREE.MeshBasicMaterial({ color: '#FFF1C4', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: add });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.6, 34, 24, 1, true), beamMat);
+    beam.position.set(P.x, 17, P.z);
+    const N = 90, pos = new Float32Array(N * 3), seeds = [];
+    for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * 3.2; seeds.push({ a, r, y: Math.random() * 2, v: 0.6 + Math.random() * 1.2 }); }
+    const sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const sparkMat = new THREE.PointsMaterial({ color: '#FFD96A', size: 0.22, transparent: true, opacity: 0, depthWrite: false, blending: add });
+    const sparks = new THREE.Points(sparkGeo, sparkMat);
+    for (const o of [dome, beam, sparks]) { o.renderOrder = 10; this.scene.add(o); }
+    let t = 0;
+    const T = 7.5;
+    this.blessing = true;
+    this.tickers = this.tickers || [];
+    const tick = (dt) => {
+      t += Math.min(dt || 0.016, 0.1);
+      const k = t / T;
+      // 빛기둥: 처음 1초에 내려오고 천천히 사라진다
+      beamMat.opacity = Math.min(1, t / 1) * Math.max(0, 1 - Math.max(0, t - 3) / 3) * 0.4;
+      beam.rotation.y = t * 0.3;
+      // 둥근 빛: 나를 감싼 뒤 마을 전체로 퍼진다
+      const r = t < 1.5 ? 1.5 + t * 2 : 4.5 + Math.pow((t - 1.5) / (T - 1.5), 1.4) * 70;
+      dome.scale.set(r, r * 0.75, r);
+      domeMat.opacity = (t < 1.2 ? t / 1.2 : 1) * Math.max(0, 1 - Math.max(0, k - 0.45) / 0.55) * 0.32;
+      // 금빛 반짝이가 나를 둘러 올라간다
+      const arr = sparkGeo.attributes.position.array;
+      seeds.forEach((sd, i) => {
+        const y = (sd.y + t * sd.v) % 5, a = sd.a + t * 0.8;
+        arr[i * 3] = P.x + Math.cos(a) * sd.r; arr[i * 3 + 1] = 0.2 + y; arr[i * 3 + 2] = P.z + Math.sin(a) * sd.r;
+      });
+      sparkGeo.attributes.position.needsUpdate = true;
+      sparkMat.opacity = Math.min(1, t / 0.8) * Math.max(0, 1 - Math.max(0, t - 5) / 2.5);
+      if (t >= T) {
+        setTimeout(() => {
+          const i = this.tickers.indexOf(tick);
+          if (i >= 0) this.tickers.splice(i, 1);
+          for (const o of [dome, beam, sparks]) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+          this.blessing = false;
+        }, 0);
+      }
+    };
+    this.tickers.push(tick);
   }
   // ---------- 무역 항구 (2026-12-08) ----------
   // 둘레 길 동쪽 바로 바깥의 나무 부두 마당: 항구 가게(누르면 무역 항구 창), 오늘 시세판, 주문 게시판, 상자와 통.

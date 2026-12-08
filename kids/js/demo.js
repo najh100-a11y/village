@@ -87,6 +87,8 @@ function today() {
   const t = iso(new Date());
   return t < FIRST ? FIRST : t > LAST ? LAST : t;
 }
+// 번 열매로 세지 않는 거래 (서버 sql/2026-12-08-tithe.sql과 같다)
+const NOT_INCOME = ['kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_t_set_my_fruits'];
 function weekOf(day) {
   const d = new Date(day + 'T00:00:00');
   d.setDate(d.getDate() - d.getDay());
@@ -308,7 +310,16 @@ export class DemoBackend {
   child(id) { return this.db.children.find((c) => c.id === id) || fail('NOT_FOUND'); }
   call(fn, a) {
     this.db = this.load(); // 다른 탭이 바꾼 내용을 먼저 읽는다
+    const before = new Map(this.db.children.map((c) => [c.id, c.fruits || 0]));
     const out = this[fn] ? this[fn](a) : fail('NOT_FOUND');
+    // 번 열매 (서버의 kids_children 트리거와 같다): 열매가 늘면 그 주에 더한다. 번 것이 아닌 거래는 뺀다
+    if (!NOT_INCOME.includes(fn)) {
+      const wk = this.bankWeek();
+      for (const c of this.db.children) {
+        const d = (c.fruits || 0) - (before.get(c.id) || 0);
+        if (d > 0) { const I = this.db.income || (this.db.income = {}); const m = I[c.id] || (I[c.id] = {}); m[wk] = (m[wk] || 0) + d; }
+      }
+    }
     this.save();
     return out;
   }
@@ -379,7 +390,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1243,6 +1254,41 @@ export class DemoBackend {
     if (p_bonus != null) v.trade_bonus = p_bonus;
     if (p_step != null) v.market_step = p_step;
     return this.kids_t_trade({ p_token });
+  }
+  // ---------- 청지기 헌금: 십일조 (서버 kids_tithe, kids_tithe_give, kids_t_tithe와 같다) ----------
+  titheJson(me) {
+    const cur = this.bankWeek(), prevD = new Date(cur + 'T12:00:00'); prevD.setDate(prevD.getDate() - 7);
+    const prev = iso(prevD), inc = ((this.db.income || {})[me]) || {}, offs = this.db.offerings || [];
+    const wk = (d) => { const earned = inc[d] || 0, given = offs.filter((o) => o.child === me && o.week === d).reduce((a, o) => a + o.n, 0);
+      return { earned, tithe: Math.floor(earned / 10), given, left: Math.max(0, Math.floor(earned / 10) - given) }; };
+    const c = wk(cur), p = wk(prev), t0 = new Date(cur + 'T00:00:00').toISOString();
+    return { week: cur, cur: c, prev: p, can: c.left + p.left, mine: offs.filter((o) => o.child === me).reduce((a, o) => a + o.n, 0),
+      village: offs.filter((o) => o.at >= t0).reduce((a, o) => a + o.n, 0), fruits: this.child(me).fruits };
+  }
+  kids_tithe({ p_token }) { return this.titheJson(this.session(p_token, 'child')); }
+  kids_tithe_give({ p_token }) {
+    const me = this.session(p_token, 'child');
+    const t = this.titheJson(me);
+    if (t.can <= 0) fail('NO_TITHE');
+    const have = this.child(me).fruits;
+    if (have <= 0) fail('NO_FRUIT');
+    const pv = Math.min(t.prev.left, have), cu = Math.min(t.cur.left, have - pv);
+    const prevD = new Date(t.week + 'T12:00:00'); prevD.setDate(prevD.getDate() - 7);
+    this.db.offerings = this.db.offerings || [];
+    if (pv > 0) this.db.offerings.push({ child: me, week: iso(prevD), n: pv, at: nowIso() });
+    if (cu > 0) this.db.offerings.push({ child: me, week: t.week, n: cu, at: nowIso() });
+    this.child(me).fruits -= pv + cu;
+    return { ...this.titheJson(me), gave: pv + cu };
+  }
+  kids_t_tithe({ p_token }) {
+    this.session(p_token, 'teacher');
+    const cur = this.bankWeek(), weeks = [];
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(cur + 'T12:00:00'); d.setDate(d.getDate() - 7 * i); const w = iso(d);
+      const offs = (this.db.offerings || []).filter((o) => o.week === w);
+      weeks.push({ week: w, earned: Object.values(this.db.income || {}).reduce((a, m) => a + (m[w] || 0), 0), given: offs.reduce((a, o) => a + o.n, 0), givers: new Set(offs.map((o) => o.child)).size });
+    }
+    return { weeks, total: (this.db.offerings || []).reduce((a, o) => a + o.n, 0) };
   }
   // ---------- 선생님 공지 (서버 kids_notices, kids_t_notice_*와 같다) ----------
   noticeList(all) {

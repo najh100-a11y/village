@@ -209,7 +209,8 @@ async function refresh() {
     rpc('kids_t_bank', { p_token: token }).catch(() => null),
     rpc('kids_t_trade', { p_token: token }).catch(() => null),
     rpc('kids_t_notices', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; return r; });
+    rpc('kids_t_tithe', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -376,7 +377,8 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
-  [tradeData, noticeData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData)]);
+  [tradeData, noticeData, titheData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
+    rpc('kids_t_tithe', { p_token: token }).catch(() => titheData)]);
   renderVillage();
 }
 function renderVillage() {
@@ -388,6 +390,7 @@ function renderVillage() {
   renderBank();
   renderNotices();
   renderTrade();
+  renderTithe();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
   const sw = (checked, label, onChange) => {
     const input = h('input', { type: 'checkbox', checked, 'aria-label': label });
@@ -598,6 +601,24 @@ function renderNotices() {
       return h('li', { class: 'chat-row', style: `display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-top:1px dashed var(--line);${n.hidden ? 'opacity:.55' : ''}` },
         h('div', {}, h('small', { class: 'note' }, `${when(n.at)}${n.hidden ? ' · 숨김' : ''}`), h('p', { style: 'margin:2px 0 0;white-space:pre-wrap' }, n.body)), b);
     })) : h('p', { class: 'note' }, '아직 올린 공지가 없어요.'));
+}
+
+// 청지기 헌금: 주마다 마을 전체가 번 열매, 드린 열매, 드린 아이 수 (아이별로는 보이지 않는다. 서버 kids_t_tithe. 2026-12-08)
+let titheData = null;
+function renderTithe() {
+  const box = $('#titheBox');
+  if (!box) return;
+  const t = titheData;
+  if (!t || !Array.isArray(t.weeks)) { box.hidden = true; return; }
+  box.hidden = false;
+  const md = (iso) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '💝 청지기 헌금 (십일조)'),
+      h('p', { class: 'note' }, "아이들은 광장의 감사 헌금함에서 그 주(일요일부터)에 번 열매의 10분의 1(버림)을 단추 하나로 드려요. 지난주 몫이 남아 있으면 함께 드려요. 번 열매는 말씀 활동, 도장, 팔기, 항구 주문, 놀이 보상이고, 은행에서 꺼낸 열매, 적금, 친구 선물, 애완동물 되판 값은 빼요. 누가 얼마를 드렸는지는 아이들끼리도, 이 화면에서도 보이지 않고 마을 전체 합계와 드린 아이 수만 보여요. 2026년 12월 8일부터 번 열매를 세기 시작했어요.")),
+    h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['주 (일요일부터)', '마을이 번 열매', '드린 십일조', '드린 아이'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, t.weeks.map((w) => h('tr', {}, h('td', {}, md(w.week)), h('td', {}, String(w.earned)), h('td', {}, String(w.given)), h('td', {}, `${w.givers}명`))))),
+    h('p', { class: 'note' }, `지금까지 드린 십일조 모두 열매 ${t.total}개`));
 }
 
 // 무역 항구: 최근 7일 배 주문과 함께 채운 아이, 주문 크기·보너스·시세 숫자 (서버 kids_t_trade, kids_t_set_trade. 2026-12-08)
