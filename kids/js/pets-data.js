@@ -110,13 +110,19 @@ export const PET_ITEMS = {
   pet_giraffe: { kind: 'giraffe', ride: true, name: '기린', price: 100, coat: '#F2C46B', ear: '#F2C46B',
     desc: '땅 위에 사는 동물 가운데 키가 가장 커요. 아프리카의 나무가 드문드문한 들판에 살고, 아카시아 나뭇잎을 좋아해요. 목이 길어도 목뼈는 사람처럼 일곱 개이고, 머리에 털로 덮인 뿔(오시콘)이 두 개 있어요. 이 친구는 등에 태워 주는 기린이에요.',
     look: { size: 2.4, patch: '#A8622E', muzzle: '#EFD9B0', knob: '#4A3426' } },
+  // 바다 친구 (2026년 12월 8일): 바닷가 마을 바다거북 나루에서 등에 타고 바다를 헤엄친다(swim). 설명은 확인한 내용만 (README '바다거북과 바다 친구')
+  pet_turtle: { kind: 'turtle', swim: true, name: '푸른바다거북', price: 100, coat: '#6F7F45', ear: '#93A97C',
+    desc: '몸속 지방이 초록빛이라 이런 이름이 붙었어요(등딱지 색 때문이 아니에요). 다 자라면 주로 바닷말과 잘피를 먹어요. 파충류라서 물 위로 올라와 숨을 쉬는데, 쉴 때는 4~7시간까지 숨을 참을 수 있어요. 진짜 바다거북은 우리나라 해양보호생물이라 잡거나 사고팔면 안 돼요. 이 친구는 우리 마을 놀이 속 친구라서, 바닷가 마을 바다거북 나루에서 등에 타고 바다를 헤엄칠 수 있어요.',
+    look: { size: 1.9, skin: '#93A97C', belly: '#EEDFAE', plate: '#55703F' } },
 };
 export const PET_IDS = Object.keys(PET_ITEMS);
-// 상점 동물 칸의 작은 칸 (토끼와 병아리는 함께, 사자·호랑이·곰·티라노·기린은 '특별한 친구')
+// 상점 동물 칸의 작은 칸 (토끼와 병아리는 함께, 사자·호랑이·곰·티라노·기린·푸른바다거북은 '특별한 친구')
 export const PET_GROUPS = [['dog', '🐶 강아지'], ['cat', '🐱 고양이'], ['parrot', '🦜 앵무새'], ['small', '🐰 토끼·병아리'], ['wild', '🦁 특별한 친구']];
-export const WILD_KINDS = ['lion', 'tiger', 'bear', 'trex', 'giraffe'];
+// 푸른바다거북도 '특별한 친구' 칸에 있다 (등에 타는 대신 바다에서 헤엄친다)
+export const WILD_KINDS = ['lion', 'tiger', 'bear', 'trex', 'giraffe', 'turtle'];
 // 등에 타는 동물 (탈것 칸 5번으로 탄다. 모양 글자 자리에는 동물 id). 마을 빠르기는 자전거 9와 오토바이 12 사이
 export const RIDE_PETS = PET_IDS.filter((id) => PET_ITEMS[id].ride);
+export const SWIM_PETS = PET_IDS.filter((id) => PET_ITEMS[id].swim); // 바다를 헤엄치는 동물 (js/turtle.js)
 export const MOUNT_SPEED = 11;
 export const RIDE_ICON = { lion: '🦁', tiger: '🐯', bear: '🐻', trex: '🦖', giraffe: '🦒' };
 export function petGroup(id) { const k = (PET_ITEMS[id] || {}).kind; return k === 'rabbit' || k === 'chick' ? 'small' : WILD_KINDS.includes(k) ? 'wild' : k; }

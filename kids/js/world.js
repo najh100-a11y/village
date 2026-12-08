@@ -27,6 +27,7 @@ import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
 import { buildWorksIsle } from './worksisle.js';
 import { buildAirIsle } from './airisle.js';
+import { buildTurtleSpot } from './turtle.js';
 import { airRoadPoints } from './air-data.js';
 import { onWorks } from './works-data.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
@@ -435,6 +436,7 @@ export class Village {
     this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
     this.worksIsle = buildWorksIsle(this, { signMesh }); // 마을 일터: 진숲 목공소, 진숲 전력 (들판 큰길 양쪽), 큰길 벤치 (벤치 목록 맨 뒤)
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
+    this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
     // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
@@ -3664,6 +3666,21 @@ export class Village {
     return out.set(lx + Math.sin(yaw) * Math.cos(el) * d, ly + Math.sin(el) * d, lz + Math.cos(yaw) * Math.cos(el) * d);
   }
 
+  // 바닷속 (바다거북 헤엄): 카메라가 바다 면 아래로 내려가면 하늘과 안개를 짙은 바닷빛으로, 가까이까지만 보이게 한다
+  underwater(dt) {
+    const want = this.mode === 'game' && this.game && this.game.sea && this.camPos.y < -1.2 ? 1 : 0;
+    this.uwK = (this.uwK || 0) + (want - (this.uwK || 0)) * Math.min(1, (dt || 0.016) * 6);
+    if (this.uwK < 0.002) {
+      if (this.uwSave) { this.uwSave = null; this.uwK = 0; this.applyAtmos(); }
+      return;
+    }
+    if (!this.uwSave) this.uwSave = { bg: this.scene.background.clone(), fog: this.scene.fog.color.clone() };
+    const k = this.uwK, deep = new THREE.Color('#14668F'), fog = this.scene.fog;
+    this.scene.background.copy(this.uwSave.bg).lerp(deep, k);
+    fog.color.copy(this.uwSave.fog).lerp(deep, k);
+    fog.near += (2 - fog.near) * k;
+    fog.far += (36 - fog.far) * k;
+  }
   // 멀리서 볼수록 안개, 그림자, 보이는 거리를 넓힌다
   fitFar() {
     const cd = this.camPos.distanceTo(this.camLook);
@@ -4713,6 +4730,7 @@ export class Village {
       this.camera.setViewOffset(W, H, this.gcx, this.gcy, W, H);
     } else if (this.camera.view && this.camera.view.enabled) { this.camera.clearViewOffset(); this.gcx = this.gcy = 0; }
     this.fitFar();
+    this.underwater(dt);
     const focus = this.mode === 'game' && this.game && this.game.focus ? this.game.focus : (this.mode === 'play' || this.mode === 'game') && this.player && !(this.mapT > 0.05) ? this.player.root.position : this.camLook;
     const sk = this.shadowK || 1;
     this.sun.position.set(focus.x + 14 * sk, 28 * sk, focus.z + 12 * sk);

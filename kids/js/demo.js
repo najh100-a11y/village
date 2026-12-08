@@ -400,7 +400,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1768,6 +1768,40 @@ export class DemoBackend {
     if (p_minutes != null) v.air_minutes = p_minutes;
     if (p_open != null) v.air_open = !!p_open;
     return this.kids_t_air({ p_token });
+  }
+  // ---------- 바다거북 나루 (서버 sql/2026-12-08-turtle.sql와 같다) ----------
+  seaDb() { return this.db.sea || (this.db.sea = { seen: [], days: [{ child: 'c2', day: today(), trash: 6, swims: 1, secs: 240 }] }); }
+  seaJson(me) {
+    const S = this.seaDb(), t = today(), wk = this.bankWeek(), mine = S.days.filter((d) => d.child === me);
+    const sum = (a, k) => a.reduce((x, d) => x + (d[k] || 0), 0);
+    return { seen: S.seen.filter((x) => x.child === me).sort((a, b) => a.at - b.at).map((x) => x.kind), mine: sum(mine, 'trash'), today: sum(mine.filter((d) => d.day === t), 'trash'),
+      swims: sum(mine, 'swims'), week: sum(S.days.filter((d) => d.day >= wk), 'trash'), all: sum(S.days, 'trash'), turtle: this.ownsItem(me, 'pet_turtle') };
+  }
+  ownsItem(me, item) { return (((this.db.items || {})[me] || {})[item] || 0) > 0; }
+  kids_sea({ p_token }) { return this.seaJson(this.session(p_token, 'child')); }
+  kids_sea_log({ p_token, p_seen = [], p_trash = 0, p_secs = 0 }) {
+    const me = this.session(p_token, 'child'), S = this.seaDb(), t = today(), ok = ['coral', 'seagrass', 'jelly', 'school', 'star', 'octopus', 'seahorse', 'dolphin'];
+    if (!this.seaJson(me).turtle) fail('NO_TURTLE');
+    if (p_trash < 0 || p_secs < 0 || (p_seen || []).length > 8) fail('BAD_SEA');
+    const fresh = [];
+    for (const k of p_seen || []) if (ok.includes(k) && !S.seen.some((x) => x.child === me && x.kind === k)) { S.seen.push({ child: me, kind: k, at: Date.now() }); fresh.push(k); }
+    let d = S.days.find((x) => x.child === me && x.day === t);
+    if (!d) { d = { child: me, day: t, trash: 0, swims: 0, secs: 0 }; S.days.push(d); }
+    const counted = Math.max(0, Math.min(p_trash || 0, 40 - d.trash));
+    d.trash += counted; d.swims += 1; d.secs += Math.min(p_secs || 0, 7200);
+    return { ...this.seaJson(me), new: fresh, counted };
+  }
+  kids_t_sea({ p_token }) {
+    this.session(p_token, 'teacher');
+    const S = this.seaDb(), wk = this.bankWeek(), nm = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || '?';
+    const w = S.days.filter((d) => d.day >= wk), by = {};
+    for (const d of w) by[d.child] = (by[d.child] || 0) + d.trash;
+    const seen = {};
+    for (const x of S.seen) seen[x.kind] = (seen[x.kind] || 0) + 1;
+    return { owners: this.db.children.filter((c) => this.ownsItem(c.id, 'pet_turtle')).map((c) => c.village_name).sort(),
+      week: { trash: w.reduce((a, d) => a + d.trash, 0), swims: w.reduce((a, d) => a + d.swims, 0), kids: new Set(w.map((d) => d.child)).size, minutes: Math.round(w.reduce((a, d) => a + d.secs, 0) / 60) },
+      top: Object.entries(by).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, n]) => ({ name: nm(id), trash: n })),
+      all: S.days.reduce((a, d) => a + d.trash, 0), seen };
   }
   // ---------- 선생님 공지 (서버 kids_notices, kids_t_notice_*와 같다) ----------
   noticeList(all) {

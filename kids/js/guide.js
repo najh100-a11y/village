@@ -6,6 +6,7 @@ import { h } from './ui.js';
 import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
+import { TURTLE_SPOT } from './turtle-data.js';
 import { wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
@@ -208,6 +209,9 @@ export function createGuide(o) {
     add({ id: 'skip', isle: 'pool', cat: 'play', icon: '🌊', name: '물수제비 터', label: '물수제비', short: '돌 튀기기', x: JETTY.x1 - 0.6, z: JETTY.z, lbl: 's', lock: true, need: 'skip',
       lines: ['다리 끝에서 막대 위 바늘이 가운데 초록 칸에 올 때 던질수록 돌이 많이 튀어요.', "'오늘 기록'에서 오늘 가장 많이 튄 친구 다섯 명을 봐요."],
       go: { t: 'door', id: 'skip' } });
+    if (F.turtle) add({ id: 'turtle_beach', isle: 'pool', cat: 'play', icon: '🐢', name: '바다거북 나루', label: '바다거북', short: '거북 타고 바다 헤엄치기', x: n2(TURTLE_SPOT.x), z: n2(TURTLE_SPOT.z), lbl: 'e', lock: true, need: 'turtle',
+      lines: ["푸른바다거북 친구가 있으면 등에 타고 마을 둘레 바다를 헤엄쳐요. 바다거북은 열매 상점 '특별한 친구' 칸에 있어요.", '잠수하면 산호, 잘피, 해파리, 물고기 떼, 불가사리, 문어, 해마를 만나고, 물 위에서는 돌고래를 만나요. 바다 쓰레기도 주워요.'],
+      go: { t: 'door', id: 'turtle_beach' } });
     add({ id: 'ark', isle: 'pool', cat: 'play', icon: '🌈', name: '노아의 방주 짝 맞추기', label: '노아의 방주', short: '동물 카드 짝 맞추기', x: ARK.x, z: ARK.z, lbl: 'n', lock: true, need: 'ark',
       lines: ['탁자 위 동물 카드를 두 장씩 뒤집어 같은 동물 짝을 찾아요. 동물들이 둘씩 방주에 들어간 이야기(창세기 7장)에서 따왔어요.',
         '혼자 하면 쉬움(12장), 보통(16장), 어려움(20장)을 고르고, 친구와 하면 20장으로 번갈아 뒤집어요.',

@@ -214,7 +214,8 @@ async function refresh() {
     rpc('kids_t_field', { p_token: token }).catch(() => null),
     rpc('kids_t_works', { p_token: token }).catch(() => null),
     rpc('kids_t_air', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; return r; });
+    rpc('kids_t_sea', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -381,9 +382,9 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
-  [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
+  [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData, seaData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
-    rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData)]);
+    rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData), rpc('kids_t_sea', { p_token: token }).catch(() => seaData)]);
   renderVillage();
 }
 function renderVillage() {
@@ -398,6 +399,7 @@ function renderVillage() {
   renderField();
   renderWorks();
   renderAir();
+  renderSea();
   renderTithe();
   renderKingdom();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
@@ -825,7 +827,7 @@ function renderAir() {
   const p = c.prices || {};
   const ring = (r, i) => h('tr', {}, h('td', {}, `${i + 1}`), h('td', {}, r.name), h('td', {}, AIR_PLANE[r.plane] || r.plane), h('td', {}, `${(r.ms / 1000).toFixed(1)}초`));
   const badges = Object.entries(a.badges || {});
-  box.replaceChildren(
+  box.replaceChildren(...[
     h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🛩️ 진숲 비행장'),
       h('p', { class: 'note' }, `시내 북서쪽 큰길 끝에 비행장이 있어요. 아이는 놀이 마당이 열린 날(그날 말씀 활동을 한 날) 격납고에서 비행기를 빌려 열매 ${c.rent}개에 ${c.minutes}분 날거나, 비행기를 사서(경비행기 ${p.trainer}개, 글라이더 ${p.glider}개, 복엽기 ${p.biplane}개, 수상비행기 ${p.seaplane}개) 언제든 공짜로 날아요. 낸 열매 가운데 상점 세율만큼은 마을 살림 통장에, 나머지는 진숲 비행장 통장에 들어가고, 비행장도 하루 이익의 10%를 나눔 통장에 내요. 비행 움직임은 아이들이 다루기 쉽게 만든 놀이용 셈이에요. 곡예 배지와 비행 시간은 아이 기기가 셈해서 보내요. 고리 코스 기록은 9초보다 짧거나 비행을 시작하고 지난 시간보다 길면 서버가 받지 않아요. 빌린 시간이 남았을 때 내리면 격납고에서 남은 시간만큼 이어서 날 수 있어요.`)),
     h('div', { class: 'village-row' },
@@ -841,7 +843,28 @@ function renderAir() {
     (a.owners || []).length ? h('p', { class: 'note' }, `비행기를 가진 아이: ${a.owners.map((o) => `${o.name}(${o.planes.map((k) => AIR_PLANE[k] || k).join(', ')})`).join(' · ')}`) : null,
     (a.week_rings || []).length ? h('details', {}, h('summary', {}, '이번 주 고리 코스 기록'),
       h('table', { class: 'bank-kids' }, h('thead', {}, h('tr', {}, ...['순위', '아이', '비행기', '시간'].map((x) => h('th', {}, x)))), h('tbody', {}, a.week_rings.map(ring)))) : null,
-    badges.length ? h('p', { class: 'note' }, `받은 배지: ${badges.map(([k, n]) => `${AIR_BADGE[k] || k} ${n}명`).join(', ')}`) : null);
+    badges.length ? h('p', { class: 'note' }, `받은 배지: ${badges.map(([k, n]) => `${AIR_BADGE[k] || k} ${n}명`).join(', ')}`) : null].filter(Boolean));
+}
+
+// 바다거북 나루: 바다거북을 가진 아이, 이번 주 바다에 나간 수와 주운 쓰레기 (서버 kids_t_sea. 2026-12-08)
+let seaData = null;
+const SEA_NAME = { coral: '산호', seagrass: '잘피', jelly: '해파리', school: '물고기 떼', star: '불가사리', octopus: '문어', seahorse: '해마', dolphin: '돌고래' };
+function renderSea() {
+  const box = $('#seaBox');
+  if (!box) return;
+  const d = seaData;
+  if (!d || !d.week) { box.hidden = true; return; }
+  box.hidden = false;
+  const w = d.week, seen = Object.entries(d.seen || {});
+  box.replaceChildren(...[
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🐢 바다거북 나루'),
+      h('p', { class: 'note' }, "열매 상점 '특별한 친구'에 푸른바다거북(열매 100개)이 있어요. 거북을 가진 아이는 놀이 마당이 열린 날 바닷가 마을 동쪽 '바다거북 나루'에서 거북 등에 타고 바다를 헤엄쳐요. 바닷속에서 만난 바다 친구 여덟 가지가 도감에 남고, 떠다니는 바다 쓰레기를 주우면 수를 셉니다(한 아이 하루 40개까지, 열매는 주지 않아요). 사람은 물속에서 숨을 쉴 수 없어서 바닷속에서는 숨 막대가 줄고 다 줄면 저절로 물 위로 올라와요.")),
+    h('p', { class: 'note' }, `바다거북을 가진 아이: ${(d.owners || []).length ? d.owners.join(', ') : '아직 없어요'}.`),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 바다에 나간 수 ${w.swims || 0}번, 나간 아이 ${w.kids || 0}명, 헤엄친 시간 모두 ${w.minutes || 0}분, 주운 쓰레기 ${w.trash || 0}개. 지금까지 주운 쓰레기 모두 ${d.all || 0}개.`),
+    (d.top || []).length ? h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['이번 주 쓰레기를 주운 아이', '주운 수'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, d.top.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, `${x.trash}개`))))) : null,
+    seen.length ? h('p', { class: 'note' }, `도감에 남긴 바다 친구: ${seen.map(([k, n]) => `${SEA_NAME[k] || k} ${n}명`).join(', ')}`) : null].filter(Boolean));
 }
 
 // 열매 상점 할인과 하루에 팔아서 받는 열매

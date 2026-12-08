@@ -12,9 +12,9 @@ export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '�
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
 export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!', ring: '따르릉!', toot: '뿌우~!', siren: '삐뽀삐뽀!', quack: '꽥꽥!', tune: '랄랄라~', roar: '어흥!', growl: '으르렁~', rawr: '크아앙!', snort: '킁킁!' };
 const TRADE_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을']; // 서버 kids__trade_make와 같다
-const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'nanum', 'trade', 'job', 'fl'];
+const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'nanum', 'trade', 'job', 'fl', 'sw'];
 export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn', 'race'];
-export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly'];
+export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly', 'turtle'];
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const GID_RE = /^[a-z0-9]{8,12}$/;
 const WORD_RE = /^[a-z]{2,12}$/;
@@ -83,6 +83,13 @@ export function clean(type, p) {
     return big(p.x) && big(p.z) && typeof p.y === 'number' && p.y > -5 && p.y < 200 && ang(p.h) && ang(p.p) && ang(p.r)
       && typeof p.s === 'number' && p.s >= 0 && p.s < 90 && Number.isInteger(p.k) && p.k >= 0 && p.k <= 3 && Number.isInteger(p.c) && p.c >= 0 && p.c <= 7
       ? { x: p.x, y: p.y, z: p.z, h: p.h, p: p.p, r: p.r, s: p.s, k: p.k, c: p.c, m: p.m === 1 ? 1 : 0 } : null;
+  }
+  // 바다거북 헤엄 (바다거북 나루): x·y·z 자리(y는 바다 면 아래), h·p 방향·기울기(라디안), s 빠르기
+  if (type === 'sw') {
+    const big = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 400;
+    const ang = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 7;
+    return big(p.x) && big(p.z) && typeof p.y === 'number' && p.y > -20 && p.y < 1 && ang(p.h) && ang(p.p) && typeof p.s === 'number' && p.s >= 0 && p.s < 20
+      ? { x: p.x, y: p.y, z: p.z, h: p.h, p: p.p, s: p.s } : null;
   }
   // 마을 일터: 친구가 일을 마쳤다 (s: 고장 자리. 받는 쪽은 서버에서 다시 받아 그린다)
   if (type === 'job') return typeof p.s === 'string' && /^(bn_[a-z]{3,6}|dock|yard|pv[1-6]|wt[1-3])$/.test(p.s) ? { s: p.s } : null;
@@ -187,7 +194,7 @@ export class Outbox {
     }
     if (ev === 'ob') this.queue = this.queue.filter((m) => m[0] !== 'ob'); // 오목 판은 가장 새 것만
     if (ev === 'jp') this.queue = this.queue.filter((m) => m[0] !== 'jp'); // 점프는 하나만
-    if (ev === 'mv' || ev === 'st' || ev === 'fl') this.move = [ev, payload]; // 비행기 자리도 가장 새 것 하나만
+    if (ev === 'mv' || ev === 'st' || ev === 'fl' || ev === 'sw') this.move = [ev, payload]; // 비행기·바다거북 자리도 가장 새 것 하나만
     else {
       if (ev === 'act') { this.queue = this.queue.filter((m) => m[0] !== 'act'); this.lastAct = payload; }
       this.queue.push([ev, payload]);
@@ -208,7 +215,7 @@ export class Outbox {
   freshMove() {
     let [ev, p] = this.move;
     this.move = null;
-    if (ev === 'fl') return [ev, p]; // 나는 중에는 받은 그대로
+    if (ev === 'fl' || ev === 'sw') return [ev, p]; // 나는 중, 헤엄치는 중에는 받은 그대로
     const now = this.posNow();
     if (!now) return p ? [ev, p] : null;
     const x = round2(now.x), z = round2(now.z);

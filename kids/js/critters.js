@@ -370,7 +370,7 @@ function makePet(d) {
 // ---------- 열매 상점에서 데려오는 애완동물 ----------
 export { PET_ITEMS, PET_IDS };
 // 눌렀을 때 하는 말
-export const PET_SOUND = { dog: '멍멍!', cat: '야옹~', rabbit: '깡충!', chick: '삐약삐약!', parrot: '안녕! 안녕!', lion: '어흥!', tiger: '어흐흥!', bear: '으르렁~', trex: '크아앙!', giraffe: '킁킁!' };
+export const PET_SOUND = { dog: '멍멍!', cat: '야옹~', rabbit: '깡충!', chick: '삐약삐약!', parrot: '안녕! 안녕!', lion: '어흥!', tiger: '어흐흥!', bear: '으르렁~', trex: '크아앙!', giraffe: '킁킁!', turtle: '뽀글뽀글~' };
 // 먹이 주기: 동물마다 주는 것 (그릇에 담아 바닥에 놓아 준다. 열매나 수확 바구니는 쓰지 않는다)
 export const PET_FOOD = {
   dog: { icon: '🦴', name: '뼈다귀 간식', color: '#F3E2C4' },
@@ -383,12 +383,13 @@ export const PET_FOOD = {
   bear: { icon: '🌰', name: '도토리', color: '#9C6B3C' },
   trex: { icon: '🍖', name: '고기 간식', color: '#C8553D' },
   giraffe: { icon: '🌿', name: '아카시아 잎', color: '#6DBE45' },
+  turtle: { icon: '🌿', name: '잘피', color: '#4E9A5B' },
 };
 // 커다란 특별한 친구는 받침대 위 그릇에서 먹는다 (기린은 동물원처럼 높은 먹이통). 받침대 높이와 그릇까지 떨어져 서는 거리는 크기를 곱한다
 const FEED_HIGH = { giraffe: 1.12, lion: 0.5, tiger: 0.5, bear: 0.42, trex: 0.48 };
-const FEED_REACH = { giraffe: 0.68, lion: 0.55, tiger: 0.55, bear: 0.55, trex: 0.58 }; // 티라노는 2026-12-04 주둥이가 길어져 0.52에서 늘렸다
+const FEED_REACH = { giraffe: 0.68, lion: 0.55, tiger: 0.55, bear: 0.55, trex: 0.58, turtle: 0.62 }; // 티라노는 2026-12-04 주둥이가 길어져 0.52에서 늘렸다
 // 안아 주기에서 주인 옆에 설 때 몸 너비의 반 (크기를 곱한다)
-const HUG_SIDE = { giraffe: 0.16, lion: 0.21, tiger: 0.21, bear: 0.26, trex: 0.18 };
+const HUG_SIDE = { giraffe: 0.16, lion: 0.21, tiger: 0.21, bear: 0.26, trex: 0.18, turtle: 0.34 };
 const MEATY = ['dog', 'cat', 'lion', 'tiger', 'trex'];
 const WILD_TAIL = ['lion', 'tiger', 'bear', 'trex', 'giraffe']; // 꼬리를 살랑이는 특별한 친구
 // 돌보기 시간 (초)
@@ -698,7 +699,7 @@ function fourLegs(body, H, sx, sz, r, legC, pawC, hoof = false) {
 // 특별한 친구(큰 동물)의 걸음: 다리 길이(엉덩이 높이 × 크기)에 맞춰 한 걸음을 길게 디딘다.
 // rate: 1m 갈 때 다리가 도는 각(라디안), amp: 다리를 앞뒤로 내미는 각, cap: 아무리 빨라도 1초에 도는 각 (빨리 달려도 다리가 바들바들 떨지 않게)
 // 작은 동물은 예전처럼 1m에 8 (강아지 다리 길이 0.36m쯤에 맞는 값)이다
-const WILD_HIP = { lion: 0.36, tiger: 0.36, bear: 0.29, trex: 0.34, giraffe: 0.62 };
+const WILD_HIP = { lion: 0.36, tiger: 0.36, bear: 0.29, trex: 0.34, giraffe: 0.62, turtle: 0.2 };
 export function strideOf(kind, size = 1) {
   const hip = WILD_HIP[kind];
   if (!hip) return null;
@@ -1032,6 +1033,89 @@ function makeGiraffe(d) {
   return { root, body, head, legs, tail, H, top: ty + 0.06 + top.y + 0.17 };
 }
 
+// 푸른바다거북 (2026-12-08): 낮고 둥근 등딱지(무늬 판), 노르스름한 배딱지, 둥근 머리와 짧은 부리, 긴 앞지느러미발과 짧은 뒷지느러미발.
+// 지느러미발 둘을 한 묶음(FlipPair)으로 움직인다: rotation.x는 앞뒤로 젓기(땅에서 걸을 때, 걷기 코드가 바꾼다), rotation.z는 위아래로 날갯짓(헤엄칠 때).
+// 묶음 자체는 돌지 않고 지느러미발마다 어깨에서 돈다
+class FlipPair extends THREE.Group {
+  updateMatrix() {
+    for (const c of this.children) {
+      const s = c.userData.side || 1;
+      c.rotation.set(0, c.userData.y0 + this.rotation.x * s * 0.85, c.userData.z0 + this.rotation.z * s);
+    }
+    this.matrix.compose(this.position, NO_TURN, this.scale);
+    this.matrixWorldNeedsUpdate = true;
+  }
+}
+function makeTurtle(d) {
+  const L = d.look || {};
+  const H = 0.1, bl = 0.42, bw = 0.34, bh = 0.17, ty = H + 0.05;
+  const shellC = toon(d.coat), skin = toon(L.skin || '#93A97C'), belly = toon(L.belly || '#EEDFAE'), plate = toon(L.plate || '#4F6B3B'), dark = toon('#3F3A2E');
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const torso = new THREE.Group();
+  oval(torso, belly, bw * 0.9, 0.055, bl * 0.9, 0, ty - 0.01, 0, 16); // 배딱지
+  const dome = mesh(new THREE.SphereGeometry(1, 22, 12, 0, TAU, 0, Math.PI / 2), shellC, 0, ty, 0);
+  dome.scale.set(bw, bh, bl);
+  torso.add(dome);
+  // 등딱지 무늬 판: 가운데 다섯, 양옆 넷씩 (조금 어두운 판에 밝은 테)
+  const onDome = (x, z) => { const k = 1 - (x * x) / (bw * bw) - (z * z) / (bl * bl); return ty + bh * Math.sqrt(Math.max(0, k)); };
+  for (let i = 0; i < 5; i++) {
+    const z = bl * (0.62 - i * 0.31), y = onDome(0, z);
+    const m = oval(torso, plate, 0.085, 0.012, 0.075, 0, y + 0.004, z, 8);
+    m.rotation.x = -Math.atan2(z / (bl * bl), (y - ty) / (bh * bh)) * 0.9;
+  }
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const z = bl * (0.45 - i * 0.3), x = sd * bw * 0.55, y = onDome(x, z);
+    const m = oval(torso, plate, 0.07, 0.012, 0.075, x, y + 0.002, z, 8);
+    m.rotation.z = sd * 0.55;
+  }
+  // 등딱지 가장자리
+  const rim = mesh(new THREE.TorusGeometry(1, 0.035, 6, 30), shellC, 0, ty + 0.005, 0);
+  rim.rotation.x = Math.PI / 2;
+  rim.scale.set(bw * 0.98, bl * 0.98, 1);
+  torso.add(rim);
+  merge(torso);
+  body.add(torso);
+  // 머리와 목
+  const head = new THREE.Group();
+  head.position.set(0, ty + 0.03, bl + 0.06);
+  oval(head, skin, 0.075, 0.06, 0.1, 0, 0, -0.04, 12); // 목
+  oval(head, skin, 0.095, 0.085, 0.11, 0, 0.02, 0.07, 14);
+  oval(head, toon(L.plate || '#6E8552'), 0.07, 0.03, 0.07, 0, 0.085, 0.07, 10); // 머리 위 비늘
+  oval(head, dark, 0.05, 0.022, 0.03, 0, -0.02, 0.165, 8); // 짧은 부리
+  petEyes(head, 0.068, 0.035, 0.11, 0.019, true);
+  merge(head);
+  body.add(head);
+  // 지느러미발: 앞은 길고 뒤는 짧다
+  const flipGeo = new THREE.SphereGeometry(1, 12, 8);
+  const pair = (z, len, wid, y0, z0) => {
+    const g = new FlipPair();
+    g.position.set(0, ty - 0.01, z);
+    for (const sd of [-1, 1]) {
+      const sh = new THREE.Group();
+      sh.position.set(sd * bw * 0.82, 0, 0);
+      sh.userData = { side: sd, y0: sd * y0, z0: -sd * z0 };
+      const f = mesh(flipGeo, skin, sd * len * 0.9, 0, -len * 0.18);
+      f.scale.set(len, 0.022, wid);
+      f.rotation.y = sd * 0.25;
+      sh.add(f);
+      g.add(sh);
+    }
+    body.add(g);
+    return g;
+  };
+  const front = pair(bl * 0.42, 0.3, 0.1, -0.5, 0.12);
+  const rear = pair(-bl * 0.72, 0.15, 0.08, 0.55, 0.08);
+  const tail = new THREE.Group();
+  tail.position.set(0, ty, -bl * 0.98);
+  const tc = mesh(new THREE.ConeGeometry(0.03, 0.08, 6), skin, 0, 0, -0.03);
+  tc.rotation.x = -Math.PI / 2;
+  tail.add(tc);
+  merge(tail);
+  body.add(tail);
+  return { root, body, head, legs: [front, rear], tail, H, top: ty + bh + 0.12 };
+}
+
 export function makeAnyPet(d) {
   if (d.kind === 'parrot') return makeParrot(d);
   if (d.kind === 'rabbit') return makeRabbit(d);
@@ -1040,6 +1124,7 @@ export function makeAnyPet(d) {
   if (d.kind === 'bear') return makeBear(d);
   if (d.kind === 'trex') return makeTrex(d);
   if (d.kind === 'giraffe') return makeGiraffe(d);
+  if (d.kind === 'turtle') return makeTurtle(d);
   return makePet(d);
 }
 
