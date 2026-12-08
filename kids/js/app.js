@@ -171,6 +171,7 @@ async function boot() {
   try {
     await village.init();
   } catch (e) {
+    console.error('village.init', e); // 왜 못 열었는지 개발자 도구에서 볼 수 있게
     $('#loading').replaceChildren(h('p', {}, '이 기기에서는 3D 마을을 열 수 없어요.'), h('p', { class: 'small' }, '다른 태블릿이나 컴퓨터로 들어와 주세요.'));
     return;
   }

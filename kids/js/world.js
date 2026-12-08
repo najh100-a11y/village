@@ -27,6 +27,7 @@ import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
 import { buildWorksIsle } from './worksisle.js';
 import { buildFirmsIsle } from './firmsisle.js';
+import { buildLabels } from './labels.js';
 import { buildFoodIsle } from './foodisle.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
@@ -443,6 +444,7 @@ export class Village {
     this.foodIsle = buildFoodIsle(this, { signMesh }); // 진숲 방앗간(들판 북동쪽 풍차)과 진숲 빵집(광장 남동쪽)
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
+    this.bigLabels = buildLabels(this); // 특수 건물 지붕 위 큰 이름표 (2026-12-09)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
     // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
@@ -4579,6 +4581,7 @@ export class Village {
   }
 
   update(dt) {
+    if (this.bigLabels) this.bigLabels.update(dt);
     const t = this.time;
     if (Math.floor(t) % 30 === 0 && Math.floor(t - dt) % 30 !== 0) this.applyTimeOfDay();
     this.foam.material.opacity = 0.45 + Math.sin(t * 1.4) * 0.25;
