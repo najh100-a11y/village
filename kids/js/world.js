@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -26,6 +26,8 @@ import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
 import { buildWorksIsle } from './worksisle.js';
+import { buildAirIsle } from './airisle.js';
+import { airRoadPoints } from './air-data.js';
 import { onWorks } from './works-data.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
@@ -432,6 +434,7 @@ export class Village {
     this.raceIsle = buildRaceIsle(this, { signMesh }); // 레이싱 경기장 (북동쪽 큰길, 경주로와 관람석)
     this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
     this.worksIsle = buildWorksIsle(this, { signMesh }); // 마을 일터: 진숲 목공소, 진숲 전력 (들판 큰길 양쪽), 큰길 벤치 (벤치 목록 맨 뒤)
+    this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
     // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
@@ -706,7 +709,7 @@ export class Village {
   buildGates() {
     const curb = toon('#E6DCC6');
     curb.polygonOffset = true; curb.polygonOffsetFactor = -3; curb.polygonOffsetUnits = -6;
-    const COL = { pool: '#7FD3EF', park: '#F6B9CF', nbr: '#F7D58A', board: '#C9B6F2', hide: '#7CC46F', race: '#F0A46C', field: '#E2B64A' };
+    const COL = { pool: '#7FD3EF', park: '#F6B9CF', nbr: '#F7D58A', board: '#C9B6F2', hide: '#7CC46F', race: '#F0A46C', field: '#E2B64A', air: '#8FB8F0' };
     const flowers = [], fr = rng(515), cols = ['#EF6461', '#F6D55C', '#F6A2C4', '#FFFDF7', '#A07FE3', '#7EC8F2'];
     for (const d of DISTRICTS) {
       const I = d.I, ga = Math.atan2(d.gate.z - I.z, d.gate.x - I.x), gap = 3.4 / I.r;
@@ -806,10 +809,11 @@ export class Village {
     const coneGeo = [new THREE.ConeGeometry(1.3, 1.6, 9), new THREE.ConeGeometry(1.05, 1.4, 9), new THREE.ConeGeometry(0.75, 1.2, 9)];
     // 마을 들판(2026-12-08)을 짓기 전 땅과 구역, 큰길로 자리를 고른다 (숲과 꽃 자리가 예전 그대로 남게).
     // 고른 자리가 들판이나 들판 큰길에 걸리면 그것만 심지 않는다 (뽑는 수는 똑같이 써서 뒤의 자리가 밀리지 않게)
-    const OLD_D = DISTRICTS.filter((d) => d.id !== 'field'), OLD_A = AVENUES.filter((a) => a.id !== 'field');
-    const FD = DISTRICTS.find((d) => d.id === 'field'), FA = AVENUES.find((a) => a.id === 'field');
+    // 진숲 비행장(2026-12-08)도 같다: 예전 땅과 구역으로 고르고, 비행장과 비행장 큰길에 걸린 것만 심지 않는다
+    const OLD_D = DISTRICTS.filter((d) => !NEW_DISTRICTS.includes(d.id)), OLD_A = AVENUES.filter((a) => !NEW_DISTRICTS.includes(a.id));
+    const ND = DISTRICTS.filter((d) => NEW_DISTRICTS.includes(d.id)), NA = AVENUES.filter((a) => NEW_DISTRICTS.includes(a.id));
     // 마을 일터(2026-12-08) 자리도 같은 방법으로 비운다
-    const onField = (x, z, pad) => (FD && Math.hypot(x - FD.I.x, z - FD.I.z) < FD.I.r + 1.9 + pad) || (FA && segDist(x, z, FA.x0, FA.z0, FA.x1, FA.z1) < FA.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad);
+    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
@@ -3663,7 +3667,8 @@ export class Village {
   // 멀리서 볼수록 안개, 그림자, 보이는 거리를 넓힌다
   fitFar() {
     const cd = this.camPos.distanceTo(this.camLook);
-    const extra = Math.max(0, cd - 30);
+    // 높이 나는 놀이(비행)는 멀리까지 보이게 더한다
+    const extra = Math.max(0, cd - 30) + (this.mode === 'game' && this.game && this.game.skyExtra ? this.game.skyExtra : 0);
     const fog = this.scene.fog;
     // 안개·비 오는 날은 가까이까지 뿌옇다 (멀리서 볼수록 덜)
     const away = Math.min(1, extra / 60);
@@ -4256,6 +4261,8 @@ export class Village {
     for (const [x, z] of raceRoadPoints()) add(x, z);
     // 마을 들판: 가운데 길, 줄 사이 길, 땅 문 앞, 마당
     for (const [x, z] of fieldRoadPoints()) add(x, z);
+    // 진숲 비행장: 입구 길, 계류장 둘레, 격납고와 관제탑 앞
+    for (const [x, z] of airRoadPoints()) add(x, z);
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
@@ -4426,10 +4433,11 @@ export class Village {
     for (const mt of this.glowMats) mt.emissiveIntensity = this.glowLevel;
   }
   // 날씨 바꾸기: kind clear·partly·cloudy·fog·drizzle·rain·snow·storm, level 비·눈 세기(0~1), wind 바람(m/s)
-  setWeather(kind, level = 0.6, wind = 0) {
+  // dir: 바람이 불어오는 쪽 (북쪽 0도, 시계 방향. 모르면 null)
+  setWeather(kind, level = 0.6, wind = 0, dir = null) {
     if (!WEATHER_LOOK[kind]) kind = 'clear';
     const same = this.wx.kind === kind && Math.abs(this.wx.level - level) < 0.01 && this.wx.wind === wind;
-    this.wx = { kind, level, wind };
+    this.wx = { kind, level, wind, dir };
     if (this.villagers) this.villagers.weather = kind;
     if (same) return;
     this.weatherFx.set(kind, level, wind);
@@ -4614,7 +4622,7 @@ export class Village {
     }
     this.placeLabel(this.guideTag, g.root.position, 2.45);
     if (this.myTag) {
-      if (this.player && (this.mode === 'play' || this.mode === 'game') && this.myTag.textContent && !this.fp && !this.hsMe) this.placeLabel(this.myTag, this.player.root.position, 2.45);
+      if (this.player && (this.mode === 'play' || this.mode === 'game') && this.myTag.textContent && !this.fp && !this.hsMe && !(this.game && this.game.hideTag)) this.placeLabel(this.myTag, this.player.root.position, 2.45);
       else this.myTag.style.display = 'none';
     }
 
@@ -4705,7 +4713,7 @@ export class Village {
       this.camera.setViewOffset(W, H, this.gcx, this.gcy, W, H);
     } else if (this.camera.view && this.camera.view.enabled) { this.camera.clearViewOffset(); this.gcx = this.gcy = 0; }
     this.fitFar();
-    const focus = (this.mode === 'play' || this.mode === 'game') && this.player && !(this.mapT > 0.05) ? this.player.root.position : this.camLook;
+    const focus = this.mode === 'game' && this.game && this.game.focus ? this.game.focus : (this.mode === 'play' || this.mode === 'game') && this.player && !(this.mapT > 0.05) ? this.player.root.position : this.camLook;
     const sk = this.shadowK || 1;
     this.sun.position.set(focus.x + 14 * sk, 28 * sk, focus.z + 12 * sk);
     this.sun.target.position.set(focus.x, 0, focus.z);

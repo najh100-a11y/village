@@ -4,7 +4,7 @@
 // 15분마다(화면을 다시 볼 때도 15분이 지났으면) 새로 받고, 받은 값은 이 기기에 40분 동안 기억해 둔다.
 // 값은 기상 모델로 계산한 '지금 날씨'라서 실제 하늘과 조금 다를 수 있다.
 export const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=35.8714&longitude=128.6014'
-  + '&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover,wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul';
+  + '&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul';
 export const WEATHER_CREDIT = { text: 'Weather data by Open-Meteo.com', url: 'https://open-meteo.com/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' };
 
 // 마을에서 보이는 날씨 여덟 가지
@@ -72,6 +72,7 @@ export function createWeather({ onChange, fetchImpl = (u, o) => fetch(u, o) }) {
       const w = {
         code: c.weather_code, temp: Number.isFinite(c.temperature_2m) ? c.temperature_2m : null,
         wind: Number.isFinite(c.wind_speed_10m) ? c.wind_speed_10m : 0, isDay: c.is_day !== 0,
+        dir: Number.isFinite(c.wind_direction_10m) ? c.wind_direction_10m : null, // 바람이 불어오는 쪽 (북쪽 0도, 시계 방향. 비행장 바람 자루가 쓴다)
         time: typeof c.time === 'string' ? c.time : '', fetchedAt: Date.now(),
       };
       cur = { ...fromCode(w.code), ...w };

@@ -58,6 +58,7 @@ export const WOOD_SPOTS = [
 export const COMPANY = {
   wood: { name: '진숲 목공소', icon: '🪚', short: '목공소' },
   power: { name: '진숲 전력', icon: '⚡', short: '전력 회사' },
+  air: { name: '진숲 비행장', icon: '🛩️', short: '비행장' },
   village: { name: '마을 살림', icon: '🏛️', short: '마을 살림' },
 };
 export const KIND = {

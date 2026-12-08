@@ -14,6 +14,7 @@ const ACC_KIND = {
   village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', power: '마을 전기 값', fee: '벤치·다리 고친 값' },
   wood: { seed: '처음 밑천', sale: '나무 가구 판 값', fee: '고친 값 (마을 살림에서)', wage: '일꾼 품삯', power: '목공소 전기 값', give: '나눔 통장에 낸 열매' },
   power: { seed: '처음 밑천', power: '전기 판 값', wage: '일꾼 품삯', fix: '바깥 기술자 점검 값', give: '나눔 통장에 낸 열매' },
+  air: { seed: '처음 밑천', rent: '비행기 빌려준 값', sale: '비행기 판 값', give: '나눔 통장에 낸 열매' },
 };
 const n1 = (x) => { const v = Math.round((Number(x) || 0) * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + n1(Math.abs(x));
@@ -36,7 +37,7 @@ const DIG = { 0: 'b', 1: 'l', 2: '', 3: 'b', 4: '', 5: '', 6: 'b', 7: 'l', 8: 'l
 const pj = (w, withB, withoutB) => { const ch = String(w).slice(-1); return /[0-9]/.test(ch) ? w + (DIG[ch] ? withB : withoutB) : josa(w, withB, withoutB); };
 const verse = (k) => h('blockquote', { class: 'tithe-verse small' }, h('p', {}, `"${VERSE[k][0]}"`), h('cite', {}, VERSE[k][1]));
 
-export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {} }) {
+export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {}, hasAir = () => false }) {
   const v = village;
   let data = null, fetchedAt = 0, busy = false, body = null, view = null, loading = null, tab = 'wood', atHouse = null, raf = 0;
   const nowMs = () => (data ? data.now + (Date.now() - fetchedAt) : Date.now());
@@ -94,7 +95,8 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   const close = () => { stopRaf(); modal.close(); };
 
   function tabs() {
-    return h('div', { class: 'trade-tabs', role: 'tablist' }, ['wood', 'power', 'village'].map((id) => h('button', {
+    const ids = hasAir() && ((data && data.accounts) || []).some((a) => a.id === 'air') ? ['wood', 'power', 'air', 'village'] : ['wood', 'power', 'village'];
+    return h('div', { class: 'trade-tabs', role: 'tablist' }, ids.map((id) => h('button', {
       type: 'button', role: 'tab', class: tab === id ? 'on' : '', 'aria-selected': tab === id ? 'true' : 'false',
       onclick: () => { tab = id; view = companyView; shown = null; redraw(); },
     }, `${COMPANY[id].icon} ${COMPANY[id].short}`)));
@@ -194,6 +196,9 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       h('p', {}, '목공소는 나무로 침대, 책상, 의자 같은 가구를 만들어요. 열매 상점에서 나무 가구가 팔리면 값의 10%는 세금으로 마을 살림에 가고, 나머지는 목공소 통장에 들어와요.'),
       h('p', {}, '바람에 부서지거나 낡은 벤치와 나무 다리를 고치면 마을 살림이 목공소에 고친 값을 내고, 목공소는 일한 친구에게 품삯을 줘요. 하루에 이익이 남으면 그 10분의 1을 모아 나눔 통장에 내요.'),
       verse('carpenter'), verse('heart'));
+    if (id === 'air') return h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
+      h('p', {}, '진숲 비행장은 비행기를 빌려주고 팔아요. 친구가 낸 열매 가운데 세금은 마을 살림 통장에 가고, 나머지는 비행장 통장에 들어와요.'),
+      h('p', {}, '비행장도 하루에 이익이 남으면 그 10분의 1을 모아 나눔 통장에 내요.'));
     if (id === 'power') return h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
       h('p', {}, '태양광 판은 햇빛이 셀수록 전기를 많이 만들어요. 먼지가 앉거나 눈이 덮이면 전기를 덜 만들어서 닦아 줘야 해요. 비가 오면 비가 먼지를 씻어 줘요.'),
       h('p', {}, '풍력 발전기는 바람이 너무 약하면 서 있고, 너무 세면 부서지지 않게 스스로 멈춰요. 우리 마을 발전기는 순간 바람이 초속 20m를 넘으면 멈춰요.'),
@@ -208,6 +213,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     if (data.sunday) out.push(sundayBox());
     if (tab === 'wood') out.push(h('p', { class: 'wk-lead' }, '나무로 가구를 만들고, 마을의 벤치와 나무 다리를 고쳐요.'), jobsSec('wood'), ledger('wood'), lessons('wood'));
     else if (tab === 'power') out.push(h('p', { class: 'wk-lead' }, '대구의 진짜 햇빛과 바람으로 전기를 만들어 마을에 팔아요.'), jobsSec('power'), ...powerSec(), ledger('power'), lessons('power'));
+    else if (tab === 'air') out.push(h('p', { class: 'wk-lead' }, '비행기를 빌려주고 팔아요.'), ledger('air'), lessons('air'));
     else out.push(h('p', { class: 'wk-lead' }, '마을 살림은 마을 모두의 통장이에요.'), ledger('village'), lessons('village'));
     if (demo) out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoStorm() }, '🌬️ 체험판에서만: 센 바람이 불게 하기')));
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기')));
@@ -216,7 +222,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   function openCompany(id, house = null) {
     tab = id;
     atHouse = house;
-    show(house === 'power' ? '⚡ 진숲 전력 관리소' : house === 'wood' ? '🪚 진숲 목공소' : '🏗️ 마을 일터', companyView);
+    show(house === 'power' ? '⚡ 진숲 전력 관리소' : house === 'wood' ? '🪚 진숲 목공소' : id === 'air' ? '🛩️ 진숲 비행장 통장' : '🏗️ 마을 일터', companyView);
   }
 
   // ---------- 일하기 ----------

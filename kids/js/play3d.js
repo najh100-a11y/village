@@ -17,6 +17,7 @@ import { createJumpRope, remoteRope } from './jumprope.js';
 import { ROPE_IDS } from './ropes.js';
 import { createLongRope } from './longrope.js';
 import { createRace } from './race.js';
+import { createFlight } from './flight.js';
 import { createDungeon } from './dungeon.js';
 import { SEA_Y, SEA_SPOTS, MOOR, BOARD, BOAT_FACE, HARBOR, seatOf, seaRoute, seaBlock, shoreGap, nearSchool } from './sea.js';
 import { onPier, PIER } from './isles.js';
@@ -645,6 +646,9 @@ export function createPlay3D(ctx) {
     return best && { ...best, d: bd };
   }
   function decorateRemote(r, act, hint) {
+    // 비행기를 탄 친구: 친구 비행기에 앉혀 보낸 자리대로 난다 (내리면 비행기를 치운다)
+    if (act !== 'fly') flight.undecorate(r);
+    if (act === 'fly') { flight.decorate(r); return; }
     const av = r.av;
     // 줄넘기하는 친구: 그 자리에서 줄을 돌리며 폴짝폴짝 뛴다
     const jrStyle = ROPE_IDS[r.actSeat] || 'basic'; // 친구가 고른 줄 (자리 번호가 줄 차례)
@@ -3304,6 +3308,8 @@ export function createPlay3D(ctx) {
   const race = createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),
     hub, myId: () => (ctx.myId ? ctx.myId() : null), getMe: ctx.getMe, getPerson: ctx.getPerson, onlineFriends, sendNet: ctx.sendNet, toast, setActivity,
     myVehicles: () => (ctx.myVehicles ? ctx.myVehicles() : []), afterRace: ctx.afterRace || null, shout: (id) => ctx.shout && ctx.shout(id) });
+  // 진숲 비행장 비행 (2026-12-08): 산 비행기나 빌린 비행기로 섬 하늘을 난다
+  const flight = createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNet: ctx.sendNet });
   // 새벽 동굴 (하나님의 전신갑주): 마을 북서쪽 바위 동굴, 동굴 안은 따로 된 장면
   const dungeon = createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),
     hub, myId: () => (ctx.myId ? ctx.myId() : null), getMe: ctx.getMe, getPerson: ctx.getPerson, onlineFriends, setFruits: ctx.setFruits || null });
@@ -3387,7 +3393,7 @@ export function createPlay3D(ctx) {
     get boardState() { return cur && cur.id === 'bgame' && cur.game.state ? cur.game.state() : null; },
     ride: rides.ride,
     fishing, seaFishing, omokMenu, omok, omokWatch, cookMenu, cook, cookFree, easel, artSaved,
-    skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, race, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
+    skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, race, flight, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
     observe(id, st) { if (watchUpdate) watchUpdate(id, st); },
     stop: stopAll, decorateRemote,
     get active() { return cur && cur.id; },

@@ -213,7 +213,8 @@ async function refresh() {
     rpc('kids_t_kingdom', { p_token: token }).catch(() => null),
     rpc('kids_t_field', { p_token: token }).catch(() => null),
     rpc('kids_t_works', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; return r; });
+    rpc('kids_t_air', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -380,9 +381,9 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
-  [tradeData, noticeData, titheData, kingdomData, fieldData, worksData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
+  [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
-    rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData)]);
+    rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData)]);
   renderVillage();
 }
 function renderVillage() {
@@ -396,6 +397,7 @@ function renderVillage() {
   renderTrade();
   renderField();
   renderWorks();
+  renderAir();
   renderTithe();
   renderKingdom();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
@@ -759,8 +761,8 @@ function renderField() {
 // 마을 일터: 진숲 목공소, 진숲 전력, 마을 살림 통장, 품삯과 하루 일 수와 세금 (서버 kids_t_works*. 2026-12-08)
 let worksData = null;
 const WORKS_CHOICES = { wage: [1, 2, 3, 4, 5], cap: [0, 1, 2, 3, 4, 5], tax: [0, 5, 10, 15, 20] };
-const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력' };
-const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '가구 판 값', fee: '고친 값', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자' };
+const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장' };
+const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값' };
 function renderWorks() {
   const box = $('#worksBox');
   if (!box) return;
@@ -795,6 +797,51 @@ function renderWorks() {
       h('table', { class: 'bank-kids' },
         h('thead', {}, h('tr', {}, ...['날', '통장', '무엇', '열매'].map((x) => h('th', {}, x)))),
         h('tbody', {}, w.ledger.filter((l) => l.kind !== 'seed').map((l) => h('tr', {}, h('td', {}, md(l.day)), h('td', {}, WORKS_ACC[l.account] || l.account), h('td', {}, `${WORKS_KIND[l.kind] || l.kind}${l.qty != null && l.kind === 'power' ? ` (${n1(l.qty)}칸)` : ''}`), h('td', {}, `${l.amount > 0 ? '+' : ''}${n1(l.amount)}`)))))) : null);
+}
+
+// 진숲 비행장: 빌리는 값과 시간, 열고 닫기, 이번 주 비행, 비행기 가진 아이, 고리 코스 기록 (서버 kids_t_air*. 2026-12-08)
+let airData = null;
+const AIR_PLANE = { trainer: '🛩️ 경비행기', glider: '🪁 글라이더', biplane: '✈️ 복엽기', seaplane: '🛥️ 수상비행기' };
+const AIR_BADGE = { first_flight: '첫 비행', landing: '사뿐히 착륙', loop: '공중제비', roll: '옆으로 한 바퀴', inverted: '거꾸로 날기', rings: '고리 코스', thermal: '상승 기류 타기', sea: '바다에 내리기' };
+function renderAir() {
+  const box = $('#airBox');
+  if (!box) return;
+  const a = airData;
+  if (!a || !a.conf) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = a.conf, wk = a.week || {}, n1 = (x) => { const v = Math.round((Number(x) || 0) * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
+  const save = async (args, label) => {
+    try { airData = await call('kids_t_air_set', args); toast(label); } catch (e) { renderAir(); return; }
+    renderAir();
+  };
+  const sel = (list, cur, label, fmt, key) => {
+    const opts = list.includes(cur) ? list : [...list, cur].sort((x, y) => x - y);
+    const el = h('select', { 'aria-label': label }, opts.map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', () => { el.disabled = true; save({ [key]: Number(el.value) }, `${label}: ${fmt(Number(el.value))}`); });
+    return el;
+  };
+  const sw = h('input', { type: 'checkbox', checked: !!c.open, 'aria-label': '비행장 열기' });
+  sw.addEventListener('change', () => { sw.disabled = true; save({ p_open: sw.checked }, sw.checked ? '비행장을 열었어요.' : '비행장을 잠깐 닫았어요.'); });
+  const p = c.prices || {};
+  const ring = (r, i) => h('tr', {}, h('td', {}, `${i + 1}`), h('td', {}, r.name), h('td', {}, AIR_PLANE[r.plane] || r.plane), h('td', {}, `${(r.ms / 1000).toFixed(1)}초`));
+  const badges = Object.entries(a.badges || {});
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🛩️ 진숲 비행장'),
+      h('p', { class: 'note' }, `시내 북서쪽 큰길 끝에 비행장이 있어요. 아이는 놀이 마당이 열린 날(그날 말씀 활동을 한 날) 격납고에서 비행기를 빌려 열매 ${c.rent}개에 ${c.minutes}분 날거나, 비행기를 사서(경비행기 ${p.trainer}개, 글라이더 ${p.glider}개, 복엽기 ${p.biplane}개, 수상비행기 ${p.seaplane}개) 언제든 공짜로 날아요. 낸 열매 가운데 상점 세율만큼은 마을 살림 통장에, 나머지는 진숲 비행장 통장에 들어가고, 비행장도 하루 이익의 10%를 나눔 통장에 내요. 비행 움직임은 아이들이 다루기 쉽게 만든 놀이용 셈이에요. 곡예 배지와 비행 시간은 아이 기기가 셈해서 보내요. 고리 코스 기록은 9초보다 짧거나 비행을 시작하고 지난 시간보다 길면 서버가 받지 않아요. 빌린 시간이 남았을 때 내리면 격납고에서 남은 시간만큼 이어서 날 수 있어요.`)),
+    h('div', { class: 'village-row' },
+      h('div', {}, h('h3', { style: 'margin:0' }, '빌리는 값과 시간'), h('p', { class: 'note' }, `한 번 빌리면 열매 ${c.rent}개, ${c.minutes}분이에요. ${c.open ? '지금 비행장이 열려 있어요.' : '지금 비행장을 닫아 두었어요. 아이들은 날 수 없어요.'}`)),
+      h('div', { class: 'reward-sels' },
+        sel([1, 2, 3, 4, 5, 6, 8, 10], c.rent, '빌리는 값', (x) => `열매 ${x}개`, 'p_rent'),
+        sel([3, 5, 7, 10, 15], c.minutes, '빌리는 시간', (x) => `${x}분`, 'p_minutes'),
+        h('label', { class: 'switch' }, sw, c.open ? '열림' : '닫힘'))),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 비행 ${wk.flights || 0}번(빌린 것 ${wk.rents || 0}번), 날아 본 아이 ${wk.pilots || 0}명, 하늘에 떠 있던 시간 모두 ${wk.minutes || 0}분, 빌린 값 열매 ${wk.paid || 0}개. 비행장 통장 열매 ${n1(a.cash)}개.`),
+    (a.pilots || []).length ? h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['이번 주 날아 본 아이', '비행', '빌린 값'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, a.pilots.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, `${x.flights}번`), h('td', {}, `열매 ${x.paid}개`))))) : h('p', { class: 'note' }, '이번 주에는 아직 날아 본 아이가 없어요.'),
+    (a.owners || []).length ? h('p', { class: 'note' }, `비행기를 가진 아이: ${a.owners.map((o) => `${o.name}(${o.planes.map((k) => AIR_PLANE[k] || k).join(', ')})`).join(' · ')}`) : null,
+    (a.week_rings || []).length ? h('details', {}, h('summary', {}, '이번 주 고리 코스 기록'),
+      h('table', { class: 'bank-kids' }, h('thead', {}, h('tr', {}, ...['순위', '아이', '비행기', '시간'].map((x) => h('th', {}, x)))), h('tbody', {}, a.week_rings.map(ring)))) : null,
+    badges.length ? h('p', { class: 'note' }, `받은 배지: ${badges.map(([k, n]) => `${AIR_BADGE[k] || k} ${n}명`).join(', ')}`) : null);
 }
 
 // 열매 상점 할인과 하루에 팔아서 받는 열매

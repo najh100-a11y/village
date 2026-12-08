@@ -40,6 +40,8 @@ import { createTrade, cropIcon } from './trade.js';
 import { createTithe } from './tithe.js';
 import { createField } from './field.js';
 import { createWorks } from './works.js';
+import { createAir } from './air.js';
+import { fmtRing } from './flight.js';
 import { spotInfo as workSpot, KIND as WORK_KIND } from './works-data.js';
 import { createNoticeBoard } from './notice.js';
 import { createNbrUI } from './nbrui.js';
@@ -57,7 +59,7 @@ let memory = null;
 let qt = null;
 let copy = null;
 let net = null;
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null;
 const online = new Set();
 let hintShown = false;
 
@@ -97,7 +99,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -269,7 +271,19 @@ async function boot() {
   works = createWorks({
     village, rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet, demo: DEMO, goPlace: (id) => goPlace(id),
     enabled: () => !!(state.features || {}).works,
+    hasAir: () => !!(state.features || {}).air,
     onJobDone: (j) => { if (net) net.send('job', { s: j.spot }); logLine(state.me.village_name, `${WORK_KIND[j.kind].icon} ${workSpot(j.spot).name} ${WORK_KIND[j.kind].done}`, true); },
+  });
+  // 진숲 비행장: 격납고(빌려 타기, 사기, 색), 관제탑(고리 코스 기록, 배지). 나는 것은 play3d.flight (숫자와 규칙은 서버가 정한다)
+  air = createAir({
+    village, rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet,
+    enabled: () => !!(state.features || {}).air,
+    flight: () => (play3d ? play3d.flight : null),
+    ensureOpen: async () => { if (!playOpen()) await refreshToday(); if (!playOpen()) { showLocked(); return false; } return true; },
+    beforeFly: () => { hideHint(); $('#sayPanel').hidden = true; },
+    onRingDone: (ms, rec) => logLine(state.me.village_name, `⭕ 고리 코스를 ${fmtRing(ms)}에 다 지났어요${rec ? ' (내 새 기록)' : ''}`, true),
+    openBank: () => { if (works && (state.features || {}).works) works.openCompany('air'); },
+    meName: () => (state.me && state.me.village_name) || '',
   });
   // 🔔 알림판: 오늘 할 일, 새 소식, 선생님 공지
   notice = createNoticeBoard({ openSheet, close: () => modal.close(), rpc, getToken: token, features: () => state.features || {}, missions: todayMissions, onSessionLost: sessionLost });
@@ -877,6 +891,7 @@ async function enterVillage(greet) {
     showNews(); checkFeedbackReply(); checkGifts(); loadMail(true); checkNotices(); rainCheck();
     if (state.features.field && field) field.load().catch(() => {}); // 마을 들판 땅 모습
     if (state.features.works && works) works.load().catch(() => {}); // 마을 일터: 고장 난 곳 표시
+    if (state.features.air && air) air.load().catch(() => {}); // 진숲 비행장: 격납고에 내 비행기
     if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
     // 마을의 '○○의 집'을 고른 집 모양으로
     if (state.features.houses) rpc('kids_home_look', { p_token: token() }).then((r) => { if (state.me === me && r) village.setHomeLook(r.look); }).catch(() => {});
@@ -1046,6 +1061,8 @@ async function startNet() {
             if (G) { sfx.success(); toast(`🎉 마을 친구들이 나눔 통장을 다 채웠어요! ${G.done}`, 4600); }
           }).catch(() => {});
         } else logLine(person.name, `💝 나눔 통장에 열매 ${p.n}개`, false);
+      } else if (type === 'fl') {
+        if (play3d && play3d.flight) play3d.flight.remote(id, p); // 친구 비행기
       } else if (type === 'job') {
         const sp = workSpot(p.s);
         logLine(person.name, `🔨 ${sp.name} 일을 마쳤어요`, false);
@@ -2103,6 +2120,7 @@ function showNews() {
   }
   // 2026-12-08: 청지기 헌금 (가장 먼저)
   if (state.features.tithe) news.unshift(['tithe', "새 소식! 광장 큰 나무 서쪽에 감사 헌금함과 '하나님 나라의 일' 게시판이 생겼어요. 이번 주 번 열매의 십분의 일을 하나님께 감사하며 드리고, 세상 곳곳의 하나님 나라 일을 알고 함께 기도해요."]);
+  if (state.features.air) news.unshift(['air', "새 소식! 시내 북서쪽 큰길 끝에 '진숲 비행장'이 생겼어요. 격납고에서 비행기를 빌려 섬 하늘을 마음껏 날고, 공중제비와 옆으로 한 바퀴 같은 곡예도 해 봐요. 열매를 모아 내 비행기를 살 수도 있어요. 관제탑에는 고리 코스 기록판이 있어요."]);
   if (state.features.works) news.unshift(['works', "새 소식! 마을 들판 가는 큰길에 '진숲 목공소'와 '진숲 전력'이 생겼어요. 대구에 진짜로 센 바람이 불면 큰길 벤치가 부서지고, 태양광 판에는 먼지와 눈이 앉아요. 가서 고치고 닦으면 회사가 품삯 열매를 줘요. 회사마다 통장이 있고, 마을 살림 통장도 있어요. 주일에는 일을 쉬어요."]);
   if (state.features.field) news.unshift(['field', "새 소식! 시내 서북서쪽 큰길 끝에 '마을 들판'이 생겼어요. 들판 관리소에서 땅을 사거나 빌리고, 농기구 가게에서 도구를 사거나 빌려 밭과 논에 농사를 지어요. 쌀과 밀도 거둘 수 있어요."]);
   // 2026-12-08: 밭의 꽃과 작물, 무역 항구, 오늘 시세, 비가 주는 물, 알림판
@@ -2147,7 +2165,7 @@ const NEWS_DATES = {
   arcstrong: '2026-11-22', arcoop: '2026-11-22', arcade2: '2026-11-22', pethouse: '2026-11-22', arcade: '2026-11-22', arclevel: '2026-11-25',
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
-  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08',
+  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2160,6 +2178,7 @@ const NEWS_GO = {
   tithe: { go: () => goPlace('offering'), goText: '💝 감사 헌금함으로 가기' },
   field: { go: () => goPlace('field_office'), goText: '🌾 들판 관리소로 가기' },
   works: { go: () => goPlace('co_wood'), goText: '🪚 진숲 목공소로 가기' },
+  air: { go: () => goPlace('air_hangar'), goText: '🛩️ 진숲 비행장 격납고로 가기' },
   market: { go: () => goPlace('harbor_market'), goText: '📈 시세판으로 가기' },
   farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
@@ -3414,7 +3433,7 @@ function applyWeather(w) {
     setRain(0);
     return;
   }
-  village.setWeather(w.kind, w.level, w.wind || 0);
+  village.setWeather(w.kind, w.level, w.wind || 0, Number.isFinite(w.dir) ? w.dir : null);
   const wet = ['drizzle', 'rain', 'storm'].includes(w.kind);
   setRain(wet ? (w.kind === 'drizzle' ? 0.35 : 0.5 + w.level * 0.5) : 0);
   if (wet && state.features) rainCheck();
@@ -3558,6 +3577,8 @@ function onEnter(id) {
   if (state.features.field && field && field.onDoor(id)) return; // 마을 들판: 땅, 농기구 가게, 들판 관리소
   if (state.features.works && works && works.onDoor(id)) return; // 마을 일터: 목공소, 전력 관리소, 고칠 곳
   if (/^(co_|job_)/.test(String(id))) { toast('마을 일터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
+  if (state.features.air && air && air.onDoor(id)) return; // 진숲 비행장: 격납고, 관제탑, 빌려주는 비행기
+  if (String(id).startsWith('air_')) { toast('비행장은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (String(id).startsWith('fp_')) { toast('들판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   const s = SOON[id];
   if (s) {

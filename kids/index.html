@@ -2122,6 +2122,67 @@ body.in-game .view-ctl .zc.notice, body.home-editing .view-ctl .zc.notice { disp
 .fd-tool.machine { background: #F4F8FC; }
 .fd-how summary { cursor: pointer; font: 400 16px/1.4 var(--display); padding: 6px 0; }
 @media (max-width: 420px) { .fd-plots { grid-template-columns: repeat(3, 1fr); } }
+/* 진숲 비행장 비행 (2026-12-08): 계기판, 조종간, 엔진 막대, 다음 고리 화살표 */
+.fl-panel .rc-stat .fl-u { font-size: 11px; opacity: .8; }
+.fl-extra { display: block; min-height: 1.3em; margin-top: 4px; font: 400 14px/1.3 var(--display); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); text-align: center; }
+body.flying .g-panel { bottom: auto; top: calc(92px + env(safe-area-inset-top)); }
+body.flying .g-main { display: none; }
+body.flying .g-side { grid-auto-flow: column; }
+.fl-ctl { position: fixed; inset: auto 0 calc(22px + env(safe-area-inset-bottom)) 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 18px; pointer-events: none; z-index: 6; }
+.fl-stick { position: relative; width: 150px; height: 150px; border-radius: 50%; background: rgba(255, 255, 255, .22); box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .55), 0 6px 18px rgba(30, 40, 60, .25); touch-action: none; pointer-events: auto; cursor: grab; }
+.fl-knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FF8A80, #E5484D); box-shadow: 0 4px 0 #A52E33, inset 0 0 0 4px #fff; transition: transform .06s; }
+.fl-up, .fl-down { position: absolute; left: 50%; transform: translateX(-50%); font: 400 12px/1 var(--display); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); pointer-events: none; }
+.fl-up { top: 8px; } .fl-down { bottom: 8px; }
+.fl-thr { position: relative; width: 62px; height: 170px; border-radius: 22px; background: rgba(255, 255, 255, .22); box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .55), 0 6px 18px rgba(30, 40, 60, .25); overflow: hidden; touch-action: none; pointer-events: auto; cursor: ns-resize; }
+.fl-thr-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(0deg, #F2C94C, #F08A3C); }
+.fl-thr > b { position: absolute; top: 8px; left: 0; right: 0; text-align: center; color: #fff; font-size: 16px; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.fl-thr > small { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font: 400 13px var(--display); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.fl-arrow { position: fixed; top: 38%; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; pointer-events: none; z-index: 6; }
+.fl-arrow-i { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: rgba(242, 201, 76, .9); color: #6B3A1F; font-size: 30px; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
+.fl-arrow small { font: 400 13px var(--display); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+body.flying .chat-log { bottom: calc(196px + env(safe-area-inset-bottom)) !important; }
+@media (max-width: 760px) { .fl-ctl { bottom: calc(104px + env(safe-area-inset-bottom)); padding: 0 12px; } body.flying .chat-log { bottom: calc(262px + env(safe-area-inset-bottom)) !important; } }
+@media (max-width: 520px) { .fl-stick { width: 128px; height: 128px; } .fl-knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; } .fl-thr { width: 54px; height: 148px; } }
+/* 진숲 비행장 창 (2026-12-08): 격납고, 색 고르기, 관제탑 기록판과 배지 */
+.air { gap: 12px; }
+.bank-warn { margin: 0; padding: 10px 14px; border-radius: 14px; background: #FFF0E6; color: var(--apple-deep); font-size: 15px; }
+.ar-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ar-mode { display: grid; gap: 4px; align-content: start; text-align: left; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--paper-2); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); cursor: pointer; font: inherit; }
+.ar-mode b { font-family: var(--display); font-weight: 400; font-size: 18px; }
+.ar-mode span { font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.ar-mode.on { background: #EAF3FF; box-shadow: inset 0 0 0 3px #3D8BDB; }
+.ar-planes { display: grid; gap: 10px; }
+.ar-plane { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px; border-radius: 18px; background: #F6FAFF; box-shadow: inset 0 0 0 2px #DCE9F7; }
+.ar-plane.mine { background: #FFFBEA; box-shadow: inset 0 0 0 2px #F3DFA6; }
+.ar-plane.focus { box-shadow: inset 0 0 0 3px #3D8BDB; }
+.ar-pic-box { display: grid; place-items: center; min-height: 72px; border-radius: 14px; background: linear-gradient(180deg, #CFE8FA, #EAF6FF); }
+.ar-info { display: grid; gap: 4px; min-width: 0; }
+.ar-info > b { font-family: var(--display); font-weight: 400; font-size: 19px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ar-info p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
+.ar-tag { font-family: var(--body); font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--sun); color: var(--ink); }
+.ar-good { font-size: 13px; color: #2E6DB0; }
+.ar-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ar-pic-big { display: grid; place-items: center; padding: 10px; border-radius: 22px; background: linear-gradient(180deg, #CFE8FA, #EAF6FF); }
+.ar-pic { max-width: 100%; height: auto; }
+.ar-cname { margin: 0; text-align: center; font-family: var(--display); font-size: 18px; }
+.ar-sws { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ar-sw { width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; background: linear-gradient(135deg, var(--b) 62%, var(--t) 62%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .15); }
+.ar-sw.on { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #3D8BDB; }
+.ar-resume { background: #EAF3FF; box-shadow: inset 0 0 0 2px #BFD8F2; }
+.ar-resume p { margin: 0; font-size: 16px; }
+.ar-board { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ar-board li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 28px auto; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 14px; background: var(--paper-2); }
+.ar-board li.me { box-shadow: inset 0 0 0 3px var(--sun); }
+.ar-rank { font-family: var(--display); font-size: 18px; text-align: center; color: var(--sun-deep); }
+.ar-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-board b { font-family: var(--display); font-weight: 400; font-size: 18px; }
+.ar-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.ar-badge { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 10px 8px; border-radius: 16px; background: var(--paper-2); opacity: .75; }
+.ar-badge.got { background: #FFF6DA; box-shadow: inset 0 0 0 2px #F3DFA6; opacity: 1; }
+.ar-bi { font-size: 30px; line-height: 1.1; }
+.ar-badge b { font-family: var(--display); font-weight: 400; font-size: 16px; }
+.ar-badge span:last-child { font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+@media (max-width: 460px) { .ar-plane { grid-template-columns: 1fr; } .ar-pic-box { justify-self: stretch; } .ar-modes { grid-template-columns: 1fr; } }
 /* 마을 일터 (2026-12-08): 진숲 목공소, 진숲 전력, 마을 살림, 일 놀이 */
 .works { gap: 12px; }
 .wk-lead { margin: 0; text-align: center; color: var(--ink-soft); font-size: 15px; }

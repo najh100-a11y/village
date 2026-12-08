@@ -3,8 +3,9 @@
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
+import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
+import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
@@ -40,9 +41,10 @@ const VIEWS = [
   { id: 'nbr', name: '이웃 마을', tab: '이웃 마을', box: [-79.5, 9, 66, 66], r: 2.2 },
   { id: 'race', name: '레이싱 경기장', tab: '레이싱', box: [20.8, -98.1, 101, 101], r: 3.4 },
   { id: 'field', name: '마을 들판과 일터', tab: '들판', box: [-102, -66, 74, 74], r: 2.2 }, // 2026-12-08 일터(목공소, 전력)까지
+  { id: 'air', name: '진숲 비행장', tab: '비행장', box: [-88.5, -114, 58, 58], r: 1.9 },
   { id: 'all', name: '전체', tab: '전체', box: [-110, -116, 243, 214], r: 5.2 },
 ];
-const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장', field: '마을 들판' };
+const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장', field: '마을 들판', air: '진숲 비행장' };
 // 보드게임 섬 탁자 (지도에 쓰는 소개)
 const BG_SPOTS = {
   fruit: ['🔔', '같은 과일 다섯 개면 종 치기', ['펼쳐진 카드에 같은 과일이 꼭 다섯 개면 가운데 종을 먼저 쳐요. 다섯 개가 아닌데 치면 다른 사람에게 한 장씩 줘요.', '카드가 없으면 나가고, 마지막까지 남거나 3분 뒤 카드가 가장 많은 사람이 이겨요.']],
@@ -279,6 +281,18 @@ export function createGuide(o) {
           go: { t: 'door', id: 'job_' + j.spot } });
       }
     }
+    // 진숲 비행장: 격납고, 관제탑 (2026-12-08)
+    if (F.air) {
+      const hW = airW(HANGAR.a - HANGAR.ha - 1.3, HANGAR.b), tW = airW(TOWER.a, TOWER.b), rW = airW(RUNWAY.a, 0);
+      add({ id: 'air_hangar', isle: 'air', cat: 'play', icon: '🛩️', name: '격납고', short: '비행기 빌리기, 사기', x: n2(hW.x), z: n2(hW.z), lbl: 'w', need: 'air', lock: true,
+        lines: ['비행기를 빌려 타거나 사서 섬 하늘을 마음껏 날아요. 빌리면 열매를 조금 내고 몇 분 날고, 사면 언제든 공짜로 날아요.', '경비행기, 글라이더, 곡예 복엽기, 수상비행기가 있어요. 공중제비와 옆으로 한 바퀴 같은 곡예를 하면 배지를 받아요.'],
+        go: { t: 'door', id: 'air_hangar' } });
+      add({ id: 'air_tower', isle: 'air', cat: 'town', icon: '🗼', name: '관제탑', short: '고리 코스 기록판, 비행 배지', x: n2(tW.x), z: n2(tW.z), lbl: 'n', need: 'air',
+        lines: ['고리 코스 기록판(이번 주, 모든 기록)과 내 비행 배지를 봐요.', '비행기와 바람에 대해서도 배워요.'],
+        go: { t: 'door', id: 'air_tower' } });
+      add({ id: 'air_runway', isle: 'air', cat: 'town', icon: '🛫', name: '활주로', short: '비행기가 뜨고 내리는 길', x: n2(rW.x), z: n2(rW.z), lbl: 'e', need: 'air', small: true,
+        lines: ['비행기는 활주로 끝에서 출발해요. 바람 자루가 대구의 진짜 바람을 따라 움직여요.'], go: { t: 'point', x: n2(rW.x), z: n2(rW.z) } });
+    }
     if (F.nbr && v.nbrIsle) {
       const meId = c.me && c.me.id;
       for (const l of NB_LOTS) {
@@ -444,9 +458,28 @@ export function createGuide(o) {
         for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 - Math.PI / 2; g.append(sv('line', { x1: n2(w.x), y1: n2(w.z), x2: n2(w.x + Math.cos(a) * 2.2), y2: n2(w.z + Math.sin(a) * 2.2), stroke: '#9AA3AD', 'stroke-width': 0.3, 'stroke-linecap': 'round' })); }
       }
     }
-    // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다. 마을 들판은 위에서 따로 그렸다
+    // 진숲 비행장: 활주로(가운데 점선), 계류장, 격납고, 관제탑, 빌려주는 비행기 (air-data.js와 같은 값)
+    {
+      const P = (a, b) => { const w = airW(a, b); return `${n2(w.x)},${n2(w.z)}`; };
+      const quad = (a0, a1, b0, b1) => [P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)].join(' ');
+      g.append(sv('polygon', { points: quad(APRON.a0, APRON.a1, APRON.b0, APRON.b1), fill: '#D9D6CF' }));
+      g.append(sv('polygon', { points: quad(RUNWAY.a1, AIR_ISLE.r - 1.5, -1.6, 1.6), fill: '#D9D6CF' }));
+      g.append(sv('polygon', { points: quad(RUNWAY.a0, RUNWAY.a1, RUNWAY.b0, RUNWAY.b1), fill: '#6F6E78' }));
+      const [x1, y1] = P(RUNWAY.a, RUNWAY.b0 + 2).split(','), [x2, y2] = P(RUNWAY.a, RUNWAY.b1 - 2).split(',');
+      g.append(sv('line', { x1, y1, x2, y2, stroke: '#F4F1EA', 'stroke-width': 0.25, 'stroke-dasharray': '1.4 1.2' }));
+      g.append(sv('polygon', { points: quad(HANGAR.a - HANGAR.ha, HANGAR.a + HANGAR.ha, HANGAR.b - HANGAR.hb, HANGAR.b + HANGAR.hb), fill: '#C9D3DE', stroke: '#8A97A6', 'stroke-width': 0.3 }));
+      const tw = airW(TOWER.a, TOWER.b);
+      g.append(sv('circle', { cx: n2(tw.x), cy: n2(tw.z), r: TOWER.r, fill: '#F4F6F8', stroke: '#8A97A6', 'stroke-width': 0.3 }));
+      for (const [id, at] of Object.entries(RAMP)) {
+        const half = PLANES[id].wing / 2;
+        g.append(sv('polygon', { points: [P(at.a - 1.6, at.b), P(at.a + 1.8, at.b + 0.35), P(at.a + 1.8, at.b - 0.35)].join(' '), fill: '#F08A3C' }));
+        g.append(sv('polygon', { points: quad(at.a - 0.6, at.a + 0.1, at.b - half, at.b + half), fill: '#F08A3C' }));
+      }
+    }
+    // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다. 마을 들판과 비행장은 위에서 따로 그렸다
     for (const ob of v.obstacles || []) {
       if (Math.hypot(ob.x - FIELD_ISLE.x, ob.z - FIELD_ISLE.z) < FIELD_ISLE.r) continue;
+      if (Math.hypot(ob.x - AIR_ISLE.x, ob.z - AIR_ISLE.z) < AIR_ISLE.r) continue;
       if (ob.t === 'b' && Math.abs(ob.hw - NB_HW) < 1e-6 && Math.abs(ob.hd - NB_HD) < 1e-6 && Math.hypot(ob.x - NBR_ISLE.x, ob.z - NBR_ISLE.z) < NBR_ISLE.r) continue;
       if (ob.t === 'b' && ob.hw * ob.hd > 2) {
         const deg = n2((-Math.atan2(ob.s, ob.c) * 180) / Math.PI);
@@ -531,7 +564,8 @@ export function createGuide(o) {
     if (all) {
       const at = { main: [-17, -27], park: [0, PARK_ISLE.z + PARK_ISLE.r + 5], pool: [POOL_ISLE.x + 4, POOL_ISLE.z + POOL_ISLE.r + 5], board: [BOARD_ISLE.x, BOARD_ISLE.z + BOARD_ISLE.r + 5],
         hide: [HIDE_ISLE.x, HIDE_ISLE.z - HIDE_ISLE.r - 3], nbr: [NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 6], race: [RACE_ISLE.x, RACE_ISLE.z - RACE_ISLE.r - 3],
-        ...((o.ctx().features || {}).field ? { field: [FIELD_ISLE.x, FIELD_ISLE.z - FIELD_ISLE.r - 3] } : {}) };
+        ...((o.ctx().features || {}).field ? { field: [FIELD_ISLE.x, FIELD_ISLE.z - FIELD_ISLE.r - 3] } : {}),
+        ...((o.ctx().features || {}).air ? { air: [AIR_ISLE.x - 8, AIR_ISLE.z - AIR_ISLE.r - 2] } : {}) };
       for (const [id, [x, z]] of Object.entries(at)) {
         const t = sv('text', { class: 'gm-isle', x: n2(x), y: n2(z), 'text-anchor': 'middle', 'font-size': 4.2, 'stroke-width': 1.1, 'data-isle': id }, ISLE_NAME[id]);
         t.addEventListener('click', () => setView(id));
@@ -754,6 +788,7 @@ export function createGuide(o) {
       ['이웃 마을 (남서쪽 큰길)', (s) => s.isle === 'nbr' && !s.mini],
       ['레이싱 경기장 (북동쪽 큰길)', (s) => s.isle === 'race'],
       ['마을 들판과 일터 (서북서쪽 큰길)', (s) => s.isle === 'field'],
+      ['진숲 비행장 (북서쪽 큰길)', (s) => s.isle === 'air'],
     ];
     const row = (sp) => {
       const st = status(sp, c);

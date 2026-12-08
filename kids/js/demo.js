@@ -400,7 +400,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1560,7 +1560,7 @@ export class DemoBackend {
       { id: 6, spot: 'wt2', account: 'power', kind: 'inspect', cause: 'check', at: now - 30 * H },
       { id: 7, spot: 'bn_park', account: 'wood', kind: 'repair', cause: 'old', at: now - 26 * H, done: now - 22 * H, by: 'c2', wage: 2 },
     ];
-    const ledger = [{ account: 'village', day: day(6), kind: 'seed', amount: 60 }, { account: 'wood', day: day(6), kind: 'seed', amount: 30 }, { account: 'power', day: day(6), kind: 'seed', amount: 30 }];
+    const ledger = [{ account: 'village', day: day(6), kind: 'seed', amount: 60 }, { account: 'wood', day: day(6), kind: 'seed', amount: 30 }, { account: 'power', day: day(6), kind: 'seed', amount: 30 }, { account: 'air', day: day(0), kind: 'seed', amount: 30 }];
     const days = [];
     const made = [148, 62, 171, 39, 120, 155];
     let bat = 100;
@@ -1591,7 +1591,7 @@ export class DemoBackend {
     const W = this.worksDb(), c = this.worksConf(), now = Date.now(), td = iso(new Date()), L = this.worksLedger();
     const r2 = (x) => Math.round(x * 100) / 100, wk = iso(new Date(now - 7 * 86400000));
     const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
-    const accounts = ['village', 'wood', 'power'].map((a) => {
+    const accounts = ['village', 'wood', 'power', 'air'].map((a) => {
       const rows = L.filter((x) => x.account === a), by = {};
       for (const x of rows) if (x.day > wk) { const o = by[x.day] || (by[x.day] = { day: x.day, in: 0, out: 0, give: 0 }); if (x.amount > 0 && x.kind !== 'seed') o.in += x.amount; else if (x.amount < 0 && x.kind !== 'give') o.out -= x.amount; if (x.kind === 'give') o.give -= x.amount; }
       const today = {};
@@ -1647,6 +1647,127 @@ export class DemoBackend {
     if (p_cap != null) v.works_cap = p_cap;
     if (p_tax != null) v.works_tax = p_tax;
     return this.kids_t_works({ p_token });
+  }
+  // ---------- 진숲 비행장 (서버 sql/2026-12-08-air.sql와 같다) ----------
+  airConf() {
+    const v = this.villageConf(), n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
+    return { rent: n(v.air_rent, 3, 1, 10), minutes: n(v.air_minutes, 5, 3, 15), open: v.air_open !== false, prices: { trainer: 120, glider: 150, biplane: 200, seaplane: 250 } };
+  }
+  airDb() {
+    if (this.db.air) return this.db.air;
+    const now = Date.now(), M = 60000;
+    // 체험판에서 기록판이 비어 보이지 않게 친구 기록 둘
+    this.db.air = { planes: [{ child: 'c2', plane: 'biplane', color: 2, paid: 200, at: now - 50 * M }], flights: [], badges: [{ child: 'c2', badge: 'first_flight', at: now - 60 * M }, { child: 'c2', badge: 'loop', at: now - 55 * M }],
+      rings: [{ child: 'c2', plane: 'biplane', ms: 74300, at: now - 40 * M }, { child: 'c3', plane: 'trainer', ms: 96800, at: now - 30 * M }], nextId: 1 };
+    return this.db.air;
+  }
+  airBook(kind, price, item, child) {
+    const W = this.worksDb(), td = iso(new Date()), tax = Math.round(price * this.worksConf().tax) / 100;
+    if (tax > 0) W.ledger.push({ account: 'village', day: td, kind: 'tax', amount: tax, item, child });
+    W.ledger.push({ account: 'air', day: td, kind, amount: Math.round((price - tax) * 100) / 100, qty: 1, item, child });
+  }
+  airBoard(from) {
+    const A = this.airDb(), best = new Map();
+    for (const r of A.rings) if (!from || r.at >= from) { const b = best.get(r.child); if (!b || r.ms < b.ms) best.set(r.child, r); }
+    return [...best.values()].sort((p, q) => p.ms - q.ms || p.at - q.at).slice(0, 10).map((r) => ({ name: (this.db.children.find((x) => x.id === r.child) || {}).village_name || '?', ms: r.ms, plane: r.plane }));
+  }
+  airWeek() { const t = new Date(this.bankWeek() + 'T00:00:00'); return t.getTime(); }
+  airJson(me) {
+    const A = this.airDb(), now = Date.now();
+    const f = A.flights.filter((x) => x.child === me && !x.ended && (!x.ends || x.ends > now - 60000)).sort((p, q) => q.id - p.id)[0];
+    const mine = A.rings.filter((r) => r.child === me);
+    return { now, conf: this.airConf(),
+      owned: A.planes.filter((p) => p.child === me).sort((p, q) => p.at - q.at).map((p) => ({ plane: p.plane, color: p.color })),
+      badges: A.badges.filter((b) => b.child === me).sort((p, q) => p.at - q.at).map((b) => b.badge),
+      flight: f ? { id: f.id, plane: f.plane, how: f.how, ends: f.ends || null } : null,
+      flights: A.flights.filter((x) => x.child === me).length,
+      best: mine.length ? Math.min(...mine.map((r) => r.ms)) : null,
+      week: this.airBoard(this.airWeek()), all: this.airBoard(null),
+      cleared: this.cleared(me), fruits: this.child(me).fruits };
+  }
+  kids_air({ p_token }) { return this.airJson(this.session(p_token, 'child')); }
+  kids_air_buy({ p_token, p_plane, p_color }) {
+    const me = this.session(p_token, 'child'), A = this.airDb(), price = this.airConf().prices[p_plane];
+    if (!price) fail('BAD_PLANE');
+    if (!Number.isInteger(p_color) || p_color < 0 || p_color > 7) fail('BAD_COLOR');
+    if (A.planes.some((p) => p.child === me && p.plane === p_plane)) fail('OWNED_PLANE');
+    const c = this.child(me);
+    if (c.fruits < price) fail('NO_FRUIT');
+    c.fruits -= price;
+    A.planes.push({ child: me, plane: p_plane, color: p_color, paid: price, at: Date.now() });
+    this.airBook('sale', price, 'plane_' + p_plane, me);
+    return { ...this.airJson(me), bought: p_plane };
+  }
+  kids_air_color({ p_token, p_plane, p_color }) {
+    const me = this.session(p_token, 'child'), A = this.airDb();
+    if (!Number.isInteger(p_color) || p_color < 0 || p_color > 7) fail('BAD_COLOR');
+    const p = A.planes.find((x) => x.child === me && x.plane === p_plane) || fail('NOT_MY_PLANE');
+    p.color = p_color;
+    return this.airJson(me);
+  }
+  kids_air_fly({ p_token, p_plane }) {
+    const me = this.session(p_token, 'child'), A = this.airDb(), c = this.airConf();
+    if (!c.prices[p_plane]) fail('BAD_PLANE');
+    if (!c.open) fail('AIR_CLOSED');
+    if (!this.cleared(me)) fail('PLAY_LOCKED');
+    for (const x of A.flights) if (x.child === me && !x.ended) x.ended = Date.now();
+    const own = A.planes.some((p) => p.child === me && p.plane === p_plane);
+    let ends = null;
+    if (!own) {
+      const k = this.child(me);
+      if (k.fruits < c.rent) fail('NO_FRUIT');
+      k.fruits -= c.rent;
+      this.airBook('rent', c.rent, 'rent_' + p_plane, me);
+      ends = Date.now() + c.minutes * 60000;
+    }
+    A.flights.push({ id: A.nextId++, child: me, plane: p_plane, how: own ? 'own' : 'rent', paid: own ? 0 : c.rent, started: Date.now(), ends, ended: null });
+    return this.airJson(me);
+  }
+  kids_air_land({ p_token, p_flight, p_badges = [], p_air = 0, p_alt = 0, p_loops = 0, p_rolls = 0, p_crashes = 0 }) {
+    const me = this.session(p_token, 'child'), A = this.airDb(), ok = ['first_flight', 'landing', 'loop', 'roll', 'inverted', 'rings', 'thermal', 'sea'];
+    const f = A.flights.find((x) => x.id === p_flight && x.child === me) || fail('NO_FLIGHT');
+    const fresh = [];
+    if (!f.ended || f.ended > Date.now() - 600000) {
+      // 빌린 시간이 20초 넘게 남았으면 닫지 않는다 (격납고에서 이어서 난다). 내릴 때마다 기록을 더한다
+      const cl = (x, hi) => Math.min(hi, Math.max(0, Number(x) || 0));
+      Object.assign(f, { ended: f.ended || (f.ends && f.ends > Date.now() + 20000 ? null : Date.now()), air: Math.min(7200, (f.air || 0) + cl(p_air, 7200)), alt: Math.max(f.alt || 0, cl(p_alt, 200)),
+        loops: Math.min(500, (f.loops || 0) + cl(p_loops, 500)), rolls: Math.min(500, (f.rolls || 0) + cl(p_rolls, 500)), crashes: Math.min(500, (f.crashes || 0) + cl(p_crashes, 500)) });
+      for (const b of p_badges || []) if (ok.includes(b) && !A.badges.some((x) => x.child === me && x.badge === b)) { A.badges.push({ child: me, badge: b, at: Date.now() }); fresh.push(b); }
+    }
+    return { ...this.airJson(me), new: fresh };
+  }
+  kids_air_ring({ p_token, p_flight, p_ms }) {
+    const me = this.session(p_token, 'child'), A = this.airDb();
+    const f = A.flights.find((x) => x.id === p_flight && x.child === me);
+    if (!f || f.started < Date.now() - 3 * 3600000) fail('NO_FLIGHT');
+    if (!Number.isInteger(p_ms) || p_ms < 9000 || p_ms > 1800000 || Date.now() - f.started < p_ms - 2000) fail('BAD_RING');
+    const mine = A.rings.filter((r) => r.child === me), best = mine.length ? Math.min(...mine.map((r) => r.ms)) : null;
+    A.rings.push({ child: me, plane: f.plane, ms: p_ms, at: Date.now() });
+    return { ...this.airJson(me), record: best == null || p_ms < best, ms: p_ms };
+  }
+  kids_t_air({ p_token }) {
+    this.session(p_token, 'teacher');
+    const A = this.airDb(), w0 = this.airWeek(), nm = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || '?';
+    const owners = {}, pil = {}, badges = {};
+    for (const p of A.planes.slice().sort((a, b) => a.at - b.at)) (owners[p.child] = owners[p.child] || []).push(p.plane);
+    const wf = A.flights.filter((f) => f.started >= w0);
+    for (const f of wf) { const o = pil[f.child] || (pil[f.child] = { name: nm(f.child), flights: 0, paid: 0 }); o.flights++; o.paid += f.paid; }
+    for (const b of A.badges) badges[b.badge] = (badges[b.badge] || 0) + 1;
+    const cash = this.worksLedger().filter((l) => l.account === 'air').reduce((s, l) => s + l.amount, 0);
+    return { conf: this.airConf(),
+      owners: Object.entries(owners).map(([id, planes]) => ({ name: nm(id), planes })).sort((a, b) => a.name.localeCompare(b.name)),
+      week: { flights: wf.length, rents: wf.filter((f) => f.how === 'rent').length, paid: wf.reduce((s, f) => s + f.paid, 0), pilots: new Set(wf.map((f) => f.child)).size, minutes: Math.round(wf.reduce((s, f) => s + (f.air || 0), 0) / 60) },
+      pilots: Object.values(pil).sort((a, b) => b.flights - a.flights || a.name.localeCompare(b.name)),
+      cash: Math.round(cash * 100) / 100, week_rings: this.airBoard(w0), all_rings: this.airBoard(null), badges };
+  }
+  kids_t_air_set({ p_token, p_rent = null, p_minutes = null, p_open = null }) {
+    this.session(p_token, 'teacher');
+    if ((p_rent != null && (!Number.isInteger(p_rent) || p_rent < 1 || p_rent > 10)) || (p_minutes != null && (!Number.isInteger(p_minutes) || p_minutes < 3 || p_minutes > 15))) fail('BAD_AIR');
+    const v = this.villageConf();
+    if (p_rent != null) v.air_rent = p_rent;
+    if (p_minutes != null) v.air_minutes = p_minutes;
+    if (p_open != null) v.air_open = !!p_open;
+    return this.kids_t_air({ p_token });
   }
   // ---------- 선생님 공지 (서버 kids_notices, kids_t_notice_*와 같다) ----------
   noticeList(all) {

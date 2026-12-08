@@ -32,6 +32,10 @@ export const BRIDGES = []; // 다리는 없다 (예전 코드가 목록을 돌 �
 // 마을 들판 (2026-12-08): 시내 가운데에서 205도(서북서) 쪽으로 85 떨어진 곳. 밭 16칸, 논 8칸, 농기구 가게, 들판 관리소 (js/fieldisle.js)
 const FD_A = (205 * Math.PI) / 180;
 export const FIELD_ISLE = { x: Math.cos(FD_A) * 85, z: Math.sin(FD_A) * 85, r: 25, walk: 23.5, seed: 23, deg: 205 };
+// 진숲 비행장 (2026-12-08): 시내 가운데에서 235도(북서) 쪽으로 104 떨어진 곳. 새벽 언덕과 숨바꼭질 숲 사이 바다를 메웠다.
+// 활주로, 격납고, 관제탑이 있다 (js/airisle.js)
+const AIR_A = (235 * Math.PI) / 180;
+export const AIR_ISLE = { x: Math.cos(AIR_A) * 104, z: Math.sin(AIR_A) * 104, r: 24, walk: 22.5, seed: 29, deg: 235 };
 
 // 구역 입구 문 (예전 다리가 섬에 닿던 곳). 큰길이 둘레 길에서 여기까지 간다
 export const DISTRICTS = [
@@ -42,6 +46,7 @@ export const DISTRICTS = [
   { id: 'hide', name: '숨바꼭질 숲', I: HIDE_ISLE, gate: { x: HIDE_ISLE.x, z: HIDE_ISLE.z + 28.1 } },
   { id: 'race', name: '레이싱 경기장', I: RACE_ISLE, gate: { x: RACE_ISLE.x - RB_U.x * 42.2, z: RACE_ISLE.z - RB_U.z * 42.2 } },
   { id: 'field', name: '마을 들판', I: FIELD_ISLE, gate: { x: Math.cos(FD_A) * 62.6, z: Math.sin(FD_A) * 62.6 } },
+  { id: 'air', name: '진숲 비행장', I: AIR_ISLE, gate: { x: Math.cos(AIR_A) * 81.6, z: Math.sin(AIR_A) * 81.6 } },
 ];
 export const districtById = (id) => DISTRICTS.find((d) => d.id === id);
 // 예전 섬 가운데 (예전 좌표로 적힌 꾸미기를 새 자리로 옮길 때: fromOld)
@@ -71,11 +76,12 @@ export function onRoad(x, z, pad = 0) {
 // ---------- 땅 모양 ----------
 // 시내 원(반지름 38), 구역 원, 시내에서 구역으로 가는 띠를 부드럽게 합친다. 바닷가 마을은 바다에 바짝 붙게 덜 합친다
 function smin(a, b, k) { const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k)); return b * (1 - h) + a * h - k * h * (1 - h); }
-// old: 마을 들판(2026-12-08)을 짓기 전 땅 모양 (시내 밖 숲과 꽃 자리를 예전 그대로 두려고 world.js buildCountry가 쓴다)
+// old: 마을 들판과 비행장(2026-12-08)을 짓기 전 땅 모양 (시내 밖 숲과 꽃 자리를 예전 그대로 두려고 world.js buildCountry가 쓴다)
+export const NEW_DISTRICTS = ['field', 'air'];
 function rawLand(x, z, old = false) {
   let F = Math.hypot(x, z) - 38;
   for (const d of DISTRICTS) {
-    if (old && d.id === 'field') continue;
+    if (old && NEW_DISTRICTS.includes(d.id)) continue;
     const I = d.I, R = d.id === 'pool' ? I.r : I.r + 2;
     const c = Math.hypot(x - I.x, z - I.z) - R;
     const cap = segDist(x, z, 0, 0, I.x, I.z) - 8;
