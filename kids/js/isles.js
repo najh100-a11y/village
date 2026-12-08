@@ -155,6 +155,28 @@ export function onPier(x, z, m = 0) {
 export const JETTY = { x0: 65.4 + POOL_OFF.x, x1: 75.6 + POOL_OFF.x, z: -4.8 + POOL_OFF.z, hw: 0.8 };
 export function onJetty(x, z, m = 0) { return x >= JETTY.x0 - m && x <= JETTY.x1 + m && Math.abs(z - JETTY.z) <= JETTY.hw + m; }
 
+// 무역 항구 (2026-12-08): 시내 동쪽, 레이싱 경기장과 바닷가 마을 사이 만으로 나간 나무 부두.
+// 둘레 길 동쪽 바로 바깥에 부두 마당(quay: 시세판, 주문 게시판, 항구 가게)이 있고, 마당 동쪽 끝에서 잔교(pier)가 바다로 뻗는다.
+// 잔교 끝은 넓은 마당(head)이고, 다른 마을 배가 잔교 끝 남쪽(ship)에 댄다.
+export const HARBOR = {
+  quay: { x0: 33.6, x1: 41.2, z0: 0.6, z1: 10.6 },
+  pier: { x0: 41.0, x1: 58.4, z: 5.6, hw: 1.1 }, // 얕은 모래톱을 건너 물이 깊어지는 곳까지
+  head: { x0: 58.2, x1: 62.8, z0: 3.4, z1: 7.8 },
+  ship: { x: 64.0, z: 10.9, len: 8.6, beam: 2.7, plank: 61.3 },
+  door: { x: 37.6, z: 5.6 }, // 항구 가게 앞 (누르면 무역 항구 창)
+};
+const inR = (r, x, z, m) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m;
+export function onHarbor(x, z, m = 0) {
+  const H = HARBOR;
+  return inR(H.quay, x, z, m) || inR(H.head, x, z, m) || (x >= H.pier.x0 - m && x <= H.pier.x1 + m && Math.abs(z - H.pier.z) <= H.pier.hw + m);
+}
+// 배(바다 낚시 배)가 지나갈 수 없는 항구 자리: 잔교, 끝 마당, 대어 놓은 배
+export function harborBlock(x, z, m = 0) {
+  const S = HARBOR.ship;
+  return onHarbor(x, z, m) || (Math.abs(x - S.x) <= S.len / 2 + m && Math.abs(z - S.z) <= S.beam / 2 + m);
+}
+function clampRect(r, p) { return [Math.max(r.x0, Math.min(r.x1, p.x)), Math.max(r.z0, Math.min(r.z1, p.z))]; }
+
 // 어느 구역에 있는지 ('main'은 시내와 그 밖의 땅)
 export function regionOf(x, z) {
   for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
@@ -164,7 +186,7 @@ export function regionOf(x, z) {
 // 예전에는 섬 사이를 다리 끝을 거쳐 갔다. 지금은 한 땅이라 거쳐 갈 곳이 없다
 export function route() { return []; }
 // 걸을 수 있는 곳인지 (땅 안쪽, 나루터 둘)
-export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z);
+export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z);
 // p(x, z)를 걸을 수 있는 가장 가까운 곳으로 옮긴다
 export function clampWalk(p) {
   if (walkable(p.x, p.z)) return p;
@@ -190,6 +212,14 @@ export function clampWalk(p) {
     const qx = Math.max(JETTY.x0, Math.min(JETTY.x1, p.x)), qz = Math.max(JETTY.z - JETTY.hw, Math.min(JETTY.z + JETTY.hw, p.z));
     const e = Math.hypot(p.x - qx, p.z - qz);
     if (e < bd) { bd = e; bx = qx; bz = qz; }
+  }
+  {
+    const H = HARBOR, pr = { x0: H.pier.x0, x1: H.pier.x1, z0: H.pier.z - H.pier.hw, z1: H.pier.z + H.pier.hw };
+    for (const r of [H.quay, H.head, pr]) {
+      const [qx, qz] = clampRect(r, p);
+      const e = Math.hypot(p.x - qx, p.z - qz);
+      if (e < bd) { bd = e; bx = qx; bz = qz; }
+    }
   }
   p.x = bx;
   p.z = bz;

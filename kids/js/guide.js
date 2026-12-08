@@ -3,7 +3,7 @@
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, PIER, JETTY, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
+import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
@@ -105,7 +105,10 @@ export function createGuide(o) {
         F.expand ? `'집 넓히기 공사 터' 팻말을 누르면 거실, 주방, 방 2, 방 3${F.bath ? ', 화장실' : ''}을 지어요. 거실과 주방은 열매 20개, 방${F.bath ? '과 화장실' : ''}은 15개예요(선생님 할인이 있으면 더 싸요). 방마다 벽지와 바닥을 고르고, 주방 조리대에서 요리 놀이를 해요.${F.bath ? ' 화장실은 내 방 뒤에 생기고, 변기·세면대·욕조 같은 화장실 물건을 놓아요.' : ''}` : null,
         F.hlock ? "아래 '🔓 열림' 단추로 집 문을 잠가 둘 수 있어요. 잠가 두면 내가 마을에 없을 때 친구들이 들어오지 못해요." : null,
         F.houses ? "'집 꾸미기'의 '🏡 집 모양'에서 우리 집 모양과 지붕 색을 골라요. 나무 오두막과 빨간 벽돌집은 누구나, 한옥·통나무집·버섯집·작은 성은 열매 15개예요. 사기 전에 미리 볼 수 있어요." : null,
-        '밭에 씨앗을 심으면 며칠에 걸쳐 자라고, 물은 12시간에 한 번 줄 수 있어요.', '옷장을 누르면 옷을 갈아입어요.'].filter(Boolean)
+        '밭에 씨앗을 심으면 며칠에 걸쳐 자라고, 물은 12시간에 한 번 줄 수 있어요. 대구에 비가 오면 비가 물을 줘요.',
+        F.trade ? '채소는 거두고, 꽃은 따요. 딴 꽃은 밭에 남아 며칠 뒤에 또 피어요. 거둔 것은 나눔 수레에 올리거나, 팔거나, 무역 항구 주문에 보내요.' : null,
+        '"나는 심었고 아볼로는 물을 주었으되 오직 하나님은 자라나게 하셨나니" (고린도전서 3장 6절). 심고 물을 주는 것은 우리 몫이고, 자라게 하시는 분은 하나님이에요.',
+        '옷장을 누르면 옷을 갈아입어요.'].filter(Boolean)
         : ['내 주민의 얼굴, 머리, 옷을 바꿔요.'],
       go: { t: 'door', id: 'home' } });
     if (F.shop) {
@@ -126,6 +129,13 @@ export function createGuide(o) {
         subs: [{ icon: '⛲', name: built ? '나눔 분수' : '나눔 분수 지을 곳', text: built ? '마을 친구들이 나눔 통장으로 함께 지은 분수예요.' : '나눔 통장을 다 채우면 여기에 분수가 생겨요.', go: { t: 'door', id: 'nanum' } }],
         go: { t: 'door', id: 'bank' } });
     }
+    if (F.trade) add({ id: 'harbor', isle: 'main', cat: 'town', icon: '⚓', name: '무역 항구', short: '다른 마을 배 주문, 오늘 시세', x: HARBOR.door.x, z: HARBOR.door.z - 3.4, lbl: 'e',
+      lines: ['날마다 다른 마을 배 세 척이 와서 밭에서 거둔 채소와 꽃을 주문해요. 마을 친구들과 함께 채우고, 다 채우면 함께 보낸 친구 모두가 열매를 더 받아요.',
+        '오늘 시세판에서 작물과 꽃의 오늘 값을 봐요. 그날 마을에서 많이 팔린 것은 값이 내려가고, 다음 날이면 처음 값으로 돌아가요.',
+        '"네 하나님 여호와를 기억하라 그가 네게 재물 얻을 능을 주셨음이라" (신명기 8장 18절 앞부분)'],
+      subs: [{ icon: '📈', name: '오늘 시세판', text: '작물과 꽃마다 오늘 값과 오늘 마을에서 팔린 수를 봐요.', go: { t: 'door', id: 'harbor_market' } },
+        { icon: '🚢', name: '주문 게시판', text: '다른 마을 배의 오늘 주문과 함께 채운 친구들을 봐요.', go: { t: 'door', id: 'harbor_orders' } }],
+      go: { t: 'door', id: 'harbor' } });
     add({ id: 'fruit', isle: 'main', cat: 'town', icon: '🍎', name: '열매 나무', short: '열매 따 먹기', tree: true,
       lines: ['사과, 감, 복숭아가 달린 나무를 누르면 하나 따서 냠냠 먹어요. 딴 열매는 75초쯤 뒤에 다시 열려요.', '먹는 놀이예요. 상점에서 쓰는 열매는 늘지 않아요.'],
       go: { t: 'fruit' }, goText: '가까운 열매 나무로' });
@@ -283,6 +293,14 @@ export function createGuide(o) {
     g.append(sv('polygon', { points: pier(PIER.len - PIER.end, PIER.len, PIER.hw2), fill: '#B07F4E' }));
     g.append(sv('rect', { x: JETTY.x0, y: JETTY.z - JETTY.hw, width: JETTY.x1 - JETTY.x0, height: JETTY.hw * 2, fill: '#B07F4E' }));
     g.append(sv('polygon', { class: 'gm-land', 'data-isle': 'main', points: land, fill: '#8DCC5F' }));
+    // 무역 항구 (땅 위에 그린다: 부두 마당이 땅에 걸쳐 있다)
+    if ((o.ctx().features || {}).trade) {
+      const Hq = HARBOR.quay, Hp = HARBOR.pier, Hh = HARBOR.head, Hs = HARBOR.ship;
+      g.append(sv('rect', { x: Hq.x0, y: Hq.z0, width: Hq.x1 - Hq.x0, height: Hq.z1 - Hq.z0, fill: '#C99862', rx: 0.4 }));
+      g.append(sv('rect', { x: Hp.x0, y: Hp.z - Hp.hw, width: Hp.x1 - Hp.x0, height: Hp.hw * 2, fill: '#B07F4E' }));
+      g.append(sv('rect', { x: Hh.x0, y: Hh.z0, width: Hh.x1 - Hh.x0, height: Hh.z1 - Hh.z0, fill: '#B07F4E' }));
+      g.append(sv('ellipse', { cx: Hs.x, cy: Hs.z, rx: Hs.len / 2, ry: Hs.beam / 2, fill: '#B5452F' }));
+    }
     // 구역 바닥 (전체 보기에서 누르면 그 구역 보기). 바닷가 마을은 모래색
     for (const d of DISTRICTS) g.append(sv('circle', { class: 'gm-land', 'data-isle': d.id, cx: n2(d.I.x), cy: n2(d.I.z), r: d.I.r, fill: d.id === 'pool' ? '#EDCF92' : '#93D166', stroke: '#E6DCC6', 'stroke-width': 0.4 }));
     // 둘레 길과 큰길 (아스팔트, 가운데 흰 점선)

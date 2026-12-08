@@ -2048,6 +2048,42 @@ button.fr-deck:disabled { opacity: .85; }
 .bank-sec .log li:first-child { border-top: 0; }
 .bank-sec .log li span:last-child { color: var(--ink-soft); white-space: nowrap; }
 @media (max-width: 420px) { .sv-pick { grid-template-columns: 1fr; } .bank .big-n { font-size: 30px; } }
+/* 🔔 알림판 단추 (마을 지도 위) */
+.view-ctl .zc.notice { position: relative; }
+.view-ctl .zc.notice svg { color: var(--sun-deep); }
+.view-ctl .zc.notice .nb-badge { position: absolute; top: -8px; right: -8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--apple); color: #fff; border: 2px solid #fff; font: 400 14px/20px var(--display); text-align: center; box-shadow: 0 3px 8px rgba(70, 50, 30, .25); }
+.view-ctl .zc.notice .nb-badge[hidden] { display: none; }
+body.in-game .view-ctl .zc.notice, body.home-editing .view-ctl .zc.notice { display: none; }
+/* 알림판과 무역 항구 창 */
+.notice-board, .trade { gap: 12px; font-size: 17px; }
+.trade-tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.trade-tabs button { position: relative; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-family: var(--display); font-size: 17px; cursor: pointer; box-shadow: inset 0 0 0 2px var(--line); }
+.trade-tabs button.on { background: var(--leaf); color: #fff; box-shadow: 0 3px 0 var(--leaf-deep); }
+.trade-tabs .nb-dot { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--apple); color: #fff; font-style: normal; font-size: 13px; }
+.nb-view { display: grid; gap: 10px; }
+.nb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: left; }
+.nb-list li { display: grid; gap: 6px; padding: 12px 14px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px #F1E6CF; }
+.nb-list li.fresh { box-shadow: inset 0 0 0 3px var(--sun); background: #FFFBEB; }
+.nb-list li p { margin: 0; font-size: 16px; line-height: 1.5; }
+.nb-list li .btn { justify-self: start; }
+.nb-meta { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-soft); }
+.nb-new { padding: 1px 9px; border-radius: 999px; background: var(--apple); color: #fff; font-family: var(--display); font-size: 13px; }
+.nb-body { white-space: pre-wrap; }
+.nb-old summary { cursor: pointer; padding: 8px 4px; font-family: var(--display); color: var(--ink-soft); }
+.nb-todo .todo.done { opacity: .72; }
+.nb-todo .todo.done em { background: var(--leaf); color: #fff; }
+.trade-head { display: flex; gap: 12px; align-items: center; }
+.trade-head h3 { margin: 0 0 2px; }
+.trade-head .note { margin: 0; }
+.trade-ic { width: 64px; height: 64px; flex: none; border-radius: 16px; background: var(--paper-2); object-fit: contain; }
+.trade-row .trade-ic { width: 52px; height: 52px; }
+.trade-bar { position: relative; height: 26px; border-radius: 999px; background: var(--paper-2); box-shadow: inset 0 0 0 2px var(--line); overflow: hidden; }
+.trade-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, #8FD3F4, #3E8EC4); transition: width .6s; }
+.trade-bar > b { position: relative; display: block; text-align: center; font: 400 15px/26px var(--display); color: var(--ink); }
+.trade-order.done { background: #F2FAEC; }
+.trade-helpers { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.trade-row.down b { color: var(--apple-deep); }
+.crop-thumb { width: 44px; height: 44px; object-fit: contain; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
@@ -2082,6 +2118,7 @@ button.fr-deck:disabled { opacity: .85; }
 <div id="prompt" hidden><button id="promptBtn" class="bubble" type="button"><span id="promptName"></span><b id="promptAct">들어가기</b></button></div>
 <div id="hint" hidden>가고 싶은 곳을 눌러요 · 화면을 끌면 빙글 돌아가요</div>
 <div id="viewCtl" class="view-ctl">
+  <button id="btnNotice" class="zc notice" type="button" hidden title="알림판" aria-label="알림판: 오늘 할 일, 새 소식, 선생님 공지"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.8 15.8c-.4.7.1 1.5.9 1.5h12.6c.8 0 1.3-.8.9-1.5l-1.7-3.2V9A5.5 5.5 0 0 0 12 3.5z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.6 19.2a2.5 2.5 0 0 0 4.8 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>알림</span><b class="nb-badge" hidden>0</b></button>
   <button id="btnGuide" class="zc guide" type="button" title="마을 지도" aria-label="마을 지도: 어디에 무엇이 있는지 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5s-6.6-6.1-6.6-11.2a6.6 6.6 0 0 1 13.2 0c0 5.1-6.6 11.2-6.6 11.2z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="10.3" r="2.5" fill="currentColor"/></svg><span>마을 지도</span></button>
   <button id="btnZoomIn" class="zc" type="button" aria-label="가까이 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>
   <button id="btnZoomOut" class="zc" type="button" aria-label="멀리 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>

@@ -6,7 +6,7 @@ import { toon, toonGradient, Avatar } from './avatar.js';
 import { mergeStatic, mergeColored } from './merge.js';
 import { makeTree } from './isles.js';
 import {
-  HOME_ITEMS, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed,
+  HOME_ITEMS, HARVEST, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed,
   WALLS, FLOORS, BUILD_IDS, PLAN, HALL, HALL_STYLE, hallRect, doorList, setRooms, builtRooms, spaces, styleOf, cookAt,
 } from './homeitems.js';
 import { buildShell, wallSkin, lookOf, roofColor } from './houses.js';
@@ -879,6 +879,81 @@ export function buildItem(id, glow) {
 
 // 밭의 식물 (stage 0: 씨앗 심은 흙, 1: 싹, 2: 자라는 중, 3: 다 자람)
 // n: 열매를 딴 횟수 (토마토·딸기는 딴 뒤에도 잎이 다 자란 채로 남는다)
+// 꽃 한 송이 (꽃 종류마다). 밭의 꽃과 딴 꽃(buildCrop)이 같이 쓴다. (x, y, z)는 꽃받침 자리, k는 크기
+const FLOWER_TINT = {
+  rose: ['#D7263D', '#F25C7A', '#FFFFFF', '#F6D55C'],
+  tulip: ['#EF4A6A', '#FFD23F', '#F6A2C4', '#A07FE3'],
+  cosmos: ['#F59AC0', '#FFFFFF', '#D6457A'],
+  hydrangea: ['#7EA6F2', '#A98BE0', '#F59AC0'],
+  carnation: ['#F25C7A', '#D7263D', '#F6A2C4', '#FFFFFF'],
+};
+export function flowerTint(kind, seed = '') { const l = FLOWER_TINT[kind]; return l ? l[hash(seed) % l.length] : null; }
+function bloom(g, kind, seed, x, y, z, k = 1) {
+  const c = flowerTint(kind, seed);
+  switch (kind) {
+    case 'rose': {
+      ball(g, 0.075 * k, c, x, y + 0.04 * k, z, 10).scale.set(1, 0.9, 1); // 가운데 꼭 오므린 꽃잎
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const p = ball(g, 0.06 * k, c, x + Math.cos(a) * 0.065 * k, y + 0.02 * k, z + Math.sin(a) * 0.065 * k, 8); p.scale.set(1, 0.75, 0.6); p.rotation.y = -a; }
+      ball(g, 0.045 * k, '#4FA64A', x, y - 0.035 * k, z, 6).scale.set(1.3, 0.5, 1.3); // 꽃받침
+      break;
+    }
+    case 'tulip': {
+      cyl(g, 0.12 * k, 0.07 * k, 0.2 * k, c, x, y + 0.08 * k, z, 6);
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const p = ball(g, 0.07 * k, c, x + Math.cos(a) * 0.07 * k, y + 0.2 * k, z + Math.sin(a) * 0.07 * k, 6); p.scale.set(0.8, 1.3, 0.8); }
+      break;
+    }
+    case 'sunflower': {
+      const head = new THREE.Group();
+      head.position.set(x, y, z);
+      head.rotation.x = 0.35;
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const p = ball(head, 0.1 * k, '#FFD23F', Math.cos(a) * 0.2 * k, Math.sin(a) * 0.2 * k, 0, 8); p.scale.set(0.5, 1.1, 0.25); p.rotation.z = a - Math.PI / 2; }
+      ball(head, 0.14 * k, '#7A5233', 0, 0, 0.03 * k, 10).scale.set(1, 1, 0.4);
+      g.add(head);
+      return head;
+    }
+    case 'mum': { // 작은 꽃잎이 소복한 노란 국화
+      ball(g, 0.06 * k, '#E9A92A', x, y, z, 8).scale.set(1, 0.7, 1);
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const p = ball(g, 0.04 * k, '#F7C531', x + Math.cos(a) * 0.07 * k, y - 0.005, z + Math.sin(a) * 0.07 * k, 6); p.scale.set(1.5, 0.45, 0.7); p.rotation.y = -a; }
+      break;
+    }
+    case 'cosmos': case 'daisy': { // 납작한 꽃잎 여덟(코스모스), 열둘(데이지)과 노란 가운데
+      const n = kind === 'daisy' ? 12 : 8, col = kind === 'daisy' ? '#FFFFFF' : c, r = kind === 'daisy' ? 0.06 : 0.075;
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const p = ball(g, 0.045 * k, col, x + Math.cos(a) * r * k, y, z + Math.sin(a) * r * k, 6); p.scale.set(1.5, 0.25, 0.7); p.rotation.y = -a; }
+      ball(g, 0.035 * k, '#F6C143', x, y + 0.01 * k, z, 8).scale.set(1, 0.55, 1);
+      break;
+    }
+    case 'hydrangea': { // 작은 꽃 여러 개가 모인 동그란 꽃송이
+      ball(g, 0.15 * k, c, x, y, z, 10);
+      for (let i = 0; i < 14; i++) {
+        const t = Math.acos(1 - (2 * (i + 0.5)) / 14), a = i * 2.4;
+        if (Math.cos(t) < -0.4) continue;
+        ball(g, 0.045 * k, i % 3 ? c : '#FFFFFF', x + Math.sin(t) * Math.cos(a) * 0.15 * k, y + Math.cos(t) * 0.15 * k, z + Math.sin(t) * Math.sin(a) * 0.15 * k, 6).scale.set(1, 0.6, 1);
+      }
+      break;
+    }
+    case 'lavender': { // 보라색 꽃이 줄줄이 달린 이삭
+      for (let i = 0; i < 6; i++) ball(g, (0.032 - i * 0.003) * k, i % 2 ? '#9C7BD6' : '#7E5CC2', x, y + i * 0.045 * k, z, 6).scale.set(1, 1.3, 1);
+      break;
+    }
+    case 'lily': { // 나팔 모양 흰 꽃과 주황 꽃술
+      const cone = m(new THREE.ConeGeometry(0.09 * k, 0.2 * k, 8, 1, true), toon('#FFFDF4'), x, y, z);
+      cone.material.side = THREE.DoubleSide;
+      cone.rotation.x = Math.PI; // 넓은 쪽이 위로
+      g.add(cone);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const p = ball(g, 0.05 * k, '#FFFDF4', x + Math.cos(a) * 0.1 * k, y + 0.1 * k, z + Math.sin(a) * 0.1 * k, 6); p.scale.set(1.5, 0.3, 0.6); p.rotation.y = -a; p.rotation.z = 0.4; }
+      for (let i = 0; i < 3; i++) ball(g, 0.014 * k, '#E8862F', x + (i - 1) * 0.025 * k, y + 0.12 * k, z, 4);
+      break;
+    }
+    case 'carnation': { // 초록 꽃받침 위에 주름진 꽃잎
+      cyl(g, 0.03 * k, 0.02 * k, 0.07 * k, '#6FA86A', x, y - 0.04 * k, z, 6);
+      for (let i = 0; i < 9; i++) { const a = i * 2.4, r = (i % 3) * 0.022 * k; ball(g, 0.04 * k, c, x + Math.cos(a) * r, y + 0.01 * k + (i % 2) * 0.012 * k, z + Math.sin(a) * r, 6).scale.set(1.2, 0.6, 1.2); }
+      break;
+    }
+    default:
+      ball(g, 0.07 * k, '#F6A2C4', x, y, z, 8);
+  }
+  return null;
+}
 export function buildPlant(id, stage, seed = '', n = 0) {
   const g = new THREE.Group();
   const anim = {};
@@ -923,29 +998,113 @@ export function buildPlant(id, stage, seed = '', n = 0) {
         for (const [dx, dz] of [[0.035, 0.045], [-0.045, 0.025], [0.01, -0.05]]) ball(g, 0.01, '#FFE08A', x + dx, 0.13, z + dz, 4); // 씨
       }
       break;
+    case 'potato': // 낮게 우거진 잎, 다 자라면 흙 위로 감자가 보이고 하얀 꽃이 핀다
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; leaf(Math.cos(a) * 0.13 * s, 0.16 * s + (i % 2) * 0.08 * s, Math.sin(a) * 0.13 * s, 1.3 * s, -a, i % 2 ? L : L2); }
+      ball(g, 0.12 * s, L2, 0, 0.28 * s, 0, 8);
+      if (grown) {
+        for (const [x, z, r] of [[0.2, 0.12, 0.08], [-0.18, 0.16, 0.07], [0.05, -0.22, 0.075]]) ball(g, r, '#C9A06E', x, 0.06, z, 8).scale.set(1.25, 0.8, 1);
+        for (const [x, z] of [[0.05, 0.04], [-0.07, -0.03], [0.02, -0.08]]) ball(g, 0.03, '#FFFDF7', x, 0.42, z, 6);
+      }
+      break;
+    case 'corn': { // 키 큰 옥수숫대, 긴 잎, 꼭대기 수염꽃, 다 자라면 옥수수 두 자루
+      const h = grown ? 1.45 : 0.8 * s + 0.2;
+      cyl(g, 0.03, 0.04, h, '#7DB85A', 0, h / 2, 0, 6);
+      for (let i = 0; i < 5; i++) { const y = h * (0.25 + i * 0.14); const lf = ball(g, 0.12, i % 2 ? L : L2, (i % 2 ? 1 : -1) * 0.16, y, 0, 6); lf.scale.set(1.9, 0.2, 0.5); lf.rotation.y = i * 1.3; lf.rotation.z = (i % 2 ? -1 : 1) * 0.5; }
+      if (grown) {
+        for (let i = 0; i < 4; i++) { const st = cyl(g, 0.006, 0.01, 0.18, '#D9B86A', Math.cos(i * 1.6) * 0.03, h + 0.08, Math.sin(i * 1.6) * 0.03, 4); st.rotation.z = Math.cos(i * 1.6) * 0.5; }
+        for (const [sx, y] of [[1, 0.62], [-1, 0.82]]) {
+          const cob = cyl(g, 0.055, 0.045, 0.26, '#F6D55C', sx * 0.09, y, 0.02, 8); cob.rotation.z = -sx * 0.35;
+          const husk = ball(g, 0.06, '#9BD971', sx * 0.07, y - 0.08, 0.02, 6); husk.scale.set(1, 1.8, 1); husk.rotation.z = -sx * 0.35;
+        }
+      }
+      break;
+    }
+    case 'pumpkin': case 'watermelon': { // 땅을 기는 덩굴과 큰 잎, 다 자라면 큰 열매
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; const lf = ball(g, 0.13 * s, i % 2 ? L : L2, Math.cos(a) * 0.24 * s, 0.1, Math.sin(a) * 0.24 * s, 8); lf.scale.set(1.2, 0.3, 1.2); }
+      const vine = cyl(g, 0.015, 0.015, 0.5 * s, L2, 0, 0.06, 0, 5); vine.rotation.z = Math.PI / 2;
+      if (grown) {
+        if (kind === 'pumpkin') { const pk = buildCrop('pumpkin'); pk.scale.setScalar(1.5); pk.position.set(0.12, 0, 0.1); g.add(pk); }
+        else { const wm = buildCrop('watermelon'); wm.scale.setScalar(1.35); wm.position.set(0.1, 0, 0.08); g.add(wm); }
+      }
+      break;
+    }
     case 'sunflower': {
       const h = grown ? 1.5 : 0.7;
       cyl(g, 0.03, 0.04, h, L2, 0, h / 2, 0, 6);
       leaf(0.12, h * 0.4, 0, 1.3, 0); leaf(-0.12, h * 0.6, 0, 1.3, Math.PI);
-      if (grown) {
-        const head = new THREE.Group();
-        head.position.set(0, h + 0.05, 0.05);
-        head.rotation.x = 0.35;
-        for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const p = ball(head, 0.1, '#FFD23F', Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0, 8); p.scale.set(0.5, 1.1, 0.25); p.rotation.z = a - Math.PI / 2; }
-        ball(head, 0.14, '#7A5233', 0, 0, 0.03, 10).scale.set(1, 1, 0.4);
-        g.add(head);
-        anim.sway = head;
-      }
+      if (grown) anim.sway = bloom(g, 'sunflower', seed, 0, h + 0.05, 0.05);
       break;
     }
     case 'tulip': {
       const h = grown ? 0.6 : 0.3;
       cyl(g, 0.018, 0.022, h, L2, 0, h / 2, 0, 5);
       leaf(0.07, 0.12, 0, 1.2, 0.3); leaf(-0.07, 0.16, 0, 1.2, Math.PI - 0.3);
+      if (grown) bloom(g, 'tulip', seed, 0, h, 0);
+      break;
+    }
+    case 'rose': { // 잎이 달린 줄기 셋, 다 자라면 두 송이
+      for (const [x, z, h] of [[-0.07, 0.02, 0.55], [0.07, -0.03, 0.5], [0, 0.08, 0.38]]) {
+        const hh = h * (grown || n > 0 ? 1 : 0.7);
+        cyl(g, 0.012, 0.016, hh, '#3F8A44', x, hh / 2, z, 5);
+        leaf(x + 0.05, hh * 0.55, z, 0.7, 0.4, '#3F8A44');
+      }
+      if (grown) { bloom(g, 'rose', seed, -0.07, 0.6, 0.02); bloom(g, 'rose', seed, 0.07, 0.55, -0.03, 0.9); }
+      break;
+    }
+    case 'mum': { // 둥근 덤불, 다 자라면 노란 국화 셋
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; leaf(Math.cos(a) * 0.12 * s, 0.18 * s, Math.sin(a) * 0.12 * s, 1.1 * s, -a, '#4C9A4A'); }
+      ball(g, 0.16 * s, '#4C9A4A', 0, 0.24 * s, 0, 8).scale.set(1, 0.75, 1);
+      if (grown) for (const [x, z] of [[-0.09, 0.05], [0.09, 0.04], [0, -0.09]]) bloom(g, 'mum', seed, x, 0.38, z);
+      break;
+    }
+    case 'cosmos': { // 가는 줄기 셋, 다 자라면 납작한 꽃 셋
+      const h = grown || n > 0 ? 0.75 : 0.45;
+      for (const [x, z, k] of [[-0.06, 0.03, 1], [0.06, -0.02, 0.92], [0.01, 0.07, 0.85]]) {
+        const st = cyl(g, 0.008, 0.012, h * k, '#6BAF4F', x, (h * k) / 2, z, 4); st.rotation.z = x * 0.8;
+        for (let j = 0; j < 3; j++) { const lf = ball(g, 0.05, '#6BAF4F', x + (j % 2 ? 0.04 : -0.04), h * k * (0.3 + j * 0.2), z, 4); lf.scale.set(1.6, 0.15, 0.3); }
+        if (grown) bloom(g, 'cosmos', seed + x, x + x * 0.5, h * k + 0.01, z);
+      }
+      break;
+    }
+    case 'hydrangea': { // 큰 잎 덤불, 다 자라면 동그란 꽃송이
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const lf = ball(g, 0.1 * s, L2, Math.cos(a) * 0.16 * s, 0.2 * s, Math.sin(a) * 0.16 * s, 8); lf.scale.set(1.4, 0.5, 1); lf.rotation.y = -a; }
+      ball(g, 0.15 * s, L2, 0, 0.26 * s, 0, 8);
+      if (grown) bloom(g, 'hydrangea', seed, 0, 0.48, 0);
+      break;
+    }
+    case 'lavender': { // 은빛 도는 가는 잎과 보라색 이삭 넷
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const lf = ball(g, 0.06 * s, '#8DAE8A', Math.cos(a) * 0.08 * s, 0.12 * s, Math.sin(a) * 0.08 * s, 4); lf.scale.set(0.4, 2.2, 0.4); lf.rotation.z = Math.cos(a) * 0.5; lf.rotation.x = Math.sin(a) * 0.5; }
+      const h = grown || n > 0 ? 0.55 : 0.35;
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4, x = Math.cos(a) * 0.06, z = Math.sin(a) * 0.06;
+        const st = cyl(g, 0.006, 0.008, h, '#8DAE8A', x, h / 2, z, 4); st.rotation.z = -x * 2; st.rotation.x = z * 2;
+        if (grown) bloom(g, 'lavender', seed, x * 1.6, h - 0.02, z * 1.6);
+      }
+      break;
+    }
+    case 'lily': { // 곧은 줄기와 긴 잎, 다 자라면 흰 나팔꽃 둘
+      const h = grown || n > 0 ? 0.75 : 0.45;
+      cyl(g, 0.015, 0.02, h, '#4C9A4A', 0, h / 2, 0, 5);
+      for (let i = 0; i < 4; i++) { const lf = ball(g, 0.08, '#4C9A4A', (i % 2 ? 0.07 : -0.07), 0.12 + i * 0.12, 0, 6); lf.scale.set(1.6, 0.2, 0.45); lf.rotation.z = (i % 2 ? -1 : 1) * 0.4; lf.rotation.y = i; }
       if (grown) {
-        const c = ['#EF4A6A', '#FFD23F', '#F6A2C4', '#A07FE3'][hash(seed) % 4];
-        cyl(g, 0.12, 0.07, 0.2, c, 0, h + 0.08, 0, 6);
-        for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const p = ball(g, 0.07, c, Math.cos(a) * 0.07, h + 0.2, Math.sin(a) * 0.07, 6); p.scale.set(0.8, 1.3, 0.8); }
+        for (const [x, z, ry] of [[0.08, 0.02, 0.5], [-0.07, -0.03, -0.6]]) {
+          const st = cyl(g, 0.008, 0.008, 0.12, '#4C9A4A', x / 2, h - 0.02, z / 2, 4); st.rotation.z = -x * 6;
+          bloom(g, 'lily', seed, x, h + 0.02, z);
+        }
+      }
+      break;
+    }
+    case 'daisy': { // 낮은 잎 무더기와 작은 흰 꽃 둘
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; leaf(Math.cos(a) * 0.09 * s, 0.07, Math.sin(a) * 0.09 * s, 0.8 * s, -a, '#5DB760'); }
+      if (grown) for (const [x, z, h] of [[-0.05, 0.03, 0.26], [0.06, -0.03, 0.22]]) { cyl(g, 0.007, 0.009, h, '#5DB760', x, h / 2, z, 4); bloom(g, 'daisy', seed, x, h, z, 1.1); }
+      break;
+    }
+    case 'carnation': { // 회녹색 가는 잎, 다 자라면 꽃 둘
+      const h = grown || n > 0 ? 0.55 : 0.35;
+      for (const [x, z, k] of [[-0.05, 0.02, 1], [0.05, -0.02, 0.9]]) {
+        cyl(g, 0.008, 0.01, h * k, '#7FA88A', x, (h * k) / 2, z, 4);
+        for (let j = 0; j < 2; j++) { const lf = ball(g, 0.05, '#7FA88A', x + (j ? 0.035 : -0.035), h * k * (0.3 + j * 0.25), z, 4); lf.scale.set(1.8, 0.15, 0.3); }
+        if (grown) bloom(g, 'carnation', seed, x, h * k + 0.04, z, 1.1);
       }
       break;
     }
@@ -970,10 +1129,43 @@ export function buildCrop(crop) {
   } else if (crop === 'cabbage') {
     ball(g, 0.11, '#C9EBA0', 0, 0.1, 0, 12).scale.set(1, 0.9, 1);
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const lf = ball(g, 0.09, '#7CC456', Math.cos(a) * 0.06, 0.08, Math.sin(a) * 0.06, 8); lf.scale.set(1, 0.9, 0.5); lf.rotation.y = -a + Math.PI / 2; }
-  } else {
+  } else if (crop === 'strawberry') {
     const b = ball(g, 0.05, '#E8394B', 0, 0.06, 0, 10);
     b.scale.set(1, 1.25, 1);
     ball(g, 0.026, L, 0, 0.12, 0, 6).scale.set(1.6, 0.45, 1.6);
+  } else if (crop === 'potato') {
+    ball(g, 0.07, '#C9A06E', 0, 0.055, 0, 10).scale.set(1.3, 0.8, 1);
+    for (const [x, y, z] of [[0.04, 0.09, 0.03], [-0.05, 0.07, -0.03], [0.07, 0.05, -0.04]]) ball(g, 0.008, '#8E6A3E', x, y, z, 4);
+  } else if (crop === 'corn') {
+    const cob = cyl(g, 0.045, 0.038, 0.22, '#F6D55C', 0, 0.05, 0, 10); cob.rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) { const h = ball(g, 0.05, '#9BD971', -0.1, 0.05 + s * 0.02, s * 0.02, 6); h.scale.set(1.8, 0.6, 0.8); }
+  } else if (crop === 'pumpkin' || crop === 'watermelon') {
+    // 둥근 열매에 세로줄 (호박은 골, 수박은 진한 줄무늬)
+    const pk = crop === 'pumpkin', body = pk ? '#F08A2C' : '#79C25E', line = pk ? '#D9701C' : '#2E6B34';
+    const r = pk ? 0.12 : 0.13, sy = pk ? 0.72 : 0.82, sx = pk ? 1 : 1.18;
+    ball(g, r, body, 0, r * sy, 0, 14).scale.set(sx, sy, 1);
+    const n = pk ? 8 : 7, outer = new THREE.Group(); // 열매와 같게 늘린 틀 안에서 줄을 돌려 단다
+    outer.scale.set(sx, sy, 1);
+    outer.position.y = r * sy;
+    for (let i = 0; i < n; i++) {
+      const rib = new THREE.Group();
+      ball(rib, r * 1.015, line, 0, 0, 0, 12).scale.set(pk ? 0.2 : 0.3, 1, 1);
+      rib.rotation.y = (i / n) * Math.PI * 2;
+      outer.add(rib);
+    }
+    g.add(outer);
+    if (pk) { const st = cyl(g, 0.016, 0.022, 0.06, '#6B7A3A', 0, r * sy * 2 + 0.02, 0, 6); st.rotation.z = 0.3; }
+  } else if (HARVEST[crop] && HARVEST[crop].kind === 'flower') {
+    // 딴 꽃 한 송이: 눕힌 줄기 끝에 꽃
+    const st = cyl(g, 0.008, 0.01, 0.26, '#4FA64A', -0.05, 0.03, 0, 5); st.rotation.z = Math.PI / 2;
+    const k = crop === 'sunflower' ? 0.45 : crop === 'hydrangea' ? 0.6 : 0.9;
+    const head = new THREE.Group();
+    head.position.set(0.08, 0.05, 0);
+    head.rotation.z = -Math.PI / 2.4;
+    bloom(head, crop, '', 0, 0, 0, k);
+    g.add(head);
+  } else {
+    ball(g, 0.06, '#E8394B', 0, 0.06, 0, 10);
   }
   return g;
 }

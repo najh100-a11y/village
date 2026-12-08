@@ -43,6 +43,15 @@ const TAB_GRP = { room: 'bed', living: 'living', kitchen: 'kitchen', room2: 'bed
 const ONLY = { kitchen: '주방', bath: '화장실' };
 const STAGE_TEXT = ['씨앗을 심었어요. 곧 싹이 나요.', '싹이 났어요!', '쑥쑥 자라는 중이에요.'];
 const AGAIN_TEXT = '열매를 땄어요. 다시 열매가 맺히는 중이에요.';
+const AGAIN_FLOWER = '꽃을 딴 자리에 새 꽃봉오리가 자라고 있어요.';
+// 거둘 때 가끔 (세 번에 한 번쯤) 붙이는 말: 가꾸는 것은 우리 몫이고, 자라게 하시는 분은 하나님이다
+const GIFT_LINES = [
+  '씨앗도, 햇빛과 비도 하나님이 주셨어요.',
+  '고린도전서 3장 6절 말씀처럼, 심고 물을 준 것은 우리지만 자라게 하신 분은 하나님이에요.',
+  '오늘 거둔 것도 하나님이 주신 선물이에요. 감사해요!',
+  '땀 흘려 가꾸고, 감사하며 거둬요.',
+];
+export const giftLine = () => GIFT_LINES[Math.floor(Math.random() * GIFT_LINES.length)];
 const newId = () => Math.random().toString(36).slice(2, 10);
 // 집 모양 작은 그림 (상점과 집 모양 고르기)
 export const houseThumb = (s) => objThumb(`house_${s}`, () => buildCottage(s, HOUSE_STYLES[s].roof), [0.5, 0.4, 1]);
@@ -642,22 +651,24 @@ export function createHomeUI(o) {
   function plantLines(e) {
     const it = HOME_ITEMS[e.k], c = CROPS[e.k] || {};
     const stage = growStage(e);
-    const veg = !!c.crop;
+    const veg = !!c.crop; // 거둘 수 있는 것 (작물과 꽃)
+    const flower = veg && HARVEST[c.crop] && HARVEST[c.crop].kind === 'flower';
     const left = Math.max(0, needHours(e) - growHours(e));
     const lines = [];
     if (stage < 3) {
-      lines.push((e.n || 0) > 0 ? AGAIN_TEXT : STAGE_TEXT[stage]);
-      lines.push(left < 1 ? '이제 곧 다 자라요!' : `${veg ? '거두려면' : '꽃이 피려면'} ${leftText(left)}쯤 더 기다려요.`);
-    } else lines.push(veg ? `${josa(it.grown, '이', '가')} 다 자랐어요! 거둘 수 있어요.` : `${josa(it.grown, '이', '가')} 활짝 피었어요!`);
-    if (veg && c.picks > 1) lines.push(`${josa(it.grown, '은', '는')} 한 포기에서 ${c.picks}번까지 딸 수 있어요. 지금까지 ${Math.min(c.picks, e.n || 0)}번 땄어요.`);
-    return { stage, veg, lines, c };
+      lines.push((e.n || 0) > 0 ? (flower ? AGAIN_FLOWER : AGAIN_TEXT) : STAGE_TEXT[stage]);
+      lines.push(left < 1 ? (flower ? '이제 곧 꽃이 피어요!' : '이제 곧 다 자라요!') : `${flower ? ((e.n || 0) > 0 ? '다시 피려면' : '꽃이 피려면') : '거두려면'} ${leftText(left)}쯤 더 기다려요.`);
+    } else lines.push(flower ? `${josa(it.grown, '이', '가')} 활짝 피었어요! 꽃을 딸 수 있어요.` : `${josa(it.grown, '이', '가')} 다 자랐어요! 거둘 수 있어요.`);
+    if (veg && !flower && c.picks > 1) lines.push(`${josa(it.grown, '은', '는')} 한 포기에서 ${c.picks}번까지 딸 수 있어요. 지금까지 ${Math.min(c.picks, e.n || 0)}번 땄어요.`);
+    if (flower) lines.push(`꽃을 따도 ${josa(it.grown, '은', '는')} 밭에 남아서 ${leftText(c.again)} 뒤에 또 피어요.`);
+    return { stage, veg, flower, lines, c };
   }
   function onPlant(id) {
     const H = v.homeSpace;
     const e = H && H.entry(id);
     if (!e) return;
     const it = HOME_ITEMS[e.k];
-    const { stage, veg, lines, c } = plantLines(e);
+    const { stage, veg, flower, lines, c } = plantLines(e);
     if (guest) {
       // 친구 밭: 구경만 한다
       o.openSheet(`${guest.name}네 밭`, h('div', { class: 'talk' },
@@ -674,11 +685,13 @@ export function createHomeUI(o) {
       ...lines.map((l) => h('p', {}, l)),
       stage < 3 && !water ? h('p', { class: 'note' }, `물을 주었어요. ${leftText(waited)} 뒤에 또 줄 수 있어요. 물을 주면 ${GROW.water}시간만큼 빨리 자라요.`) : null,
       stage < 3 && water ? h('p', { class: 'note' }, `물을 주면 ${GROW.water}시간만큼 빨리 자라요. 물은 ${GROW.waterEvery}시간에 한 번 줄 수 있어요.`) : null,
-      stage === 3 && veg ? h('p', { class: 'note' }, `거두면 ${it.grown} ${c.yield}${HARVEST[c.crop].unit}가 수확 바구니에 담겨요. 친구들과 나눠 먹거나 열매 상점에서 팔 수 있어요.`) : null,
+      stage === 3 && veg ? h('p', { class: 'note' }, flower
+        ? `꽃을 따면 ${it.grown} ${c.yield}${HARVEST[c.crop].unit}가 수확 바구니에 담겨요. 열매 상점에서 팔거나 무역 항구에 온 배의 주문에 보낼 수 있어요.`
+        : `거두면 ${it.grown} ${c.yield}${HARVEST[c.crop].unit}가 수확 바구니에 담겨요. 친구들과 나눠 먹거나, 열매 상점에서 팔거나, 무역 항구 주문에 보낼 수 있어요.`) : null,
       h('div', { class: 'row' },
         h('button', { class: 'btn btn-plain', type: 'button', onclick: () => o.modal.close() }, '닫기'),
         water ? h('button', { class: 'btn btn-go', type: 'button', onclick: () => { o.modal.close(); waterPlant(e); } }, '💧 물 주기') : null,
-        stage === 3 && veg ? h('button', { class: 'btn btn-go', type: 'button', onclick: () => { o.modal.close(); harvestPlant(e); } }, '🧺 거두기') : null));
+        stage === 3 && veg ? h('button', { class: 'btn btn-go', type: 'button', onclick: () => { o.modal.close(); harvestPlant(e); } }, flower ? '✂️ 꽃 따기' : '🧺 거두기') : null));
     o.openSheet('우리 밭', body, 'talk-sheet');
   }
   async function waterPlant(e) {
@@ -713,17 +726,37 @@ export function createHomeUI(o) {
       else if (cur) H.put({ id: cur.id, k: cur.k, x: cur.x, z: cur.z, r: cur.r || 0, ...growOf(r.plant) });
       if (st && r.items) { st.items = r.items; st.layout = H.layout.map(({ id, k, x, z, r: rr }) => ({ id, k, x, z, r: rr || 0 })); }
       if (o.onCrops) o.onCrops(r.crops);
-      const hv = HARVEST[r.crop];
+      const hv = HARVEST[r.crop], cp = CROPS[e.k];
       o.sfx.success();
       v.celebrate();
       v.say('me', `${hv.icon} 와, ${hv.name}!`);
-      const more = !r.done ? ` 다시 열리면 ${CROPS[e.k].picks - r.picks}번 더 딸 수 있어요.` : (CROPS[e.k].picks > 1 ? ' 이 포기는 다 땄어요. 새로 심어 봐요.' : '');
-      toast(`${hv.name} ${r.got}${hv.unit}를 수확 바구니에 담았어요!${more}`, 3400);
+      const more = hv.kind === 'flower' ? ` ${leftText(cp.again)} 뒤에 또 피어요.`
+        : !r.done ? ` 다시 열리면 ${cp.picks - r.picks}번 더 딸 수 있어요.` : (cp.picks > 1 ? ' 이 포기는 다 땄어요. 새로 심어 봐요.' : '');
+      const thanks = Math.random() < 0.35 ? ` ${giftLine()}` : '';
+      toast(`${hv.name} ${r.got}${hv.unit}를 수확 바구니에 담았어요!${more}${thanks}`, thanks ? 5200 : 3400);
       v.sendHouse({ u: 1 });
     } catch (err) {
       if (err.code === 'SESSION') { o.onSessionLost(); return; }
       toast(o.message(err), 2800);
     } finally { farmBusy = false; }
+  }
+  // 비가 밭에 물을 준다: 대구에 비가 오면 물을 줄 수 있는 식물 모두에 물을 준다 (서버 kids_garden_rain). 받은 식물 수를 돌려준다
+  let rainBusy = false;
+  async function rainWater() {
+    if (rainBusy || !o.features().farm) return 0;
+    rainBusy = true;
+    try {
+      const r = await o.rpc('kids_garden_rain', { p_token: o.getToken() });
+      setServerNow(r.now);
+      const H = v.homeSpace;
+      if (H && v.atHome && !guest && Array.isArray(r.plants)) {
+        for (const pl of r.plants) { const cur = H.entry(pl.id); if (cur) H.put({ id: cur.id, k: cur.k, x: cur.x, z: cur.z, r: cur.r || 0, ...growOf(pl) }); }
+      }
+      return r.n || 0;
+    } catch (err) {
+      if (err.code === 'SESSION') o.onSessionLost();
+      return 0;
+    } finally { rainBusy = false; }
   }
   // ---------- 피아노: 의자에 앉으면 건반이 나온다 (js/piano.js) ----------
   let piano = null, pianoScene = 'village';
@@ -1217,7 +1250,7 @@ export function createHomeUI(o) {
 
   return {
     enter, exit, reset, onPlant, onHomeItem, onSlide, onShopChanged, startEdit, stopEdit, visit, refreshGuest, openInvite, remotePiano, openBuild, openLook, ownerLeft, openLock,
-    onRestPet,
+    onRestPet, rainWater,
     // 데리고 다니는 동물이 바뀌었을 때 (새로 산 동물도 우리 집 동물에 더한다)
     refreshRest(items) { if (Array.isArray(items)) ownedPets = [...new Set([...ownedPets, ...items])]; refreshRest(); },
     get editing() { return editing; },

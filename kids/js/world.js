@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -417,6 +417,7 @@ export class Village {
     this.buildNature();
     this.buildCave(); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
     this.buildBank(); // 열매 은행과 나눔 분수 터 (나무를 심은 뒤에 짓는다)
+    this.buildHarbor(); // 무역 항구 (시내 동쪽 만)
     this.sea = new Sea(this, { signMesh }); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
     this.beach = new Beach(this); // 바닷가 마을 보물 캐기 자리와 물수제비 터
     buildBoardIsle(this, { signMesh }); // 보드게임 공원 (서쪽 큰길)
@@ -802,6 +803,7 @@ export class Village {
       for (const a of AVENUES) if (segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) return false;
       if (Math.hypot(x - CAVE.x, z - CAVE.z) < 7.5 + pad) return false;
       if (Math.hypot(x - pierPoint(0).x, z - pierPoint(0).z) < 4 + pad) return false;
+      if (onHarbor(x, z, 2.5 + pad)) return false;
       return true;
     };
     // 숲이 모이는 정도 (0~1): 느린 물결 둘을 곱한다
@@ -2525,6 +2527,180 @@ export class Village {
     this.placeBuilding('bank', g, { x: B.x, z: B.z, rot: B.rot, hw: B.hw, hd: B.hd, doorZ: B.door, name: '열매 은행', fade: 4.4 });
     this.buildNanumSite();
   }
+  // ---------- 무역 항구 (2026-12-08) ----------
+  // 둘레 길 동쪽 바로 바깥의 나무 부두 마당: 항구 가게(누르면 무역 항구 창), 오늘 시세판, 주문 게시판, 상자와 통.
+  // 마당 동쪽 끝에서 잔교가 바다로 뻗고, 잔교 끝 남쪽에 다른 마을 배가 댄다. 먼바다에는 다른 배가 천천히 오간다.
+  buildHarbor() {
+    const H = HARBOR, Q = H.quay, P = H.pier, Hd = H.head;
+    const wood = toon('#B07F4E'), light = toon('#C99862'), dark = toon('#7A5233'), pile = toon('#6B4A33'), rope = toon('#D9C29A');
+    const deck = new THREE.Group();
+    const TOP = 0.1;
+    // 널빤지 마당: 마당은 남북으로 긴 널, 잔교와 끝 마당은 가로 널
+    const boards = (x0, x1, z0, z1, alongX) => {
+      const L = alongX ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(L / 0.5));
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        if (alongX) deck.add(box(x1 - x0, 0.08, L / n - 0.05, i % 2 ? wood : light, (x0 + x1) / 2, TOP - 0.04, z0 + t * L));
+        else deck.add(box(L / n - 0.05, 0.08, z1 - z0, i % 2 ? wood : light, x0 + t * L, TOP - 0.04, (z0 + z1) / 2));
+      }
+      deck.add(box(x1 - x0 - 0.1, 0.22, z1 - z0 - 0.1, dark, (x0 + x1) / 2, TOP - 0.2, (z0 + z1) / 2));
+    };
+    boards(Q.x0, Q.x1, Q.z0, Q.z1, true);
+    boards(P.x0, P.x1, P.z - P.hw, P.z + P.hw, false);
+    boards(Hd.x0, Hd.x1, Hd.z0, Hd.z1, false);
+    // 바다에 박은 말뚝
+    const piles = [];
+    for (let x = 37.5; x <= Q.x1; x += 1.8) piles.push([x, Q.z0 + 0.1], [x, Q.z1 - 0.1]);
+    for (let x = P.x0 + 1.5; x < P.x1; x += 2.2) piles.push([x, P.z - P.hw + 0.08], [x, P.z + P.hw - 0.08]);
+    for (const x of [Hd.x0 + 0.1, (Hd.x0 + Hd.x1) / 2, Hd.x1 - 0.1]) piles.push([x, Hd.z0 + 0.1], [x, Hd.z1 - 0.1]);
+    for (const [x, z] of piles) deck.add(cyl(0.13, 0.15, 2.2, pile, x, TOP - 1.1, z, 8));
+    // 잔교 난간 (북쪽 전체, 남쪽은 배를 대는 끝 마당 앞까지)
+    const rail = (x0, x1, z) => {
+      deck.add(box(x1 - x0, 0.08, 0.08, wood, (x0 + x1) / 2, TOP + 0.8, z));
+      deck.add(box(x1 - x0, 0.06, 0.06, wood, (x0 + x1) / 2, TOP + 0.42, z));
+      const n = Math.max(1, Math.round((x1 - x0) / 1.6));
+      for (let i = 0; i <= n; i++) deck.add(box(0.12, 0.9, 0.12, dark, x0 + ((x1 - x0) * i) / n, TOP + 0.42, z));
+    };
+    rail(P.x0 + 0.3, P.x1, P.z - P.hw + 0.06);
+    rail(P.x0 + 0.3, P.x1, P.z + P.hw - 0.06);
+    rail(Hd.x0, Hd.x1, Hd.z0 + 0.06);
+    // 배를 묶는 말뚝(계선주)과 밧줄
+    for (const x of [Hd.x0 + 0.7, Hd.x1 - 0.7]) {
+      deck.add(cyl(0.12, 0.14, 0.38, toon('#4A4F57'), x, TOP + 0.19, Hd.z1 - 0.3, 10));
+      deck.add(cyl(0.17, 0.17, 0.06, toon('#4A4F57'), x, TOP + 0.4, Hd.z1 - 0.3, 10));
+      const rp = cyl(0.025, 0.025, 2.0, rope, x, TOP + 0.55, Hd.z1 + 0.6, 5);
+      rp.rotation.x = Math.PI / 2 - 0.25;
+      deck.add(rp);
+    }
+    // 배에 오르는 널판 (끝 마당 남쪽에서 배 갑판으로)
+    const plank = box(0.9, 0.06, 2.1, light, H.ship.plank, TOP + 0.42, Hd.z1 + 0.95);
+    plank.rotation.x = -0.42;
+    deck.add(plank);
+    // 상자, 통, 자루 (마당 둘레)
+    const crate = (x, z, s = 0.6, c = '#C99862') => { deck.add(box(s, s, s, toon(c), x, TOP + s / 2, z)); deck.add(box(s + 0.02, 0.06, s + 0.02, dark, x, TOP + s * 0.7, z)); };
+    const barrel = (x, z) => { deck.add(cyl(0.28, 0.28, 0.7, toon('#9C6B3F'), x, TOP + 0.35, z, 12)); for (const y of [0.15, 0.55]) deck.add(cyl(0.29, 0.29, 0.05, toon('#5B5E63'), x, TOP + y, z, 12)); };
+    const sack = (x, z, c) => { const b = ball(0.3, toon(c), x, TOP + 0.25, z, 10); b.scale.set(1, 0.85, 0.8); deck.add(b); };
+    crate(40.3, 1.3); crate(40.3, 1.3 + 0.62, 0.5, '#D9B27A'); crate(39.6, 1.25, 0.55);
+    barrel(34.3, 1.3); barrel(34.9, 1.25); barrel(34.6, 1.9);
+    sack(40.6, 2.4, '#E9DDC6'); sack(40.0, 2.6, '#E3D2B0');
+    crate(Hd.x1 - 0.6, Hd.z0 + 0.6); crate(Hd.x1 - 1.25, Hd.z0 + 0.55, 0.5, '#D9B27A');
+    for (const [x, z, hw, hd] of [[39.95, 1.45, 0.75, 0.45], [34.6, 1.55, 0.65, 0.6], [40.3, 2.5, 0.6, 0.4], [Hd.x1 - 0.9, Hd.z0 + 0.6, 0.7, 0.4]]) this.addObstacleBox(x, z, hw, hd);
+    // 가로등
+    for (const [x, z] of [[Q.x1 - 0.3, P.z - P.hw - 0.4], [Q.x1 - 0.3, P.z + P.hw + 0.4], [Hd.x1 - 0.3, Hd.z0 + 0.2]]) {
+      deck.add(cyl(0.06, 0.08, 2.4, toon('#3E4A52'), x, TOP + 1.2, z, 8));
+      deck.add(box(0.3, 0.3, 0.3, this.glow('#FFE7A8'), x, TOP + 2.5, z));
+      deck.add(box(0.36, 0.06, 0.36, toon('#3E4A52'), x, TOP + 2.68, z));
+      this.addObstacleCircle(x, z, 0.15);
+    }
+    // 잔교 끝 등대 기둥 (빨강·하양)
+    for (let i = 0; i < 4; i++) deck.add(cyl(0.22, 0.24, 0.5, toon(i % 2 ? '#FFFDF7' : '#E0533D'), Hd.x1 - 0.45, TOP + 0.25 + i * 0.5, Hd.z0 + 0.5, 12));
+    deck.add(cyl(0.18, 0.18, 0.3, this.glow('#FFE7A8'), Hd.x1 - 0.45, TOP + 2.2, Hd.z0 + 0.5, 12));
+    deck.add(m(new THREE.ConeGeometry(0.3, 0.3, 12), toon('#E0533D'), Hd.x1 - 0.45, TOP + 2.5, Hd.z0 + 0.5));
+    this.addObstacleCircle(Hd.x1 - 0.45, Hd.z0 + 0.5, 0.3);
+    // 들머리 아치: '무역 항구' (둘레 길 쪽을 본다)
+    for (const z of [Q.z0 + 3.4, Q.z1 - 3.4]) { deck.add(box(0.22, 3.0, 0.22, dark, Q.x0 + 0.25, TOP + 1.5, z)); this.addObstacleCircle(Q.x0 + 0.25, z, 0.16); }
+    for (const side of [-1, 1]) { // 둘레 길 쪽과 부두 쪽 양면
+      const arch = signMesh('무역 항구', 2.9, { bg: '#FFFDF7', fg: '#2F5F8A', border: '#7A5233' });
+      arch.position.set(Q.x0 + 0.25 + side * 0.05, TOP + 3.0, (Q.z0 + Q.z1) / 2);
+      arch.rotation.y = side * Math.PI / 2;
+      deck.add(arch);
+    }
+    mergeStatic(deck);
+    this.scene.add(deck);
+
+    // 항구 가게: 파란 줄무늬 차양, 판매대, 채소·꽃 상자 (누르면 무역 항구 창)
+    {
+      const g = new THREE.Group();
+      const wall = toon('#F3E6CC'), roof = toon('#2F5F8A'), white = toon('#FFFDF7');
+      g.add(box(3.4, 2.1, 2.0, wall, 0, TOP + 1.05, -0.2));
+      const rf = prism(3.8, 0.9, 2.5, roof);
+      rf.position.set(0, TOP + 2.1, -0.2);
+      g.add(rf);
+      for (let i = 0; i < 7; i++) { const a = box(3.6 / 7, 0.06, 1.0, i % 2 ? white : roof, -1.8 + (i + 0.5) * (3.6 / 7), TOP + 1.95, 1.2); a.rotation.x = 0.28; g.add(a); } // 차양
+      for (const x of [-1.6, 1.6]) g.add(box(0.1, 1.95, 0.1, dark, x, TOP + 0.98, 1.6));
+      g.add(box(2.6, 0.9, 0.6, wood, 0, TOP + 0.45, 1.05)); // 판매대
+      g.add(box(2.7, 0.06, 0.7, light, 0, TOP + 0.92, 1.05));
+      const veg = [['#F49A4C', '#E3722A'], ['#EF4A3E', '#C93A30'], ['#F6D55C', '#E2B93A'], ['#F59AC0', '#D6457A']];
+      veg.forEach(([a, b], i) => { // 판매대 위 바구니
+        const x = -0.95 + i * 0.63;
+        g.add(cyl(0.24, 0.2, 0.16, toon('#B98A55'), x, TOP + 1.03, 1.05, 10));
+        for (let k = 0; k < 4; k++) g.add(ball(0.08, toon(k % 2 ? a : b), x + Math.cos(k * 1.6) * 0.09, TOP + 1.14, 1.05 + Math.sin(k * 1.6) * 0.09, 8));
+      });
+      g.add(this.windowMesh(0.7, 0.6, -1.0, TOP + 1.5, 0.81), this.windowMesh(0.7, 0.6, 1.0, TOP + 1.5, 0.81));
+      const sg = signMesh('항구 가게', 1.9, { bg: '#FFFDF7', fg: '#2F5F8A', border: '#2F5F8A' });
+      sg.position.set(0, TOP + 2.45, 1.0);
+      g.add(sg);
+      this.placeBuilding('harbor', g, { x: 37.2, z: 2.0, rot: 0, hw: 1.75, hd: 1.4, doorZ: 2.4, name: '무역 항구', fade: 3.6 });
+    }
+    // 오늘 시세판과 주문 게시판 (누르면 같은 창의 그 칸)
+    const board = (id, name, title, x, z, rot, color) => {
+      const g = new THREE.Group();
+      for (const sx of [-1, 1]) g.add(box(0.12, 1.9, 0.12, dark, sx * 0.85, 0.95, 0));
+      g.add(box(1.9, 1.15, 0.08, toon('#FFFDF7'), 0, 1.35, 0.02));
+      g.add(box(2.0, 0.12, 0.14, dark, 0, 1.98, 0.02));
+      const sg = signMesh(title, 1.6, { bg: color, fg: '#FFFDF7', border: '#6B4429' });
+      sg.position.set(0, 1.75, 0.08);
+      g.add(sg);
+      for (let i = 0; i < 4; i++) g.add(box(1.2 - (i % 2) * 0.3, 0.06, 0.02, toon('#C9B79A'), -0.1, 1.5 - i * 0.18, 0.07)); // 글줄
+      g.position.set(x, TOP, z);
+      g.rotation.y = rot;
+      g.userData.pick = { type: 'building', id };
+      mergeStatic(g);
+      this.scene.add(g);
+      this.pickRoots.push(g);
+      this.addObstacleBox(x, z, 1.0, 0.2, rot);
+      this.doors.push({ id, name, pos: new THREE.Vector3(x + Math.sin(rot) * 1.0, 0, z + Math.cos(rot) * 1.0), group: g });
+    };
+    // 마당 남쪽 끝에 남쪽(카메라 쪽)을 보고 선다. 아이는 그 앞(바다 쪽)에 서서 읽는다
+    board('harbor_market', '오늘 시세판', '오늘 시세', 35.3, Q.z1 - 1.6, 0, '#3E8E7E');
+    board('harbor_orders', '주문 게시판', '배 주문', 39.5, Q.z1 - 1.6, 0, '#C0603A');
+
+    // 다른 마을 배: 잔교 끝 남쪽에 댄 배 하나, 먼바다를 오가는 배 하나
+    const docked = this.tradeShip('#B5452F', '#FFF6E0');
+    docked.position.set(H.ship.x, 0, H.ship.z);
+    this.scene.add(docked);
+    this.addObstacleBox(H.ship.x, H.ship.z, H.ship.len / 2, H.ship.beam / 2);
+    const far = this.tradeShip('#2F6F9A', '#FFFDF7');
+    far.scale.setScalar(0.9);
+    this.scene.add(far);
+    this.tickers = this.tickers || [];
+    this.tickers.push(() => {
+      const t = this.time;
+      docked.position.y = Math.sin(t * 1.1) * 0.05;
+      docked.rotation.x = Math.sin(t * 0.9) * 0.025;
+      const a = t * 0.035, cx = 96, cz = 12, rx = 12, rz = 7;
+      far.position.set(cx + Math.cos(a) * rx, Math.sin(t * 1.3) * 0.05, cz + Math.sin(a) * rz);
+      far.rotation.y = -Math.atan2(Math.cos(a) * rz, -Math.sin(a) * rx); // 가는 쪽으로 뱃머리(+x)
+      far.rotation.z = Math.sin(t * 0.8) * 0.03;
+    });
+  }
+  // 돛배 (뱃머리가 +x). hull: 배 색, sail: 돛 색
+  tradeShip(hull, sail) {
+    const g = new THREE.Group(), L = HARBOR.ship.len, B = HARBOR.ship.beam;
+    const sh = new THREE.Shape();
+    sh.moveTo(-L / 2, 0.95); sh.lineTo(L / 2 + 0.3, 1.15);
+    sh.quadraticCurveTo(L / 2 - 0.2, -0.2, L / 2 - 1.3, -0.5);
+    sh.lineTo(-L / 2 + 0.5, -0.5);
+    sh.quadraticCurveTo(-L / 2 - 0.1, -0.2, -L / 2, 0.95);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: B, bevelEnabled: false });
+    geo.translate(0, 0, -B / 2);
+    g.add(m(geo, toon(hull)));
+    g.add(box(L - 0.6, 0.12, B + 0.04, toon('#FFFDF7'), 0, 0.72, 0)); // 흰 띠
+    g.add(box(L - 0.8, 0.08, B - 0.2, toon('#C99862'), -0.1, 0.92, 0)); // 갑판
+    g.add(box(1.7, 1.0, B - 0.5, toon('#F3E6CC'), -L / 2 + 1.3, 1.45, 0)); // 선실
+    g.add(box(1.9, 0.12, B - 0.3, toon('#7A5233'), -L / 2 + 1.3, 2.0, 0));
+    for (const [x, h, w] of [[-0.3, 4.2, 2.2], [1.9, 3.6, 1.9]]) {
+      g.add(cyl(0.07, 0.09, h, toon('#7A5233'), x, 0.9 + h / 2, 0, 8));
+      const s1 = box(0.05, h * 0.42, w, toon(sail), x + 0.12, 0.9 + h * 0.62, 0);
+      g.add(s1);
+      g.add(box(0.05, h * 0.25, w * 0.8, toon(sail), x + 0.12, 0.9 + h * 0.3, 0));
+      g.add(box(0.08, 0.08, w + 0.3, toon('#7A5233'), x + 0.08, 0.9 + h * 0.84, 0));
+    }
+    g.add(box(0.02, 0.35, 0.6, toon('#F2C14E'), -0.3, 5.25, 0.3)); // 깃발
+    for (const [x, z, c] of [[0.8, 0.5, '#C99862'], [1.3, -0.4, '#D9B27A'], [0.4, -0.5, '#B98A55']]) g.add(box(0.5, 0.5, 0.5, toon(c), x, 1.21, z)); // 짐 상자
+    mergeStatic(g);
+    return g;
+  }
   // 나눔 분수 터: 나눔 통장 목표를 채우기 전에는 둥근 돌테두리와 흙, '나눔 분수 지을 곳' 팻말 (누르면 은행의 나눔 통장)
   buildNanumSite() {
     const F = FOUNTAIN, g = new THREE.Group();
@@ -3982,6 +4158,12 @@ export class Village {
     for (const u of [-1.0, 3.5, 8.0, 12.5]) { const q = pierPoint(u, 0); add(q.x, q.z); } // 바다 낚시 나루터
     add(CAVE.x + Math.sin(CAVE.rot) * (CAVE.door + 0.6), CAVE.z + Math.cos(CAVE.rot) * (CAVE.door + 0.6)); // 새벽 동굴 앞
     for (const x of [JETTY.x0 - 1.2, JETTY.x0 + 2.5, JETTY.x1 - 2.2]) add(x, JETTY.z); // 물수제비 다리
+    { // 무역 항구: 부두 마당, 잔교, 잔교 끝 마당
+      const Q = HARBOR.quay, P = HARBOR.pier, Hd = HARBOR.head;
+      for (const [x, z] of [[Q.x0 + 0.8, (Q.z0 + Q.z1) / 2], [(Q.x0 + Q.x1) / 2, Q.z1 - 1.2], [Q.x1 - 0.8, P.z], [(Q.x0 + Q.x1) / 2, 5.0], [HARBOR.door.x, HARBOR.door.z + 0.4]]) add(x, z);
+      for (const x of [P.x0 + 2, (P.x0 + P.x1) / 2, P.x1 - 0.5]) add(x, P.z);
+      add((Hd.x0 + Hd.x1) / 2, (Hd.z0 + Hd.z1) / 2);
+    }
     // 큰 네모(집, 놀이기구) 모서리 바깥: 이 점들로 집 뒤를 돌아간다
     for (const o of this.obstacles) {
       if (o.t !== 'b' || Math.max(o.hw, o.hd) < 1.2) continue;

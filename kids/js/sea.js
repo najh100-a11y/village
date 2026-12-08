@@ -5,7 +5,7 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic, mergeColored, mergeGeos } from './merge.js';
-import { PIER, pierPoint, onPier, onJetty, landF, WORLD_CENTER } from './isles.js';
+import { PIER, pierPoint, onPier, onJetty, landF, WORLD_CENTER, harborBlock } from './isles.js';
 
 export const SEA_Y = -1.15; // 바다 물 높이 (마을 둘레 바다 면)
 const BOAT_Y = SEA_Y - 0.13; // 배 바닥 높이 (물에 0.13만큼 잠긴다)
@@ -35,7 +35,7 @@ export function seaBlock(x, z, m = 1.0) {
   const g = shoreGap(x, z);
   if (g < m) return 'land';
   if (g > SEA_FAR) return 'far';
-  if (onPier(x, z, 0.75) || onJetty(x, z, 0.75)) return 'pier';
+  if (onPier(x, z, 0.75) || onJetty(x, z, 0.75) || harborBlock(x, z, 0.75)) return 'pier';
   return null;
 }
 export const canSail = (x, z, m = 1.0) => !seaBlock(x, z, m);
@@ -47,13 +47,13 @@ function clearLine(a, b, m = 1.0) {
 // 섬 일곱 바깥을 한 바퀴 도는 바닷길 고리 (가운데에서 바깥으로 그은 줄마다, 마지막 땅에서 조금 더 나간 곳)
 const RING = (() => {
   const C = { x: WORLD_CENTER.x, z: WORLD_CENTER.z }, N = 96, out = [];
-  const land = (x, z) => shoreGap(x, z) < 0 || onPier(x, z, 0.75) || onJetty(x, z, 0.75);
+  const land = (x, z) => shoreGap(x, z) < 0 || onPier(x, z, 0.75) || onJetty(x, z, 0.75) || harborBlock(x, z, 0.75);
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
     let last = 0;
     for (let r = 0; r < 160; r += 0.5) if (land(C.x + dx * r, C.z + dz * r)) last = r;
     let r = last;
-    while (r < 190 && (shoreGap(C.x + dx * r, C.z + dz * r) < 4.5 || onPier(C.x + dx * r, C.z + dz * r, 2.5) || onJetty(C.x + dx * r, C.z + dz * r, 2.5))) r += 0.5;
+    while (r < 190 && (shoreGap(C.x + dx * r, C.z + dz * r) < 4.5 || onPier(C.x + dx * r, C.z + dz * r, 2.5) || onJetty(C.x + dx * r, C.z + dz * r, 2.5) || harborBlock(C.x + dx * r, C.z + dz * r, 2.5))) r += 0.5;
     out.push({ x: C.x + dx * r, z: C.z + dz * r, dx, dz });
   }
   // 이웃한 점 사이 길이 땅을 스치면 두 점을 조금씩 바깥으로 민다

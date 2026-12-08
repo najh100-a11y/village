@@ -207,7 +207,9 @@ async function refresh() {
     rpc('kids_t_village', { p_token: token }).catch(() => null),
     rpc('kids_t_feedback', { p_token: token }).catch(() => null),
     rpc('kids_t_bank', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; return r; });
+    rpc('kids_t_trade', { p_token: token }).catch(() => null),
+    rpc('kids_t_notices', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -374,6 +376,7 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
+  [tradeData, noticeData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData)]);
   renderVillage();
 }
 function renderVillage() {
@@ -383,6 +386,8 @@ function renderVillage() {
   if (!v) { box.replaceChildren(h('p', { class: 'note' }, '마을 설정을 불러오지 못했어요.')); list.replaceChildren(); return; }
   renderRewards(v);
   renderBank();
+  renderNotices();
+  renderTrade();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
   const sw = (checked, label, onChange) => {
     const input = h('input', { type: 'checkbox', checked, 'aria-label': label });
@@ -433,7 +438,7 @@ function renderVillage() {
     h('time', { datetime: l.at }, timeOf(l.at)),
     h('div', {}, h('span', { class: 'who' }, l.name || '-', h('small', {}, l.village_name || '')), ' ',
       l.sell ? h('span', { class: 'pill green' }, `팔아서 열매 +${l.fruits}개`) : h('span', { class: 'pill' }, `열매 ${l.price}개`),
-      h('div', { class: 'body' }, l.sell ? (l.kind === 'pet' ? `${ITEM[l.item] || l.item}를 열매 상점에 다시 팔았어요` : l.kind === 'treasure' ? `${(treasureById(l.item) || {}).name || l.item} ${l.n}개를 팔았어요` : l.kind === 'crop' ? `거둔 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 팔았어요` : `${(l.kind === 'fish' ? FISH_NAME : BUG_NAMES)[l.item] || l.item} ${l.n}마리를 팔았어요`) : String(l.item).startsWith('home_') ? (ITEM[l.item] || l.item) : `${ITEM[l.item] || l.item} ${l.n}개`,
+      h('div', { class: 'body' }, l.sell ? (l.kind === 'pet' ? `${ITEM[l.item] || l.item}를 열매 상점에 다시 팔았어요` : l.kind === 'treasure' ? `${(treasureById(l.item) || {}).name || l.item} ${l.n}개를 팔았어요` : l.kind === 'crop' ? `거둔 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 팔았어요` : l.kind === 'trade' ? `무역 항구 주문에 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 보냈어요` : `${(l.kind === 'fish' ? FISH_NAME : BUG_NAMES)[l.item] || l.item} ${l.n}마리를 팔았어요`) : String(l.item).startsWith('home_') ? (ITEM[l.item] || l.item) : `${ITEM[l.item] || l.item} ${l.n}개`,
         h('small', { class: 'muted' }, `  · 지금 남은 열매 ${l.fruits_left}개`))))) : [h('div', { class: 'card empty' }, '아직 사거나 판 것이 없어요.')]));
   const gl = $('#giftList');
   const gifts = v.gifts || [];
@@ -560,6 +565,83 @@ function renderBank() {
       : h('p', { class: 'note' }, '아직 은행을 쓴 아이가 없어요.'));
 }
 
+// 공지: 아이 화면의 🔔 알림판에 보인다 (300자까지). 지우지 않고 숨긴다 (서버 kids_t_notice_add, kids_t_notice_hide. 2026-12-08)
+let noticeData = null;
+function renderNotices() {
+  const box = $('#noticeBox');
+  if (!box) return;
+  if (!Array.isArray(noticeData)) { box.hidden = true; return; }
+  box.hidden = false;
+  const ta = h('textarea', { rows: 3, maxlength: 300, placeholder: '예: 이번 주일 예배 뒤에 성탄 발표회 연습이 있어요.', 'aria-label': '새 공지', style: 'width:100%;font:inherit;padding:10px;border-radius:12px;border:2px solid var(--line)' });
+  const count = h('span', { class: 'note' }, '0/300');
+  ta.addEventListener('input', () => { count.textContent = `${ta.value.length}/300`; });
+  const post = h('button', { class: 'btn btn-sm', type: 'button' }, '공지 올리기');
+  post.addEventListener('click', async () => {
+    const b = ta.value.trim();
+    if (!b) { ta.focus(); return; }
+    post.disabled = true;
+    try { noticeData = await call('kids_t_notice_add', { p_body: b }); toast('공지를 올렸어요. 아이들이 마을에 들어오면 알림판에서 봐요.'); } catch (e) { post.disabled = false; return; }
+    renderNotices();
+  });
+  const when = (at) => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '📢 공지'),
+      h('p', { class: 'note' }, "여기 올린 글은 아이 화면 오른쪽 '🔔 알림' 단추의 '선생님 공지' 칸에 보여요. 아이가 마을에 들어올 때 새 공지가 있다고 한 번 알려 줘요. 60일이 지난 공지는 아이 화면에서 저절로 빠져요.")),
+    ta, h('div', { class: 'verse-head', style: 'justify-content:space-between' }, count, post),
+    noticeData.length ? h('ul', { class: 'chat-list', style: 'list-style:none;padding:0;margin:8px 0 0' }, noticeData.map((n) => {
+      const b = h('button', { class: 'btn btn-sm', type: 'button' }, n.hidden ? '다시 보이기' : '숨기기');
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        try { noticeData = await call('kids_t_notice_hide', { p_id: n.id, p_hide: !n.hidden }); } catch (e) { b.disabled = false; return; }
+        renderNotices();
+      });
+      return h('li', { class: 'chat-row', style: `display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-top:1px dashed var(--line);${n.hidden ? 'opacity:.55' : ''}` },
+        h('div', {}, h('small', { class: 'note' }, `${when(n.at)}${n.hidden ? ' · 숨김' : ''}`), h('p', { style: 'margin:2px 0 0;white-space:pre-wrap' }, n.body)), b);
+    })) : h('p', { class: 'note' }, '아직 올린 공지가 없어요.'));
+}
+
+// 무역 항구: 최근 7일 배 주문과 함께 채운 아이, 주문 크기·보너스·시세 숫자 (서버 kids_t_trade, kids_t_set_trade. 2026-12-08)
+let tradeData = null;
+const TRADE_CHOICES = { need: [5, 8, 10, 12, 15, 20], bonus: [0, 1, 2, 3, 5], step: [0, 5, 10, 15, 20] };
+function renderTrade() {
+  const box = $('#tradeBox');
+  if (!box) return;
+  const t = tradeData;
+  if (!t || !t.conf) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = t.conf;
+  const opts = (list, cur) => (list.includes(cur) ? list : [...list, cur].sort((x, y) => x - y));
+  const sel = (key, arg, label, fmt) => {
+    const cur = c[key];
+    const el = h('select', { 'aria-label': label }, opts(TRADE_CHOICES[arg], cur).map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => {
+      el.disabled = true;
+      try { tradeData = await call('kids_t_set_trade', { [`p_${arg}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; }
+      renderTrade();
+    });
+    return el;
+  };
+  const row = (title, text, ...sels) => h('div', { class: 'village-row' },
+    h('div', {}, h('h3', { style: 'margin:0' }, title), h('p', { class: 'note' }, text)),
+    h('div', { class: 'reward-sels' }, ...sels));
+  const name = (id) => (HARVEST[id] || {}).name || id, unit = (id) => (HARVEST[id] || {}).unit || '개';
+  const days = [...new Set((t.orders || []).map((o) => o.day))];
+  const mk = t.market || {};
+  const down = Object.entries(mk).filter(([, m]) => m.now > m.base);
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '⚓ 무역 항구'),
+      h('p', { class: 'note' }, '날마다 다른 마을 배 세 척이 작물과 꽃을 주문해요(작물 하나, 꽃 하나, 아무거나 하나). 아이들이 함께 채우고, 보낼 때마다 처음 값으로 열매를 받아요. 이 열매는 하루에 팔아서 받는 열매 한도에 들어가요. 다 채우면 보낸 아이 모두가 보너스를 받아요(한도와 따로).')),
+    row('주문 크기와 보너스', `주문 하나는 처음 값으로 열매 ${c.trade_need}개어치예요(예: 당근이면 ${c.trade_need * 2}개). 바꾸면 다음 날 주문부터 바뀌어요.`,
+      sel('trade_need', 'need', '주문 크기', (x) => `열매 ${x}개어치`),
+      sel('trade_bonus', 'bonus', '다 채운 보너스', (x) => (x ? `보너스 ${x}개` : '보너스 없음'))),
+    row('오늘 시세', c.market_step ? `작물과 꽃은 그날 마을에서 열매 ${c.market_step}개어치가 팔릴 때마다 묶음이 하나씩 늘어나요(처음 값의 두 배까지). 다음 날이면 처음 값으로 돌아가요.${down.length ? ` 지금 값이 내려간 것: ${down.map(([id, m]) => `${name(id)} ${m.now}${unit(id)}에 1개(처음 ${m.base})`).join(', ')}.` : ' 지금은 모두 처음 값이에요.'}` : '지금은 시세가 변하지 않아요. 작물과 꽃은 언제나 처음 값이에요.',
+      sel('market_step', 'step', '시세가 내려가는 빠르기', (x) => (x ? `열매 ${x}개어치마다` : '시세 끄기'))),
+    ...days.map((d) => h('div', {}, h('h3', { style: 'margin:10px 0 4px;font-size:16px' }, `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`),
+      h('ul', { style: 'list-style:none;padding:0;margin:0;display:grid;gap:4px' }, t.orders.filter((o) => o.day === d).map((o) => h('li', {},
+        `${o.done ? '✅' : '⛵'} ${o.town}: ${name(o.item)} ${o.got}/${o.need}${unit(o.item)}`,
+        o.kids.length ? h('span', { class: 'note' }, ` · ${o.kids.map((k) => `${k.name} ${k.n}`).join(', ')}`) : null))))));
+}
+
 // 열매 상점 할인과 하루에 팔아서 받는 열매
 function shopRows(v) {
   const pick = pickSel;
@@ -571,7 +653,7 @@ function shopRows(v) {
       pick(SALES, v.sale, '열매 상점 할인', (x) => (x ? `${x}% 할인` : '할인 없음'), (x) => call('kids_t_set_shop', { p_sale: x, p_sell_day: null }))),
     h('div', { class: 'village-row' },
       h('div', {}, h('h3', { style: 'margin:0' }, '하루에 팔아서 받는 열매'),
-        h('p', { class: 'note' }, v.sell_day ? `아이들이 잡은 물고기와 곤충을 열매 상점에서 팔면 하루에 열매 ${v.sell_day}개까지 받아요. 흔한 것은 10마리, 가끔 보이는 것은 5마리, 드문 것은 2마리, 아주 드문 것(황금잉어 같은)은 1마리에 열매 1개예요. 놀이로 버는 열매가 말씀 활동보다 많아지지 않게 정해 주세요.` : '지금은 팔기를 쉬고 있어요. 아이들은 물고기와 곤충을 팔 수 없어요.')),
+        h('p', { class: 'note' }, v.sell_day ? `아이들이 잡은 물고기와 곤충, 캔 보물, 밭에서 거둔 작물과 꽃을 팔거나 무역 항구 주문에 보내면 하루에 열매 ${v.sell_day}개까지 받아요. 흔한 물고기와 곤충은 10마리, 가끔 보이는 것은 5마리, 드문 것은 2마리, 아주 드문 것(황금잉어 같은)은 1마리에 열매 1개이고, 작물과 꽃은 오늘 시세대로예요. 놀이로 버는 열매가 말씀 활동보다 많아지지 않게 정해 주세요.` : '지금은 팔기를 쉬고 있어요. 아이들은 물고기, 곤충, 작물을 팔거나 항구 주문에 보낼 수 없어요.')),
       pick(SELL_DAY_CHOICES.includes(v.sell_day) ? SELL_DAY_CHOICES : [...SELL_DAY_CHOICES, v.sell_day].sort((a, b) => a - b), v.sell_day, '하루에 팔아서 받는 열매', (x) => (x ? `하루 ${x}개` : '팔기 쉬기'), (x) => call('kids_t_set_shop', { p_sale: null, p_sell_day: x }))),
   ];
 }

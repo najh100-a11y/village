@@ -16,7 +16,7 @@ import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY,
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
-import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, GROUP_NAMES, setBathOn, XMAS_SET } from './homeitems.js';
+import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
 import { COVER_HATS } from './avatar.js';
@@ -36,6 +36,8 @@ import { BG_IDS, BG_INFO, bgIdOf, bgKind } from './boardgames.js';
 import { VILLAGERS, TALK } from './villagers.js';
 import { createGuide } from './guide.js';
 import { createBank, NANUM_GOALS } from './bank.js';
+import { createTrade, cropIcon } from './trade.js';
+import { createNoticeBoard } from './notice.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
 import { VEHICLES, VEH_IDS, vehicleModel, makeVehicle, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS, VEH_COLORS, defaultLook, lookCode, parseLook, lookBonus, lookOwned, lookToSaved, lookFromSaved, hornOf } from './vehicles.js';
@@ -51,7 +53,7 @@ let memory = null;
 let qt = null;
 let copy = null;
 let net = null;
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null;
 const online = new Set();
 let hintShown = false;
 
@@ -62,6 +64,9 @@ const SOON = {
   sea: ['바다 낚시 나루터', '배를 타고 바다에 나가 바다 물고기를 낚는 곳이에요.'],
   bank: ['열매 은행', '모은 열매를 맡기면 이자가 붙고, 적금으로 꾸준히 모으고, 나눔 통장으로 친구들과 함께 나누는 곳이에요.'],
   nanum: ['나눔 분수 지을 곳', '마을 친구들이 열매 은행의 나눔 통장에 열매를 함께 모으면 여기에 분수가 생겨요.'],
+  harbor: ['무역 항구', '다른 마을 배가 와서 우리 마을 밭에서 거둔 채소와 꽃을 사 가는 곳이에요.'],
+  harbor_market: ['오늘 시세판', '작물과 꽃의 오늘 값을 보는 곳이에요.'],
+  harbor_orders: ['주문 게시판', '다른 마을 배의 주문을 보는 곳이에요.'],
 };
 const DONE_TEXT = {
   memory: '이번 주 말씀을 연습했어요',
@@ -243,6 +248,13 @@ async function boot() {
     onGive: (n) => { if (net) net.send('nanum', { n }); logLine(state.me.village_name, `💝 나눔 통장에 열매 ${n}개`, true); },
     onReached: (g) => { village.setNanum([g]); if (net) net.send('nanum', { r: 1 }); },
   });
+  // 무역 항구: 다른 마을 배 주문, 오늘 시세 (숫자와 규칙은 모두 서버가 정한다)
+  trade = createTrade({
+    rpc, getToken: token, onFruits: setFruits, onCrops: (c) => setCrops(c), onSessionLost: sessionLost, openSheet,
+    onDone: (o) => { if (net) net.send('trade', { t: o.town }); logLine(state.me.village_name, `⚓ ${o.town}의 주문을 다 채웠어요!`, true); },
+  });
+  // 🔔 알림판: 오늘 할 일, 새 소식, 선생님 공지
+  notice = createNoticeBoard({ openSheet, close: () => modal.close(), rpc, getToken: token, features: () => state.features || {}, missions: todayMissions, onSessionLost: sessionLost });
   // 마을 지도: 어디에 무엇이 있고 무엇을 할 수 있는지 (누르면 그곳으로 걸어간다)
   guide = createGuide({
     village, openSheet, toast,
@@ -844,7 +856,7 @@ async function enterVillage(greet) {
     if (state.features.hlock) startHere(); // 집 잠그기: 마을에 있다고 1분마다 알린다
     setRewards(state.features.rewards); // 말씀 활동 열매 (선생님이 정한 숫자)
     village.setNanum(state.features.nanum); // 나눔 통장 목표를 채웠으면 열매 은행 옆에 나눔 분수
-    showNews(); checkFeedbackReply(); checkGifts(); loadMail(true);
+    showNews(); checkFeedbackReply(); checkGifts(); loadMail(true); checkNotices(); rainCheck();
     if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
     // 마을의 '○○의 집'을 고른 집 모양으로
     if (state.features.houses) rpc('kids_home_look', { p_token: token() }).then((r) => { if (state.me === me && r) village.setHomeLook(r.look); }).catch(() => {});
@@ -1014,6 +1026,9 @@ async function startNet() {
             if (G) { sfx.success(); toast(`🎉 마을 친구들이 나눔 통장을 다 채웠어요! ${G.done}`, 4600); }
           }).catch(() => {});
         } else logLine(person.name, `💝 나눔 통장에 열매 ${p.n}개`, false);
+      } else if (type === 'trade') {
+        logLine(person.name, `⚓ ${p.t}의 주문을 다 채웠어요!`, false);
+        refreshFruits(); // 함께 보낸 친구는 보너스 열매를 받았다
       } else if (type === 'ate') {
         const mine = (village.dishList || []).find((d) => d.id === p.d && d.me);
         if (mine) { sfx.ding(); toast(`${josa(person.name, '이가', '가')} 내 ${josa(mine.name, '을', '를')} 먹었어요! 맛있대요.`, 3600); }
@@ -1491,9 +1506,9 @@ async function openBag(focusBug, focusTreasure) {
     const nb = Object.values(shop.sell.bugs || {}).reduce((a, n) => a + n, 0);
     const nt = Object.values(shop.sell.treasures || {}).reduce((a, n) => a + n, 0);
     const nc = Object.values(shop.sell.crops || {}).reduce((a, n) => a + n, 0);
-    const what = [nf && `물고기 ${nf}마리`, nb && `곤충 ${nb}마리`, nt && `보물 ${nt}개`, nc && `거둔 채소·열매 ${nc}개`].filter(Boolean).join(', ');
+    const what = [nf && `물고기 ${nf}마리`, nb && `곤충 ${nb}마리`, nt && `보물 ${nt}개`, nc && `거둔 채소·꽃 ${nc}개`].filter(Boolean).join(', ');
     const sec = h('section', { class: 'bag-sec' }, h('h3', {}, '🧺 팔 수 있는 것'),
-      h('p', { class: 'note' }, what ? `${what}가 가방에 있어요. 열매 상점에서 팔면 열매를 받아요. 흔한 물고기와 곤충은 10마리에 1개, 거둔 채소와 열매는 1~4개에 1개예요 (오늘 ${shop.sell.today || 0}/${shop.sell.cap || 0}개 받음).` : '팔 것이 없어요. 낚시하고, 곤충을 잡고, 보물을 캐고, 밭에서 거두면 열매 상점에서 팔 수 있어요.'));
+      h('p', { class: 'note' }, what ? `${what}가 가방에 있어요. 열매 상점에서 팔면 열매를 받아요. 흔한 물고기와 곤충은 10마리에 1개, 거둔 채소와 꽃은 오늘 시세대로 받아요 (오늘 ${shop.sell.today || 0}/${shop.sell.cap || 0}개 받음).` : '팔 것이 없어요. 낚시하고, 곤충을 잡고, 보물을 캐고, 밭에서 거두면 열매 상점에서 팔 수 있어요.'));
     if (nf || nb || nt || nc) sec.append(h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { shopTab = 'sell'; modal.close(); village.walkTo('shop'); } }, '열매 상점으로 가기')));
     secs.push(sec);
   }
@@ -2062,25 +2077,68 @@ function showNews() {
     const before = d.getMonth() === 10 || (d.getMonth() === 11 && d.getDate() < 25);
     news.unshift([`xmas${y}`, `새 소식! ${before ? '성탄을 기다리는 대림절이에요.' : '기쁜 성탄절이에요.'} 구역마다 크리스마스 꾸미기를 했어요. 광장의 큰 트리를 눌러 불빛을 반짝여 보고, 광장 남쪽 길가의 성탄 구유에도 들러 봐요!`]);
   }
+  // 2026-12-08: 밭의 꽃과 작물, 무역 항구, 오늘 시세, 비가 주는 물, 알림판
+  if (state.features.notice) news.unshift(['notice', "새 소식! 오른쪽 '🔔 알림' 단추를 누르면 오늘 할 일, 새 소식, 선생님 공지를 언제든 다시 볼 수 있어요. 안 읽은 소식이 있으면 빨간 숫자가 붙어요."]);
+  if (state.features.farm) news.unshift(['rainfarm', '새 소식! 대구에 비가 오면 비가 우리 밭에 물을 줘요. 물을 줄 수 있는 식물 모두가 6시간만큼 더 자라요.']);
+  if (state.features.trade) news.unshift(['market', "새 소식! 작물과 꽃의 값이 날마다 달라져요. 그날 마을에서 많이 팔린 것은 값이 내려가고, 다음 날이면 처음 값으로 돌아가요. 무역 항구의 '오늘 시세판'에서 봐요."]);
+  if (state.features.trade) news.unshift(['trade', '새 소식! 시내 동쪽 바닷가에 무역 항구가 생겼어요. 다른 마을 배가 와서 밭에서 거둔 채소와 꽃을 사 가요. 마을 친구들과 함께 배 주문을 다 채우면 함께 보낸 친구 모두가 열매를 더 받아요.']);
+  if (state.features.farm && state.features.trade) news.unshift(['farm3', "새 소식! 열매 상점 '밭' 칸에 씨앗과 모종 열두 가지가 왔어요. 감자, 옥수수, 호박, 수박과 장미, 국화, 코스모스, 수국, 라벤더, 백합, 데이지, 카네이션을 길러 봐요. 이제 꽃도 따서 수확 바구니에 담고, 딴 꽃은 며칠 뒤에 또 피어요."]);
   // 2026-12 새 지도: 한 섬 도시 (가장 먼저 알린다)
   news.unshift(['city', "새 소식! 마을이 하나의 큰 섬 도시가 되었어요. 다리 대신 말씀 광장 둘레의 둘레 길에서 큰길 여섯 개가 놀이동산, 바닷가 마을, 이웃 마을, 보드게임 공원, 숨바꼭질 숲, 레이싱 경기장으로 이어져요. 수영장과 바다 낚시 나루터는 남동쪽 바닷가 마을로, 새벽 동굴은 북서쪽 새벽 언덕으로 옮겼어요. 오른쪽 '마을 지도'에서 새 길을 찾아봐요!"]);
   news.unshift(['guide', "새 소식! 오른쪽 '마을 지도' 단추를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요. 가고 싶은 곳을 고르면 그곳까지 걸어가요."]);
   // 이 기기로 처음 들어왔으면 지난 소식을 한꺼번에 띄우지 않고 마을 지도만 알려 준다
   let firstHere = false;
   try { firstHere = !Object.keys(localStorage).some((k) => k.startsWith('kv.news.')); } catch (e) { firstHere = false; }
+  // 소식마다 처음 생긴 날 (배포 기록에서 찾은 날, 서울 시각). 2026-11-03 첫 기록 전부터 있던 소식은 날짜 없이 '지난 소식'으로 둔다
+  const list = news.map(([key, text]) => ({ key, text, date: NEWS_DATES[key] || (key.startsWith('xmas') && key !== 'xmashome' ? '2026-11-30' : null), ...(NEWS_GO[key] || {}) }));
+  if (notice) {
+    const fresh = notice.setNews(list, firstHere);
+    if (firstHere) {
+      notice_("어서 와요! 오른쪽 '마을 지도'를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요. '🔔 알림'에서는 오늘 할 일을 봐요.", 6500);
+      return;
+    }
+    // 새 소식을 하나씩 띄우지 않고, 몇 개 있는지 한 번만 알려 준다 (알림판에서 읽는다)
+    if (fresh) notice_(`🔔 새 소식이 ${fresh}개 있어요! 오른쪽 '알림' 단추를 눌러 무엇이 새로 생겼는지 봐요.`, 5600);
+    return;
+  }
   if (firstHere) {
-    notice("어서 와요! 오른쪽 '마을 지도'를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요.", 6000, () => {
+    notice_("어서 와요! 오른쪽 '마을 지도'를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요.", 6000, () => {
       try { for (const [k] of news) localStorage.setItem(`kv.news.${k}`, '1'); } catch (e) { /* 다음에 또 */ }
     });
     return;
   }
   const fresh = news.filter(([k]) => { try { return !localStorage.getItem(`kv.news.${k}`); } catch (e) { return false; } });
-  fresh.forEach(([k, text]) => notice(text, 5200, () => { try { localStorage.setItem(`kv.news.${k}`, '1'); } catch (e) { /* 다음에 또 */ } }));
+  fresh.forEach(([k, text]) => notice_(text, 5200, () => { try { localStorage.setItem(`kv.news.${k}`, '1'); } catch (e) { /* 다음에 또 */ } }));
 }
+// 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
+const NEWS_DATES = {
+  weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
+  piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
+  expand: '2026-11-11', hide: '2026-11-15', hide2: '2026-11-15', houses: '2026-11-15', rewards1116: '2026-11-16', jrope: '2026-11-16', nbr: '2026-11-16',
+  bugs25: '2026-11-19', jr2: '2026-11-20', dungeon: '2026-11-21', bath: '2026-11-21', hlock: '2026-11-21', ropes: '2026-11-21', tube: '2026-11-22',
+  arcstrong: '2026-11-22', arcoop: '2026-11-22', arcade2: '2026-11-22', pethouse: '2026-11-22', arcade: '2026-11-22', arclevel: '2026-11-25',
+  race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
+  petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
+  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08',
+};
+// 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
+async function goPlace(id) {
+  if (homeUI && (homeUI.guest || village.atHome)) await homeUI.exit();
+  village.walkTo(id);
+}
+// 소식에서 '가 보기'를 누르면 할 일
+const NEWS_GO = {
+  trade: { go: () => goPlace('harbor'), goText: '⚓ 무역 항구로 가기' },
+  market: { go: () => goPlace('harbor_market'), goText: '📈 시세판으로 가기' },
+  farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
+  bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
+  city: { go: () => guide && guide.open(), goText: '🗺️ 마을 지도 보기' },
+  guide: { go: () => guide && guide.open(), goText: '🗺️ 마을 지도 보기' },
+};
 // 알림을 하나씩 차례로 띄운다 (마을에 들어오고 조금 뒤부터)
 const notices = [];
 let noticeOn = false;
-function notice(text, ms = 5200, done = null) {
+function notice_(text, ms = 5200, done = null) {
   notices.push([text, ms, done]);
   if (!noticeOn) { noticeOn = true; setTimeout(nextNotice, 2500); }
 }
@@ -2114,7 +2172,7 @@ const SHOP_NOTE = {
   room2: "집 안에 놓는 가구예요. 내 집에 들어가서 '집 꾸미기'를 누르면 내 방, 거실, 주방, 새로 지은 방 어디에나 놓을 수 있어요. 냉장고, 싱크대, 그릇장, 오븐은 주방에만 놓아요. 산 가구는 없어지지 않아요.",
   yard: "마당에 놓는 물건이에요. 내 집에 들어가서 '집 꾸미기'를 누르면 놓을 수 있어요. 산 물건은 없어지지 않아요.",
   house: "집 모양은 한 번 사면 계속 내 것이에요. 나무 오두막과 빨간 벽돌집은 누구나 골라요. 내 집 '집 꾸미기'의 '🏡 집 모양'에서 사기 전에 미리 볼 수 있고, 지붕 색도 열매 없이 바꿔요.",
-  garden: '씨앗과 모종은 밭 한 칸에 하나씩 심어요. 다 자란 채소를 거두면 그 씨앗은 없어지고, 꽃은 다 피면 계속 피어 있어요.',
+  garden: '씨앗과 모종은 밭 한 칸에 하나씩 심어요. 다 자란 채소를 거두면 그 씨앗은 없어져요(토마토, 딸기, 호박은 몇 번 더 열려요). 꽃은 따도 밭에 남아서 며칠 뒤에 또 피어요.',
   veh: "탈것은 한 번 사면 계속 내 것이에요. 화면 오른쪽 아래 '타기' 단추로 타고 마을 곳곳을 빨리 다녀요. 레이싱 경주에서도 산 탈것으로 달려요. 자동차가 가장 빠르고 오토바이, 자전거 차례예요. 같은 칸 안의 종류는 모양만 달라요. 색은 '탈것 꾸미기'에서 공짜로 바꿔요.",
   vpart: "부품은 한 번 사면 계속 내 것이고, 산 탈것 어디에나 달아요. '탈것 꾸미기'에서 바꿔 달아요. 바퀴와 날개는 레이싱 경주에서 조금 더 빨라져요(합쳐서 8%까지). 그래도 자전거는 오토바이보다, 오토바이는 자동차보다 느려요.",
   rope: "줄넘기는 한 번 사면 계속 내 것이에요. 여기서 '이 줄로 하기'를 누르거나, 줄넘기를 하다가 '줄 고르기'를 눌러 바꿔요. 친구 화면에도 내가 고른 줄로 보여요.",
@@ -2558,7 +2616,7 @@ function sellRows(shop) {
   const cap = sell.cap || 0, today = sell.today || 0, left = Math.max(0, cap - today);
   const head = h('div', { class: 'sell-head' },
     cap > 0 ? h('b', {}, `오늘 팔아서 받은 열매 ${today} / ${cap}개`) : h('b', {}, '지금은 팔기를 쉬고 있어요.'),
-    h('p', {}, cap > 0 ? (left ? `흔한 물고기, 곤충, 보물은 10개, 거둔 채소와 열매는 1~4개를 모으면 열매 1개예요. 오늘은 열매 ${left}개 더 받을 수 있어요.` : '오늘은 다 팔았어요. 내일 또 팔아요!') : '선생님이 다시 열어 주면 팔 수 있어요.'));
+    h('p', {}, cap > 0 ? (left ? `흔한 물고기, 곤충, 보물은 10개를 모으면 열매 1개, 거둔 채소와 꽃은 오늘 시세대로예요. 오늘은 열매 ${left}개 더 받을 수 있어요.` : '오늘은 다 팔았어요. 내일 또 팔아요!') : '선생님이 다시 열어 주면 팔 수 있어요.'));
   const out = [head];
   // size마리를 모으면 열매 1개
   const row = (kind, id, name, count, size, icon, u = '마리') => {
@@ -2588,10 +2646,11 @@ function sellRows(shop) {
     out.push(row('treasure', t.id, t.name, sell.treasures[t.id], bundle.treasure[t.id], ic, '개'));
   }
   const crops = CROP_IDS.filter((id) => (sell.crops || {})[id] > 0 && (bundle.crop || {})[id]);
+  if (crops.length && sell.market) out.push(h('p', { class: 'note' }, "거둔 채소와 꽃은 오늘 시세대로 팔아요. 그날 마을에서 많이 팔린 것은 값이 내려가요(↓). 무역 항구의 배 주문에 보내면 처음 값을 받아요."));
   for (const id of crops) {
-    const hv = HARVEST[id];
-    const ic = h('div', { class: 'fw-ic crop', 'aria-hidden': 'true' }, hv.icon);
-    out.push(row('crop', id, hv.name, sell.crops[id], bundle.crop[id], ic, hv.unit));
+    const hv = HARVEST[id], mk = (sell.market || {})[id];
+    const ic = h('div', { class: 'fw-ic crop', 'aria-hidden': 'true' }, cropIcon(id, 'crop-thumb'));
+    out.push(row('crop', id, mk && mk.now > mk.base ? `${hv.name} ↓` : hv.name, sell.crops[id], bundle.crop[id], ic, hv.unit));
   }
   if (!fishes.length && !bugs.length && !trs.length && !crops.length) out.push(h('p', { class: 'fb-empty' }, '팔 물고기나 곤충, 보물이 없어요. 반짝 연못과 바다에서 낚시하고, 반짝이는 곤충을 잡고, 모래밭에서 보물을 캐 와요!'));
   // 애완동물: 하루 팔기 한도와 따로, 데려올 때 값의 반
@@ -2616,7 +2675,9 @@ async function sellNow(kind, id, k, size) {
   if (selling) return;
   selling = true;
   try {
-    const r = await rpc('kids_sell_bundle', { p_token: token(), p_kind: kind, p_item: id, p_bundles: k });
+    // 작물과 꽃은 본 시세(size)대로만 판다 (그사이 바뀌면 서버가 PRICE_CHANGED로 멈춘다)
+    const r = kind === 'crop' ? await rpc('kids_market_sell', { p_token: token(), p_item: id, p_bundles: k, p_size: size })
+      : await rpc('kids_sell_bundle', { p_token: token(), p_kind: kind, p_item: id, p_bundles: k });
     setFruits(r.fruits);
     sfx.success();
     const name = kind === 'fish' ? (fishById(id) || {}).name : kind === 'bug' ? (bugById(id) || {}).name : kind === 'crop' ? (HARVEST[id] || {}).name : (treasureById(id) || {}).name;
@@ -2627,6 +2688,7 @@ async function sellNow(kind, id, k, size) {
   } catch (e) {
     if (e.code === 'SESSION') { sessionLost(); return; }
     toast(message(e), 3000);
+    if (e.code === 'PRICE_CHANGED') loadShop().then((r) => { if (r) redrawShop(r); }).catch(() => {});
   } finally { selling = false; }
 }
 
@@ -2724,7 +2786,7 @@ async function checkGifts(live = false) {
         line = `🎁 열매 ${g.n}개 선물`;
       }
       if (live) { sfx.success(); confetti(); toast(text, 4600); logLine(g.name, line, false); }
-      else notice(text, 5200);
+      else notice_(text, 5200);
     }
   } catch (e) { if (e.code === 'SESSION') sessionLost(); } finally { giftChecking = false; }
 }
@@ -2860,28 +2922,31 @@ function drawBasket(body) {
     return;
   }
   const want = {};
+  const market = (shopData && shopData.sell && shopData.sell.market) || {};
   const rows = have.map((id) => {
-    const hv = HARVEST[id];
+    const hv = HARVEST[id], mk = market[id], size = mk ? mk.now : hv.sell;
+    const veg = VEG_IDS.includes(id); // 먹는 것만 나눔 수레에 올린다 (꽃은 팔거나 항구 주문에 보낸다)
     const max = Math.min(10, crops[id]);
     want[id] = Math.min(3, max);
     const num = h('b', { class: 'share-n' }, String(want[id]));
     const step = (d) => { want[id] = Math.max(1, Math.min(max, want[id] + d)); num.textContent = String(want[id]); };
     return h('div', { class: 'shop-item basket-row' },
-      h('div', { class: 'fw-ic crop', 'aria-hidden': 'true' }, hv.icon),
-      h('div', {}, h('b', {}, `${hv.name} ${crops[id]}${hv.unit}`), h('p', {}, `${hv.sell}${hv.unit}를 팔면 열매 1개`)),
-      h('div', { class: 'acts' },
+      h('div', { class: 'fw-ic crop', 'aria-hidden': 'true' }, cropIcon(id, 'crop-thumb')),
+      h('div', {}, h('b', {}, `${hv.name} ${crops[id]}${hv.unit}`), h('p', {}, `오늘 시세: ${size}${hv.unit}에 열매 1개${mk && mk.now > mk.base ? ` (처음 ${mk.base}${hv.unit}) ↓` : ''}`)),
+      veg ? h('div', { class: 'acts' },
         h('div', { class: 'stepper' },
           h('button', { class: 'btn btn-plain btn-small', type: 'button', 'aria-label': '하나 빼기', onclick: () => step(-1) }, '−'), num,
           h('button', { class: 'btn btn-plain btn-small', type: 'button', 'aria-label': '하나 더', onclick: () => step(1) }, '+')),
-        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => shareCrop(id, want[id], body) }, '나눔 수레에 올리기')));
+        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => shareCrop(id, want[id], body) }, '나눔 수레에 올리기')) : h('p', { class: 'note' }, '꽃은 팔거나 항구 주문에 보내요'));
   });
   body.replaceChildren(
-    h('p', {}, '밭에서 거둔 채소와 열매예요. 마을 식탁 옆 나눔 수레에 올리면 친구들이 하나씩 먹을 수 있어요.'),
+    h('p', {}, '밭에서 거둔 채소와 꽃이에요. 채소는 마을 식탁 옆 나눔 수레에 올리면 친구들이 하나씩 먹을 수 있어요.'),
     h('div', { class: 'shop-list' }, rows),
-    h('p', { class: 'note' }, '나눔 수레에는 한 번에 10개까지 올릴 수 있어요. 열매 상점의 팔기 칸에서 팔 수도 있어요.'),
+    h('p', { class: 'note' }, `나눔 수레에는 한 번에 10개까지 올릴 수 있어요. 열매 상점의 팔기 칸에서 팔 수도 있고${state.features.trade ? ', 무역 항구에 온 배의 주문에 보낼 수도 있어요' : ''}.`),
     h('div', { class: 'row' },
       h('button', { class: 'btn btn-plain', type: 'button', onclick: () => modal.close() }, '닫기'),
-      state.features.sell ? h('button', { class: 'btn btn-soft', type: 'button', onclick: () => { shopTab = 'sell'; modal.close(); if (homeUI.guest || village.atHome) homeUI.exit().then(() => village.walkTo('shop')); else village.walkTo('shop'); } }, '🍎 열매 상점에서 팔기') : null));
+      state.features.trade ? h('button', { class: 'btn btn-soft', type: 'button', onclick: () => { modal.close(); goPlace('harbor'); } }, '⚓ 무역 항구로') : null,
+      state.features.sell ? h('button', { class: 'btn btn-soft', type: 'button', onclick: () => { shopTab = 'sell'; modal.close(); goPlace('shop'); } }, '🍎 열매 상점에서 팔기') : null));
 }
 let sharing = false;
 async function shareCrop(id, n, body) {
@@ -3321,6 +3386,7 @@ function applyWeather(w) {
   village.setWeather(w.kind, w.level, w.wind || 0);
   const wet = ['drizzle', 'rain', 'storm'].includes(w.kind);
   setRain(wet ? (w.kind === 'drizzle' ? 0.35 : 0.5 + w.level * 0.5) : 0);
+  if (wet && state.features) rainCheck();
   chip.hidden = false;
   chip.textContent = `${wxIcon(w)} ${Number.isFinite(w.temp) ? `${Math.round(w.temp)}°` : WX_KINDS[w.kind].name}`;
   chip.setAttribute('aria-label', `대구 지금 날씨: ${w.label || WX_KINDS[w.kind].name}${Number.isFinite(w.temp) ? `, ${Math.round(w.temp)}도` : ''}. 눌러서 자세히 보기`);
@@ -3456,6 +3522,7 @@ function onEnter(id) {
   if (GAMES[id]) return openGame(id);
   if (id === 'shop' && state.features.shop) return openShop();
   if ((id === 'bank' || id === 'nanum') && state.features.bank) return bank.open(id === 'nanum' ? 'nanum' : null); // 열매 은행, 나눔 분수 (터)
+  if (String(id).startsWith('harbor') && state.features.trade) return trade.open(id === 'harbor_market' ? 'market' : 'orders'); // 무역 항구, 시세판, 주문 게시판
   const s = SOON[id];
   if (s) {
     openSheet(s[0], h('div', { class: 'talk' },
@@ -3586,6 +3653,45 @@ async function openSuggest() {
 function dayText(iso) {
   const d = new Date(iso);
   return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+// ---------- 🔔 알림판: 오늘 할 일과 선생님 공지 ----------
+// 선생님이 새 공지를 올렸으면 마을에 들어올 때 한 번 알려 준다 (공지는 알림판에서 읽는다)
+async function checkNotices() {
+  if (!notice || !state.features.notice) return;
+  const n = await notice.refreshNotes();
+  if (n && state.me) notice_(`📢 선생님 공지가 ${n}개 있어요! 오른쪽 '🔔 알림'을 눌러 읽어 봐요.`, 5600);
+}
+// 오늘 할 일: 말씀 활동, 밭, 항구 주문. 누르면 그곳으로 간다
+async function todayMissions() {
+  const t = state.today || {}, cur = memory ? memory.current() : null, F = state.features || {};
+  const out = [];
+  if (t.qt) out.push({ icon: '🌿', title: '오늘 묵상', sub: t.qt.title, done: !!t.qt.done, go: () => goPlace('qt') });
+  if (cur) out.push({ icon: '📖', title: '이번 주 암송', sub: cur.ref, done: !!cur.passed, state: cur.passed ? '도장' : cur.practice_count ? '연습 중' : '아직', go: () => goPlace('memory') });
+  if (t.copy) out.push({ icon: '✏️', title: '이번 주 필사', sub: t.theme || t.copy.ref, done: !!t.copy.done, go: () => goPlace('library') });
+  const jobs = [];
+  if (F.farm && F.home) jobs.push(rpc('kids_home', { p_token: token() }).then((r) => {
+    setServerNow(r.now);
+    const plants = (r.layout || []).filter((e) => CROPS[e.k]);
+    const ripe = plants.filter((e) => growStage(e) === 3).length, dry = plants.filter((e) => canWater(e)).length;
+    const sub = !plants.length ? '밭에 씨앗을 심어 봐요' : [ripe ? `거둘 것 ${ripe}개` : null, dry ? `물 줄 식물 ${dry}개` : null].filter(Boolean).join(', ') || '잘 자라고 있어요';
+    return { icon: '🌱', title: '밭 돌보기', sub, done: plants.length > 0 && !ripe && !dry, state: !plants.length ? '심기' : ripe || dry ? '할 일 있음' : '잘 자람', go: () => homeUI.enter() };
+  }).catch(() => null));
+  if (F.trade) jobs.push(rpc('kids_trade', { p_token: token() }).then((r) => {
+    const os = r.orders || [], done = os.filter((o) => o.done).length, mine = os.some((o) => o.mine > 0);
+    return { icon: '⚓', title: '항구 배 주문', sub: `오늘 주문 ${os.length}개 가운데 ${done}개를 마을이 채웠어요${mine ? ' · 나도 보냈어요' : ''}`, done: mine || (os.length > 0 && done === os.length), state: mine ? '보냄' : done === os.length && os.length ? '다 채움' : '함께 채워요', go: () => goPlace('harbor') };
+  }).catch(() => null));
+  for (const m of await Promise.all(jobs)) if (m) out.push(m);
+  return out;
+}
+// 비가 밭에 물을 준다: 대구에 비가 오면 (진짜 날씨일 때, 30분에 한 번) 물을 줄 수 있는 식물 모두에 물을 준다
+let rainAt = 0;
+async function rainCheck() {
+  const w = state.weather;
+  if (!w || !['drizzle', 'rain', 'storm'].includes(w.kind) || (w.preview && !DEMO)) return;
+  if (!state.me || !homeUI || !(state.features || {}).farm || Date.now() - rainAt < 30 * 60000) return;
+  rainAt = Date.now();
+  const n = await homeUI.rainWater();
+  if (n > 0) toast(`🌧️ 오늘은 비가 밭에 물을 주었어요. 우리 밭 식물 ${n}개가 쑥쑥 자라요! 비도 하나님이 주신 선물이에요.`, 5200);
 }
 // 선생님이 내 건의에 답을 달았으면 마을에 들어올 때 알려 준다
 async function checkFeedbackReply() {

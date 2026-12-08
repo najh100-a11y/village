@@ -3,7 +3,7 @@
 // w, d: 차지하는 칸 수 (가로, 세로). floor: 바닥에 까는 것(다른 가구를 위에 놓을 수 있다).
 // zone: 'room'은 집 안 어느 방에나(내 방, 거실, 주방, 방 2, 방 3, 화장실), 'kitchen'은 주방에만, 'bath'는 화장실에만, 'yard'는 마당, 'garden'은 밭.
 // grp: 상점과 꾸미기 판에서 묶어 보이는 칸 (bed 방, living 거실, kitchen 주방, bath 화장실). v2: 집 넓히기와 함께 생긴 물건, bath: 화장실과 함께 생긴 물건
-// 씨앗(s_)은 밭 한 칸에 하나씩 심고, 다 자란 채소를 거두면 없어진다. 꽃은 다 자라면 그대로 핀다.
+// 씨앗(s_)은 밭 한 칸에 하나씩 심고, 다 자란 채소를 거두면 없어진다. 꽃은 다 자라면 피고, 꽃을 따도 밭에 남아 다시 핀다.
 
 export const HOME_ITEMS = {
   // 방
@@ -79,8 +79,20 @@ export const HOME_ITEMS = {
   s_tomato: { zone: 'garden', name: '토마토 씨앗', grown: '토마토', kind: 'veg', desc: '사흘이 지나면 토마토가 열려요. 따고 나면 하루 반 뒤에 또 열려서 세 번 거둬요.', price: 1, w: 1, d: 1 },
   s_cabbage: { zone: 'garden', name: '배추 씨앗', grown: '배추', kind: 'veg', desc: '나흘이 지나면 커다란 배추 2포기를 거둬요.', price: 1, w: 1, d: 1 },
   s_strawberry: { zone: 'garden', name: '딸기 모종', grown: '딸기', kind: 'veg', desc: '닷새가 지나면 딸기가 열려요. 따고 나면 이틀 뒤에 또 열려서 세 번 거둬요.', price: 2, w: 1, d: 1 },
-  s_sunflower: { zone: 'garden', name: '해바라기 씨앗', grown: '해바라기', kind: 'flower', desc: '사흘이 지나면 키 큰 해바라기가 피어요.', price: 1, w: 1, d: 1 },
-  s_tulip: { zone: 'garden', name: '튤립 알뿌리', grown: '튤립', kind: 'flower', desc: '이틀이 지나면 예쁜 튤립이 피어요.', price: 2, w: 1, d: 1 },
+  s_potato: { zone: 'garden', name: '씨감자', grown: '감자', kind: 'veg', desc: '씨감자를 심고 사흘이 지나면 땅속에서 감자 4개를 캐요.', price: 1, w: 1, d: 1 },
+  s_corn: { zone: 'garden', name: '옥수수 씨앗', grown: '옥수수', kind: 'veg', desc: '나흘이 지나면 키 큰 옥수숫대에서 옥수수 2개를 따요.', price: 1, w: 1, d: 1 },
+  s_pumpkin: { zone: 'garden', name: '호박 씨앗', grown: '호박', kind: 'veg', desc: '닷새가 지나면 덩굴에 호박 2개가 열려요. 따고 나면 이틀 뒤에 한 번 더 열려요.', price: 1, w: 1, d: 1 },
+  s_watermelon: { zone: 'garden', name: '수박 모종', grown: '수박', kind: 'veg', desc: '엿새가 지나면 커다란 수박 3통을 거둬요.', price: 2, w: 1, d: 1 },
+  s_sunflower: { zone: 'garden', name: '해바라기 씨앗', grown: '해바라기', kind: 'flower', desc: '사흘이 지나면 키 큰 해바라기가 피어요. 꽃을 따면 이틀 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
+  s_tulip: { zone: 'garden', name: '튤립 알뿌리', grown: '튤립', kind: 'flower', desc: '이틀이 지나면 예쁜 튤립이 피어요. 꽃을 따면 이틀 뒤에 또 피어요.', price: 2, w: 1, d: 1 },
+  s_rose: { zone: 'garden', name: '장미 모종', grown: '장미', kind: 'flower', desc: '나흘이 지나면 빨간 장미가 피어요. 꽃을 따면 이틀 뒤에 또 피어요.', price: 2, w: 1, d: 1 },
+  s_mum: { zone: 'garden', name: '국화 모종', grown: '국화', kind: 'flower', desc: '사흘이 지나면 노란 국화가 소복하게 피어요. 꽃을 따면 이틀 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
+  s_cosmos: { zone: 'garden', name: '코스모스 씨앗', grown: '코스모스', kind: 'flower', desc: '이틀이 지나면 하늘하늘 코스모스가 피어요. 꽃을 따면 하루 반 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
+  s_hydrangea: { zone: 'garden', name: '수국 모종', grown: '수국', kind: 'flower', desc: '닷새가 지나면 동글동글 큰 수국 꽃송이가 피어요. 꽃을 따면 사흘 뒤에 또 피어요.', price: 2, w: 1, d: 1 },
+  s_lavender: { zone: 'garden', name: '라벤더 모종', grown: '라벤더', kind: 'flower', desc: '사흘이 지나면 보랏빛 라벤더가 피어요. 꽃을 따면 이틀 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
+  s_lily: { zone: 'garden', name: '백합 알뿌리', grown: '백합', kind: 'flower', desc: '나흘이 지나면 하얀 백합이 피어요. 꽃을 따면 사흘 뒤에 또 피어요.', price: 2, w: 1, d: 1 },
+  s_daisy: { zone: 'garden', name: '데이지 씨앗', grown: '데이지', kind: 'flower', desc: '하루 반이 지나면 작은 데이지가 피어요. 꽃을 따면 하루 반 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
+  s_carnation: { zone: 'garden', name: '카네이션 모종', grown: '카네이션', kind: 'flower', desc: '사흘이 지나면 카네이션이 피어요. 꽃을 따면 이틀 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
 };
 export const HOME_IDS = Object.keys(HOME_ITEMS);
 // 성탄 꾸미기 세트: 한 번 사면 여덟 가지를 하나씩 받는다 (서버 kids_shop_buy의 hx_set과 같다). 따로 사면 열매 17개
@@ -323,23 +335,52 @@ export function centerOf(e) {
 }
 
 // 식물마다 자라는 시간 (서버 kids__crop과 같다)
-// need: 심고 나서 다 자라기까지(시간), again: 열매를 딴 뒤 다시 열리기까지, picks: 거둘 수 있는 횟수, yield: 한 번에 거두는 수
+// need: 심고 나서 다 자라기까지(시간), again: 딴 뒤 다시 열리기(피기)까지, picks: 거둘 수 있는 횟수(0은 끝없이: 꽃), yield: 한 번에 거두는 수
 export const CROPS = {
   s_carrot: { crop: 'carrot', need: 48, again: 0, picks: 1, yield: 3 },
   s_tomato: { crop: 'tomato', need: 72, again: 36, picks: 3, yield: 3 },
   s_cabbage: { crop: 'cabbage', need: 96, again: 0, picks: 1, yield: 2 },
   s_strawberry: { crop: 'strawberry', need: 120, again: 48, picks: 3, yield: 4 },
-  s_sunflower: { need: 72 },
-  s_tulip: { need: 48 },
+  s_potato: { crop: 'potato', need: 72, again: 0, picks: 1, yield: 4 },
+  s_corn: { crop: 'corn', need: 96, again: 0, picks: 1, yield: 2 },
+  s_pumpkin: { crop: 'pumpkin', need: 120, again: 48, picks: 2, yield: 2 },
+  s_watermelon: { crop: 'watermelon', need: 144, again: 0, picks: 1, yield: 3 },
+  s_sunflower: { crop: 'sunflower', need: 72, again: 48, picks: 0, yield: 1 },
+  s_tulip: { crop: 'tulip', need: 48, again: 48, picks: 0, yield: 2 },
+  s_rose: { crop: 'rose', need: 96, again: 48, picks: 0, yield: 2 },
+  s_mum: { crop: 'mum', need: 72, again: 48, picks: 0, yield: 3 },
+  s_cosmos: { crop: 'cosmos', need: 48, again: 36, picks: 0, yield: 3 },
+  s_hydrangea: { crop: 'hydrangea', need: 120, again: 72, picks: 0, yield: 1 },
+  s_lavender: { crop: 'lavender', need: 72, again: 48, picks: 0, yield: 4 },
+  s_lily: { crop: 'lily', need: 96, again: 72, picks: 0, yield: 2 },
+  s_daisy: { crop: 'daisy', need: 36, again: 36, picks: 0, yield: 2 },
+  s_carnation: { crop: 'carnation', need: 72, again: 48, picks: 0, yield: 2 },
 };
-// 수확 바구니에 모이는 것. sell: 열매 1개를 받으려면 몇 개를 팔아야 하는지 (서버 kids__sell_bundle과 같다)
+// 수확 바구니에 모이는 것. sell: 처음 값 (열매 1개를 받으려면 몇 개를 팔아야 하는지, 서버 kids__crop_base와 같다).
+// 그날 마을에서 많이 팔리면 묶음이 늘어난다 (오늘 시세: 서버 kids__market). kind: veg(먹는 것, 나눔 수레에 올린다), flower(꽃)
 export const HARVEST = {
-  carrot: { name: '당근', unit: '개', sell: 2, icon: '🥕', color: '#F49A4C' },
-  tomato: { name: '토마토', unit: '개', sell: 3, icon: '🍅', color: '#EF4A3E' },
-  cabbage: { name: '배추', unit: '포기', sell: 1, icon: '🥬', color: '#9BD971' },
-  strawberry: { name: '딸기', unit: '개', sell: 4, icon: '🍓', color: '#E8394B' },
+  carrot: { name: '당근', unit: '개', sell: 2, icon: '🥕', color: '#F49A4C', kind: 'veg' },
+  tomato: { name: '토마토', unit: '개', sell: 3, icon: '🍅', color: '#EF4A3E', kind: 'veg' },
+  cabbage: { name: '배추', unit: '포기', sell: 1, icon: '🥬', color: '#9BD971', kind: 'veg' },
+  strawberry: { name: '딸기', unit: '개', sell: 4, icon: '🍓', color: '#E8394B', kind: 'veg' },
+  potato: { name: '감자', unit: '개', sell: 2, icon: '🥔', color: '#C9A06E', kind: 'veg' },
+  corn: { name: '옥수수', unit: '개', sell: 1, icon: '🌽', color: '#F6D55C', kind: 'veg' },
+  pumpkin: { name: '호박', unit: '개', sell: 1, icon: '🎃', color: '#F08A2C', kind: 'veg' },
+  watermelon: { name: '수박', unit: '통', sell: 1, icon: '🍉', color: '#3E8E4A', kind: 'veg' },
+  sunflower: { name: '해바라기', unit: '송이', sell: 2, icon: '🌻', color: '#FFD23F', kind: 'flower' },
+  tulip: { name: '튤립', unit: '송이', sell: 3, icon: '🌷', color: '#EF4A6A', kind: 'flower' },
+  rose: { name: '장미', unit: '송이', sell: 2, icon: '🌹', color: '#D7263D', kind: 'flower' },
+  mum: { name: '국화', unit: '송이', sell: 4, icon: '🏵️', color: '#F7C531', kind: 'flower' },
+  cosmos: { name: '코스모스', unit: '송이', sell: 5, icon: '🌸', color: '#F59AC0', kind: 'flower' },
+  hydrangea: { name: '수국', unit: '송이', sell: 1, icon: '💠', color: '#7EA6F2', kind: 'flower' },
+  lavender: { name: '라벤더', unit: '줄기', sell: 6, icon: '💜', color: '#9C7BD6', kind: 'flower' },
+  lily: { name: '백합', unit: '송이', sell: 2, icon: '💮', color: '#FFFDF4', kind: 'flower' },
+  daisy: { name: '데이지', unit: '송이', sell: 5, icon: '🌼', color: '#FFFFFF', kind: 'flower' },
+  carnation: { name: '카네이션', unit: '송이', sell: 3, icon: '💐', color: '#F25C7A', kind: 'flower' },
 };
 export const CROP_IDS = Object.keys(HARVEST);
+export const VEG_IDS = CROP_IDS.filter((id) => HARVEST[id].kind === 'veg');
+export const FLOWER_IDS = CROP_IDS.filter((id) => HARVEST[id].kind === 'flower');
 // 물: 12시간에 한 번, 줄 때마다 6시간만큼 빨리 자란다. 심은 지 10분이면 싹이 난다
 export const GROW = { sprout: 1 / 6, water: 6, waterEvery: 12 };
 // 자람은 서버 시각으로 잰다 (기기 시계가 틀려도 같게)

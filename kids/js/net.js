@@ -11,7 +11,8 @@ export const PHRASES = {
 export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '👋', pray: '🙏', star: '⭐' };
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
 export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!', ring: '따르릉!', toot: '뿌우~!', siren: '삐뽀삐뽀!', quack: '꽥꽥!', tune: '랄랄라~', roar: '어흥!', growl: '으르렁~', rawr: '크아앙!', snort: '킁킁!' };
-const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'nanum'];
+const TRADE_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을']; // 서버 kids__trade_make와 같다
+const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'nanum', 'trade'];
 export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn', 'race'];
 export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race'];
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -73,6 +74,8 @@ export function clean(type, p) {
   if (type === 'fw') return ['fw_spark', 'fw_flower', 'fw_heart', 'fw_volley'].includes(p.k) && num(p.x) && num(p.z) ? { k: p.k, x: p.x, z: p.z } : null;
   // 열매 은행 나눔 통장: n 나눈 열매(1~50), r 1이면 목표를 채웠다 (분수는 받는 쪽이 서버에서 다시 확인한 뒤에 세운다)
   if (type === 'nanum') return p.r === 1 ? { r: 1 } : Number.isInteger(p.n) && p.n >= 1 && p.n <= 50 ? { n: p.n } : null;
+  // 무역 항구: 친구가 배 주문을 다 채웠다 (t: 배가 온 마을 이름. 화면이 아는 이름만 받는다)
+  if (type === 'trade') return typeof p.t === 'string' && TRADE_TOWNS.includes(p.t) ? { t: p.t } : null;
   // 마을 식탁 요리를 먹었다 (d: 요리 번호)
   if (type === 'ate') return Number.isSafeInteger(p.d) && p.d > 0 ? { d: p.d } : null;
   // 곤충을 잡았다 (s: 자리, w: 시간 칸, b: 곤충)
