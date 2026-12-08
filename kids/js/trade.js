@@ -14,6 +14,7 @@ import { objThumb, buildCrop } from './home.js';
 const STORY = {
   carrot: '당근 케이크를 굽는대요', tomato: '토마토 수프를 끓인대요', cabbage: '김장을 한대요', strawberry: '딸기잼을 만든대요',
   potato: '감자전 잔치를 한대요', corn: '옥수수를 쪄서 나눠 먹는대요', pumpkin: '호박죽을 쑨대요', watermelon: '수박 화채를 만든대요',
+  rice: '떡을 만들어 이웃과 나눈대요', wheat: '마을 빵집에서 빵을 굽는대요',
   sunflower: '마을 길을 해바라기로 꾸민대요', tulip: '꽃 장식을 한대요', rose: '결혼식 꽃다발을 만든대요', mum: '국화 전시회를 연대요',
   cosmos: '코스모스 꽃길을 만든대요', hydrangea: '마을 회관을 꽃으로 꾸민대요', lavender: '향긋한 라벤더 주머니를 만든대요',
   lily: '교회 꽃꽂이를 한대요', daisy: '꽃반지 만들기 대회를 연대요', carnation: '어르신들께 드릴 꽃을 준비한대요',

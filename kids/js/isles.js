@@ -29,6 +29,9 @@ export const NBR_ISLE = { x: Math.cos(NB_A) * 63, z: Math.sin(NB_A) * 63, r: 25,
 export const RACE_ISLE = { x: 71.3, z: -48.1, r: 44, walk: 42.5, seed: 19 };
 export const RB_U = (() => { const dx = 84.5 - 22, dz = -66 + 5.5, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; })();
 export const BRIDGES = []; // 다리는 없다 (예전 코드가 목록을 돌 때 빈 목록)
+// 마을 들판 (2026-12-08): 시내 가운데에서 205도(서북서) 쪽으로 85 떨어진 곳. 밭 16칸, 논 8칸, 농기구 가게, 들판 관리소 (js/fieldisle.js)
+const FD_A = (205 * Math.PI) / 180;
+export const FIELD_ISLE = { x: Math.cos(FD_A) * 85, z: Math.sin(FD_A) * 85, r: 25, walk: 23.5, seed: 23, deg: 205 };
 
 // 구역 입구 문 (예전 다리가 섬에 닿던 곳). 큰길이 둘레 길에서 여기까지 간다
 export const DISTRICTS = [
@@ -38,6 +41,7 @@ export const DISTRICTS = [
   { id: 'board', name: '보드게임 공원', I: BOARD_ISLE, gate: { x: BOARD_ISLE.x + 11.6, z: BOARD_ISLE.z } },
   { id: 'hide', name: '숨바꼭질 숲', I: HIDE_ISLE, gate: { x: HIDE_ISLE.x, z: HIDE_ISLE.z + 28.1 } },
   { id: 'race', name: '레이싱 경기장', I: RACE_ISLE, gate: { x: RACE_ISLE.x - RB_U.x * 42.2, z: RACE_ISLE.z - RB_U.z * 42.2 } },
+  { id: 'field', name: '마을 들판', I: FIELD_ISLE, gate: { x: Math.cos(FD_A) * 62.6, z: Math.sin(FD_A) * 62.6 } },
 ];
 export const districtById = (id) => DISTRICTS.find((d) => d.id === id);
 // 예전 섬 가운데 (예전 좌표로 적힌 꾸미기를 새 자리로 옮길 때: fromOld)
@@ -67,9 +71,11 @@ export function onRoad(x, z, pad = 0) {
 // ---------- 땅 모양 ----------
 // 시내 원(반지름 38), 구역 원, 시내에서 구역으로 가는 띠를 부드럽게 합친다. 바닷가 마을은 바다에 바짝 붙게 덜 합친다
 function smin(a, b, k) { const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k)); return b * (1 - h) + a * h - k * h * (1 - h); }
-function rawLand(x, z) {
+// old: 마을 들판(2026-12-08)을 짓기 전 땅 모양 (시내 밖 숲과 꽃 자리를 예전 그대로 두려고 world.js buildCountry가 쓴다)
+function rawLand(x, z, old = false) {
   let F = Math.hypot(x, z) - 38;
   for (const d of DISTRICTS) {
+    if (old && d.id === 'field') continue;
     const I = d.I, R = d.id === 'pool' ? I.r : I.r + 2;
     const c = Math.hypot(x - I.x, z - I.z) - R;
     const cap = segDist(x, z, 0, 0, I.x, I.z) - 8;
@@ -80,25 +86,33 @@ function rawLand(x, z) {
   return F + 1.2 * Math.sin(5 * a + 0.7) + 0.8 * Math.sin(9 * a + 2.1);
 }
 // 1칸 그물에 미리 셈해 두고 사이는 고르게 잇는다
+// LAND_BOX: 시내 밖 숲, 꽃, 풀을 흩어 심는 네모 (예전 그대로 두어야 숲 자리가 바뀌지 않는다)
+// GRID_BOX: 땅 모양을 미리 셈해 두는 네모. 2026-12-08 마을 들판 때문에 서쪽으로 넓혔다
 export const LAND_BOX = { x0: -110, z0: -135, x1: 150, z1: 115 };
-const GW = LAND_BOX.x1 - LAND_BOX.x0 + 1, GH = LAND_BOX.z1 - LAND_BOX.z0 + 1;
-const LGRID = (() => {
-  const g = new Float32Array(GW * GH);
-  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) g[j * GW + i] = rawLand(LAND_BOX.x0 + i, LAND_BOX.z0 + j);
-  return g;
-})();
-export function landF(x, z) {
-  const fx = x - LAND_BOX.x0, fz = z - LAND_BOX.z0;
-  if (fx < 0 || fz < 0 || fx >= GW - 1 || fz >= GH - 1) return 60;
-  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * GW + i;
-  return (LGRID[k] * (1 - u) + LGRID[k + 1] * u) * (1 - v) + (LGRID[k + GW] * (1 - u) + LGRID[k + GW + 1] * u) * v;
+const GRID_BOX = { x0: -132, z0: -135, x1: 150, z1: 115 };
+function makeGrid(B, old) {
+  const W = B.x1 - B.x0 + 1, H = B.z1 - B.z0 + 1, g = new Float32Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) g[j * W + i] = rawLand(B.x0 + i, B.z0 + j, old);
+  return { B, W, H, g };
 }
+function gridAt(G, x, z) {
+  const fx = x - G.B.x0, fz = z - G.B.z0, GW = G.W, L = G.g;
+  if (fx < 0 || fz < 0 || fx >= GW - 1 || fz >= G.H - 1) return 60;
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * GW + i;
+  return (L[k] * (1 - u) + L[k + 1] * u) * (1 - v) + (L[k + GW] * (1 - u) + L[k + GW + 1] * u) * v;
+}
+const LGRID = makeGrid(GRID_BOX, false);
+export function landF(x, z) { return gridAt(LGRID, x, z); }
+// 마을 들판을 짓기 전 땅 모양 (처음 부를 때 한 번 셈한다)
+let OLD_GRID = null;
+export function landOldF(x, z) { if (!OLD_GRID) OLD_GRID = makeGrid(LAND_BOX, true); return gridAt(OLD_GRID, x, z); }
 // 땅 모양의 높이선 (level 0이 바닷가 풀밭 끝). 가장 긴 고리 하나를 점 목록 [x, z]로 (네모 칸 따라 그리기)
 export function landLoop(level = 0, step = 1) {
   const segs = new Map(), key = (x, z) => `${x.toFixed(3)},${z.toFixed(3)}`;
-  const val = (i, j) => landF(LAND_BOX.x0 + i * step, LAND_BOX.z0 + j * step) - level;
-  const NX = Math.floor((LAND_BOX.x1 - LAND_BOX.x0) / step), NZ = Math.floor((LAND_BOX.z1 - LAND_BOX.z0) / step);
-  const P = (i, j, i2, j2) => { const a = val(i, j), b = val(i2, j2), t = a / (a - b); return [LAND_BOX.x0 + (i + (i2 - i) * t) * step, LAND_BOX.z0 + (j + (j2 - j) * t) * step]; };
+  const B = GRID_BOX;
+  const val = (i, j) => landF(B.x0 + i * step, B.z0 + j * step) - level;
+  const NX = Math.floor((B.x1 - B.x0) / step), NZ = Math.floor((B.z1 - B.z0) / step);
+  const P = (i, j, i2, j2) => { const a = val(i, j), b = val(i2, j2), t = a / (a - b); return [B.x0 + (i + (i2 - i) * t) * step, B.z0 + (j + (j2 - j) * t) * step]; };
   const edges = [];
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const c = [val(i, j) < 0, val(i + 1, j) < 0, val(i + 1, j + 1) < 0, val(i, j + 1) < 0];
@@ -135,8 +149,8 @@ export function landLoop(level = 0, step = 1) {
 }
 
 // 지도 전체를 볼 때 바라보는 가운데와 반 너비 (땅과 둘레 얕은 물까지)
-export const WORLD_CENTER = { x: 23.5, z: -10 };
-export const WORLD_HALF = { w: 104, h: 100 };
+export const WORLD_CENTER = { x: 11, z: -10 }; // 2026-12-08 마을 들판까지 (예전 x 23.5, 반 너비 104)
+export const WORLD_HALF = { w: 117, h: 100 };
 
 // 바다 낚시 나루터: 바닷가 마을 남동쪽(바닷가 마을 가운데에서 60도) 바닷가에서 바다로 곧게 뻗은 나무 다리.
 // (x, z)는 땅 쪽 시작점, (ux, uz)는 바다 쪽 방향. 길이 len, 걷는 반너비 hw. 끝 end만큼은 hw2로 넓은 마당(배 타는 곳)이다.

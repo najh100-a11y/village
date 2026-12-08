@@ -88,7 +88,17 @@ function today() {
   return t < FIRST ? FIRST : t > LAST ? LAST : t;
 }
 // 번 열매로 세지 않는 거래 (서버 sql/2026-12-08-tithe.sql과 같다)
-const NOT_INCOME = ['kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_t_set_my_fruits'];
+const NOT_INCOME = ['kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_t_set_my_fruits',
+  'kids_field_land', 'kids_t_field_free', 'kids_field_demo_fruits']; // 땅을 되판 값, 선생님이 돌려준 땅값, 체험판 들판 열매 (2026-12-08)
+// 마을 들판 작물과 도구 (서버 kids__field_crop, kids__field_tool과 같다)
+const FIELD_CROP = {
+  carrot: { kind: 'dry', need: 72, base: 24, seed: 3, water: 2 }, potato: { kind: 'dry', need: 96, base: 32, seed: 3, water: 2 },
+  wheat: { kind: 'dry', need: 120, base: 48, seed: 2, water: 2 }, rice: { kind: 'paddy', need: 144, base: 48, seed: 3, water: 0 },
+};
+const FIELD_TOOL = {
+  hoe: { hand: true, buy: 10, rent: 1 }, can: { hand: true, buy: 8, rent: 1 }, sickle: { hand: true, buy: 10, rent: 1 },
+  tiller: { hand: false, rent: 5 }, sprinkler: { hand: false, rent: 4 }, combine: { hand: false, rent: 6 },
+};
 function weekOf(day) {
   const d = new Date(day + 'T00:00:00');
   d.setDate(d.getDate() - d.getDay());
@@ -390,7 +400,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1307,6 +1317,230 @@ export class DemoBackend {
     const c = (this.db.kingdom || []).find((x) => x.id === p_id);
     if (c) c.hidden = p_hide !== false;
     return this.kingdomList(true);
+  }
+  // ---------- 마을 들판 (서버 sql/2026-12-08-field.sql과 같다) ----------
+  fieldConf() {
+    const v = this.villageConf(), n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
+    return { buy: n(v.field_buy, 40, 5, 200), rent: n(v.field_rent, 5, 1, 50), max: n(v.field_max, 2, 1, 4), fert: 2, grace: 3, ahead: 28 };
+  }
+  fieldDb() {
+    if (this.db.field) return this.db.field;
+    const now = Date.now(), H = 3600000, D = 86400000;
+    const plots = [];
+    for (let id = 1; id <= 24; id++) plots.push({ id, kind: id <= 16 ? 'dry' : 'paddy', owner: null, how: null, until: null, paid: 0, st: {} });
+    // 체험판 예시: 예시 친구들이 들판에서 농사를 짓고 있다
+    Object.assign(plots[1], { owner: 'c3', how: 'own', paid: 40, st: { pr: 4, fl: false, c: 'carrot', s: now - 80 * H, wn: 2, wr: 0, wt: now - 40 * H, wd: 1, ft: true, hv: 0 } });
+    Object.assign(plots[12], { owner: 'c3', how: 'rent', until: now + 5 * D, st: { pr: 2 } });
+    Object.assign(plots[6], { owner: 'c2', how: 'rent', until: now + 4 * D, st: { pr: 4, fl: false, c: 'wheat', s: now - 50 * H, wn: 1, wr: 0, wt: now - 30 * H, wd: 0, ft: false, hv: 0 } });
+    Object.assign(plots[17], { owner: 'c2', how: 'own', paid: 40, st: { pr: 4, fl: true, c: 'rice', s: now - 100 * H, wn: 0, wr: 0, wd: 2, ft: true, hv: 0 } });
+    this.db.field = { plots, tools: {}, rentals: [], log: [] };
+    return this.db.field;
+  }
+  fieldHeld(p) { return !!p.owner && (p.how === 'own' || p.until > Date.now() - 3 * 86400000); }
+  fieldHas(me, tool) { const F = this.fieldDb(); return (F.tools[me] || []).includes(tool) || F.rentals.some((r) => r.child === me && r.tool === tool && r.day === iso(new Date())); }
+  fieldGrown(st, now) { return st.c && st.s ? Math.max(0, (now - st.s) / 3600000) : 0; }
+  fieldRipe(st, now) { return !!st.c && this.fieldGrown(st, now) >= FIELD_CROP[st.c].need; }
+  fieldWeeds(st, now) { return st.c ? Math.max(0, Math.min(3, Math.floor(Math.min(this.fieldGrown(st, now), FIELD_CROP[st.c].need) / 24)) - (st.wd || 0)) : 0; }
+  fieldYield(st, now) {
+    const c = FIELD_CROP[st.c];
+    if (!c) return 0;
+    const water = c.water === 0 ? 1 : 0.6 + 0.4 * Math.min(1, (st.wn || 0) / c.water);
+    return Math.max(1, Math.round(c.base * water * (st.ft ? 1.25 : 1) * (1 - 0.1 * this.fieldWeeds(st, now))));
+  }
+  fieldView(p, me, now) {
+    const held = this.fieldHeld(p), st = held ? p.st : {}, c = FIELD_CROP[st.c], mine = held && p.owner === me;
+    const o = { id: p.id, kind: p.kind, held, mine, pr: st.pr || 0, fl: !!st.fl };
+    if (held) {
+      o.owner = (this.db.children.find((x) => x.id === p.owner) || {}).village_name || null;
+      o.how = p.how; o.active = p.how === 'own' || p.until > now;
+      if (p.how === 'rent') o.until = p.until;
+      if (mine && p.how === 'own') o.paid = p.paid;
+    } else o.active = false;
+    for (const k of ['look', 'c', 's', 'wn', 'wr', 'wt', 'wd', 'ft', 'hv', 'yt']) if (st[k] != null) o[k] = st[k];
+    if (c) { o.need = c.need; o.weeds = this.fieldWeeds(st, now); o.ripe = this.fieldRipe(st, now); if (mine) o.est = st.yt != null ? st.yt : this.fieldYield(st, now); }
+    return o;
+  }
+  fieldJson(me) {
+    const F = this.fieldDb(), now = Date.now(), d = iso(new Date());
+    return { now, today: d, conf: this.fieldConf(), plots: F.plots.map((p) => this.fieldView(p, me, now)),
+      tools: { own: [...(F.tools[me] || [])].sort(), rent: F.rentals.filter((r) => r.child === me && r.day === d).map((r) => r.tool).sort() },
+      prices: { tools: { ...FIELD_TOOL }, crops: { ...FIELD_CROP } }, fruits: this.child(me).fruits };
+  }
+  fieldPay(me, n, kind, item) {
+    if (n <= 0) return;
+    const c = this.child(me);
+    if (c.fruits < n) fail('NO_FRUIT');
+    c.fruits -= n;
+    this.fieldDb().log.push({ child: me, kind, item, n: 0, fruits: n, at: Date.now() });
+  }
+  kids_field({ p_token }) { return this.fieldJson(this.session(p_token, 'child')); }
+  kids_field_land({ p_token, p_plot, p_act }) {
+    const me = this.session(p_token, 'child'), F = this.fieldDb(), c = this.fieldConf(), now = Date.now(), D = 86400000;
+    if (!['buy', 'rent', 'extend', 'sell', 'leave'].includes(p_act)) fail('BAD_ACT');
+    const p = F.plots[p_plot - 1] || fail('NO_PLOT');
+    const held = this.fieldHeld(p), mine = held && p.owner === me;
+    const n = F.plots.filter((q) => q.id !== p.id && q.owner === me && this.fieldHeld(q)).length;
+    let back = null;
+    if (p_act === 'buy') {
+      if (held && !mine) fail('TAKEN');
+      if (mine && p.how === 'own') fail('OWNED');
+      if (n >= c.max) fail('FIELD_MAX');
+      this.fieldPay(me, c.buy, 'land_buy', String(p.id));
+      Object.assign(p, { owner: me, how: 'own', until: null, paid: c.buy, st: mine ? p.st : { look: 'wild' } });
+    } else if (p_act === 'rent') {
+      if (held) fail(mine ? 'RENTED' : 'TAKEN');
+      if (n >= c.max) fail('FIELD_MAX');
+      this.fieldPay(me, c.rent, 'land_rent', String(p.id));
+      Object.assign(p, { owner: me, how: 'rent', until: now + 7 * D, paid: 0, st: { look: 'wild' } });
+    } else if (p_act === 'extend') {
+      if (!mine || p.how !== 'rent') fail('NOT_MINE');
+      if (Math.max(p.until, now) + 7 * D > now + 28 * D) fail('RENT_MAX');
+      this.fieldPay(me, c.rent, 'land_rent', String(p.id));
+      p.until = Math.max(p.until, now) + 7 * D;
+    } else if (p_act === 'sell') {
+      if (!mine || p.how !== 'own') fail('NOT_MINE');
+      if (p.st.c) fail('HAS_CROP');
+      back = Math.floor((p.paid * 3) / 4);
+      this.child(me).fruits += back;
+      F.log.push({ child: me, kind: 'land_sell', item: String(p.id), n: 0, fruits: -back, at: now });
+      Object.assign(p, { owner: null, how: null, until: null, paid: 0, st: {} });
+    } else {
+      if (!mine || p.how !== 'rent') fail('NOT_MINE');
+      if (p.st.c) fail('HAS_CROP');
+      Object.assign(p, { owner: null, how: null, until: null, paid: 0, st: {} });
+    }
+    return { ...this.fieldJson(me), act: p_act, plot: p.id, back };
+  }
+  kids_field_tool({ p_token, p_tool, p_act }) {
+    const me = this.session(p_token, 'child'), F = this.fieldDb(), t = FIELD_TOOL[p_tool], d = iso(new Date());
+    if (!t || !['buy', 'rent'].includes(p_act)) fail('BAD_TOOL');
+    if ((F.tools[me] || []).includes(p_tool)) fail('HAVE_TOOL');
+    if (p_act === 'buy') {
+      if (!t.hand) fail('BAD_TOOL');
+      this.fieldPay(me, t.buy, 'tool_buy', p_tool);
+      (F.tools[me] || (F.tools[me] = [])).push(p_tool);
+    } else {
+      if (F.rentals.some((r) => r.child === me && r.tool === p_tool && r.day === d)) fail('RENTED');
+      this.fieldPay(me, t.rent, 'tool_rent', p_tool);
+      F.rentals.push({ child: me, tool: p_tool, day: d });
+    }
+    return { ...this.fieldJson(me), act: p_act, tool: p_tool };
+  }
+  kids_field_work({ p_token, p_plot, p_act, p_crop = null, p_machine = false }) {
+    const me = this.session(p_token, 'child'), F = this.fieldDb(), now = Date.now();
+    if (!['plough', 'flood', 'sow', 'water', 'weed', 'fert', 'harvest'].includes(p_act)) fail('BAD_ACT');
+    const p = F.plots[p_plot - 1] || fail('NO_PLOT');
+    if (p.owner !== me || !this.fieldHeld(p)) fail('NOT_MINE');
+    if (p.how === 'rent' && p.until <= now && p_act !== 'harvest') fail('RENT_OVER');
+    let st = { ...p.st }, rows = 0, got = 0, done = false, crop = st.c || null;
+    const c = FIELD_CROP[st.c], mach = !!p_machine, need = (t) => { if (!this.fieldHas(me, t)) fail('NEED_TOOL'); };
+    if (p_act === 'plough') {
+      if (c) fail('HAS_CROP');
+      if ((st.pr || 0) >= 4) fail('PLOUGHED');
+      if (mach) { need('tiller'); rows = 4 - (st.pr || 0); } else { need('hoe'); rows = 1; }
+      st = { pr: (st.pr || 0) + rows };
+    } else if (p_act === 'flood') {
+      if (p.kind !== 'paddy') fail('BAD_ACT');
+      if (c) fail('HAS_CROP');
+      if ((st.pr || 0) < 4) fail('NOT_PLOUGHED');
+      if (st.fl) fail('FLOODED');
+      st.fl = true;
+    } else if (p_act === 'sow') {
+      if (c) fail('HAS_CROP');
+      const cp = FIELD_CROP[p_crop];
+      if (!cp || cp.kind !== p.kind) fail('BAD_CROP');
+      if ((st.pr || 0) < 4) fail('NOT_PLOUGHED');
+      if (p.kind === 'paddy' && !st.fl) fail('NOT_FLOODED');
+      this.fieldPay(me, cp.seed, 'seed', p_crop);
+      st = { pr: 4, fl: p.kind === 'paddy', c: p_crop, s: now, wn: 0, wr: 0, wd: 0, ft: false, hv: 0 };
+      crop = p_crop;
+    } else if (p_act === 'water') {
+      if (!c) fail('NO_CROP_HERE');
+      if (p.kind === 'paddy') fail('BAD_ACT');
+      if (this.fieldRipe(st, now)) fail('RIPE');
+      if ((st.wn || 0) >= c.water) fail('WATER_ENOUGH');
+      if (!(st.wr || 0) && st.wt != null && now - st.wt < 12 * 3600000) fail('WATERED');
+      if (mach) { need('sprinkler'); rows = 4 - (st.wr || 0); } else { need('can'); rows = 1; }
+      if ((st.wr || 0) + rows >= 4) { st.wr = 0; st.wn = (st.wn || 0) + 1; st.wt = now; done = true; } else st.wr = (st.wr || 0) + rows;
+    } else if (p_act === 'weed') {
+      if (!c) fail('NO_CROP_HERE');
+      if (st.yt != null) fail('HARVESTING');
+      if (this.fieldWeeds(st, now) <= 0) fail('NO_WEED');
+      need('hoe');
+      st.wd = (st.wd || 0) + 1;
+      rows = 1;
+    } else if (p_act === 'fert') {
+      if (!c) fail('NO_CROP_HERE');
+      if (this.fieldRipe(st, now)) fail('RIPE');
+      if (st.ft) fail('FERT_DONE');
+      this.fieldPay(me, 2, 'fert', crop);
+      st.ft = true;
+    } else {
+      if (!c) fail('NO_CROP_HERE');
+      if (!this.fieldRipe(st, now)) fail('NOT_RIPE');
+      const hv = st.hv || 0;
+      if (mach) { need('combine'); rows = 4 - hv; } else { need('sickle'); rows = 1; }
+      const yt = st.yt != null ? st.yt : this.fieldYield(st, now);
+      got = Math.floor((yt * (hv + rows)) / 4) - Math.floor((yt * hv) / 4);
+      this.addCrop(me, crop, got);
+      if (hv + rows >= 4) { st = { pr: 0, look: 'stub' }; done = true; F.log.push({ child: me, kind: 'harvest', item: crop, n: yt, fruits: 0, at: now }); }
+      else { st.hv = hv + rows; st.yt = yt; }
+    }
+    p.st = st;
+    return { ...this.fieldJson(me), act: p_act, plot: p.id, rows, got, crop, done, crops: this.cropsOf(me) };
+  }
+  kids_field_rain({ p_token }) {
+    const me = this.session(p_token, 'child'), F = this.fieldDb(), now = Date.now();
+    let n = 0;
+    for (const p of F.plots) {
+      const st = p.st, c = FIELD_CROP[st.c];
+      if (p.owner !== me || p.kind !== 'dry' || !(p.how === 'own' || p.until > now) || !c || this.fieldRipe(st, now) || (st.wn || 0) >= c.water || (st.wt != null && now - st.wt < 12 * 3600000)) continue;
+      st.wr = 0; st.wn = (st.wn || 0) + 1; st.wt = now; n++;
+    }
+    return { ...this.fieldJson(me), rained: n };
+  }
+  // 체험판에서만: 내 땅의 작물을 하루 더 자라게 한다 (서버에는 없다)
+  kids_field_demo_day({ p_token, p_plot }) {
+    const me = this.session(p_token, 'child'), p = this.fieldDb().plots[p_plot - 1] || fail('NO_PLOT');
+    if (p.owner !== me) fail('NOT_MINE');
+    if (p.st.s) p.st.s -= 86400000;
+    if (p.st.wt) p.st.wt -= 86400000;
+    return this.fieldJson(me);
+  }
+  // 체험판에서만: 들판을 해 볼 열매 50개 (서버에는 없다)
+  kids_field_demo_fruits({ p_token }) {
+    const me = this.session(p_token, 'child');
+    this.child(me).fruits += 50;
+    return this.fieldJson(me);
+  }
+  kids_t_field({ p_token }) {
+    this.session(p_token, 'teacher');
+    const F = this.fieldDb(), now = Date.now(), w0 = Date.parse(this.bankWeek() + 'T00:00:00');
+    const L = F.log.filter((l) => l.at >= w0), harvest = {};
+    for (const l of L) if (l.kind === 'harvest') harvest[l.item] = (harvest[l.item] || 0) + l.n;
+    return { conf: this.fieldConf(), plots: F.plots.map((p) => ({ ...this.fieldView(p, null, now), paid: p.paid })),
+      week: { spent: L.filter((l) => l.fruits > 0).reduce((a, l) => a + l.fruits, 0), back: -L.filter((l) => l.fruits < 0).reduce((a, l) => a + l.fruits, 0), harvest, farmers: new Set(L.map((l) => l.child)).size } };
+  }
+  kids_t_field_set({ p_token, p_buy = null, p_rent = null, p_max = null }) {
+    this.session(p_token, 'teacher');
+    const bad = (x, lo, hi) => x != null && (!Number.isInteger(x) || x < lo || x > hi);
+    if (bad(p_buy, 5, 200) || bad(p_rent, 1, 50) || bad(p_max, 1, 4)) fail('BAD_FIELD');
+    const v = this.villageConf();
+    if (p_buy != null) v.field_buy = p_buy;
+    if (p_rent != null) v.field_rent = p_rent;
+    if (p_max != null) v.field_max = p_max;
+    return this.kids_t_field({ p_token });
+  }
+  kids_t_field_free({ p_token, p_plot }) {
+    this.session(p_token, 'teacher');
+    const F = this.fieldDb(), p = F.plots[p_plot - 1] || fail('NO_PLOT');
+    if (p.owner && p.how === 'own' && p.paid > 0) {
+      const c = this.db.children.find((x) => x.id === p.owner);
+      if (c) c.fruits += p.paid;
+      F.log.push({ child: p.owner, kind: 'land_refund', item: String(p.id), n: 0, fruits: -p.paid, at: Date.now() });
+    }
+    Object.assign(p, { owner: null, how: null, until: null, paid: 0, st: {} });
+    return this.kids_t_field({ p_token });
   }
   // ---------- 선생님 공지 (서버 kids_notices, kids_t_notice_*와 같다) ----------
   noticeList(all) {

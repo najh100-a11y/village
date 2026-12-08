@@ -1108,6 +1108,30 @@ export function buildPlant(id, stage, seed = '', n = 0) {
       }
       break;
     }
+    case 'wheat': { // 밀 (마을 들판): 가는 밀대 여럿, 다 자라면 금빛 이삭
+      const h = grown ? 0.8 : 0.5 * s + 0.1, col = grown ? '#D9B45A' : '#7DB85A';
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + 0.3, r = 0.05 + (i % 3) * 0.025, x = Math.cos(a) * r, z = Math.sin(a) * r, hh = h * (0.85 + (i % 3) * 0.08);
+        const st = cyl(g, 0.008, 0.012, hh, col, x, hh / 2, z, 4); st.rotation.z = -x * 1.2; st.rotation.x = z * 1.2;
+        if (grown) { const ear = ball(g, 0.035, '#E9C15A', x * 1.5, hh + 0.04, z * 1.5, 6); ear.scale.set(0.7, 2.2, 0.7); }
+        else if (i % 2) { const lf = ball(g, 0.04, L, x * 1.2, hh * 0.5, z * 1.2, 4); lf.scale.set(2.2, 0.2, 0.5); lf.rotation.y = a; }
+      }
+      break;
+    }
+    case 'rice': { // 벼 (마을 들판의 논): 가는 잎 다발, 다 자라면 고개 숙인 금빛 이삭
+      const h = grown ? 0.72 : 0.42 * s + 0.1, col = grown ? '#C9B45A' : '#6DBE5A';
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2, hh = h * (0.8 + (i % 3) * 0.1);
+        const bl = cyl(g, 0.004, 0.012, hh, col, Math.cos(a) * (0.03 + hh * 0.12), hh / 2, Math.sin(a) * (0.03 + hh * 0.12), 3);
+        bl.rotation.z = -Math.cos(a) * 0.28; bl.rotation.x = Math.sin(a) * 0.28;
+      }
+      if (grown) for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        const pn = ball(g, 0.03, '#E6C86A', Math.cos(a) * 0.13, h * 0.86, Math.sin(a) * 0.13, 6);
+        pn.scale.set(0.8, 2.4, 0.8); pn.rotation.z = -Math.cos(a) * 0.9; pn.rotation.x = Math.sin(a) * 0.9;
+      }
+      break;
+    }
     default:
       leaf(0, 0.2, 0, 1.4, 0);
   }
@@ -1155,6 +1179,19 @@ export function buildCrop(crop) {
     }
     g.add(outer);
     if (pk) { const st = cyl(g, 0.016, 0.022, 0.06, '#6B7A3A', 0, r * sy * 2 + 0.02, 0, 6); st.rotation.z = 0.3; }
+  } else if (crop === 'rice') { // 쌀 한 봉지 (끈으로 묶은 자루)
+    const b = ball(g, 0.09, '#F2EAD3', 0, 0.09, 0, 12);
+    b.scale.set(1, 1.1, 0.9);
+    cyl(g, 0.035, 0.05, 0.05, '#E3D6B4', 0, 0.2, 0, 8);
+    ball(g, 0.04, '#FFFDF7', 0, 0.232, 0, 8).scale.set(1, 0.5, 1);
+    cyl(g, 0.05, 0.05, 0.016, '#B5452F', 0, 0.178, 0, 10);
+  } else if (crop === 'wheat') { // 밀 한 단 (묶은 밀대와 이삭)
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2, oy = 0.045 + Math.sin(a) * 0.025, oz = Math.cos(a) * 0.025;
+      const st = cyl(g, 0.006, 0.006, 0.24, '#D9B45A', -0.03, oy, oz, 4); st.rotation.z = Math.PI / 2;
+      const ear = ball(g, 0.022, '#E9C15A', 0.12, oy, oz * 1.6, 6); ear.scale.set(2.4, 0.75, 0.75);
+    }
+    cyl(g, 0.04, 0.04, 0.03, '#B5452F', -0.02, 0.045, 0, 10).rotation.z = Math.PI / 2;
   } else if (HARVEST[crop] && HARVEST[crop].kind === 'flower') {
     // 딴 꽃 한 송이: 눕힌 줄기 끝에 꽃
     const st = cyl(g, 0.008, 0.01, 0.26, '#4FA64A', -0.05, 0.03, 0, 5); st.rotation.z = Math.PI / 2;

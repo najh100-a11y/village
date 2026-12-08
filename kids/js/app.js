@@ -16,7 +16,7 @@ import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY,
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
-import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET } from './homeitems.js';
+import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
 import { COVER_HATS } from './avatar.js';
@@ -38,6 +38,7 @@ import { createGuide } from './guide.js';
 import { createBank, NANUM_GOALS } from './bank.js';
 import { createTrade, cropIcon } from './trade.js';
 import { createTithe } from './tithe.js';
+import { createField } from './field.js';
 import { createNoticeBoard } from './notice.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
@@ -54,7 +55,7 @@ let memory = null;
 let qt = null;
 let copy = null;
 let net = null;
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null;
 const online = new Set();
 let hintShown = false;
 
@@ -69,6 +70,8 @@ const SOON = {
   offering: ['감사 헌금함', '번 열매의 십분의 일을 하나님께 감사하며 드리고, 하나님 나라의 일을 알고 함께 기도하는 곳이에요.'],
   harbor_market: ['오늘 시세판', '작물과 꽃의 오늘 값을 보는 곳이에요.'],
   harbor_orders: ['주문 게시판', '다른 마을 배의 주문을 보는 곳이에요.'],
+  field_tools: ['농기구 가게', '괭이, 물뿌리개, 낫을 사거나 빌리고, 경운기와 콤바인 같은 농기계를 하루씩 빌리는 곳이에요.'],
+  field_office: ['들판 관리소', '마을 들판의 땅을 사거나 빌리는 곳이에요.'],
 };
 const DONE_TEXT = {
   memory: '이번 주 말씀을 연습했어요',
@@ -91,7 +94,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -257,12 +260,14 @@ async function boot() {
   });
   // 청지기 헌금: 이번 주 번 열매의 십일조와 하나님 나라의 일 (드리면 빛이 나를 감싼다. 친구들에게는 알리지 않는다)
   tithe = createTithe({ rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet, onBless: () => { village.blessLight(); sfx.fruit(); } });
+  // 마을 들판: 땅 사고 빌리기, 농사일, 농기구 가게 (숫자와 규칙은 모두 서버가 정한다)
+  field = createField({ village, rpc, getToken: token, onFruits: setFruits, onCrops: (c) => setCrops(c), onSessionLost: sessionLost, openSheet, demo: DEMO, goPlace: (id) => goPlace(id) });
   // 🔔 알림판: 오늘 할 일, 새 소식, 선생님 공지
   notice = createNoticeBoard({ openSheet, close: () => modal.close(), rpc, getToken: token, features: () => state.features || {}, missions: todayMissions, onSessionLost: sessionLost });
   // 마을 지도: 어디에 무엇이 있고 무엇을 할 수 있는지 (누르면 그곳으로 걸어간다)
   guide = createGuide({
     village, openSheet, toast,
-    ctx: () => ({ features: state.features || {}, today: state.today || {}, verse: memory ? memory.current() : null, open: playOpen(), hint: unlockHint(), opens: opensNow(), people: state.people, me: state.me }),
+    ctx: () => ({ features: state.features || {}, today: state.today || {}, verse: memory ? memory.current() : null, open: playOpen(), hint: unlockHint(), opens: opensNow(), people: state.people, me: state.me, fieldPlots: field && field.data ? field.data.plots : null }),
     close: () => modal.close(),
     isGuest: () => !!(homeUI && homeUI.guest),
     before: async () => { modal.close(); if (village.atHome) await homeUI.exit(); },
@@ -861,6 +866,7 @@ async function enterVillage(greet) {
     setRewards(state.features.rewards); // 말씀 활동 열매 (선생님이 정한 숫자)
     village.setNanum(state.features.nanum); // 나눔 통장 목표를 채웠으면 열매 은행 옆에 나눔 분수
     showNews(); checkFeedbackReply(); checkGifts(); loadMail(true); checkNotices(); rainCheck();
+    if (state.features.field && field) field.load().catch(() => {}); // 마을 들판 땅 모습
     if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
     // 마을의 '○○의 집'을 고른 집 모양으로
     if (state.features.houses) rpc('kids_home_look', { p_token: token() }).then((r) => { if (state.me === me && r) village.setHomeLook(r.look); }).catch(() => {});
@@ -2083,6 +2089,7 @@ function showNews() {
   }
   // 2026-12-08: 청지기 헌금 (가장 먼저)
   if (state.features.tithe) news.unshift(['tithe', "새 소식! 광장 큰 나무 서쪽에 감사 헌금함과 '하나님 나라의 일' 게시판이 생겼어요. 이번 주 번 열매의 십분의 일을 하나님께 감사하며 드리고, 세상 곳곳의 하나님 나라 일을 알고 함께 기도해요."]);
+  if (state.features.field) news.unshift(['field', "새 소식! 시내 서북서쪽 큰길 끝에 '마을 들판'이 생겼어요. 들판 관리소에서 땅을 사거나 빌리고, 농기구 가게에서 도구를 사거나 빌려 밭과 논에 농사를 지어요. 쌀과 밀도 거둘 수 있어요."]);
   // 2026-12-08: 밭의 꽃과 작물, 무역 항구, 오늘 시세, 비가 주는 물, 알림판
   if (state.features.notice) news.unshift(['notice', "새 소식! 오른쪽 '🔔 알림' 단추를 누르면 오늘 할 일, 새 소식, 선생님 공지를 언제든 다시 볼 수 있어요. 안 읽은 소식이 있으면 빨간 숫자가 붙어요."]);
   if (state.features.farm) news.unshift(['rainfarm', '새 소식! 대구에 비가 오면 비가 우리 밭에 물을 줘요. 물을 줄 수 있는 식물 모두가 6시간만큼 더 자라요.']);
@@ -2125,7 +2132,7 @@ const NEWS_DATES = {
   arcstrong: '2026-11-22', arcoop: '2026-11-22', arcade2: '2026-11-22', pethouse: '2026-11-22', arcade: '2026-11-22', arclevel: '2026-11-25',
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
-  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08',
+  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2136,6 +2143,7 @@ async function goPlace(id) {
 const NEWS_GO = {
   trade: { go: () => goPlace('harbor'), goText: '⚓ 무역 항구로 가기' },
   tithe: { go: () => goPlace('offering'), goText: '💝 감사 헌금함으로 가기' },
+  field: { go: () => goPlace('field_office'), goText: '🌾 들판 관리소로 가기' },
   market: { go: () => goPlace('harbor_market'), goText: '📈 시세판으로 가기' },
   farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
@@ -2944,10 +2952,10 @@ function drawBasket(body) {
         h('div', { class: 'stepper' },
           h('button', { class: 'btn btn-plain btn-small', type: 'button', 'aria-label': '하나 빼기', onclick: () => step(-1) }, '−'), num,
           h('button', { class: 'btn btn-plain btn-small', type: 'button', 'aria-label': '하나 더', onclick: () => step(1) }, '+')),
-        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => shareCrop(id, want[id], body) }, '나눔 수레에 올리기')) : h('p', { class: 'note' }, '꽃은 팔거나 항구 주문에 보내요'));
+        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => shareCrop(id, want[id], body) }, '나눔 수레에 올리기')) : h('p', { class: 'note' }, HARVEST[id].kind === 'grain' ? '곡식은 팔거나 항구 주문에 보내요' : '꽃은 팔거나 항구 주문에 보내요'));
   });
   body.replaceChildren(
-    h('p', {}, '밭에서 거둔 채소와 꽃이에요. 채소는 마을 식탁 옆 나눔 수레에 올리면 친구들이 하나씩 먹을 수 있어요.'),
+    h('p', {}, `밭에서 거둔 채소와 꽃${GRAIN_IDS.some((g) => crops[g] > 0) ? ', 들판에서 거둔 곡식' : ''}이에요. 채소는 마을 식탁 옆 나눔 수레에 올리면 친구들이 하나씩 먹을 수 있어요.`),
     h('div', { class: 'shop-list' }, rows),
     h('p', { class: 'note' }, `나눔 수레에는 한 번에 10개까지 올릴 수 있어요. 열매 상점의 팔기 칸에서 팔 수도 있고${state.features.trade ? ', 무역 항구에 온 배의 주문에 보낼 수도 있어요' : ''}.`),
     h('div', { class: 'row' },
@@ -3531,6 +3539,8 @@ function onEnter(id) {
   if ((id === 'bank' || id === 'nanum') && state.features.bank) return bank.open(id === 'nanum' ? 'nanum' : null); // 열매 은행, 나눔 분수 (터)
   if (String(id).startsWith('harbor') && state.features.trade) return trade.open(id === 'harbor_market' ? 'market' : 'orders'); // 무역 항구, 시세판, 주문 게시판
   if (id === 'offering' && state.features.tithe) return tithe.open(); // 감사 헌금함 (청지기 헌금)
+  if (state.features.field && field && field.onDoor(id)) return; // 마을 들판: 땅, 농기구 가게, 들판 관리소
+  if (String(id).startsWith('fp_')) { toast('들판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   const s = SOON[id];
   if (s) {
     openSheet(s[0], h('div', { class: 'talk' },
@@ -3693,6 +3703,7 @@ async function todayMissions() {
     const os = r.orders || [], done = os.filter((o) => o.done).length, mine = os.some((o) => o.mine > 0);
     return { icon: '⚓', title: '항구 배 주문', sub: `오늘 주문 ${os.length}개 가운데 ${done}개를 마을이 채웠어요${mine ? ' · 나도 보냈어요' : ''}`, done: mine || (os.length > 0 && done === os.length), state: mine ? '보냄' : done === os.length && os.length ? '다 채움' : '함께 채워요', go: () => goPlace('harbor') };
   }).catch(() => null));
+  if (F.field && field) jobs.push(field.mission().catch(() => null));
   for (const m of await Promise.all(jobs)) if (m) out.push(m);
   return out;
 }
@@ -3704,7 +3715,8 @@ async function rainCheck() {
   if (!state.me || !homeUI || !(state.features || {}).farm || Date.now() - rainAt < 30 * 60000) return;
   rainAt = Date.now();
   const n = await homeUI.rainWater();
-  if (n > 0) toast(`🌧️ 오늘은 비가 밭에 물을 주었어요. 우리 밭 식물 ${n}개가 쑥쑥 자라요! 비도 하나님이 주신 선물이에요.`, 5200);
+  const nf = (state.features || {}).field && field ? await field.rain() : 0;
+  if (n > 0 || nf > 0) toast(`🌧️ 오늘은 비가 ${n > 0 ? `우리 밭 식물 ${n}개` : ''}${n > 0 && nf > 0 ? '와 ' : ''}${nf > 0 ? `들판 밭 ${nf}칸` : ''}에 물을 주었어요. 비도 하나님이 주신 선물이에요.`, 5200);
 }
 // 선생님이 내 건의에 답을 달았으면 마을에 들어올 때 알려 준다
 async function checkFeedbackReply() {

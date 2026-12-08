@@ -3,7 +3,8 @@
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
+import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
+import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
@@ -37,9 +38,10 @@ const VIEWS = [
   { id: 'hide', name: '숨바꼭질 숲', tab: '숨바꼭질', box: [-44, -104.2, 76, 72], r: 2.6 },
   { id: 'nbr', name: '이웃 마을', tab: '이웃 마을', box: [-79.5, 9, 66, 66], r: 2.2 },
   { id: 'race', name: '레이싱 경기장', tab: '레이싱', box: [20.8, -98.1, 101, 101], r: 3.4 },
-  { id: 'all', name: '전체', tab: '전체', box: [-86, -116, 219, 214], r: 5.2 },
+  { id: 'field', name: '마을 들판', tab: '들판', box: [-104, -63, 54, 54], r: 2.0 },
+  { id: 'all', name: '전체', tab: '전체', box: [-110, -116, 243, 214], r: 5.2 },
 ];
-const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장' };
+const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장', field: '마을 들판' };
 // 보드게임 섬 탁자 (지도에 쓰는 소개)
 const BG_SPOTS = {
   fruit: ['🔔', '같은 과일 다섯 개면 종 치기', ['펼쳐진 카드에 같은 과일이 꼭 다섯 개면 가운데 종을 먼저 쳐요. 다섯 개가 아닌데 치면 다른 사람에게 한 장씩 줘요.', '카드가 없으면 나가고, 마지막까지 남거나 3분 뒤 카드가 가장 많은 사람이 이겨요.']],
@@ -240,6 +242,21 @@ export function createGuide(o) {
         lines: ['자전거(빌린 자전거도 함께), 오토바이, 자동차마다 이번 주와 지금까지 가장 빠른 열 명을 보여 줘요.'],
         go: { t: 'door', id: 'race_board' } });
     }
+    // 마을 들판: 들판 관리소, 농기구 가게, 밭과 논
+    if (F.field) {
+      const M = FIELD_MAP, oW = fieldW(M.office.a, M.office.b), tW = fieldW(M.tools.a, M.tools.b), cW = fieldW(-4.8, 0);
+      add({ id: 'field_office', isle: 'field', cat: 'town', icon: '🏡', name: '들판 관리소', short: '땅 사기, 빌리기', x: oW.x, z: oW.z, lbl: 's',
+        lines: ['들판의 밭 16칸과 논 8칸 가운데 빈 땅을 사거나 빌려요. 산 땅은 계속 내 땅이고, 빌린 땅은 7일마다 빌리는 값을 내요.', '모든 땅의 주인과 무엇이 자라는지 한눈에 봐요.'],
+        go: { t: 'door', id: 'field_office' } });
+      add({ id: 'field_tools', isle: 'field', cat: 'town', icon: '🧰', name: '농기구 가게', short: '도구 사기, 농기계 빌리기', x: tW.x, z: tW.z, lbl: 'n',
+        lines: ['괭이, 물뿌리개, 낫은 사서 계속 쓰거나 하루 빌려요. 손 도구로는 한 줄씩 일해요.', '경운기, 스프링클러, 콤바인은 하루 빌려서 한 칸을 한 번에 갈고, 물 주고, 거둬요.'],
+        go: { t: 'door', id: 'field_tools' } });
+      add({ id: 'field_plots', isle: 'field', cat: 'town', icon: '🌾', name: '밭과 논', short: '땅 24칸에서 농사짓기', x: cW.x, z: cW.z, lbl: 'n',
+        lines: ['밭은 갈기, 씨 뿌리기, 물 주기, 김매기, 거두기. 논은 갈기, 물 대기, 모내기, 김매기, 거두기예요.',
+          '당근은 3일, 감자는 4일, 밀은 5일, 벼는 6일이면 다 자라요. 물을 넉넉히 주고, 비료를 주고, 잡초를 뽑으면 더 많이 거둬요.',
+          '"그런즉 심는 이나 물주는 이는 아무 것도 아니로되 오직 자라나게 하시는 하나님 뿐이니라" (고린도전서 3장 7절)'],
+        go: { t: 'point', x: cW.x, z: cW.z } });
+    }
     if (F.nbr && v.nbrIsle) {
       const meId = c.me && c.me.id;
       for (const l of NB_LOTS) {
@@ -373,8 +390,28 @@ export function createGuide(o) {
       const s0 = trackLocal(0, -TRACK.HW), s1 = trackLocal(0, TRACK.HW), [x1, y1] = W(s0.a, s0.b).split(','), [x2, y2] = W(s1.a, s1.b).split(',');
       g.append(sv('line', { x1, y1, x2, y2, stroke: '#FFFFFF', 'stroke-width': 0.9, 'stroke-dasharray': '0.45 0.45' }));
     }
-    // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다
+    // 마을 들판: 흙길, 입구 마당, 수로와 못, 땅 24칸(밭은 흙색, 논은 물색, 내 땅은 노란 테), 농기구 가게와 관리소 (fieldisle.js와 같은 값)
+    {
+      const P = (a, b) => { const w = fieldW(a, b); return `${n2(w.x)},${n2(w.z)}`; };
+      const quad = (a0, a1, b0, b1) => [P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)].join(' ');
+      const M = FIELD_MAP, mineIds = new Set(((o.ctx().fieldPlots) || []).filter((q) => q.mine).map((q) => q.id));
+      g.append(sv('polygon', { points: quad(7.2, FIELD_ISLE.r - 1.2, -11, 11), fill: '#DCCBA6' }));
+      g.append(sv('polygon', { points: quad(M.aW - 0.75, M.aE + 0.75, -15.6, 14.35), fill: '#E3CDA0' }));
+      g.append(sv('polygon', { points: quad(M.aW - 0.8, FIELD_ISLE.r - 1, -1.25, 1.25), fill: '#E3CDA0' }));
+      g.append(sv('polygon', { points: quad(M.canal.a0, M.canal.a1, M.canal.b - M.canal.hw, M.canal.b + M.canal.hw), fill: '#6FB7D6' }));
+      const pc = fieldW(M.pond.a, M.pond.b);
+      g.append(sv('circle', { cx: n2(pc.x), cy: n2(pc.z), r: M.pond.r, fill: '#6FB7D6' }));
+      for (const p of FD_PLOTS) g.append(sv('polygon', { points: quad(p.a - PLOT_W / 2, p.a + PLOT_W / 2, p.b - PLOT_D / 2, p.b + PLOT_D / 2),
+        fill: p.kind === 'paddy' ? '#9BD3E6' : '#B98A57', stroke: mineIds.has(p.id) ? '#F2C94C' : p.kind === 'paddy' ? '#C9E6EF' : '#D9B98C', 'stroke-width': mineIds.has(p.id) ? 0.6 : 0.25 }));
+      const deg = n2((-FIELD_ROT * 180) / Math.PI);
+      for (const [at, [hw, hd]] of [[M.tools, M.toolsHW], [M.office, M.officeHW]]) {
+        const w = fieldW(at.a, at.b);
+        g.append(sv('rect', { x: -hw, y: -hd, width: hw * 2, height: hd * 2, rx: 0.5, transform: `translate(${n2(w.x)} ${n2(w.z)}) rotate(${deg})`, fill: '#E9D3B1', stroke: '#B8946A', 'stroke-width': 0.3 }));
+      }
+    }
+    // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다. 마을 들판은 위에서 따로 그렸다
     for (const ob of v.obstacles || []) {
+      if (Math.hypot(ob.x - FIELD_ISLE.x, ob.z - FIELD_ISLE.z) < FIELD_ISLE.r) continue;
       if (ob.t === 'b' && Math.abs(ob.hw - NB_HW) < 1e-6 && Math.abs(ob.hd - NB_HD) < 1e-6 && Math.hypot(ob.x - NBR_ISLE.x, ob.z - NBR_ISLE.z) < NBR_ISLE.r) continue;
       if (ob.t === 'b' && ob.hw * ob.hd > 2) {
         const deg = n2((-Math.atan2(ob.s, ob.c) * 180) / Math.PI);
@@ -458,7 +495,8 @@ export function createGuide(o) {
     // 구역 이름 (전체 보기)
     if (all) {
       const at = { main: [-17, -27], park: [0, PARK_ISLE.z + PARK_ISLE.r + 5], pool: [POOL_ISLE.x + 4, POOL_ISLE.z + POOL_ISLE.r + 5], board: [BOARD_ISLE.x, BOARD_ISLE.z + BOARD_ISLE.r + 5],
-        hide: [HIDE_ISLE.x, HIDE_ISLE.z - HIDE_ISLE.r - 3], nbr: [NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 6], race: [RACE_ISLE.x, RACE_ISLE.z - RACE_ISLE.r - 3] };
+        hide: [HIDE_ISLE.x, HIDE_ISLE.z - HIDE_ISLE.r - 3], nbr: [NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 6], race: [RACE_ISLE.x, RACE_ISLE.z - RACE_ISLE.r - 3],
+        ...((o.ctx().features || {}).field ? { field: [FIELD_ISLE.x, FIELD_ISLE.z - FIELD_ISLE.r - 3] } : {}) };
       for (const [id, [x, z]] of Object.entries(at)) {
         const t = sv('text', { class: 'gm-isle', x: n2(x), y: n2(z), 'text-anchor': 'middle', 'font-size': 4.2, 'stroke-width': 1.1, 'data-isle': id }, ISLE_NAME[id]);
         t.addEventListener('click', () => setView(id));

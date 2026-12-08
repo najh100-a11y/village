@@ -2085,6 +2085,43 @@ body.in-game .view-ctl .zc.notice, body.home-editing .view-ctl .zc.notice { disp
 .trade-row.down b { color: var(--apple-deep); }
 .crop-thumb { width: 44px; height: 44px; object-fit: contain; }
 /* 💝 감사 헌금함과 하나님 나라의 일 */
+/* 마을 들판 (2026-12-08) */
+.field { gap: 12px; font-size: 17px; }
+.fd-land { margin: 0; text-align: center; color: var(--ink-soft); font-size: 15px; }
+.fd-steps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 0; padding: 0; list-style: none; counter-reset: fd; }
+.fd-steps li { counter-increment: fd; padding: 6px 12px; border-radius: 999px; background: var(--paper-2); box-shadow: inset 0 0 0 2px var(--line); font: 400 15px/1.2 var(--display); color: var(--ink-soft); }
+.fd-steps li::before { content: counter(fd) ' '; }
+.fd-steps li.done { background: #E7F5DC; color: var(--leaf-deep); box-shadow: inset 0 0 0 2px #BFE3A6; }
+.fd-steps li.done::before { content: '✓ '; }
+.fd-steps li.now { background: var(--leaf); color: #fff; box-shadow: 0 3px 0 var(--leaf-deep); }
+.fd-now { margin: 4px 0; }
+.fd-grow { display: flex; gap: 12px; align-items: center; text-align: left; }
+.fd-grow > div { flex: 1; display: grid; gap: 6px; }
+.fd-grow .note { margin: 0; }
+.fd-facts { margin: 0; padding: 10px 14px; list-style: none; border-radius: 16px; background: var(--paper-2); text-align: left; display: grid; gap: 4px; font-size: 15px; }
+.fd-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.fd-acts .btn { min-height: 48px; }
+.fd-learn { padding: 10px 14px; border-radius: 16px; background: #FFF6DA; box-shadow: inset 0 0 0 2px #F3DFA6; text-align: left; line-height: 1.55; }
+.fd-land-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.fd-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.fd-choice .bank-sec { display: grid; gap: 8px; align-content: start; }
+.fd-choice p { margin: 0; font-size: 15px; }
+.fd-h { margin: 4px 0 0; text-align: left; font-size: 17px; }
+.fd-plots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.fd-plot { display: grid; gap: 2px; padding: 8px 6px; border: 0; border-radius: 14px; background: #F3E6CC; box-shadow: inset 0 0 0 2px #E3CDA0; color: var(--ink); font: inherit; cursor: pointer; text-align: center; }
+.fd-plot b { font: 400 15px/1.2 var(--display); }
+.fd-plot span { font-size: 12px; line-height: 1.3; color: var(--ink-soft); word-break: keep-all; }
+.fd-plot.paddy { background: #DDF0F7; box-shadow: inset 0 0 0 2px #A9D6E8; }
+.fd-plot.free { background: #EEF7E6; box-shadow: inset 0 0 0 2px #C7E4B2; }
+.fd-plot.paddy.free { background: #E6F4F9; box-shadow: inset 0 0 0 2px #BFE0EC; }
+.fd-plot.mine { background: #FFF1C4; box-shadow: inset 0 0 0 3px #F2C94C; }
+.fd-mine { display: grid; gap: 6px; }
+.fd-mine-row { display: flex; gap: 8px; align-items: center; text-align: left; }
+.fd-mine-row span { flex: 1; font-size: 14px; color: var(--ink-soft); }
+.fd-tool-ic { width: 56px; height: 56px; flex: none; border-radius: 14px; background: var(--paper-2); object-fit: contain; }
+.fd-tool.machine { background: #F4F8FC; }
+.fd-how summary { cursor: pointer; font: 400 16px/1.4 var(--display); padding: 6px 0; }
+@media (max-width: 420px) { .fd-plots { grid-template-columns: repeat(3, 1fr); } }
 .tithe { gap: 12px; font-size: 17px; }
 .tithe-verse { margin: 0; padding: 12px 16px; border-radius: 18px; background: #FFF6DA; box-shadow: inset 0 0 0 2px #F3DFA6; text-align: left; }
 .tithe-verse p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--ink); }

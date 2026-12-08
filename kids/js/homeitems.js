@@ -367,6 +367,9 @@ export const HARVEST = {
   corn: { name: '옥수수', unit: '개', sell: 1, icon: '🌽', color: '#F6D55C', kind: 'veg' },
   pumpkin: { name: '호박', unit: '개', sell: 1, icon: '🎃', color: '#F08A2C', kind: 'veg' },
   watermelon: { name: '수박', unit: '통', sell: 1, icon: '🍉', color: '#3E8E4A', kind: 'veg' },
+  // 곡식 (2026-12-08 마을 들판에서만 기른다. 나눔 수레에는 올리지 않고 팔거나 항구 주문에 보낸다)
+  rice: { name: '쌀', unit: '봉지', sell: 2, icon: '🍚', color: '#F4EFE0', kind: 'grain' },
+  wheat: { name: '밀', unit: '단', sell: 3, icon: '🌾', color: '#E2B64A', kind: 'grain' },
   sunflower: { name: '해바라기', unit: '송이', sell: 2, icon: '🌻', color: '#FFD23F', kind: 'flower' },
   tulip: { name: '튤립', unit: '송이', sell: 3, icon: '🌷', color: '#EF4A6A', kind: 'flower' },
   rose: { name: '장미', unit: '송이', sell: 2, icon: '🌹', color: '#D7263D', kind: 'flower' },
@@ -381,6 +384,7 @@ export const HARVEST = {
 export const CROP_IDS = Object.keys(HARVEST);
 export const VEG_IDS = CROP_IDS.filter((id) => HARVEST[id].kind === 'veg');
 export const FLOWER_IDS = CROP_IDS.filter((id) => HARVEST[id].kind === 'flower');
+export const GRAIN_IDS = CROP_IDS.filter((id) => HARVEST[id].kind === 'grain');
 // 물: 12시간에 한 번, 줄 때마다 6시간만큼 빨리 자란다. 심은 지 10분이면 싹이 난다
 export const GROW = { sprout: 1 / 6, water: 6, waterEvery: 12 };
 // 자람은 서버 시각으로 잰다 (기기 시계가 틀려도 같게)

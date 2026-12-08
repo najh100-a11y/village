@@ -211,7 +211,8 @@ async function refresh() {
     rpc('kids_t_notices', { p_token: token }).catch(() => null),
     rpc('kids_t_tithe', { p_token: token }).catch(() => null),
     rpc('kids_t_kingdom', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; return r; });
+    rpc('kids_t_field', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -378,8 +379,9 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
-  [tradeData, noticeData, titheData, kingdomData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
-    rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData)]);
+  [tradeData, noticeData, titheData, kingdomData, fieldData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
+    rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
+    rpc('kids_t_field', { p_token: token }).catch(() => fieldData)]);
   renderVillage();
 }
 function renderVillage() {
@@ -391,6 +393,7 @@ function renderVillage() {
   renderBank();
   renderNotices();
   renderTrade();
+  renderField();
   renderTithe();
   renderKingdom();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
@@ -699,6 +702,56 @@ function renderTrade() {
       h('ul', { style: 'list-style:none;padding:0;margin:0;display:grid;gap:4px' }, t.orders.filter((o) => o.day === d).map((o) => h('li', {},
         `${o.done ? '✅' : '⛵'} ${o.town}: ${name(o.item)} ${o.got}/${o.need}${unit(o.item)}`,
         o.kids.length ? h('span', { class: 'note' }, ` · ${o.kids.map((k) => `${k.name} ${k.n}`).join(', ')}`) : null))))));
+}
+
+// 마을 들판: 땅 24칸과 주인, 땅값·빌리는 값·한 아이가 가질 칸 수, 이번 주 들판 살림 (서버 kids_t_field*. 2026-12-08)
+let fieldData = null;
+const FIELD_CHOICES = { buy: [20, 30, 40, 50, 60, 80], rent: [2, 3, 4, 5, 6, 8], max: [1, 2, 3, 4] };
+const FIELD_CROP_NAME = { carrot: '당근', potato: '감자', wheat: '밀', rice: '벼' };
+function renderField() {
+  const box = $('#fieldBox');
+  if (!box) return;
+  const f = fieldData;
+  if (!f || !f.conf || !Array.isArray(f.plots)) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = f.conf;
+  const opts = (list, cur) => (list.includes(cur) ? list : [...list, cur].sort((x, y) => x - y));
+  const sel = (key, label, fmt) => {
+    const cur = c[key];
+    const el = h('select', { 'aria-label': label }, opts(FIELD_CHOICES[key], cur).map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => {
+      el.disabled = true;
+      try { fieldData = await call('kids_t_field_set', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; }
+      renderField();
+    });
+    return el;
+  };
+  const now = Date.now(), name = (p) => (p.kind === 'paddy' ? `논 ${p.id - 16}` : `밭 ${p.id}`);
+  const eul = (w) => w + ('0136'.includes(String(w).slice(-1)) || '178'.includes(String(w).slice(-1)) ? '을' : '를'); // 숫자를 읽는 소리로 (영·일·삼·육·칠·팔은 받침)
+  const held = f.plots.filter((p) => p.held), wk = f.week || {};
+  const harvest = Object.entries(wk.harvest || {}).map(([k, n]) => `${(HARVEST[k] || {}).name || k} ${n}${(HARVEST[k] || {}).unit || '개'}`).join(', ');
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🌾 마을 들판'),
+      h('p', { class: 'note' }, '시내 서북서쪽 들판에 밭 16칸과 논 8칸이 있어요. 아이들은 들판 관리소에서 땅을 사거나(계속 내 땅) 7일씩 빌리고, 농기구 가게에서 괭이·물뿌리개·낫을 사거나 하루 빌리고, 경운기·스프링클러·콤바인을 하루 빌려요. 갈기, 씨 뿌리기(논은 물 대기와 모내기), 물 주기, 김매기, 비료, 거두기를 하고, 거둔 것은 수확 바구니에 담겨 시세대로 팔거나 항구 주문에 보내요. 빌린 땅은 기간이 끝나고 사흘이 지나면 마을 땅으로 돌아가요.')),
+    h('div', { class: 'village-row' },
+      h('div', {}, h('h3', { style: 'margin:0' }, '땅값'), h('p', { class: 'note' }, `사면 열매 ${c.buy}개(되팔면 산 값의 4분의 3), 빌리면 7일에 열매 ${c.rent}개, 한 아이가 ${c.max}칸까지 가져요. 바꾸면 그다음 사고 빌리는 것부터 바뀌어요.`)),
+      h('div', { class: 'reward-sels' }, sel('buy', '땅을 사는 값', (x) => `사기 ${x}개`), sel('rent', '7일 빌리는 값', (x) => `빌리기 ${x}개`), sel('max', '한 아이가 가질 칸', (x) => `${x}칸까지`))),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 들판에서 쓴 열매 ${wk.spent || 0}개, 돌려받은 열매 ${wk.back || 0}개, 농사지은 아이 ${wk.farmers || 0}명${harvest ? `, 거둔 것 ${harvest}` : ''}.`),
+    held.length ? h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['땅', '주인', '산 땅·빌린 땅', '지금', ''].map((x) => h('th', {}, x)))),
+      h('tbody', {}, held.map((p) => {
+        const b = h('button', { class: 'btn btn-sm', type: 'button' }, '마을로 돌려받기');
+        b.addEventListener('click', async () => {
+          if (!confirm(`${eul(name(p))} ${p.owner || '아이'}에게서 마을로 돌려받을까요? 자라던 작물은 없어져요.${p.how === 'own' ? ` 산 값 열매 ${p.paid}개는 그대로 돌려줘요.` : ' 빌린 값은 돌려주지 않아요.'}`)) return;
+          b.disabled = true;
+          try { fieldData = await call('kids_t_field_free', { p_plot: p.id }); toast(`${eul(name(p))} 마을로 돌려받았어요.`); } catch (e) { b.disabled = false; return; }
+          renderField();
+        });
+        const st = p.c ? `${FIELD_CROP_NAME[p.c] || p.c} ${p.ripe ? '다 자람' : `${Math.min(99, Math.round(((now - p.s) / 3600000 / (p.need || 72)) * 100))}%`}${p.weeds ? ` · 잡초 ${p.weeds}` : ''}` : (p.pr || 0) < 4 ? `갈기 ${p.pr || 0}/4줄` : '심기 전';
+        return h('tr', {}, h('td', {}, name(p)), h('td', {}, p.owner || '-'),
+          h('td', {}, p.how === 'own' ? `산 땅 (${p.paid}개)` : `빌린 땅 · ${new Date(p.until).getMonth() + 1}월 ${new Date(p.until).getDate()}일까지${p.until < now ? ' (끝남)' : ''}`),
+          h('td', {}, st), h('td', {}, b));
+      }))) : h('p', { class: 'note' }, '아직 땅을 가진 아이가 없어요.'));
 }
 
 // 열매 상점 할인과 하루에 팔아서 받는 열매

@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -24,6 +24,7 @@ import { buildBoardIsle, BG_TABLES, BG_GAPS } from './boardisle.js';
 import { buildHideIsle, HS_SPOTS } from './hideisle.js';
 import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
+import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
 import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
@@ -427,6 +428,7 @@ export class Village {
     this.hideIsle = buildHideIsle(this, { signMesh }); // 숨바꼭질 숲 (북쪽 큰길, 내 집 뒤)
     this.nbrIsle = buildNbrIsle(this, { signMesh }); // 이웃 마을 (남서쪽 큰길, 아이들 집이 모두 모여 있다)
     this.raceIsle = buildRaceIsle(this, { signMesh }); // 레이싱 경기장 (북동쪽 큰길, 경주로와 관람석)
+    this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
     // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
@@ -701,7 +703,7 @@ export class Village {
   buildGates() {
     const curb = toon('#E6DCC6');
     curb.polygonOffset = true; curb.polygonOffsetFactor = -3; curb.polygonOffsetUnits = -6;
-    const COL = { pool: '#7FD3EF', park: '#F6B9CF', nbr: '#F7D58A', board: '#C9B6F2', hide: '#7CC46F', race: '#F0A46C' };
+    const COL = { pool: '#7FD3EF', park: '#F6B9CF', nbr: '#F7D58A', board: '#C9B6F2', hide: '#7CC46F', race: '#F0A46C', field: '#E2B64A' };
     const flowers = [], fr = rng(515), cols = ['#EF6461', '#F6D55C', '#F6A2C4', '#FFFDF7', '#A07FE3', '#7EC8F2'];
     for (const d of DISTRICTS) {
       const I = d.I, ga = Math.atan2(d.gate.z - I.z, d.gate.x - I.x), gap = 3.4 / I.r;
@@ -799,11 +801,16 @@ export class Village {
     const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 1.5, 8);
     const crownGeo = new THREE.SphereGeometry(1.15, 11, 8), crownGeo2 = new THREE.SphereGeometry(0.75, 9, 6);
     const coneGeo = [new THREE.ConeGeometry(1.3, 1.6, 9), new THREE.ConeGeometry(1.05, 1.4, 9), new THREE.ConeGeometry(0.75, 1.2, 9)];
+    // 마을 들판(2026-12-08)을 짓기 전 땅과 구역, 큰길로 자리를 고른다 (숲과 꽃 자리가 예전 그대로 남게).
+    // 고른 자리가 들판이나 들판 큰길에 걸리면 그것만 심지 않는다 (뽑는 수는 똑같이 써서 뒤의 자리가 밀리지 않게)
+    const OLD_D = DISTRICTS.filter((d) => d.id !== 'field'), OLD_A = AVENUES.filter((a) => a.id !== 'field');
+    const FD = DISTRICTS.find((d) => d.id === 'field'), FA = AVENUES.find((a) => a.id === 'field');
+    const onField = (x, z, pad) => (FD && Math.hypot(x - FD.I.x, z - FD.I.z) < FD.I.r + 1.9 + pad) || (FA && segDist(x, z, FA.x0, FA.z0, FA.x1, FA.z1) < FA.hw + 2.2 + pad);
     const free = (x, z, pad) => {
-      if (landF(x, z) > -3.0 - pad * 0.5) return false;
+      if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
-      for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) return false;
-      for (const a of AVENUES) if (segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) return false;
+      for (const d of OLD_D) if (Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) return false;
+      for (const a of OLD_A) if (segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) return false;
       if (Math.hypot(x - CAVE.x, z - CAVE.z) < 7.5 + pad) return false;
       if (Math.hypot(x - pierPoint(0).x, z - pierPoint(0).z) < 4 + pad) return false;
       if (onHarbor(x, z, 2.5 + pad)) return false;
@@ -842,6 +849,7 @@ export class Village {
       t.position.set(x, 0, z);
       t.scale.setScalar(s);
       t.rotation.y = r() * Math.PI * 2;
+      if (onField(x, z, 0)) continue;
       instAt(x, z).addGroup(t);
       this.addObstacleCircle(x, z, 0.38 * s);
     }
@@ -857,6 +865,7 @@ export class Village {
       b2.scale.setScalar(0.75);
       b.add(b2);
       b.position.set(x, 0, z);
+      if (onField(x, z, 0.2)) continue;
       instAt(x, z).addGroup(b);
       this.addObstacleCircle(x, z, 0.6);
     }
@@ -867,6 +876,7 @@ export class Village {
       const rk = m(rockGeo, rockM, x, 0.2, z);
       rk.scale.set(1 + r() * 0.6, 0.6 + r() * 0.4, 1 + r() * 0.5);
       rk.rotation.y = r() * 3;
+      if (onField(x, z, 0)) continue;
       instAt(x, z).addGroup(rk);
       this.addObstacleCircle(x, z, 0.55);
     }
@@ -879,7 +889,7 @@ export class Village {
       if (dense(cx, cz) > 0.45 || !free(cx, cz, 1.2) || tooClose(cx, cz, 2.4)) continue;
       n++;
       const col = cols[n % cols.length];
-      for (let k = 0; k < 10; k++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 1.6; const fx = cx + Math.cos(a) * d, fz = cz + Math.sin(a) * d; if (free(fx, fz, 0)) flowers.push([fx, fz, col]); }
+      for (let k = 0; k < 10; k++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 1.6; const fx = cx + Math.cos(a) * d, fz = cz + Math.sin(a) * d; if (free(fx, fz, 0) && !onField(fx, fz, 0)) flowers.push([fx, fz, col]); }
     }
     for (const a of AVENUES) {
       const dx = a.x1 - a.x0, dz = a.z1 - a.z0, L = Math.hypot(dx, dz), nx = dz / L, nz = -dx / L;
@@ -895,7 +905,7 @@ export class Village {
     let ti = 0;
     for (let i = 0; i < 9000 && ti < 1500; i++) {
       const x = LAND_BOX.x0 + r() * W, z = LAND_BOX.z0 + r() * H;
-      if (!free(x, z, -1.2)) continue;
+      if (!free(x, z, -1.2) || onField(x, z, -1.2)) continue;
       for (let k = 0; k < 3 && ti < 1500; k++) { mat4.makeRotationZ((k - 1) * 0.35); mat4.setPosition(x + (k - 1) * 0.1, 0.12, z); tufts.setMatrixAt(ti++, mat4); }
     }
     tufts.count = ti;
@@ -4238,6 +4248,8 @@ export class Village {
     for (const [x, z] of nbRoadPoints()) add(x, z);
     // 레이싱 경기장: 마당, 경주로, 잔디밭, 둘레
     for (const [x, z] of raceRoadPoints()) add(x, z);
+    // 마을 들판: 가운데 길, 줄 사이 길, 땅 문 앞, 마당
+    for (const [x, z] of fieldRoadPoints()) add(x, z);
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
