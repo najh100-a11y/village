@@ -12,7 +12,8 @@ const shake = (el) => { el.classList.remove('shake'); void el.offsetWidth; el.cl
 const shuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [b[i], b[k]] = [b[k], b[i]]; } return b; };
 
 // ---------- 일마다 세 단계 ----------
-const T = (o) => ({ engine: 'timing', n: 5, zone: 0.22, shrink: 0.015, speed: 1.4, miss: 2, ...o });
+// timing의 speed: 바늘이 1초에 가는 거리(막대 전체 폭을 1로). 바늘은 일정한 속도로 왔다 갔다 한다 (2026-12-09 고침: 너무 빨라 맞추기 어려웠다)
+const T = (o) => ({ engine: 'timing', n: 5, zone: 0.22, shrink: 0.015, speed: 0.8, miss: 2, ...o });
 const O = (o) => ({ engine: 'order', time: 16, miss: 2, ...o });
 const H = (o) => ({ engine: 'hold', rounds: 3, zone: [0.7, 0.9], shrink: 0.03, speed: 0.45, miss: 2, ...o });
 const W = (o) => ({ engine: 'wipe', cols: 6, rows: 4, need: 1, time: 25, ...o });
@@ -20,13 +21,13 @@ const P = (o) => ({ engine: 'taps', n: 6, life: 1500, miss: 2, ...o });
 export const STAGES = {
   repair: [
     P({ name: '낡은 못 뽑기', icon: '🔩', theme: 'wood', lead: '녹슨 못이 튀어나오면 사라지기 전에 재빨리 눌러 뽑아요.' }),
-    T({ name: '새 널빤지 자르기', art: 'saw', btn: '🪚 쓱싹!', speed: 1.3, lead: '톱이 초록 칸에 올 때 눌러 곧게 잘라요. 다섯 번 켜요.' }),
-    T({ name: '못 박기', art: 'nails', n: 6, zone: 0.2, speed: 1.6, btn: '🔨 쾅!', lead: '바늘이 초록 칸에 올 때 망치를 내리쳐요. 못 셋에 두 번씩.' }),
+    T({ name: '새 널빤지 자르기', art: 'saw', btn: '🪚 쓱싹!', speed: 0.75, lead: '톱이 초록 칸에 올 때 눌러 곧게 잘라요. 다섯 번 켜요.' }),
+    T({ name: '못 박기', art: 'nails', n: 6, zone: 0.2, speed: 0.85, btn: '🔨 쾅!', lead: '바늘이 초록 칸에 올 때 망치를 내리쳐요. 못 셋에 두 번씩.' }),
   ],
   boatfix: [
     P({ name: '들뜬 널빤지 떼기', icon: '🔩', theme: 'hull', lead: '들뜬 널빤지의 못이 튀어나오면 재빨리 눌러 뽑아요.' }),
     H({ name: '틈 메우기', btn: '꾹 눌러 메우기', fill: '#8A6A4A', lead: '널빤지 사이 틈에 메움 재료를 채워요. 꾹 누르고 있다가 초록 칸에서 손을 떼요. 넘치면 다시!' }),
-    T({ name: '못 박기', art: 'nails', hull: true, n: 6, zone: 0.2, speed: 1.6, btn: '🔨 쾅!', lead: '바늘이 초록 칸에 올 때 망치를 내리쳐요. 못 셋에 두 번씩.' }),
+    T({ name: '못 박기', art: 'nails', hull: true, n: 6, zone: 0.2, speed: 0.85, btn: '🔨 쾅!', lead: '바늘이 초록 칸에 올 때 망치를 내리쳐요. 못 셋에 두 번씩.' }),
   ],
   clean: [
     P({ name: '나뭇잎 털기', icon: '🍂', theme: 'panel', lead: '판 위에 떨어진 나뭇잎을 재빨리 눌러 털어 내요.' }),
@@ -46,7 +47,7 @@ export const STAGES = {
   pave: [
     P({ name: '부스러기 쓸어 내기', icon: '🪨', theme: 'road', n: 7, life: 1400, lead: '구멍 속 돌 부스러기가 보이면 재빨리 눌러 쓸어 내요.' }),
     H({ name: '아스팔트 붓기', btn: '꾹 눌러 붓기', fill: '#3B3B42', lead: '아스팔트를 꾹 눌러 붓다가 초록 칸에서 손을 떼요. 세 번 부어요. 넘치면 다시!' }),
-    T({ name: '쿵쿵 다지기', art: 'tamp', btn: '🔨 쿵!', speed: 1.5, lead: '바늘이 초록 칸에 올 때 눌러 볼록한 곳을 다져요.' }),
+    T({ name: '쿵쿵 다지기', art: 'tamp', btn: '🔨 쿵!', speed: 0.8, lead: '바늘이 초록 칸에 올 때 눌러 볼록한 곳을 다져요.' }),
   ],
   assemble: [
     O({ name: '뼈대와 바퀴', art: 'car', parts: [{ name: '뼈대', icon: '🔩' }, { name: '바퀴', icon: '⚫', n: 4 }], lead: '뼈대를 놓고 바퀴 넷을 달아요. 차례대로, 시간 안에!' }),
@@ -55,11 +56,11 @@ export const STAGES = {
   ],
   shipbuild: [
     O({ name: '용골과 늑골', art: 'ship', parts: [{ name: '용골', icon: '🪵' }, { name: '늑골', icon: '🦴', n: 5 }], lead: '배 밑바닥 한가운데에 용골을 놓고 늑골 다섯을 세워요. 차례대로, 시간 안에!' }),
-    T({ name: '널빤지 박기', art: 'nails', hull: true, n: 6, zone: 0.2, speed: 1.6, btn: '🔨 쾅!', lead: '늑골에 널빤지를 대고 못을 박아요. 바늘이 초록 칸에 올 때!' }),
+    T({ name: '널빤지 박기', art: 'nails', hull: true, n: 6, zone: 0.2, speed: 0.85, btn: '🔨 쾅!', lead: '늑골에 널빤지를 대고 못을 박아요. 바늘이 초록 칸에 올 때!' }),
     O({ name: '돛대 세우기', art: 'ship', parts: [{ name: '갑판', icon: '🟧' }, { name: '돛대', icon: '🪵' }, { name: '돛', icon: '⛵' }, { name: '밧줄', icon: '🪢', n: 2 }, { name: '물 검사', icon: '💧' }], lead: '갑판, 돛대, 돛, 밧줄 둘, 물 검사. 차례대로, 시간 안에!' }),
   ],
   furniture: [
-    T({ name: '나무 자르기', art: 'saw', btn: '🪚 쓱싹!', speed: 1.3, lead: '톱이 초록 칸에 올 때 눌러 곧게 잘라요. 다섯 번 켜요.' }),
+    T({ name: '나무 자르기', art: 'saw', btn: '🪚 쓱싹!', speed: 0.75, lead: '톱이 초록 칸에 올 때 눌러 곧게 잘라요. 다섯 번 켜요.' }),
     W({ name: '사포질', cell: 'wood', need: 2, time: 25, lead: '거친 나무를 두 번씩 문질러 매끈하게 해요. 시간 안에!' }),
     O({ name: '다리 달고 칠하기', art: 'furn', parts: [{ name: '다리', icon: '🦵', n: 4 }, { name: '등받이', icon: '🪑' }, { name: '칠하기', icon: '🖌️' }], lead: '다리 넷, 등받이, 칠하기. 차례대로, 시간 안에!' }),
   ],
@@ -69,8 +70,8 @@ export const STAGES = {
     H({ name: '배 바닥 칠하기', btn: '🖌️ 꾹 눌러 칠하기', fill: '#B03A3A', lead: '배 바닥에 칠을 알맞게 해요. 꾹 누르고 있다가 초록 칸에서 손을 떼요.' }),
   ],
   bakeorder: [
-    T({ name: '반죽 치대기', art: 'knead', n: 8, zone: 0.26, shrink: 0.01, speed: 1.1, miss: 3, btn: '👐 꾹!', lead: '반죽이 초록 칸에 올 때마다 꾹 치대요. 여덟 번!' }),
-    T({ name: '오븐에서 굽기', art: 'oven', n: 2, zone: 0.18, shrink: 0, speed: 0.35, miss: 2, btn: '🧤 꺼내기', lead: '빵 색이 노릇노릇한 초록 칸에 올 때 꺼내요. 두 판을 구워요.' }),
+    T({ name: '반죽 치대기', art: 'knead', n: 8, zone: 0.26, shrink: 0.01, speed: 0.7, miss: 3, btn: '👐 꾹!', lead: '반죽이 초록 칸에 올 때마다 꾹 치대요. 여덟 번!' }),
+    T({ name: '오븐에서 굽기', art: 'oven', n: 2, zone: 0.18, shrink: 0, speed: 0.4, miss: 2, btn: '🧤 꺼내기', lead: '빵 색이 노릇노릇한 초록 칸에 올 때 꺼내요. 두 판을 구워요.' }),
     P({ name: '상자에 담기', icon: '🍞', theme: 'box', n: 8, life: 1300, lead: '오븐에서 나온 빵이 보이면 재빨리 눌러 상자에 담아요.' }),
   ],
 };
@@ -118,20 +119,23 @@ function timing(d, win) {
   const meter = h('div', { class: 'wk-meter', 'aria-hidden': 'true' }, zone, needle);
   const count = h('p', { class: 'jg-count' });
   const msg = h('p', { class: 'wk-msg', 'aria-live': 'polite' }, d.lead);
-  const width = () => Math.max(0.09, d.zone - hits * d.shrink);
+  const width = () => Math.max(0.14, d.zone - hits * d.shrink);
+  // 바늘 자리: 0에서 1까지 일정한 속도로 갔다가 돌아온다(삼각파). 누른 그 순간의 자리로 판정한다
+  const posAt = (now) => { const x = (((now - t0) / 1000) * d.speed) % 2; return x <= 1 ? x : 2 - x; };
   const place = () => { const w = width(); zc = 0.15 + w / 2 + Math.random() * (0.7 - w); zone.style.left = `${(zc - w / 2) * 100}%`; zone.style.width = `${w * 100}%`; };
   const paint = () => { count.textContent = `${hits}/${d.n} · 실수 ${misses}/${d.miss}`; a.set(hits / d.n, d.n); };
   const reset = () => { hits = 0; misses = 0; lock = false; place(); paint(); };
   const tick = () => {
     if (!meter.isConnected) { raf = 0; return; }
-    pos = (Math.sin(((performance.now() - t0) / 1000) * d.speed * Math.PI) + 1) / 2;
+    pos = posAt(performance.now());
     needle.style.left = `${pos * 100}%`;
     raf = requestAnimationFrame(tick);
   };
   const press = () => {
     if (lock) return;
     const w = width();
-    if (Math.abs(pos - zc) <= w / 2) {
+    pos = posAt(performance.now());
+    if (Math.abs(pos - zc) <= w / 2 + 0.04) { // 눈으로 보고 누르는 동안 바늘이 조금 지나가도 봐준다
       hits++;
       (d.art === 'saw' ? sfx.chop : d.art === 'knead' ? sfx.pop : d.art === 'oven' ? sfx.ding : sfx.hammer)();
       buzz();
@@ -150,7 +154,11 @@ function timing(d, win) {
   };
   place(); paint();
   raf = requestAnimationFrame(tick);
-  return { els: [a.el, meter, count, msg, h('div', { class: 'row' }, h('button', { class: 'btn btn-go wk-big', type: 'button', onclick: press }, d.btn))],
+  // 손가락이 닿는 순간 판정한다(휴대폰은 click이 손을 뗄 때 와서 늦다). 자판 Enter·Space는 click으로
+  const btn = h('button', { class: 'btn btn-go wk-big jg-holdbtn', type: 'button' }, d.btn);
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+  btn.addEventListener('click', (e) => { if (e.detail === 0) press(); });
+  return { els: [a.el, meter, count, msg, h('div', { class: 'row' }, btn)],
     stop: () => { if (raf) cancelAnimationFrame(raf); raf = 0; } };
 }
 
