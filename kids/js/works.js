@@ -5,6 +5,7 @@
 // 일 놀이: 망치질(고치기), 문질러 닦기(먼지, 눈), 세 단계 점검(풍력 발전기, 전력 관리소에서).
 // 2026-12-08 새 회사 셋(sql/2026-12-08-firms.sql): 진숲 자동차(차례대로 조립), 진숲 건설(길 메우기), 진숲 조선소(배 망치질, 따개비 떼기).
 // 2026-12-08 다른 나라 수출 주문(sql/2026-12-08-exports.sql): 자동차, 배, 가구, 빵 상자. 하나 만들 때마다 회사에 수출 대금이 들어온다.
+// 2026-12-08 모든 일은 세 단계(sql/2026-12-08-job-steps.sql, 놀이는 js/jobstages.js). 한 아이는 같은 일에서 한 단계만 하고, 품삯은 단계마다 준다.
 import { h, modal, toast, confetti, josa } from './ui.js';
 import { sfx } from './sound.js';
 import { message } from './api.js';
@@ -12,7 +13,7 @@ import { guideCard, firstVisit } from './social.js';
 import { fromCode, iconOf } from './weather.js';
 import { COMPANY, KIND, CAUSE, AUTO, spotInfo, COUNTRY, PRODUCT, houseOf } from './works-data.js';
 import { firmOf } from './firms-data.js';
-import { assembleGame, paveGame, buildGame, bakeBoxGame } from './firmgames.js';
+import { stageGame, stagesOf } from './jobstages.js';
 
 const ACC_KIND = {
   village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', power: '마을 전기 값', fee: '고친 값 (벤치·다리·길·배)' },
@@ -124,7 +125,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   }
   function capLine() {
     const c = conf(), mine = (data && data.mine) || 0;
-    return h('p', { class: 'wk-cap' }, data.sunday ? '주일에는 일을 쉬어요' : `오늘 한 일 ${mine}/${c.cap}번 · 한 번에 품삯 열매 ${c.wage}개`);
+    return h('p', { class: 'wk-cap' }, data.sunday ? '주일에는 일을 쉬어요' : `오늘 한 일 ${mine}/${c.cap}번 · 한 단계에 품삯 열매 ${c.wage}개 · 한 일은 세 단계를 세 친구가 하나씩`);
   }
   // 회사 통장: 가진 열매, 오늘 들어오고 나간 것, 지난 7일
   function ledger(id) {
@@ -152,10 +153,16 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
           h('span', {}, md(d.key))))),
       h('p', { class: 'note wk-legend' }, h('i', { class: 'in' }), '들어온 열매 ', h('i', { class: 'out' }), '나간 열매 (나눔 포함) · 회사 통장은 열매를 0.1개까지 셈해요'));
   }
+  // 일의 단계: '2/3단계 · 다음: 못 박기', 한 친구들
+  function stageLine(j) {
+    const L = stagesOf(j.kind), st = j.step || 0, crew = j.crew || [];
+    return `${st}/${j.steps || L.length}단계${L[st] ? ` · 다음: ${L[st].name}` : ''}${crew.length ? ` · 한 친구: ${crew.join(', ')}` : ''}`;
+  }
   function jobRow(j) {
     const info = spotInfo(j.spot), K = KIND[j.kind] || KIND.repair;
     let act;
-    if (j.kind === 'inspect') {
+    if (j.me) act = h('span', { class: 'wk-mine' }, '내 단계 끝 · 다른 친구 차례'); // 같은 일에서는 한 단계만
+    else if (j.kind === 'inspect') {
       act = atHouse === 'power' && !data.sunday
         ? h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: !left(), onclick: () => startJob(j) }, '점검하기')
         : h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('co_power'); } }, '관리소로 가기');
@@ -167,7 +174,8 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     } else act = h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('job_' + j.spot); } }, '가기');
     const ex = exportOf(j);
     return h('div', { class: 'wk-job' + (ex ? ' ex' : '') }, h('span', { class: 'wk-ic', 'aria-hidden': 'true' }, ex ? '🌏' : K.icon),
-      h('div', {}, h('b', {}, ex ? `${ex.country}에 보낼 ${PRODUCT[ex.product].name}` : info.name), h('span', {}, ex ? `${info.name} · ${K.verb} · ${ago(nowMs() - j.at)}` : `${CAUSE[j.cause] || ''} · ${ago(nowMs() - j.at)}`)), act);
+      h('div', {}, h('b', {}, ex ? `${ex.country}에 보낼 ${PRODUCT[ex.product].name}` : info.name), h('span', {}, ex ? `${info.name} · ${K.verb} · ${ago(nowMs() - j.at)}` : `${CAUSE[j.cause] || ''} · ${ago(nowMs() - j.at)}`),
+        h('span', { class: 'wk-stage' }, stageLine(j))), act);
   }
   const JOB_TITLE = { wood: '🔨 고칠 곳과 만들 가구', power: '🧽 닦고 점검할 것', car: '🔩 조립할 자동차', build: '🚧 메울 길', ship: '⚓ 손볼 배와 지을 배', bake: '📦 수출할 빵 상자' };
   const JOB_EMPTY = {
@@ -220,7 +228,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       capLine(),
       list.length ? h('div', { class: 'wk-jobs' }, list.map(jobRow)) : h('p', { class: 'bank-good' }, JOB_EMPTY[account] || '지금은 할 일이 없어요.'),
       done.length ? h('details', { class: 'wk-done' }, h('summary', {}, `오늘 끝난 일 ${done.length}개`),
-        h('ul', { class: 'log' }, done.map((d) => h('li', {}, h('span', {}, d.by ? `${d.by}: ${spotInfo(d.spot).name} ${(KIND[d.kind] || KIND.repair).done}` : `${spotInfo(d.spot).name}: ${AUTO[d.auto] || '끝났어요'}`), h('span', {}, ago(nowMs() - d.at)))))) : null);
+        h('ul', { class: 'log' }, done.map((d) => h('li', {}, h('span', {}, (d.crew || []).length && !d.auto ? `${d.crew.join(', ')}: ${spotInfo(d.spot).name} ${(KIND[d.kind] || KIND.repair).done}` : d.by ? `${d.by}: ${spotInfo(d.spot).name} ${(KIND[d.kind] || KIND.repair).done}` : `${spotInfo(d.spot).name}: ${AUTO[d.auto] || '끝났어요'}`), h('span', {}, ago(nowMs() - d.at)))))) : null);
   }
   function powerSec() {
     const p = data.power || {}, c = conf(), w = data.weather, today = p.today || { solar: 0, wind: 0, hours: 0 };
@@ -349,19 +357,16 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     const info = spotInfo(j.spot), K = KIND[j.kind], c = conf(), ex = exportOf(j);
     const out = [h('p', { class: 'result-big' }, ex ? `${ex.country}에 보낼 ${PRODUCT[ex.product].name}` : `${info.name}: ${CAUSE[j.cause] || K.tag}`)];
     if (ex) out.push(exportCard(ex));
+    const L = stagesOf(j.kind), st = j.step || 0, crew = j.crew || [];
+    // 세 단계: 누가 했는지, 지금 할 단계
+    out.push(h('ol', { class: 'fd-steps jg-steps' }, L.map((x, i) => h('li', { class: i < st ? 'done' : i === st ? 'now' : '' }, x.name, i < st && crew[i] ? h('small', {}, ` (${crew[i]})`) : null))));
     if (data.sunday) { out.push(sundayBox()); }
+    else if (j.me) out.push(h('p', { class: 'bank-good' }, '이 일에서 내 단계는 끝났어요. 다음 단계는 다른 친구가 해요. 친구에게 알려 줘요!'));
     else if (!left()) out.push(h('p', { class: 'bank-good' }, `오늘은 일을 ${c.cap}번 다 했어요. 내일 또 일해요!`));
     else {
-      const how = {
-        repair: '초록 칸에 바늘이 올 때 망치를 내리쳐서 못 세 개를 박아요.', clean: '판 위를 손가락(마우스)으로 문질러 먼지를 닦아요.', snow: '판 위를 문질러 눈을 치워요. 눈은 두 번 문질러야 해요.', inspect: '멈추고, 볼트를 조이고, 날개를 살펴봐요.',
-        assemble: '뼈대, 바퀴, 몸체, 운전대, 불빛 검사. 조립 라인 차례대로 부품을 눌러요.', pave: '구멍 속 부스러기를 쓸어 내고, 아스팔트를 알맞게 붓고, 쿵쿵 다져요.',
-        boatfix: '바람에 들뜬 배 널빤지에 못을 박아요. 초록 칸에 바늘이 올 때 망치를 내리쳐요.', scrape: '배 밑바닥을 손가락(마우스)으로 문질러 따개비를 떼어 내요. 따개비는 두 번 문질러야 떨어져요.',
-        shipbuild: '용골, 늑골, 널빤지, 갑판, 돛대, 물 검사. 조선소 차례대로 새 배를 지어요.',
-        furniture: '자 재기, 톱질, 사포질, 다리 달기, 칠하기, 흔들어 보기. 차례대로 가구를 만들어요.',
-        bakeorder: '빵집 밀가루로 반죽을 치대고, 부풀리고, 오븐에서 노릇할 때 꺼내 상자에 담아요.',
-      }[j.kind];
-      out.push(h('p', {}, how), h('p', { class: 'note' }, `다 하면 ${pj((COMPANY[j.account] || COMPANY.wood).name, '이', '가')} 품삯 열매 ${c.wage}개를 줘요.${ex ? ` 회사에는 수출 대금 열매 ${n1(ex.price)}개가 들어와요.` : ''} 오늘 ${left()}번 더 할 수 있어요.`),
-        h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => startJob(j) }, `${K.icon} ${K.verb} 시작`)));
+      out.push(h('p', {}, `${st + 1}단계: ${L[st].name}. ${L[st].lead}`),
+        h('p', { class: 'note' }, `이 단계를 마치면 ${pj((COMPANY[j.account] || COMPANY.wood).name, '이', '가')} 품삯 열매 ${c.wage}개를 줘요. 한 친구는 이 일에서 한 단계만 할 수 있어요.${ex ? ` 세 단계가 다 끝나면 회사에 수출 대금 열매 ${n1(ex.price)}개가 들어와요.` : ''} 오늘 ${left()}번 더 할 수 있어요.`),
+        h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => startJob(j) }, `${K.icon} ${st + 1}단계 시작`)));
     }
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기')));
     return out;
@@ -370,14 +375,10 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     if (data.sunday) { toast(message({ code: 'SUNDAY' }), 2800); return; }
     if (!left()) { toast(message({ code: 'JOB_CAP' }), 2800); return; }
     const back = () => { stopRaf(); view = () => preJob(j); redraw(); };
-    const title = spotInfo(j.spot).name;
-    const game = j.kind === 'repair' || j.kind === 'boatfix' ? hammerGame : j.kind === 'inspect' ? inspectGame
-      : j.kind === 'assemble' ? (x) => assembleGame(x, { finish, back, title })
-        : j.kind === 'pave' ? (x) => paveGame(x, { finish, back, title, setRaf: (f) => { stopExtra = f; } })
-          : j.kind === 'shipbuild' ? (x) => buildGame(x, { finish, back, title: '새 배 짓기', what: 'ship' })
-            : j.kind === 'furniture' ? (x) => buildGame(x, { finish, back, title: '수출할 가구 만들기', what: 'furniture' })
-              : j.kind === 'bakeorder' ? (x) => bakeBoxGame(x, { finish, back, title: '수출할 빵 상자 굽기', setRaf: (f) => { stopExtra = f; } }) : wipeGame;
-    view = () => game(j);
+    const ex = exportOf(j), K = KIND[j.kind] || KIND.repair;
+    const title = ex ? `${ex.country}에 보낼 ${PRODUCT[ex.product].name}` : spotInfo(j.spot).name;
+    if (j.me) { toast(message({ code: 'STEP_MINE' }), 2800); return; }
+    view = () => stageGame(j, { title, icon: ex ? '🌏' : K.icon, win: () => finish(j), back, setStop: (f) => { stopExtra = f; } });
     redraw();
   }
   async function finish(j) {
@@ -385,16 +386,22 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     busy = true;
     stopRaf();
     try {
-      const r = await rpc('kids_job_done', { p_token: getToken(), p_job: j.id });
+      const r = await rpc('kids_job_done', { p_token: getToken(), p_job: j.id, p_step: j.step || 0 });
       apply(r);
       sfx.fruit();
-      confetti();
       const info = spotInfo(j.spot), K = KIND[j.kind], ex = r.export || null, P = ex ? PRODUCT[ex.product] || PRODUCT.car : null;
-      const exLine = ex ? (Number(ex.done) >= Number(ex.need) ? `${ex.country}에 보낼 ${P.name} ${pj(`${ex.need}${P.unit}`, '을', '를')} 다 만들었어요! 배에 실어 보내요. 🚢` : `${ex.country}에 보낼 ${P.name} ${ex.need}${P.unit} 가운데 ${ex.done}${P.unit}째를 만들었어요.`) : '';
-      toast(ex ? `${exLine} 품삯 열매 ${r.wage}개를 받았어요.` : `${pj(info.name, '을', '를')} ${K.done}! 품삯 열매 ${r.wage}개를 받았어요.`, 3600);
-      onJobDone(j, ex ? `🌏 ${ex.country}에 보낼 ${pj(P.name, '을', '를')} ${K.done}` : null);
-      view = () => [h('p', { class: 'result-big' }, `고마워요! ${K.done}`), ex ? h('p', { class: 'bank-good' }, `${exLine} ${(COMPANY[j.account] || COMPANY.wood).name}에 수출 대금 열매 ${n1(ex.price)}개가 들어왔어요.`) : null,
-        h('p', {}, `${pj((COMPANY[j.account] || COMPANY.wood).name, '이', '가')} 품삯 열매 ${r.wage}개를 줬어요. ${left() ? `오늘 ${left()}번 더 일할 수 있어요.` : '오늘 일은 다 했어요. 내일 또 일해요!'}`),
+      const L = stagesOf(j.kind), stName = (L[j.step || 0] || L[0]).name, fin = !!r.finished;
+      const stQ = `'${stName}'${josa(stName, '을', '를').slice(stName.length)}`; // '용골과 늑골'을, '못 박기'를
+      const co = (COMPANY[j.account] || COMPANY.wood).name;
+      const exLine = ex && fin ? (Number(ex.done) >= Number(ex.need) ? `${ex.country}에 보낼 ${P.name} ${pj(`${ex.need}${P.unit}`, '을', '를')} 다 만들었어요! 배에 실어 보내요. 🚢` : `${ex.country}에 보낼 ${P.name} ${ex.need}${P.unit} 가운데 ${ex.done}${P.unit}째가 다 만들어졌어요.`) : '';
+      if (fin) confetti();
+      toast(fin ? `${ex ? exLine : `${pj(info.name, '을', '를')} 다 ${K.done}!`} 마지막 단계 품삯 열매 ${r.wage}개를 받았어요.` : `${r.step}단계 ${stQ} 마쳤어요! 품삯 열매 ${r.wage}개. 다음 단계는 다른 친구가 해요.`, 3800);
+      onJobDone(j, fin ? (ex ? `🌏 ${ex.country}에 보낼 ${pj(P.name, '을', '를')} 다 ${K.done}` : null) : `${ex ? '🌏' : K.icon} ${ex ? `${ex.country}에 보낼 ${P.name}` : info.name} ${r.step}단계 ${stQ} 마쳤어요`, fin);
+      const crew = (((r.done || []).find((d) => d.spot === j.spot) || {}).crew) || [];
+      view = () => [h('p', { class: 'result-big' }, fin ? `고마워요! 다 ${K.done}` : `${r.step}단계를 마쳤어요!`),
+        fin ? h('p', { class: 'bank-good' }, `${crew.length ? `${crew.join(', ')} 친구가 한 단계씩 함께 했어요. ` : ''}${ex ? `${exLine} ${co}에 수출 대금 열매 ${n1(ex.price)}개가 들어왔어요.` : ''}`)
+          : h('p', { class: 'bank-good' }, `남은 ${r.steps - r.step}단계는 다른 친구가 해요. 마을 친구에게 알려 줘요!`),
+        h('p', {}, `${pj(co, '이', '가')} 품삯 열매 ${r.wage}개를 줬어요. ${left() ? `오늘 ${left()}번 더 일할 수 있어요.` : '오늘 일은 다 했어요. 내일 또 일해요!'}`),
         verse(j.account === 'car' ? 'skill' : 'heart'),
         h('div', { class: 'row' },
           h('button', { class: 'btn btn-soft', type: 'button', onclick: () => { tab = j.account; view = companyView; redraw(); } }, '다른 일 보기'),
@@ -405,135 +412,6 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       try { await load(); } catch (e2) { /* 그대로 */ }
       view = () => (jobOf(j.spot) ? preJob(jobOf(j.spot)) : [h('p', { class: 'result-big' }, message(e)), h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기'))]);
     } finally { busy = false; redraw(); }
-  }
-  // 망치질: 바늘이 초록 칸에 올 때 내리친다. 못 셋, 못마다 두 번
-  function hammerGame(j) {
-    const need = 2, hits = [0, 0, 0];
-    let cur = 0, t0 = performance.now(), pos = 0, lock = false;
-    const nails = hits.map(() => h('span', { class: 'wk-nail' }));
-    const needle = h('b', { class: 'wk-needle' });
-    const zone = h('span', { class: 'wk-zone' });
-    const meter = h('div', { class: 'wk-meter', 'aria-hidden': 'true' }, zone, needle);
-    const msg = h('p', { class: 'wk-msg', 'aria-live': 'polite' }, '바늘이 초록 칸에 오면 쾅!');
-    const board = h('div', { class: 'wk-plank' + (j.spot.startsWith('bn_') ? ' bench' : '') + (j.kind === 'boatfix' ? ' hull' : '') }, nails);
-    const draw = () => nails.forEach((n, i) => { n.style.height = `${Math.max(6, 34 - hits[i] * 14)}px`; n.classList.toggle('now', i === cur); n.classList.toggle('in', hits[i] >= need); });
-    const zoneAt = () => { const w = 0.24 - cur * 0.03; const c = [0.5, 0.36, 0.62][cur] || 0.5; return [c - w / 2, c + w / 2]; };
-    const placeZone = () => { const [a, b] = zoneAt(); zone.style.left = `${a * 100}%`; zone.style.width = `${(b - a) * 100}%`; };
-    const tick = () => {
-      if (!meter.isConnected) { raf = 0; return; }
-      const sp = 1.6 + cur * 0.45;
-      pos = (Math.sin(((performance.now() - t0) / 1000) * sp * Math.PI) + 1) / 2;
-      needle.style.left = `${pos * 100}%`;
-      raf = requestAnimationFrame(tick);
-    };
-    const hit = () => {
-      if (lock || cur >= 3) return;
-      const [a, b] = zoneAt();
-      if (pos >= a && pos <= b) {
-        hits[cur]++;
-        sfx.hammer();
-        if (navigator.vibrate) try { navigator.vibrate(18); } catch (e) { /* 그대로 */ }
-        if (hits[cur] >= need) { cur++; msg.textContent = cur >= 3 ? '다 박았어요!' : `못 ${cur}개를 박았어요. 다음 못!`; placeZone(); }
-        else msg.textContent = '쾅! 한 번 더!';
-        draw();
-        if (cur >= 3) { lock = true; setTimeout(() => finish(j), 450); }
-      } else {
-        sfx.bonk();
-        msg.textContent = '삐끗! 초록 칸에서 쳐요.';
-        board.classList.remove('shake'); void board.offsetWidth; board.classList.add('shake');
-      }
-    };
-    draw(); placeZone();
-    raf = requestAnimationFrame(tick);
-    return [h('p', { class: 'result-big' }, `🔨 ${spotInfo(j.spot).name} 고치기`), j.kind === 'boatfix' ? h('p', { class: 'note' }, '센 바람에 배 옆 널빤지가 들떴어요. 못을 단단히 박아요.') : null, board, meter, msg,
-      h('div', { class: 'row' }, h('button', { class: 'btn btn-go wk-big', type: 'button', onclick: hit }, '🔨 쾅!')),
-      h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => { view = () => preJob(j); redraw(); } }, '그만두기'))];
-  }
-  // 문질러 닦기: 6×4 칸. 먼지는 한 번, 눈은 두 번
-  function wipeGame(j) {
-    const hull = j.kind === 'scrape';
-    const C = 6, R = 4, need = j.kind === 'snow' || hull ? 2 : 1, dirt = new Array(C * R).fill(need);
-    const cells = dirt.map(() => h('i', { class: 'wk-cell ' + (hull ? 'barnacle' : j.kind === 'snow' ? 'snow' : 'dust') }));
-    const grid = h('div', { class: 'wk-panel' + (hull ? ' hull' : ''), role: 'img', 'aria-label': hull ? '배 밑바닥' : '태양광 판' }, cells.map((c) => h('span', { class: 'wk-pv' }, c)));
-    const msg = h('p', { class: 'wk-msg', 'aria-live': 'polite' }, `깨끗한 칸 0/${C * R}`);
-    let down = false, last = -1, done = false, sounds = 0;
-    const paint = () => cells.forEach((c, i) => { c.style.opacity = String(dirt[i] / need); });
-    const clean = (i) => {
-      if (done || i < 0 || i >= dirt.length || dirt[i] <= 0) return;
-      dirt[i]--;
-      if (++sounds % 3 === 0) sfx.rustle();
-      paint();
-      const n = dirt.filter((x) => x <= 0).length;
-      msg.textContent = `깨끗한 칸 ${n}/${C * R}`;
-      if (n >= C * R) { done = true; msg.textContent = hull ? '배 밑바닥이 매끈해졌어요!' : '반짝반짝 깨끗해요!'; sfx.ding(); setTimeout(() => finish(j), 500); }
-    };
-    const cellAt = (e) => {
-      const r = grid.getBoundingClientRect();
-      const x = Math.floor(((e.clientX - r.left) / r.width) * C), y = Math.floor(((e.clientY - r.top) / r.height) * R);
-      return x >= 0 && x < C && y >= 0 && y < R ? y * C + x : -1;
-    };
-    grid.addEventListener('pointerdown', (e) => { down = true; last = -1; try { grid.setPointerCapture(e.pointerId); } catch (er) { /* 그대로 */ } const i = cellAt(e); last = i; clean(i); });
-    grid.addEventListener('pointermove', (e) => { if (!down) return; const i = cellAt(e); if (i !== last) { last = i; clean(i); } });
-    const up = () => { down = false; last = -1; };
-    grid.addEventListener('pointerup', up);
-    grid.addEventListener('pointercancel', up);
-    paint();
-    // 자판으로도: 한 줄씩 닦기
-    const rowBtn = h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { const i = dirt.findIndex((x) => x > 0); if (i < 0) return; const r0 = Math.floor(i / C) * C; for (let k = r0; k < r0 + C; k++) if (dirt[k] > 0) clean(k); } }, hull ? '한 줄 긁기' : '한 줄 닦기');
-    return [h('p', { class: 'result-big' }, `${KIND[j.kind].icon} ${spotInfo(j.spot).name} ${KIND[j.kind].verb}`), grid, msg,
-      h('div', { class: 'row' }, rowBtn, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => { view = () => preJob(j); redraw(); } }, '그만두기'))];
-  }
-  // 풍력 발전기 점검: 멈추기(꾹 누르기), 볼트 조이기(차례대로), 날개 살펴보기
-  function inspectGame(j) {
-    let step = 0, holdT = 0, holdRaf = 0, next = 1;
-    const box = h('div', { class: 'wk-inspect' });
-    const msg = h('p', { class: 'wk-msg', 'aria-live': 'polite' });
-    const steps = h('ol', { class: 'fd-steps' }, ['멈추기', '볼트 조이기', '날개 살펴보기'].map((t) => h('li', {}, t)));
-    const setSteps = () => [...steps.children].forEach((li, i) => { li.className = i < step ? 'done' : i === step ? 'now' : ''; });
-    function stage() {
-      setSteps();
-      if (step === 0) {
-        const bar = h('b', {});
-        const btn = h('button', { class: 'btn btn-go wk-big', type: 'button' }, '⏹️ 꾹 눌러서 멈추기');
-        const start = () => {
-          const t0 = performance.now() - holdT * 1500;
-          const run = () => { holdT = Math.min(1, (performance.now() - t0) / 1500); bar.style.width = `${holdT * 100}%`; if (holdT >= 1) { sfx.ding(); step = 1; stage(); return; } holdRaf = requestAnimationFrame(run); };
-          cancelAnimationFrame(holdRaf); holdRaf = requestAnimationFrame(run);
-        };
-        const stop = () => { cancelAnimationFrame(holdRaf); if (holdT < 1) { holdT = 0; bar.style.width = '0%'; } };
-        btn.addEventListener('pointerdown', start);
-        btn.addEventListener('pointerup', stop); btn.addEventListener('pointerleave', stop); btn.addEventListener('pointercancel', stop);
-        btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); holdT = Math.min(1, holdT + 0.34); bar.style.width = `${holdT * 100}%`; if (holdT >= 1) { sfx.ding(); step = 1; stage(); } } });
-        msg.textContent = '날개가 다 설 때까지 멈춤 단추를 꾹 누르고 있어요.';
-        box.replaceChildren(h('div', { class: 'bar wk-hold' }, bar), btn);
-      } else if (step === 1) {
-        next = 1;
-        const order = [1, 2, 3, 4].sort(() => Math.random() - 0.5);
-        const bolts = order.map((n) => {
-          const b = h('button', { class: 'wk-bolt', type: 'button', 'aria-label': `${n}번 볼트` }, String(n));
-          b.addEventListener('click', () => {
-            if (b.classList.contains('ok')) return;
-            if (n === next) { b.classList.add('ok'); sfx.chop(); next++; if (next > 4) { step = 2; setTimeout(stage, 350); } else msg.textContent = `${next}번 볼트를 조여요.`; }
-            else { sfx.bonk(); msg.textContent = `${next}번부터 차례대로 조여요.`; }
-          });
-          return b;
-        });
-        msg.textContent = '1번 볼트부터 차례대로 눌러 조여요.';
-        box.replaceChildren(h('div', { class: 'wk-bolts' }, bolts));
-      } else if (step === 2) {
-        let seen = 0;
-        const blades = [1, 2, 3].map((n) => {
-          const b = h('button', { class: 'wk-blade', type: 'button' }, `날개 ${n}`);
-          b.addEventListener('click', () => { if (b.classList.contains('ok')) return; b.classList.add('ok'); b.textContent = `날개 ${n} ✓ 괜찮아요`; sfx.tick(); seen++; if (seen >= 3) { msg.textContent = '다 살펴봤어요. 다시 돌려요!'; box.append(h('div', { class: 'row' }, h('button', { class: 'btn btn-go wk-big', type: 'button', onclick: () => finish(j) }, '▶️ 다시 돌리기'))); } });
-          return b;
-        });
-        msg.textContent = '날개 세 개를 하나씩 눌러 금 간 데가 없는지 살펴봐요.';
-        box.replaceChildren(h('div', { class: 'wk-blades' }, blades));
-      }
-    }
-    stage();
-    return [h('p', { class: 'result-big' }, `🔧 ${spotInfo(j.spot).name} 점검`), steps, box, msg,
-      h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => { cancelAnimationFrame(holdRaf); view = companyView; redraw(); } }, '그만두기'))];
   }
   async function demoStorm() {
     if (busy) return;
@@ -553,13 +431,13 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     if (!String(id).startsWith('job_')) return '들어가기';
     const j = jobOf(id.slice(4));
     if (data && data.sunday) return '주일 쉼';
-    return j ? KIND[j.kind].verb : '보기';
+    return j ? (j.me ? '보기' : `${(j.step || 0) + 1}단계 ${KIND[j.kind].verb}`) : '보기';
   }
   // 알림판 '오늘 할 일': 마을 일자리
   async function mission() {
     try { await load(); } catch (e) { return null; }
     if (!data || data.sunday) return null;
-    const list = jobs(), c = conf(), mine = data.mine || 0;
+    const list = jobs().filter((j) => !j.me), c = conf(), mine = data.mine || 0; // 내가 한 단계를 한 일은 빼고
     if (!list.length && !mine) return null;
     const nk = (...ks) => list.filter((j) => ks.includes(j.kind)).length;
     const rep = nk('repair'), cl = nk('clean', 'snow'), ins = nk('inspect'), pv = nk('pave'), asm = nk('assemble'), bt = nk('boatfix', 'scrape');

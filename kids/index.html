@@ -2380,7 +2380,7 @@ body.hungry .run-btn::after { content: '😣'; position: absolute; top: -8px; ri
 .trade-ic.emoji { display: grid; place-items: center; font-size: 40px; line-height: 1; }
 .trade-row .trade-ic.emoji { font-size: 34px; }
 .ec-crop .trade-ic.emoji { font-size: 22px; }
-/* 다른 나라 수출 주문 (2026-12-08, js/works.js, js/firmgames.js) */
+/* 다른 나라 수출 주문 (2026-12-08, js/works.js, js/jobstages.js) */
 .ex-sec { gap: 8px; }
 .ex-card { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 16px; background: #F2FAF5; box-shadow: inset 0 0 0 2px #CDEBD8; text-align: left; }
 .ex-card.closed { background: var(--paper-2); box-shadow: inset 0 0 0 2px var(--line); opacity: .85; }
@@ -2406,6 +2406,48 @@ body.hungry .run-btn::after { content: '😣'; position: absolute; top: -8px; ri
 .bk-loaves { display: flex; gap: 10px; justify-content: center; flex-basis: 100%; }
 .bk-loaf { width: 58px; height: 58px; border: 0; border-radius: 16px; background: #FFF4E2; box-shadow: inset 0 0 0 2px #F1D9B0, 0 3px 0 #E5C89A; font-size: 32px; cursor: pointer; }
 .bk-loaf:disabled { opacity: .25; cursor: default; }
+/* 마을 일 세 단계 (2026-12-08, js/jobstages.js) */
+.jg-stage { margin: -4px 0 0; font-family: var(--display); font-size: 18px; color: var(--leaf-deep); }
+.jg-steps small { font-size: 12px; opacity: .8; }
+.jg-count { margin: 0; font: 400 15px var(--display); color: var(--ink-soft); }
+.wk-msg.bad { color: #C2412D; animation: wkShake .3s; }
+.jg-timer { width: min(320px, 100%); margin: 0 auto; }
+.jg-timer > b { width: 100%; background: linear-gradient(90deg, #E8714F, #F2C94C, #8FD18A); transition: none; }
+.jg-board { position: relative; width: min(320px, 92%); height: 70px; margin: 6px auto 0; border-radius: 8px; background: repeating-linear-gradient(0deg, #D9B48A 0 12px, #CFA77A 12px 14px); box-shadow: 0 4px 0 #A8774A; }
+.jg-board .jg-line { position: absolute; left: 6%; right: 6%; top: 50%; border-top: 2px dashed rgba(70, 40, 20, .45); }
+.jg-board .jg-cut { position: absolute; left: 6%; top: calc(50% - 2px); height: 4px; width: calc(var(--k, 0) * 88%); background: #4E3626; border-radius: 2px; transition: width .2s; }
+.jg-board .jg-saw { position: absolute; top: 8px; left: calc(6% + var(--k, 0) * 80%); font-size: 30px; transition: left .2s; }
+.jg-road { position: relative; width: min(320px, 92%); height: 70px; margin: 6px auto 0; border-radius: 8px; background: linear-gradient(#9FD3F2 0 40%, #3B3B42 40% 70%, #8C6A48 70%); overflow: hidden; }
+.jg-road .jg-bump { position: absolute; left: 35%; width: 30%; bottom: 30%; height: calc((1 - var(--k, 0)) * 22px + 2px); border-radius: 50% 50% 0 0; background: #2C2C31; transition: height .2s; }
+.jg-tank-row { display: flex; justify-content: center; }
+.jg-tank { position: relative; width: 90px; height: 170px; border-radius: 14px 14px 18px 18px; background: #F4F1EA; box-shadow: inset 0 0 0 3px var(--line); overflow: hidden; }
+.jg-tank .jg-zone { position: absolute; left: 0; right: 0; background: rgba(143, 209, 138, .55); border-top: 2px dashed #3E8F4A; border-bottom: 2px dashed #3E8F4A; z-index: 2; }
+.jg-tank .jg-fill { position: absolute; left: 3px; right: 3px; bottom: 3px; border-radius: 0 0 14px 14px; z-index: 1; }
+.jg-holdbtn { touch-action: none; user-select: none; -webkit-user-select: none; }
+.jg-arena { position: relative; width: min(360px, 100%); height: 200px; margin: 0 auto; border-radius: 16px; overflow: hidden; display: grid; place-items: center; box-shadow: inset 0 0 0 3px rgba(70, 50, 30, .15); }
+.jg-arena.wood { background: repeating-linear-gradient(90deg, #C99862 0 60px, #B98552 60px 62px); }
+.jg-arena.hull { background: repeating-linear-gradient(0deg, #3E7CB1 0 30px, #2F6496 30px 32px); }
+.jg-arena.panel { background: linear-gradient(135deg, #3A6FB0, #23436E); }
+.jg-arena.blade { background: linear-gradient(#EAF4FB, #D3E3EF); }
+.jg-arena.road { background: radial-gradient(ellipse at 50% 60%, #2C2C31 0 45%, #6E6A66 46%); }
+.jg-arena.box { background: linear-gradient(#FFF4E2 0 60%, #D9A86A 60%); }
+.jg-target { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 0; border-radius: 50%; background: rgba(255, 253, 247, .92); box-shadow: 0 3px 0 rgba(70, 50, 30, .3), 0 0 0 4px rgba(255, 255, 255, .5); font-size: 30px; cursor: pointer; animation: jgPop .18s ease-out; touch-action: manipulation; }
+.jg-target.hit { animation: jgHit .25s forwards; }
+.jg-target.gone { opacity: .25; transform: scale(.7); transition: .2s; }
+@keyframes jgPop { from { transform: scale(.3); } to { transform: scale(1); } }
+@keyframes jgHit { to { transform: scale(1.4); opacity: 0; } }
+.jg-grid { gap: 3px; }
+.jg-grid.wood { background: #B98552; }
+.jg-grid.wood .wk-pv { background: linear-gradient(135deg, #E5C89A, #D4AE78); }
+.jg-grid.wood .wk-pv::after, .jg-grid.barnacle .wk-pv::after { background: none; }
+.jg-grid.barnacle { background: #8A4A3A; }
+.jg-grid.barnacle .wk-pv { background: linear-gradient(180deg, #B5523A, #8E3A2B); }
+.wk-cell.water { background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .9) 0 10%, transparent 11%), radial-gradient(circle at 70% 65%, rgba(255, 255, 255, .8) 0 12%, transparent 13%), rgba(143, 200, 240, .85); }
+.wk-cell.wood { background: repeating-linear-gradient(45deg, #A8834F 0 3px, #C29A63 3px 6px); }
+.wk-build.car { background: linear-gradient(#EEF1F4 0 74%, #B9BEC6 74%); }
+.wk-stage { font-size: 12px !important; color: var(--leaf-deep) !important; }
+.wk-mine { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .jg-target { animation: none; } .wk-msg.bad { animation: none; } }
 .tithe { gap: 12px; font-size: 17px; }
 .tithe-verse { margin: 0; padding: 12px 16px; border-radius: 18px; background: #FFF6DA; box-shadow: inset 0 0 0 2px #F3DFA6; text-align: left; }
 .tithe-verse p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--ink); }

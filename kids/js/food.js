@@ -279,10 +279,10 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
       const seen = new Set();
       for (const j of exJobs) if (j.ex && !seen.has(j.ex.id)) { seen.add(j.ex.id); const card = exportCard(j.ex); if (card) out.push(card); }
       out.push(h('section', { class: 'bank-sec' }, h('h3', {}, '📦 수출할 빵 상자 굽기'),
-        h('p', {}, '빵집 밀가루로 구워요. 내 밀가루와 빵은 쓰지 않아요. 한 상자를 구워 담으면 빵집이 품삯 열매를 주고, 빵집에는 수출 대금이 들어와요.'),
+        h('p', {}, '빵집 밀가루로 구워요. 내 밀가루와 빵은 쓰지 않아요. 한 상자는 반죽 치대기, 오븐에서 굽기, 상자에 담기의 세 단계로, 세 친구가 한 단계씩 해요. 단계를 마칠 때마다 빵집이 품삯 열매를 주고, 세 단계가 끝나면 빵집에 수출 대금이 들어와요.'),
         h('div', { class: 'wk-jobs' }, exJobs.map((j) => h('div', { class: 'wk-job ex' }, h('span', { class: 'wk-ic', 'aria-hidden': 'true' }, '📦'),
-          h('div', {}, h('b', {}, j.ex ? `${j.ex.country}에 보낼 빵 상자` : '수출할 빵 상자'), h('span', {}, `오븐 ${String(j.spot).slice(2)}`)),
-          h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => openExportJob(j.spot) }, '굽기')))),
+          h('div', {}, h('b', {}, j.ex ? `${j.ex.country}에 보낼 빵 상자` : '수출할 빵 상자'), h('span', {}, `오븐 ${String(j.spot).slice(2)} · ${j.step || 0}/${j.steps || 3}단계${(j.crew || []).length ? ` · ${j.crew.join(', ')}` : ''}`)),
+          j.me ? h('span', { class: 'wk-mine' }, '내 단계 끝') : h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => openExportJob(j.spot) }, `${(j.step || 0) + 1}단계`)))),
         h('p', { class: 'note' }, '마을 일은 하루에 몇 번까지만 할 수 있어요(다른 회사 일과 함께 세요).')));
     } else {
       out.push(h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),

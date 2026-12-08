@@ -1567,7 +1567,7 @@ export class DemoBackend {
     return { wage: n(v.works_wage, 2, 1, 5), cap: n(v.works_cap, 3, 0, 5), tax: n(v.works_tax, 10, 0, 20), fee: 3, demand: 100, per: 20, battery: 200, wood_use: 10, give: 10, outside: 4 };
   }
   worksDb() {
-    if (this.db.works) return this.exportDemo(this.bakeDemo(this.firmsDemo(this.db.works)));
+    if (this.db.works) return this.stepsDemo(this.exportDemo(this.bakeDemo(this.firmsDemo(this.db.works))));
     const now = Date.now(), H = 3600000, D = 86400000, day = (k) => iso(new Date(now - k * D));
     const breaks = [
       { id: 1, spot: 'bn_field', account: 'wood', kind: 'repair', cause: 'wind', at: now - 3 * H },
@@ -1593,6 +1593,7 @@ export class DemoBackend {
     this.firmsDemo(this.db.works);
     this.bakeDemo(this.db.works);
     this.exportDemo(this.db.works);
+    this.stepsDemo(this.db.works);
     return this.db.works;
   }
   // 새 회사 셋 (서버 sql/2026-12-08-firms.sql과 같다): 처음 밑천 30개씩과 예시 일감. 예전 체험판 기록에도 한 번 더한다
@@ -1608,10 +1609,25 @@ export class DemoBackend {
     W.firms = true;
     return W;
   }
+  // 일 세 단계 (서버 sql/2026-12-08-job-steps.sql과 같다): 예전 기록은 마지막 단계를 한 것으로 남긴다. 체험판 예시 친구가 몇 단계를 해 둔다
+  stepsDemo(W) {
+    if (W.stepsV) return W;
+    W.steps = W.breaks.filter((b) => b.by).map((b) => ({ break: b.id, step: 2, child: b.by, wage: b.wage || 0, at: b.done }));
+    for (const b of W.breaks) { b.steps = 3; b.step = b.done ? 3 : 0; }
+    const ex = (sp, who, n) => { const b = W.breaks.find((x) => x.spot === sp && !x.done); if (!b) return; for (let i = 0; i < n; i++) W.steps.push({ break: b.id, step: i, child: who[i], wage: 2, at: Date.now() - (n - i) * 600000 }); b.step = n; };
+    ex('rd4', ['c2'], 1); ex('wf1', ['c3', 'c2'], 2); ex('bn_field', ['c3'], 1);
+    W.stepsV = true;
+    return W;
+  }
+  stepCrew(W, id) {
+    const nameOf = (c) => (this.db.children.find((x) => x.id === c) || {}).village_name || '친구';
+    return (W.steps || []).filter((x) => x.break === id).sort((p, q) => p.step - q.step).map((x) => nameOf(x.child));
+  }
   // 다른 나라 수출 주문 (서버 sql/2026-12-08-exports.sql과 같다): 체험판에는 네 가지 주문을 하나씩 넣어 둔다
   exportItem(product) {
-    return { car: { account: 'car', kind: 'assemble', price: 9, stuff: 3, spots: ['cf1', 'cf2'] }, ship: { account: 'ship', kind: 'shipbuild', price: 15, stuff: 5, spots: ['sb_new'] },
-      furniture: { account: 'wood', kind: 'furniture', price: 6, stuff: 2, spots: ['wf1', 'wf2', 'wf3'] }, bread: { account: 'bake', kind: 'bakeorder', price: 5, stuff: 1, spots: ['bk1', 'bk2', 'bk3'] } }[product];
+    const w = this.worksConf().wage * 3; // 수출 대금 = 재료 값 + 세 단계 품삯 + 회사 몫
+    return { car: { account: 'car', kind: 'assemble', price: 3 + w + 4, stuff: 3, spots: ['cf1', 'cf2'] }, ship: { account: 'ship', kind: 'shipbuild', price: 5 + w + 8, stuff: 5, spots: ['sb_new'] },
+      furniture: { account: 'wood', kind: 'furniture', price: 2 + w + 2, stuff: 2, spots: ['wf1', 'wf2', 'wf3'] }, bread: { account: 'bake', kind: 'bakeorder', price: 1 + w + 2, stuff: 1, spots: ['bk1', 'bk2', 'bk3'] } }[product];
   }
   exportPlace(W, e) {
     if (e.closed) return;
@@ -1620,7 +1636,7 @@ export class DemoBackend {
     for (const sp of it.spots) {
       if (have >= e.need) break;
       if (W.breaks.some((b) => b.spot === sp && !b.done)) continue;
-      W.breaks.push({ id: W.nextId++, spot: sp, account: e.account, kind: it.kind, cause: 'export', at: Date.now(), export: e.id });
+      W.breaks.push({ id: W.nextId++, spot: sp, account: e.account, kind: it.kind, cause: 'export', at: Date.now(), export: e.id, step: 0, steps: 3 });
       have++;
     }
   }
@@ -1634,7 +1650,7 @@ export class DemoBackend {
   }
   exportDemo(W) {
     if (W.exports) return W;
-    const due = new Date(); due.setDate(due.getDate() + (due.getDay() === 6 ? 2 : 1)); due.setHours(23, 0, 0, 0);
+    const due = new Date(); for (let k = 0; k < 2; k++) { due.setDate(due.getDate() + 1); if (due.getDay() === 0) due.setDate(due.getDate() + 1); } due.setHours(23, 0, 0, 0); // 이틀 뒤 (주일은 세지 않는다)
     W.exports = [['눈꽃 나라', 'car', 3], ['해바라기 나라', 'furniture', 2], ['파도 나라', 'bread', 2], ['무지개섬 나라', 'ship', 1]].map(([country, product, need], i) => {
       const it = this.exportItem(product);
       return { id: i + 1, country, product, account: it.account, need, price: it.price, stuff: it.stuff, at: Date.now() - (i + 1) * 1800000, due: due.getTime(), closed: null, result: null };
@@ -1646,7 +1662,8 @@ export class DemoBackend {
     const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
     return (W.exports || []).filter((e) => !e.closed || Date.now() - e.closed < 86400000).slice().reverse().map((e) => {
       const B = W.breaks.filter((b) => b.export === e.id);
-      return { ...e, done: B.filter((b) => b.by).length, placed: B.length, makers: [...new Set(B.filter((b) => b.by).map((b) => nameOf(b.by)).filter(Boolean))] };
+      const ids = new Set(B.map((b) => b.id));
+      return { ...e, done: B.filter((b) => b.by).length, placed: B.length, makers: [...new Set((W.steps || []).filter((x) => ids.has(x.break)).map((x) => nameOf(x.child)).filter(Boolean))] };
     });
   }
   // 진숲 빵집 (서버 sql/2026-12-08-bakery.sql과 같다): 처음 밑천 30개. 예전 체험판 기록에도 한 번 더한다
@@ -1686,38 +1703,48 @@ export class DemoBackend {
     const doneToday = W.breaks.filter((b) => b.done && iso(new Date(b.done)) === td);
     return {
       now, today: td, sunday: new Date().getDay() === 0, conf: c, accounts,
-      jobs: W.breaks.filter((b) => !b.done).sort((p, q) => p.at - q.at).map((b) => ({ id: b.id, spot: b.spot, kind: b.kind, cause: b.cause, account: b.account, export: b.export || null, at: b.at })),
-      done: doneToday.sort((p, q) => q.done - p.done).map((b) => ({ spot: b.spot, kind: b.kind, by: b.by ? nameOf(b.by) : null, auto: b.auto || null, export: b.export || null, at: b.done })),
+      jobs: W.breaks.filter((b) => !b.done).sort((p, q) => p.at - q.at).map((b) => ({ id: b.id, spot: b.spot, kind: b.kind, cause: b.cause, account: b.account, export: b.export || null, at: b.at,
+        step: b.step || 0, steps: b.steps || 3, crew: this.stepCrew(W, b.id), me: !!me && (W.steps || []).some((x) => x.break === b.id && x.child === me) })),
+      done: doneToday.sort((p, q) => q.done - p.done).map((b) => ({ spot: b.spot, kind: b.kind, by: b.by ? nameOf(b.by) : null, auto: b.auto || null, export: b.export || null, at: b.done, crew: this.stepCrew(W, b.id) })),
       exports: this.exportsJson(W),
-      mine: me ? doneToday.filter((b) => b.by === me).length : 0,
+      mine: me ? (W.steps || []).filter((x) => x.child === me && iso(new Date(x.at)) === td).length : 0,
       power: { battery: W.battery, today: { solar: 0, wind: 0, hours: 0 }, days: W.days.slice(-7) },
       weather: null,
       fruits: me ? this.child(me).fruits : null,
     };
   }
   kids_works({ p_token }) { return this.worksJson(this.session(p_token, 'child')); }
-  kids_job_done({ p_token, p_job }) {
+  kids_job_done({ p_token, p_job, p_step }) {
     const me = this.session(p_token, 'child'), W = this.worksDb(), c = this.worksConf(), td = iso(new Date());
     if (new Date().getDay() === 0) fail('SUNDAY');
     const b = W.breaks.find((x) => x.id === p_job) || fail('NO_JOB');
     if (b.done) fail('JOB_DONE');
-    if (W.breaks.filter((x) => x.by === me && x.done && iso(new Date(x.done)) === td).length >= c.cap) fail('JOB_CAP');
-    Object.assign(b, { done: Date.now(), by: me, wage: c.wage });
+    b.step = b.step || 0; b.steps = b.steps || 3;
+    if (p_step != null && p_step !== b.step) fail('STEP_TAKEN');
+    W.steps = W.steps || [];
+    if (W.steps.some((x) => x.break === b.id && x.child === me)) fail('STEP_MINE');
+    if (W.steps.filter((x) => x.child === me && iso(new Date(x.at)) === td).length >= c.cap) fail('JOB_CAP');
+    W.steps.push({ break: b.id, step: b.step, child: me, wage: c.wage, at: Date.now() });
+    b.step++;
+    const fin = b.step >= b.steps;
     this.child(me).fruits += c.wage;
     W.ledger.push({ account: b.account, day: td, kind: 'wage', amount: -c.wage, item: b.spot, child: me });
-    if (['repair', 'pave', 'boatfix', 'scrape'].includes(b.kind)) W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -c.fee, item: b.spot }, { account: b.account, day: td, kind: 'fee', amount: c.fee, item: b.spot });
     let ex = null;
-    if (b.export) { // 수출 일감: 수출 대금과 재료 값, 다 만들면 주문을 닫는다
-      const e = (W.exports || []).find((x) => x.id === b.export);
-      if (e) {
-        W.ledger.push({ account: b.account, day: td, kind: 'export', amount: e.price, qty: 1, item: e.product, child: me }, { account: b.account, day: td, kind: 'stuff', amount: -e.stuff, qty: 1, item: e.product });
-        const done = W.breaks.filter((x) => x.export === e.id && x.by).length;
-        if (!e.closed && done >= e.need) Object.assign(e, { closed: Date.now(), result: 'done' });
-        ex = { id: e.id, country: e.country, product: e.product, price: e.price, done, need: e.need };
+    if (fin) {
+      Object.assign(b, { done: Date.now(), by: me, wage: c.wage });
+      const fee = c.wage * b.steps + 1; // 세 단계 품삯과 회사 몫 1
+      if (['repair', 'pave', 'boatfix', 'scrape'].includes(b.kind)) W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -fee, item: b.spot }, { account: b.account, day: td, kind: 'fee', amount: fee, item: b.spot });
+      if (b.export) { // 수출 일감: 수출 대금과 재료 값, 다 만들면 주문을 닫는다
+        const e = (W.exports || []).find((x) => x.id === b.export);
+        if (e) {
+          W.ledger.push({ account: b.account, day: td, kind: 'export', amount: e.price, qty: 1, item: e.product, child: me }, { account: b.account, day: td, kind: 'stuff', amount: -e.stuff, qty: 1, item: e.product });
+          if (!e.closed && W.breaks.filter((x) => x.export === e.id && x.by).length >= e.need) Object.assign(e, { closed: Date.now(), result: 'done' });
+        }
       }
+      this.exportFill(W);
     }
-    this.exportFill(W);
-    return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage, export: ex };
+    if (b.export) { const e = (W.exports || []).find((x) => x.id === b.export); if (e) ex = { id: e.id, country: e.country, product: e.product, price: e.price, done: W.breaks.filter((x) => x.export === e.id && x.by).length, need: e.need }; }
+    return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage, step: b.step, steps: b.steps, finished: fin, export: ex };
   }
   // 체험판에서만: 센 바람이 불어 벤치 하나가 부서진다 (서버는 대구의 진짜 바람으로 정한다)
   kids_works_demo_storm({ p_token }) {
@@ -1736,7 +1763,7 @@ export class DemoBackend {
     const W = this.worksDb(), L = this.worksLedger(), from = iso(new Date(Date.now() - 14 * 86400000)), g = {};
     for (const x of L) if (x.day > from) { const k = `${x.account}|${x.day}|${x.kind}`; const o = g[k] || (g[k] = { account: x.account, day: x.day, kind: x.kind, amount: 0, qty: null }); o.amount = Math.round((o.amount + x.amount) * 100) / 100; if (x.qty != null) o.qty = (o.qty || 0) + x.qty; }
     const w0 = this.bankWeek(), ws = {};
-    for (const b of W.breaks) if (b.by && iso(new Date(b.done)) >= w0) { const o = ws[b.by] || (ws[b.by] = { name: (this.db.children.find((x) => x.id === b.by) || {}).village_name || '?', jobs: 0, wage: 0 }); o.jobs++; o.wage += b.wage || 0; }
+    for (const x of W.steps || []) if (x.child && iso(new Date(x.at)) >= w0) { const o = ws[x.child] || (ws[x.child] = { name: (this.db.children.find((q) => q.id === x.child) || {}).village_name || '?', jobs: 0, wage: 0 }); o.jobs++; o.wage += x.wage || 0; }
     return { ...this.worksJson(null), ledger: Object.values(g).sort((p, q) => (p.day < q.day ? 1 : p.day > q.day ? -1 : p.account.localeCompare(q.account) || p.kind.localeCompare(q.kind))),
       workers: Object.values(ws).sort((p, q) => q.jobs - p.jobs), nanum: 0, weather_hours: 0 };
   }
