@@ -35,8 +35,9 @@ function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.
 const tagCache = new Map();
 export function tagSprite(kind) {
   if (!tagCache.has(kind)) {
-    const K = KIND[kind] || KIND.repair;
-    const col = { repair: '#E8714F', clean: '#B58A4A', snow: '#5FA8D8', inspect: '#E2A23A', pave: '#E2A23A', assemble: '#3D7DDB', boatfix: '#E8714F', scrape: '#3E8E7E' }[kind] || '#E8714F';
+    const K = kind === 'export' ? { icon: '🌏', tag: '수출' } : KIND[kind] || KIND.repair; // 다른 나라 수출 주문 (2026-12-08)
+    const col = { repair: '#E8714F', clean: '#B58A4A', snow: '#5FA8D8', inspect: '#E2A23A', pave: '#E2A23A', assemble: '#3D7DDB', boatfix: '#E8714F', scrape: '#3E8E7E',
+      shipbuild: '#2F5F8A', furniture: '#B07F4E', bakeorder: '#C8823E', export: '#2E9E6B' }[kind] || '#E8714F';
     const { t } = canvasTex(256, 112, (ctx, w, h) => {
       ctx.fillStyle = '#FFFDF7'; rrect(ctx, 6, 6, w - 12, h - 24, 26); ctx.fill();
       ctx.lineWidth = 8; ctx.strokeStyle = col; ctx.stroke();
@@ -339,6 +340,7 @@ export function buildWorksIsle(v, { signMesh } = {}) {
       return { name: info.name, mark: { x: b.x + sx * 1.25 + fx * 0.25, z: b.z + sz * 1.25 + fz * 0.25 }, tag: { x: b.x, z: b.z, y: 1.75 }, door: { x: b.x + fx * 1.0, z: b.z + fz * 1.0 }, bench: i };
     }
     if (info.panel || info.turbine) return null; // 판과 발전기는 따로 그린다
+    if (info.house || !Number.isFinite(info.x) || !info.door) return null; // 수출 가구·빵 상자는 건물 안에서 한다 (표시 없음)
     return { name: info.name, mark: { x: info.x, z: info.z }, tag: { x: info.x, z: info.z, y: 1.5 }, door: info.door };
   }
   function addMarker(job) {

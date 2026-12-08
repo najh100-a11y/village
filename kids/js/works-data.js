@@ -76,12 +76,39 @@ export const KIND = {
   assemble: { verb: '조립하기', icon: '🔩', tag: '조립', done: '조립했어요', when: '조립하면' },
   boatfix: { verb: '배 고치기', icon: '🔨', tag: '배 고장', done: '고쳤어요', when: '고치면' },
   scrape: { verb: '따개비 떼기', icon: '🧽', tag: '따개비', done: '깨끗이 했어요', when: '떼어 내면' },
+  // 다른 나라 수출 주문 (2026-12-08, sql/2026-12-08-exports.sql)
+  shipbuild: { verb: '배 짓기', icon: '🚢', tag: '새 배', done: '지었어요', when: '지으면' },
+  furniture: { verb: '가구 만들기', icon: '🪑', tag: '가구', done: '만들었어요', when: '만들면' },
+  bakeorder: { verb: '빵 굽기', icon: '📦', tag: '빵 상자', done: '구워 담았어요', when: '구워 담으면' },
 };
 export const CAUSE = {
   wind: '센 바람에 부서졌어요', old: '오래 써서 낡았어요', dust: '먼지가 앉았어요', snow: '눈이 덮였어요', check: '월요일 정기 점검이에요',
   rain: '큰비에 길이 패었어요', thaw: '얼었던 땅이 녹으면서 길이 패었어요', order: '자동차 주문이 들어왔어요', barnacle: '배 밑바닥에 따개비가 붙었어요',
+  export: '다른 나라에서 수출 주문이 들어왔어요',
 };
-export const AUTO = { rain: '비가 먼지를 씻었어요', melt: '눈이 녹았어요', outside: '바깥 기술자가 점검했어요 (전력 회사가 열매 4개를 냈어요)' };
+export const AUTO = { rain: '비가 먼지를 씻었어요', melt: '눈이 녹았어요', outside: '바깥 기술자가 점검했어요 (전력 회사가 열매 4개를 냈어요)', late: '기한이 지나 수출 주문이 끝났어요' };
+
+// ---------- 다른 나라 수출 주문 (2026-12-08) ----------
+// 나라는 모두 지어낸 나라다 (서버 kids__export_make의 나라 목록과 같다). 국기도 지어낸 무늬: 줄 셋의 색과 가운데 그림
+export const COUNTRY = {
+  '해바라기 나라': { flag: ['#F6C84C', '#7BB661', '#F6C84C'], mark: '🌻', hi: '해바라기 나라에서 인사해요!' },
+  '눈꽃 나라': { flag: ['#FFFFFF', '#8CC4EA', '#FFFFFF'], mark: '❄️', hi: '눈꽃 나라는 겨울이 길대요.' },
+  '모래언덕 나라': { flag: ['#E9C58A', '#C98A4B', '#E9C58A'], mark: '🐪', hi: '모래언덕 나라는 사막 나라예요.' },
+  '무지개섬 나라': { flag: ['#EF6B6B', '#F6D55C', '#6BB7E8'], mark: '🌈', hi: '무지개섬 나라는 바다 건너 섬나라예요.' },
+  '솔방울 나라': { flag: ['#3E8F4A', '#A8D08D', '#3E8F4A'], mark: '🌲', hi: '솔방울 나라는 숲이 많대요.' },
+  '파도 나라': { flag: ['#2F6FA8', '#FFFFFF', '#2F6FA8'], mark: '🌊', hi: '파도 나라는 바닷가 나라예요.' },
+  '구름다리 나라': { flag: ['#B9A3E3', '#FFFFFF', '#B9A3E3'], mark: '☁️', hi: '구름다리 나라는 높은 산 나라예요.' },
+};
+// 수출하는 물건: 이름, 셈하는 말, 회사, 일 종류, 이야기 (값은 서버가 정한다)
+export const PRODUCT = {
+  car: { name: '자동차', unit: '대', icon: '🚗', account: 'car', kind: 'assemble', story: '새 길이 생겨서 자동차가 필요하대요' },
+  ship: { name: '배', unit: '척', icon: '🚢', account: 'ship', kind: 'shipbuild', story: '섬과 섬을 오갈 배가 필요하대요' },
+  furniture: { name: '가구', unit: '점', icon: '🪑', account: 'wood', kind: 'furniture', story: '새 도서관에 놓을 의자와 책상이 필요하대요' },
+  bread: { name: '빵 상자', unit: '상자', icon: '📦', account: 'bake', kind: 'bakeorder', story: '나라 잔치에 나눠 먹을 빵이 필요하대요' },
+};
+// 수출 일감을 하는 곳: 목공소 작업대(wf), 빵집 오븐(bk)은 회사 건물 안에서, 새 배(sb_new)는 조선소 비탈길에서
+export const EXPORT_HOUSE = { wf: { door: 'co_wood', name: '진숲 목공소' }, bk: { door: 'bakery', name: '진숲 빵집' } };
+export const houseOf = (spot) => EXPORT_HOUSE[String(spot).slice(0, 2)] || null;
 // 서버 kids__wood_items와 같다: 목공소가 만든 나무 가구 (열매 상점에서 팔리면 값의 90%가 목공소 매출)
 export const WOOD_ITEMS = ['h_bed', 'h_desk', 'h_chair', 'h_shelf', 'h_table', 'h_toys', 'h_bunk', 'h_drawer', 'h_dresser', 'h_coffee', 'h_rocking',
   'h_dtable', 'h_cupboard', 'y_bench', 'y_swing', 'y_birdhouse', 'y_picnic', 'y_doghouse', 'y_hutch', 'h_xcrib'];
@@ -98,6 +125,9 @@ export function spotInfo(spot) {
   if (w) return { name: w.name, x: w.x, z: w.z, door: w.door };
   const p = PANELS.find((q) => q.id === spot);
   if (p) { const c = wkW(p.s, p.t), d = wkW(p.s, p.door); return { name: `태양광 판 ${spot.slice(2)}`, x: c.x, z: c.z, door: d, panel: true }; }
+  const wf = /^wf(\d)$/.exec(spot), bk = /^bk(\d)$/.exec(spot);
+  if (wf) { const d = wkW(WOOD_SHOP.s, WOOD_SHOP.t + WOOD_SHOP.door); return { name: `목공소 작업대 ${wf[1]}`, x: d.x, z: d.z, door: d, house: 'co_wood' }; }
+  if (bk) return { name: `빵집 오븐 ${bk[1]}`, house: 'bakery' };
   const t = TURBINES.find((q) => q.id === spot);
   if (t) { const c = wkW(t.s, t.t), d = wkW(POWER_HOUSE.s, POWER_HOUSE.t - POWER_HOUSE.door); return { name: `풍력 발전기 ${spot.slice(2)}`, x: c.x, z: c.z, door: d, turbine: true }; }
   return { name: spot };

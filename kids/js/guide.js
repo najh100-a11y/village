@@ -278,6 +278,7 @@ export function createGuide(o) {
       for (const j of (c.worksJobs || [])) {
         if (j.kind === 'inspect') continue;
         const info = wkSpot(j.spot);
+        if (info.house) continue; // 수출 가구와 빵 상자는 목공소와 빵집 안에서 한다 (그 건물 핀으로 간다)
         let x = info.x, z = info.z;
         if (info.benchIndex != null) { const b = (v.benches || [])[info.benchIndex]; if (!b) continue; x = b.x; z = b.z; }
         if (!Number.isFinite(x)) continue;

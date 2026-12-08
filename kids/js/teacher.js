@@ -766,7 +766,7 @@ function renderField() {
 let worksData = null;
 const WORKS_CHOICES = { wage: [1, 2, 3, 4, 5], cap: [0, 1, 2, 3, 4, 5], tax: [0, 5, 10, 15, 20] };
 const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장', car: '진숲 자동차', build: '진숲 건설', ship: '진숲 조선소', bake: '진숲 빵집' };
-const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값' };
+const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값', export: '수출 대금' };
 function renderWorks() {
   const box = $('#worksBox');
   if (!box) return;
@@ -793,8 +793,15 @@ function renderWorks() {
     h('div', { class: 'village-row' },
       h('div', {}, h('h3', { style: 'margin:0' }, '품삯과 세금'), h('p', { class: 'note' }, `한 번 일하면 품삯 열매 ${c.wage}개, 한 아이가 하루 ${c.cap}번까지 일해요${c.cap ? '' : '(지금은 일을 쉬어요)'}. 상점 세율은 ${c.tax}%예요.`)),
       h('div', { class: 'reward-sels' }, sel('wage', '한 번 일한 품삯', (x) => `품삯 ${x}개`), sel('cap', '하루에 일할 수 있는 번', (x) => (x ? `하루 ${x}번` : '일 쉬기')), sel('tax', '상점 세율', (x) => `세율 ${x}%`))),
-    h('p', { class: 'note' }, `통장: ${w.accounts.map((a) => `${WORKS_ACC[a.id]} 열매 ${n1(a.cash)}개`).join(', ')}. 지금 고칠 곳 ${rep}곳, 닦거나 점검할 것 ${kn('clean', 'snow', 'inspect')}개, 메울 길 ${kn('pave')}곳, 조립할 차 ${kn('assemble')}대, 손볼 배 ${kn('boatfix', 'scrape')}척. 배터리 ${n1(p.battery)}/${c.battery}칸. 회사들이 나눔 통장에 낸 열매 모두 ${w.nanum || 0}개.`),
+    h('p', { class: 'note' }, `통장: ${w.accounts.map((a) => `${WORKS_ACC[a.id]} 열매 ${n1(a.cash)}개`).join(', ')}. 지금 고칠 곳 ${rep}곳, 닦거나 점검할 것 ${kn('clean', 'snow', 'inspect')}개, 메울 길 ${kn('pave')}곳, 조립할 차 ${kn('assemble')}대, 손볼 배 ${kn('boatfix', 'scrape')}척, 지을 배 ${kn('shipbuild')}척, 수출 가구 ${kn('furniture')}점, 수출 빵 상자 ${kn('bakeorder')}개. 배터리 ${n1(p.battery)}/${c.battery}칸. 회사들이 나눔 통장에 낸 열매 모두 ${w.nanum || 0}개.`),
     h('p', { class: 'note' }, w.weather_hours > 0 ? `대구 날씨를 잘 받고 있어요 (지난 24시간 가운데 ${w.weather_hours}시간).` : '⚠️ 지난 24시간 동안 대구 날씨를 받지 못했어요. 고장과 전기는 날씨가 오면 이어서 셈해요.'),
+    h('p', { class: 'note' }, `다른 나라 수출 주문(2026-12-08): 주일을 빼고 하루 1~2번, 아침 8시~저녁 7시 사이 어느 시간에 지어낸 나라가 자동차(2~3대, 하나에 수출 대금 9개, 부품 값 3개), 배(1척, 15개, 나무와 돛 값 5개), 가구(2~3점, 6개, 나무 값 2개), 빵 상자(2~3상자, 5개, 재료 값 1개)를 주문해요. 하나하나가 그 회사 일감이 되고, 아이가 만들면 회사가 품삯을 주고 수출 대금을 받아요. 다음 일하는 날 밤 11시까지 다 못 만들면 남은 것은 취소돼요. 자동차는 공장 조립 칸 둘을 쓰고(셋째 칸은 열매 상점 탈것 주문용), 배는 조선소 비탈길, 가구는 목공소, 빵은 빵집에서 만들어요.`),
+    (w.exports || []).length ? h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['수출 주문', '만든 수', '기한·결과'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, w.exports.map((e) => h('tr', {}, h('td', {}, `${e.country}: ${({ car: '자동차', ship: '배', furniture: '가구', bread: '빵 상자' })[e.product] || e.product}`),
+        h('td', {}, `${e.done}/${e.need}${(e.makers || []).length ? ` (${e.makers.join(', ')})` : ''}`),
+        h('td', {}, e.closed ? (e.result === 'done' ? '다 보냄' : '기한 지나 취소') : `${new Date(e.due).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric' })}까지`)))))
+      : h('p', { class: 'note' }, '지금 열린 수출 주문이 없어요.'),
     (w.workers || []).length ? h('table', { class: 'bank-kids' },
       h('thead', {}, h('tr', {}, ...['이번 주 일한 아이', '일한 번', '받은 품삯'].map((x) => h('th', {}, x)))),
       h('tbody', {}, w.workers.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, `${x.jobs}번`), h('td', {}, `열매 ${x.wage}개`))))) : h('p', { class: 'note' }, '이번 주(일요일부터)에는 아직 일한 아이가 없어요.'),

@@ -400,7 +400,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1567,7 +1567,7 @@ export class DemoBackend {
     return { wage: n(v.works_wage, 2, 1, 5), cap: n(v.works_cap, 3, 0, 5), tax: n(v.works_tax, 10, 0, 20), fee: 3, demand: 100, per: 20, battery: 200, wood_use: 10, give: 10, outside: 4 };
   }
   worksDb() {
-    if (this.db.works) return this.firmsDemo(this.db.works);
+    if (this.db.works) return this.exportDemo(this.bakeDemo(this.firmsDemo(this.db.works)));
     const now = Date.now(), H = 3600000, D = 86400000, day = (k) => iso(new Date(now - k * D));
     const breaks = [
       { id: 1, spot: 'bn_field', account: 'wood', kind: 'repair', cause: 'wind', at: now - 3 * H },
@@ -1592,6 +1592,7 @@ export class DemoBackend {
     this.db.works = { breaks, ledger, days, battery: bat, nextId: 8, start: now - 6 * D };
     this.firmsDemo(this.db.works);
     this.bakeDemo(this.db.works);
+    this.exportDemo(this.db.works);
     return this.db.works;
   }
   // 새 회사 셋 (서버 sql/2026-12-08-firms.sql과 같다): 처음 밑천 30개씩과 예시 일감. 예전 체험판 기록에도 한 번 더한다
@@ -1606,6 +1607,47 @@ export class DemoBackend {
       { id: W.nextId++, spot: 'sb_boat', account: 'ship', kind: 'boatfix', cause: 'wind', at: now - 7 * H });
     W.firms = true;
     return W;
+  }
+  // 다른 나라 수출 주문 (서버 sql/2026-12-08-exports.sql과 같다): 체험판에는 네 가지 주문을 하나씩 넣어 둔다
+  exportItem(product) {
+    return { car: { account: 'car', kind: 'assemble', price: 9, stuff: 3, spots: ['cf1', 'cf2'] }, ship: { account: 'ship', kind: 'shipbuild', price: 15, stuff: 5, spots: ['sb_new'] },
+      furniture: { account: 'wood', kind: 'furniture', price: 6, stuff: 2, spots: ['wf1', 'wf2', 'wf3'] }, bread: { account: 'bake', kind: 'bakeorder', price: 5, stuff: 1, spots: ['bk1', 'bk2', 'bk3'] } }[product];
+  }
+  exportPlace(W, e) {
+    if (e.closed) return;
+    const it = this.exportItem(e.product);
+    let have = W.breaks.filter((b) => b.export === e.id).length;
+    for (const sp of it.spots) {
+      if (have >= e.need) break;
+      if (W.breaks.some((b) => b.spot === sp && !b.done)) continue;
+      W.breaks.push({ id: W.nextId++, spot: sp, account: e.account, kind: it.kind, cause: 'export', at: Date.now(), export: e.id });
+      have++;
+    }
+  }
+  exportFill(W) {
+    const now = Date.now();
+    for (const e of W.exports || []) if (!e.closed && e.due <= now) { // 기한이 지나면 남은 것은 취소
+      for (const b of W.breaks) if (b.export === e.id && !b.done) Object.assign(b, { done: now, auto: 'late' });
+      Object.assign(e, { closed: now, result: 'late' });
+    }
+    for (const e of W.exports || []) this.exportPlace(W, e);
+  }
+  exportDemo(W) {
+    if (W.exports) return W;
+    const due = new Date(); due.setDate(due.getDate() + (due.getDay() === 6 ? 2 : 1)); due.setHours(23, 0, 0, 0);
+    W.exports = [['눈꽃 나라', 'car', 3], ['해바라기 나라', 'furniture', 2], ['파도 나라', 'bread', 2], ['무지개섬 나라', 'ship', 1]].map(([country, product, need], i) => {
+      const it = this.exportItem(product);
+      return { id: i + 1, country, product, account: it.account, need, price: it.price, stuff: it.stuff, at: Date.now() - (i + 1) * 1800000, due: due.getTime(), closed: null, result: null };
+    });
+    for (const e of W.exports) this.exportPlace(W, e);
+    return W;
+  }
+  exportsJson(W) {
+    const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
+    return (W.exports || []).filter((e) => !e.closed || Date.now() - e.closed < 86400000).slice().reverse().map((e) => {
+      const B = W.breaks.filter((b) => b.export === e.id);
+      return { ...e, done: B.filter((b) => b.by).length, placed: B.length, makers: [...new Set(B.filter((b) => b.by).map((b) => nameOf(b.by)).filter(Boolean))] };
+    });
   }
   // 진숲 빵집 (서버 sql/2026-12-08-bakery.sql과 같다): 처음 밑천 30개. 예전 체험판 기록에도 한 번 더한다
   bakeDemo(W) {
@@ -1629,7 +1671,9 @@ export class DemoBackend {
     return out;
   }
   worksJson(me) {
-    const W = this.worksDb(), c = this.worksConf(), now = Date.now(), td = iso(new Date()), L = this.worksLedger();
+    const W = this.worksDb(), c = this.worksConf(), now = Date.now(), td = iso(new Date());
+    this.exportFill(W);
+    const L = this.worksLedger();
     const r2 = (x) => Math.round(x * 100) / 100, wk = iso(new Date(now - 7 * 86400000));
     const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
     const accounts = ['village', 'wood', 'power', 'air', 'car', 'build', 'ship', 'bake'].map((a) => {
@@ -1642,8 +1686,9 @@ export class DemoBackend {
     const doneToday = W.breaks.filter((b) => b.done && iso(new Date(b.done)) === td);
     return {
       now, today: td, sunday: new Date().getDay() === 0, conf: c, accounts,
-      jobs: W.breaks.filter((b) => !b.done).sort((p, q) => p.at - q.at).map((b) => ({ id: b.id, spot: b.spot, kind: b.kind, cause: b.cause, account: b.account, at: b.at })),
-      done: doneToday.sort((p, q) => q.done - p.done).map((b) => ({ spot: b.spot, kind: b.kind, by: b.by ? nameOf(b.by) : null, auto: b.auto || null, at: b.done })),
+      jobs: W.breaks.filter((b) => !b.done).sort((p, q) => p.at - q.at).map((b) => ({ id: b.id, spot: b.spot, kind: b.kind, cause: b.cause, account: b.account, export: b.export || null, at: b.at })),
+      done: doneToday.sort((p, q) => q.done - p.done).map((b) => ({ spot: b.spot, kind: b.kind, by: b.by ? nameOf(b.by) : null, auto: b.auto || null, export: b.export || null, at: b.done })),
+      exports: this.exportsJson(W),
       mine: me ? doneToday.filter((b) => b.by === me).length : 0,
       power: { battery: W.battery, today: { solar: 0, wind: 0, hours: 0 }, days: W.days.slice(-7) },
       weather: null,
@@ -1661,7 +1706,18 @@ export class DemoBackend {
     this.child(me).fruits += c.wage;
     W.ledger.push({ account: b.account, day: td, kind: 'wage', amount: -c.wage, item: b.spot, child: me });
     if (['repair', 'pave', 'boatfix', 'scrape'].includes(b.kind)) W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -c.fee, item: b.spot }, { account: b.account, day: td, kind: 'fee', amount: c.fee, item: b.spot });
-    return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage };
+    let ex = null;
+    if (b.export) { // 수출 일감: 수출 대금과 재료 값, 다 만들면 주문을 닫는다
+      const e = (W.exports || []).find((x) => x.id === b.export);
+      if (e) {
+        W.ledger.push({ account: b.account, day: td, kind: 'export', amount: e.price, qty: 1, item: e.product, child: me }, { account: b.account, day: td, kind: 'stuff', amount: -e.stuff, qty: 1, item: e.product });
+        const done = W.breaks.filter((x) => x.export === e.id && x.by).length;
+        if (!e.closed && done >= e.need) Object.assign(e, { closed: Date.now(), result: 'done' });
+        ex = { id: e.id, country: e.country, product: e.product, price: e.price, done, need: e.need };
+      }
+    }
+    this.exportFill(W);
+    return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage, export: ex };
   }
   // 체험판에서만: 센 바람이 불어 벤치 하나가 부서진다 (서버는 대구의 진짜 바람으로 정한다)
   kids_works_demo_storm({ p_token }) {

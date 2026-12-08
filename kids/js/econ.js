@@ -59,6 +59,13 @@ export function createEcon({ rpc, getToken, openSheet, close, works, features, o
           h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '회사'), h('th', { scope: 'col' }, '들어옴'), h('th', { scope: 'col' }, '나감'), h('th', { scope: 'col' }, '이익'), h('th', { scope: 'col' }, '가진 열매'))),
           h('tbody', {}, rows))),
         h('p', { class: 'note' }, '이익은 들어온 열매에서 나간 열매(품삯, 전기 값, 재료 값 같은 것)를 뺀 거예요. 회사 이름을 누르면 그 회사 통장을 봐요. 하루에 이익이 남으면 그 10분의 1을 밤에 나눔 통장에 내요.')));
+      // 다른 나라 수출 주문 (2026-12-08): 오늘 들어온 수출 대금과 주문들
+      if (F.export && works && works.exportCard && (wd.exports || []).length) {
+        const exIn = ids.reduce((p, id) => p + (Number((acc(id).today || {}).export) || 0), 0);
+        out.push(h('section', { class: 'bank-sec ex-sec' }, h('h3', {}, '🌏 다른 나라 수출'),
+          h('p', {}, `오늘 회사들이 받은 수출 대금: 열매 ${n1(exIn)}개`),
+          ...wd.exports.map((e) => works.exportCard(e))));
+      }
       // 지난 7일 이익 (회사마다 작은 막대)
       const days = dayList(wd.today);
       const series = ids.map((id) => {

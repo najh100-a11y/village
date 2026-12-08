@@ -19,7 +19,8 @@ const verse = (k) => h('blockquote', { class: 'tithe-verse small' }, h('p', {}, 
 const bread = (n = 1) => `🍞`.repeat(Math.max(0, Math.min(n, 5)));
 
 export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {}, onSessionLost, openSheet, enabled = () => true, goPlace = () => {},
-  people = () => [], drawFace = () => {}, msgs = {}, onGave = () => {}, say = () => {} }) {
+  people = () => [], drawFace = () => {}, msgs = {}, onGave = () => {}, say = () => {},
+  exportJobs = () => [], loadWorks = () => Promise.resolve(), openExportJob = () => {}, exportCard = () => null }) {
   let data = null, body = null, busy = false, lastLevel = null, timer = 0, view = null;
   const conf = () => ({ ...FOOD_CONF, ...((data && data.conf) || {}) });
   const foods = () => (data && data.foods) || {};
@@ -252,7 +253,9 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
   let buyN = 1, bakeN = 1, tab = 'buy';
   function bakeryView() {
     const F = foods(), c = conf();
-    const tabs = h('div', { class: 'trade-tabs', role: 'tablist' }, [['buy', '🛒 빵 사기'], ['bake', '🔥 빵 굽기'], ['learn', '📖 배워요']].map(([id, t]) => h('button', {
+    const exJobs = exportJobs();
+    if (tab === 'export' && !exJobs.length) tab = 'buy';
+    const tabs = h('div', { class: 'trade-tabs', role: 'tablist' }, [['buy', '🛒 빵 사기'], ['bake', '🔥 빵 굽기'], ...(exJobs.length ? [['export', `🌏 수출 ${exJobs.length}`]] : []), ['learn', '📖 배워요']].map(([id, t]) => h('button', {
       type: 'button', role: 'tab', class: tab === id ? 'on' : '', 'aria-selected': String(tab === id), onclick: () => { tab = id; redraw(); } }, t)));
     const out = [tabs, stock()];
     if (tab === 'buy') {
@@ -271,6 +274,16 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
         : h('section', { class: 'bank-sec' }, h('p', { class: 'bank-good' }, '밀가루가 없어요. 진숲 방앗간에서 밀을 빻아 와요.'),
           h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('mill'); } }, '🌾 방앗간으로 가기'))));
       out.push(h('p', { class: 'note' }, '구운 빵은 먹거나, 친구에게 나눠 주거나, 무역 항구에 온 다른 마을 배에 팔 수 있어요(빵 하나에 열매 1개).'));
+    } else if (tab === 'export') {
+      // 다른 나라 수출 빵: 빵집 밀가루로 빵 상자를 구우면 빵집이 품삯을 주고 수출 대금을 받는다 (마을 일터 일감)
+      const seen = new Set();
+      for (const j of exJobs) if (j.ex && !seen.has(j.ex.id)) { seen.add(j.ex.id); const card = exportCard(j.ex); if (card) out.push(card); }
+      out.push(h('section', { class: 'bank-sec' }, h('h3', {}, '📦 수출할 빵 상자 굽기'),
+        h('p', {}, '빵집 밀가루로 구워요. 내 밀가루와 빵은 쓰지 않아요. 한 상자를 구워 담으면 빵집이 품삯 열매를 주고, 빵집에는 수출 대금이 들어와요.'),
+        h('div', { class: 'wk-jobs' }, exJobs.map((j) => h('div', { class: 'wk-job ex' }, h('span', { class: 'wk-ic', 'aria-hidden': 'true' }, '📦'),
+          h('div', {}, h('b', {}, j.ex ? `${j.ex.country}에 보낼 빵 상자` : '수출할 빵 상자'), h('span', {}, `오븐 ${String(j.spot).slice(2)}`)),
+          h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => openExportJob(j.spot) }, '굽기')))),
+        h('p', { class: 'note' }, '마을 일은 하루에 몇 번까지만 할 수 있어요(다른 회사 일과 함께 세요).')));
     } else {
       out.push(h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
         h('p', {}, '빵 반죽이 부푸는 것은 이스트(효모) 덕분이에요. 이스트는 세포 하나로 된 아주 작은 균류예요. 반죽 속 당을 먹고(발효) 이산화탄소 기체를 내뿜는데, 이 기체가 반죽 속 글루텐에 갇혀 빵이 부풀어요.'),
@@ -361,7 +374,13 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
       view = bakeryView;
     } finally { busy = false; redraw(); }
   }
-  function openBakery(which = null) { if (which) tab = which; show('🥖 진숲 빵집', bakeryView); }
+  let wantTab = null; // 마을 일자리에서 '빵집으로 가기'를 누르고 왔으면 '수출' 칸부터
+  function openBakery(which = null) {
+    if (which) tab = which;
+    const want = wantTab; wantTab = null;
+    show('🥖 진숲 빵집', bakeryView);
+    loadWorks().then(() => { if (want && exportJobs().length) tab = want; if (data) redraw(); }); // 수출 빵 일감은 마을 일터 자료에서 온다
+  }
 
   // ---------- 문, 할 일 ----------
   function onDoor(id) {
@@ -382,7 +401,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     if (r.filled) toast(`친구 요리를 먹었더니 배가 ${conf().dish}만큼 찼어요. ${BELLY[level()].name}.`, 3000);
   }
   if (btn) btn.addEventListener('click', () => openEat());
-  const api = { load, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, level, get data() { return data; } };
+  const api = { load, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, level, nextTab: (t) => { wantTab = t; }, get data() { return data; } };
   if (window.kvDemo) window.kvFood = api; // 체험판 시험용
   return api;
 }

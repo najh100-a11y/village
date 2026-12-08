@@ -7,7 +7,7 @@ import { toon, toonGradient } from './avatar.js';
 import { mergeStatic } from './merge.js';
 import { HARBOR } from './isles.js';
 import {
-  CAR, carW, CAR_BAYS, CAR_OFFICE, carDoor, BUILD, BUILD_YARD, buildDoor, YARD, SHIP_OFFICE, SLIP, shipDoor, ROAD_SPOTS, SHIP_SPOT, BOAT_SPOT, firmSpot, isFirmSpot, ECON_BOARD,
+  CAR, carW, CAR_BAYS, CAR_OFFICE, carDoor, BUILD, BUILD_YARD, buildDoor, YARD, SHIP_OFFICE, SLIP, shipDoor, ROAD_SPOTS, SHIP_SPOT, BOAT_SPOT, NEW_SHIP, firmSpot, isFirmSpot, ECON_BOARD,
 } from './firms-data.js';
 import { KIND } from './works-data.js';
 import { tagSprite } from './worksisle.js';
@@ -107,6 +107,7 @@ function smallBoat(hull = '#3E7CB1', trim = '#FFFDF7') {
 
 export function buildFirmsIsle(v, { signMesh } = {}) {
   const scene = v.scene;
+  let slipBoat = null, newHull = null; // 조선소 비탈길: 고치는 배와 짓는 새 배 (수출 주문이 있으면 새 배)
   const sign = (text, w, o) => (signMesh ? signMesh(text, w, o) : null);
 
   // ================= 진숲 자동차 공장 =================
@@ -308,7 +309,25 @@ export function buildFirmsIsle(v, { signMesh } = {}) {
     const bx = sl.x0 + 2.6, by = TOP - Math.tan(ang) * 2.6 + 0.62;
     boat.position.set(bx, by, (sl.z0 + sl.z1) / 2);
     boat.rotation.z = -ang;
-    deck.add(boat);
+    slipBoat = noMerge(boat); // 수출할 새 배를 지을 때는 이 배 대신 뼈대만 있는 새 배가 올라온다
+    scene.add(boat);
+    // 짓는 중인 새 배 (수출 주문, 2026-12-08): 용골과 늑골, 아래쪽 널빤지 몇 장
+    {
+      const nh = new THREE.Group(), raw = toon('#D9B48A'), rib = toon('#B98552');
+      nh.add(box(4.2, 0.16, 0.22, rib, 0, 0.0, 0)); // 용골
+      nh.add(box(0.16, 1.3, 0.2, rib, -2.0, 0.6, 0)); // 이물 기둥
+      for (let k = 0; k < 7; k++) {
+        const x = -1.5 + k * 0.52, w = 0.55 + Math.min(k, 3) * 0.18;
+        for (const s of [-1, 1]) { const r2 = box(0.1, 1.0, 0.1, rib, x, 0.5, s * w); r2.rotation.x = -s * 0.28; nh.add(r2); }
+        nh.add(box(0.1, 0.1, w * 2, rib, x, 0.05, 0));
+      }
+      for (const s of [-1, 1]) for (const yy of [0.18, 0.4]) nh.add(box(3.2, 0.1, 0.06, raw, 0.1, yy, s * (0.95 - (0.4 - yy) * 0.6)));
+      nh.position.set(bx, by - 0.2, (sl.z0 + sl.z1) / 2);
+      nh.rotation.z = -ang;
+      nh.visible = false;
+      newHull = noMerge(nh);
+      scene.add(nh);
+    }
     for (const dx of [-1.3, 0, 1.3]) { const c = box(0.3, 0.55, 1.2, dark, bx + dx, TOP - Math.tan(ang) * (2.6 + dx) + 0.3, (sl.z0 + sl.z1) / 2); c.rotation.z = -ang; deck.add(c); }
     // 지붕: 기둥 넷과 박공 지붕
     const rx0 = sl.x0 + 0.2, rx1 = sl.x1 - 1.2, rz0 = YARD.z0 + 0.15, rz1 = YARD.z1 - 0.15, RH = 3.4;
@@ -377,8 +396,8 @@ export function buildFirmsIsle(v, { signMesh } = {}) {
   function addMarker(job) {
     const spot = job.spot, info = firmSpot(spot);
     if (!info) return null;
-    const m = { kind: job.kind, job: job.id, g: new THREE.Group(), door: null };
-    const t = tagSprite(job.kind);
+    const m = { kind: job.kind, job: job.id, export: job.cause === 'export', g: new THREE.Group(), door: null };
+    const t = tagSprite(job.cause === 'export' ? 'export' : job.kind); // 다른 나라 수출 주문은 '🌏 수출' 표
     if (info.road) {
       const r = ROAD_SPOTS.find((q) => q.spot === spot);
       const ph = pothole();
@@ -410,6 +429,10 @@ export function buildFirmsIsle(v, { signMesh } = {}) {
         tb.position.set(info.door.x - 0.9, 0, info.door.z + 0.35);
         m.g.add(tb);
       }
+    } else if (info.slip) {
+      if (slipBoat) slipBoat.visible = false;
+      if (newHull) newHull.visible = true;
+      t.position.set(NEW_SHIP.x, 2.55, NEW_SHIP.z); // 지붕(약 3.5) 아래에 보이게
     } else if (info.boat) {
       t.position.set(BOAT_SPOT.x, 2.7, BOAT_SPOT.z);
       const tb = new THREE.Group();
@@ -437,13 +460,14 @@ export function buildFirmsIsle(v, { signMesh } = {}) {
     if (k >= 0) v.pickRoots.splice(k, 1);
     const b = bays.get(spot);
     if (b) { b.shutter.visible = true; b.car.visible = false; }
+    if (spot === 'sb_new') { if (slipBoat) slipBoat.visible = true; if (newHull) newHull.visible = false; }
   }
   function update(data) {
     const jobs = ((data && data.jobs) || []).filter((j) => isFirmSpot(j.spot));
     const open = new Map(jobs.map((j) => [j.spot, j]));
     for (const [spot, m] of markers) {
       const j = open.get(spot);
-      if (!j || j.kind !== m.kind) { removeMarker(spot, m); markers.delete(spot); }
+      if (!j || j.kind !== m.kind || (j.cause === 'export') !== !!m.export) { removeMarker(spot, m); markers.delete(spot); }
     }
     for (const [spot, j] of open) {
       if (markers.has(spot)) { markers.get(spot).job = j.id; continue; }
