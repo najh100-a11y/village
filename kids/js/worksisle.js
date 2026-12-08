@@ -8,6 +8,7 @@ import { mergeStatic } from './merge.js';
 import {
   WK_ROT, wkW, WOOD_SHOP, LUMBER, POWER_HOUSE, PANEL, PANELS, TURBINES, TOWER_H, ROTOR_R, AV_BENCHES, OLD_BENCHES, WOOD_SPOTS, KIND, spotInfo,
 } from './works-data.js';
+import { isFirmSpot } from './firms-data.js';
 
 const FONT = '"Maplestory Bold", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 function mk(geo, mat, x = 0, y = 0, z = 0) {
@@ -32,10 +33,10 @@ function canvasTex(w, h, draw) {
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 // 떠 있는 이름표 (늘 화면을 본다): 고장, 먼지, 눈, 점검
 const tagCache = new Map();
-function tagSprite(kind) {
+export function tagSprite(kind) {
   if (!tagCache.has(kind)) {
     const K = KIND[kind] || KIND.repair;
-    const col = { repair: '#E8714F', clean: '#B58A4A', snow: '#5FA8D8', inspect: '#E2A23A' }[kind] || '#E8714F';
+    const col = { repair: '#E8714F', clean: '#B58A4A', snow: '#5FA8D8', inspect: '#E2A23A', pave: '#E2A23A', assemble: '#3D7DDB', boatfix: '#E8714F', scrape: '#3E8E7E' }[kind] || '#E8714F';
     const { t } = canvasTex(256, 112, (ctx, w, h) => {
       ctx.fillStyle = '#FFFDF7'; rrect(ctx, 6, 6, w - 12, h - 24, 26); ctx.fill();
       ctx.lineWidth = 8; ctx.strokeStyle = col; ctx.stroke();
@@ -389,7 +390,7 @@ export function buildWorksIsle(v, { signMesh } = {}) {
   let lastData = null;
   function update(data) {
     lastData = data;
-    const jobs = (data && data.jobs) || [];
+    const jobs = ((data && data.jobs) || []).filter((j) => !isFirmSpot(j.spot)); // 새 회사 셋의 일은 firmsisle.js가 그린다
     const open = new Map(jobs.map((j) => [j.spot, j]));
     for (const [spot, m] of markers) {
       const j = open.get(spot);

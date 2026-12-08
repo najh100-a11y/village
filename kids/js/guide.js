@@ -8,6 +8,7 @@ import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from 
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
 import { wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
+import { CAR, carDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
@@ -281,10 +282,26 @@ export function createGuide(o) {
         if (!Number.isFinite(x)) continue;
         const K = WK_KIND[j.kind] || WK_KIND.repair;
         add({ id: 'job_' + j.spot, isle: regionOf(x, z), cat: 'town', icon: K.icon, name: info.name, label: K.tag, short: `${WK_CAUSE[j.cause] || K.tag} · ${K.verb}`, x: n2(x), z: n2(z), lbl: 'e', need: 'works', small: true,
-          lines: [`${WK_CAUSE[j.cause] || ''} 가서 ${K.verb === '고치기' ? '고치면' : K.verb === '닦기' ? '닦으면' : '치우면'} 품삯 열매를 받아요.`],
+          lines: [`${WK_CAUSE[j.cause] || ''} 가서 ${K.when || '일하면'} 품삯 열매를 받아요.`],
           go: { t: 'door', id: 'job_' + j.spot } });
       }
     }
+    // 새 회사 셋: 진숲 자동차 공장, 진숲 건설, 진숲 조선소 (2026-12-08). 일감 표시는 위의 마을 일터 고칠 곳과 같이 그린다
+    if (F.works && F.firms) {
+      const cd = carDoor(CAR_OFFICE.lx), bd = buildDoor();
+      add({ id: 'co_car', isle: regionOf(cd.x, cd.z), cat: 'town', icon: '🚗', name: '진숲 자동차 공장', short: '자동차 조립, 회사 통장', x: n2(CAR.x), z: n2(CAR.z), lbl: 'n', need: 'works',
+        lines: ['탈것과 부품을 만들어 파는 회사예요. 열매 상점에서 탈것이 팔리면 공장에 조립 주문이 들어와요.', '조립 칸 앞에 가서 뼈대, 바퀴, 몸체, 운전대, 불빛 검사 차례대로 조립하면 품삯 열매를 받아요.'],
+        go: { t: 'door', id: 'co_car' } });
+      add({ id: 'co_build', isle: regionOf(bd.x, bd.z), cat: 'town', icon: '🏗️', name: '진숲 건설', short: '패인 길 메우기, 회사 통장', x: n2(BUILD.x), z: n2(BUILD.z), lbl: 'w', need: 'works',
+        lines: ['집 모양과 집 넓히기 공사를 팔고, 마을 길의 패인 곳을 메우는 회사예요.', '대구에 큰비가 오거나 얼었던 땅이 녹으면, 그리고 화요일·금요일 아침에 길이 패요. 가서 메우면 품삯 열매를 받아요.'],
+        go: { t: 'door', id: 'co_build' } });
+      add({ id: 'co_ship', isle: 'main', cat: 'town', icon: '⚓', name: '진숲 조선소', short: '배 고치기, 따개비 떼기', x: n2(SHIP_OFFICE.x), z: n2(SHIP_OFFICE.z), lbl: 's', need: 'works',
+        lines: ['무역 항구 잔교 끝에 있는 배 고치는 곳이에요. 센 바람에 배가 다치면 고치고, 수요일 아침에는 배 밑바닥 따개비를 떼어 내요.', '다른 마을 주문을 마을이 다 채우면 짐을 실어 가는 값(운임)을 조선소가 받아요.'],
+        go: { t: 'door', id: 'co_ship' } });
+    }
+    if (F.works || F.trade) add({ id: 'econ_board', isle: 'main', cat: 'town', icon: '📈', name: '마을 물가판', short: '회사들의 오늘 장사, 작물 시세', x: ECON_BOARD.x, z: ECON_BOARD.z, lbl: 'n',
+      lines: ['마을 회사들이 오늘 열매를 얼마나 벌고 썼는지, 지난 7일 이익은 어땠는지 한눈에 봐요.', '마을 살림에 들어온 세금과 오늘 값이 내려간 작물도 봐요.'],
+      go: { t: 'door', id: 'econ_board' } });
     // 진숲 비행장: 격납고, 관제탑 (2026-12-08)
     if (F.air) {
       const hW = airW(HANGAR.a - HANGAR.ha - 1.3, HANGAR.b), tW = airW(TOWER.a, TOWER.b), rW = airW(RUNWAY.a, 0);
@@ -461,6 +478,14 @@ export function createGuide(o) {
         g.append(sv('circle', { cx: n2(w.x), cy: n2(w.z), r: 0.95, fill: '#F4F6F8', stroke: '#9AA3AD', 'stroke-width': 0.25 }));
         for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 - Math.PI / 2; g.append(sv('line', { x1: n2(w.x), y1: n2(w.z), x2: n2(w.x + Math.cos(a) * 2.2), y2: n2(w.z + Math.sin(a) * 2.2), stroke: '#9AA3AD', 'stroke-width': 0.3, 'stroke-linecap': 'round' })); }
       }
+    }
+    // 새 회사 셋: 자동차 공장, 건설 사무실과 공사 마당, 조선소 수리 부두 (firms-data.js와 같은 값)
+    if ((o.ctx().features || {}).firms) {
+      g.append(sv('rect', { x: -CAR.hw, y: -CAR.hd, width: CAR.hw * 2, height: CAR.hd * 2, rx: 0.3, transform: `translate(${n2(CAR.x)} ${n2(CAR.z)}) rotate(${n2((-CAR.rot * 180) / Math.PI)})`, fill: '#EEF1F4', stroke: '#D9483B', 'stroke-width': 0.35 }));
+      g.append(sv('rect', { x: n2(BUILD_YARD.x0), y: n2(BUILD_YARD.z0), width: n2(BUILD_YARD.x1 - BUILD_YARD.x0), height: n2(BUILD_YARD.z1 - BUILD_YARD.z0), rx: 0.4, fill: '#D9BF8C' }));
+      g.append(sv('rect', { x: n2(BUILD.x - BUILD.hw), y: n2(BUILD.z - BUILD.hd), width: BUILD.hw * 2, height: BUILD.hd * 2, rx: 0.3, fill: '#F7E7B4', stroke: '#E2A23A', 'stroke-width': 0.35 }));
+      g.append(sv('rect', { x: SHIPYARD.x0, y: SHIPYARD.z0, width: SLIP.x0 - SHIPYARD.x0, height: SHIPYARD.z1 - SHIPYARD.z0, fill: '#B07F4E' }));
+      g.append(sv('rect', { x: SLIP.x0, y: SHIPYARD.z0, width: SHIPYARD.x1 - SLIP.x0, height: SHIPYARD.z1 - SHIPYARD.z0, fill: '#2F5F8A', rx: 0.3 }));
     }
     // 진숲 비행장: 활주로(가운데 점선), 계류장, 격납고, 관제탑, 빌려주는 비행기 (air-data.js와 같은 값)
     {

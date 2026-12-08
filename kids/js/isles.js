@@ -184,11 +184,12 @@ export const HARBOR = {
   head: { x0: 58.2, x1: 62.8, z0: 3.4, z1: 7.8 },
   ship: { x: 64.0, z: 10.9, len: 8.6, beam: 2.7, plank: 61.3 },
   door: { x: 37.6, z: 5.6 }, // 항구 가게 앞 (누르면 무역 항구 창)
+  yard: { x0: 62.8, x1: 74.2, z0: 3.0, z1: 8.0 }, // 2026-12-08 진숲 조선소 수리 부두 (끝 마당 동쪽, 동쪽 절반은 배를 끌어 올리는 비탈길)
 };
 const inR = (r, x, z, m) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m;
 export function onHarbor(x, z, m = 0) {
   const H = HARBOR;
-  return inR(H.quay, x, z, m) || inR(H.head, x, z, m) || (x >= H.pier.x0 - m && x <= H.pier.x1 + m && Math.abs(z - H.pier.z) <= H.pier.hw + m);
+  return inR(H.quay, x, z, m) || inR(H.head, x, z, m) || inR(H.yard, x, z, m) || (x >= H.pier.x0 - m && x <= H.pier.x1 + m && Math.abs(z - H.pier.z) <= H.pier.hw + m);
 }
 // 배(바다 낚시 배)가 지나갈 수 없는 항구 자리: 잔교, 끝 마당, 대어 놓은 배
 export function harborBlock(x, z, m = 0) {
@@ -235,7 +236,7 @@ export function clampWalk(p) {
   }
   {
     const H = HARBOR, pr = { x0: H.pier.x0, x1: H.pier.x1, z0: H.pier.z - H.pier.hw, z1: H.pier.z + H.pier.hw };
-    for (const r of [H.quay, H.head, pr]) {
+    for (const r of [H.quay, H.head, H.yard, pr]) {
       const [qx, qz] = clampRect(r, p);
       const e = Math.hypot(p.x - qx, p.z - qz);
       if (e < bd) { bd = e; bx = qx; bz = qz; }

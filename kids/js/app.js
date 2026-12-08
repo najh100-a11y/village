@@ -46,6 +46,8 @@ import { SEA_KINDS } from './turtle-data.js';
 import { fmtRing } from './flight.js';
 import { spotInfo as workSpot, KIND as WORK_KIND } from './works-data.js';
 import { createNoticeBoard } from './notice.js';
+import { createEcon } from './econ.js';
+import { createQuick } from './quick.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
 import { VEHICLES, VEH_IDS, vehicleModel, makeVehicle, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS, VEH_COLORS, defaultLook, lookCode, parseLook, lookBonus, lookOwned, lookToSaved, lookFromSaved, hornOf } from './vehicles.js';
@@ -61,7 +63,7 @@ let memory = null;
 let qt = null;
 let copy = null;
 let net = null;
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, econ = null, quick = null;
 const online = new Set();
 let hintShown = false;
 
@@ -274,6 +276,7 @@ async function boot() {
     village, rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet, demo: DEMO, goPlace: (id) => goPlace(id),
     enabled: () => !!(state.features || {}).works,
     hasAir: () => !!(state.features || {}).air,
+    hasFirms: () => !!(state.features || {}).firms, // 진숲 자동차, 진숲 건설, 진숲 조선소 (2026-12-08)
     onJobDone: (j) => { if (net) net.send('job', { s: j.spot }); logLine(state.me.village_name, `${WORK_KIND[j.kind].icon} ${workSpot(j.spot).name} ${WORK_KIND[j.kind].done}`, true); },
   });
   // 진숲 비행장: 격납고(빌려 타기, 사기, 색), 관제탑(고리 코스 기록, 배지). 나는 것은 play3d.flight (숫자와 규칙은 서버가 정한다)
@@ -298,6 +301,18 @@ async function boot() {
     turtleName: () => petName('pet_turtle'),
     openShopPets: () => { petTab = 'wild'; openShop('pet'); },
     onFound: (k) => logLine(state.me.village_name, `🐢 바닷속에서 ${SEA_KINDS[k].icon} ${josa(SEA_KINDS[k].name, '을', '를')} 만났어요!`, true),
+  });
+  // 📈 마을 물가판: 회사들의 오늘 장사와 지난 7일 이익, 마을 세금, 오늘 작물 시세 (숫자는 서버가 셈한 것 그대로)
+  econ = createEcon({
+    rpc, getToken: token, openSheet, close: () => modal.close(), works, features: () => state.features || {}, onSessionLost: sessionLost,
+    openMarket: () => goPlace('harbor_market'),
+    openCompany: (id) => { if (works) works.openCompany(id); },
+  });
+  // ⭐ 바로가기: 오늘 할 일과 자주 쓰는 창을 한곳에 (은행·헌금·가방·상점·일자리·물가판은 그 자리에서 열고, 놀이하는 곳은 걸어간다)
+  quick = createQuick({
+    openSheet, close: () => modal.close(), missions: todayMissions,
+    fruits: () => (state.me && Number.isInteger(state.me.fruits) ? state.me.fruits : null),
+    groups: () => quickGroups(),
   });
   // 🔔 알림판: 오늘 할 일, 새 소식, 선생님 공지
   notice = createNoticeBoard({ openSheet, close: () => modal.close(), rpc, getToken: token, features: () => state.features || {}, missions: todayMissions, onSessionLost: sessionLost });
@@ -363,6 +378,9 @@ function bindUi() {
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') modal.close(); });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { if (modal.isOpen) modal.close(); else $('#sayPanel').hidden = true; }
+    // Q: 바로가기 (글을 쓰는 중이거나 놀이 중이면 열지 않는다)
+    if ((e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') && !e.ctrlKey && !e.metaKey && !e.altKey && quick && state.me && !modal.isOpen && !$('#btnQuick').hidden
+      && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') && !document.body.classList.contains('in-game') && $('#hud') && !$('#hud').hidden) { e.preventDefault(); quick.open(); }
   });
   // 말하기 판: 글 쓰기(선생님이 켰을 때)와 정해진 말, 이모티콘
   const panel = $('#sayPanel');
@@ -917,6 +935,7 @@ async function enterVillage(greet) {
   village.setPaused(false);
   updateHud();
   $('#hud').hidden = false;
+  $('#btnQuick').hidden = false;
   if (greet) {
     if (document.documentElement.classList.contains('touch')) $('#hint').textContent = document.body.classList.contains('tidy') ? '방향 단추나 누른 곳으로 걸어요 · 두 손가락으로 벌리면 크게 보여요' : '방향 단추로 걷고, 점프로 폴짝! · 가고 싶은 곳을 눌러도 가요';
     $('#hint').hidden = false;
@@ -2140,6 +2159,8 @@ function showNews() {
   if (state.features.tithe) news.unshift(['tithe', "새 소식! 광장 큰 나무 서쪽에 감사 헌금함과 '하나님 나라의 일' 게시판이 생겼어요. 이번 주 번 열매의 십분의 일을 하나님께 감사하며 드리고, 세상 곳곳의 하나님 나라 일을 알고 함께 기도해요."]);
   if (state.features.turtle) news.unshift(['turtle', "새 소식! 열매 상점 '특별한 친구' 칸에 푸른바다거북이 왔어요. 바다거북 친구가 있으면 바닷가 마을 동쪽 '바다거북 나루'에서 등에 타고 마을 둘레 바다를 헤엄쳐요. 잠수하면 산호, 잘피, 해파리, 문어, 해마를 만나고, 물 위에서는 돌고래를 만나요. 떠다니는 바다 쓰레기도 주워요."]);
   if (state.features.air) news.unshift(['air', "새 소식! 시내 북서쪽 큰길 끝에 '진숲 비행장'이 생겼어요. 격납고에서 비행기를 빌려 섬 하늘을 마음껏 날고, 공중제비와 옆으로 한 바퀴 같은 곡예도 해 봐요. 열매를 모아 내 비행기를 살 수도 있어요. 관제탑에는 고리 코스 기록판이 있어요."]);
+  if (state.features.firms) news.unshift(['quick', "새 소식! 오른쪽 맨 위 초록 '⭐ 바로가기' 단추를 누르면 오늘 할 일, 열매 은행, 헌금함, 가방, 상점, 마을 일자리, 마을 물가판을 걸어가지 않고 바로 열어요. 컴퓨터에서는 Q 키를 눌러도 돼요."]);
+  if (state.features.firms) news.unshift(['firms', "새 소식! 회사 셋이 새로 생겼어요. 비행장 가는 큰길 가에 '진숲 자동차' 공장, 이웃 마을과 놀이동산 사이 숲에 '진숲 건설', 무역 항구 잔교 끝에 '진숲 조선소'가 있어요. 탈것이 팔리면 자동차를 조립하고, 큰비가 오면 패인 길을 메우고, 센 바람이 불면 배를 고쳐요. 열매 은행 북쪽 길가의 '마을 물가판'에서는 회사들의 오늘 장사를 한눈에 봐요."]);
   if (state.features.works) news.unshift(['works', "새 소식! 마을 들판 가는 큰길에 '진숲 목공소'와 '진숲 전력'이 생겼어요. 대구에 진짜로 센 바람이 불면 큰길 벤치가 부서지고, 태양광 판에는 먼지와 눈이 앉아요. 가서 고치고 닦으면 회사가 품삯 열매를 줘요. 회사마다 통장이 있고, 마을 살림 통장도 있어요. 주일에는 일을 쉬어요."]);
   if (state.features.field) news.unshift(['field', "새 소식! 시내 서북서쪽 큰길 끝에 '마을 들판'이 생겼어요. 들판 관리소에서 땅을 사거나 빌리고, 농기구 가게에서 도구를 사거나 빌려 밭과 논에 농사를 지어요. 쌀과 밀도 거둘 수 있어요."]);
   // 2026-12-08: 밭의 꽃과 작물, 무역 항구, 오늘 시세, 비가 주는 물, 알림판
@@ -2184,7 +2205,7 @@ const NEWS_DATES = {
   arcstrong: '2026-11-22', arcoop: '2026-11-22', arcade2: '2026-11-22', pethouse: '2026-11-22', arcade: '2026-11-22', arclevel: '2026-11-25',
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
-  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08',
+  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2202,6 +2223,8 @@ const NEWS_GO = {
   market: { go: () => goPlace('harbor_market'), goText: '📈 시세판으로 가기' },
   farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
+  firms: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
+  quick: { go: () => quick && quick.open(), goText: '⭐ 바로가기 열기' },
   city: { go: () => guide && guide.open(), goText: '🗺️ 마을 지도 보기' },
   guide: { go: () => guide && guide.open(), goText: '🗺️ 마을 지도 보기' },
 };
@@ -3595,7 +3618,8 @@ function onEnter(id) {
   if (String(id).startsWith('harbor') && state.features.trade) return trade.open(id === 'harbor_market' ? 'market' : 'orders'); // 무역 항구, 시세판, 주문 게시판
   if (id === 'offering' && state.features.tithe) return tithe.open(); // 감사 헌금함 (청지기 헌금)
   if (state.features.field && field && field.onDoor(id)) return; // 마을 들판: 땅, 농기구 가게, 들판 관리소
-  if (state.features.works && works && works.onDoor(id)) return; // 마을 일터: 목공소, 전력 관리소, 고칠 곳
+  if (id === 'econ_board') { if (state.features.works || state.features.trade) econ.open(); else toast('마을 물가판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 마을 물가판 (열매 은행 북쪽)
+  if (state.features.works && works && works.onDoor(id)) return; // 마을 일터: 목공소, 전력 관리소, 자동차 공장, 건설 사무실, 조선소, 고칠 곳
   if (/^(co_|job_)/.test(String(id))) { toast('마을 일터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (state.features.air && air && air.onDoor(id)) return; // 진숲 비행장: 격납고, 관제탑, 빌려주는 비행기
   if (id === 'turtle_beach') { if (!state.features.turtle) { toast('바다거북 나루는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } loadShop().then(() => turtleUI.open()); return; } // 바다거북 나루 (가진 동물을 새로 받아 본다)
@@ -3740,6 +3764,29 @@ async function checkNotices() {
   if (n && state.me) notice_(`📢 선생님 공지가 ${n}개 있어요! 오른쪽 '🔔 알림'을 눌러 읽어 봐요.`, 5600);
 }
 // 오늘 할 일: 말씀 활동, 밭, 항구 주문. 누르면 그곳으로 간다
+// ⭐ 바로가기 칸 (기능이 켜진 것만)
+function quickGroups() {
+  const F = state.features || {};
+  const money = [], work = [], go = [];
+  if (F.bank) money.push({ icon: '🏦', name: '열매 은행', sub: '맡기기·찾기·적금·나눔', run: () => bank.open() });
+  if (F.tithe) money.push({ icon: '💝', name: '감사 헌금함', sub: '십일조와 하나님 나라의 일', run: () => tithe.open() });
+  money.push({ icon: '🎒', name: '가방', sub: '가진 물건과 도감', run: () => openBag() });
+  if (F.shop) money.push({ icon: '🛒', name: '열매 상점', sub: '사고팔기', run: () => openShop() });
+  if (F.works && works) work.push({ icon: '🔨', name: '마을 일자리', sub: '일하고 품삯 받기', run: () => works.openJobs() });
+  if ((F.works || F.trade) && econ) work.push({ icon: '📈', name: '마을 물가판', sub: '회사 장사와 작물 시세', run: () => econ.open() });
+  if (F.works && works) work.push({ icon: '🏛️', name: '마을 살림 통장', sub: '세금과 마을 돈', run: () => works.openCompany('village') });
+  if (F.trade) go.push({ icon: '⚓', name: '무역 항구', sub: '배 주문 채우기', walk: true, run: () => goPlace('harbor') });
+  if (F.field) go.push({ icon: '🌾', name: '마을 들판', sub: '땅과 농사', walk: true, run: () => goPlace('field_office') });
+  if (F.air) go.push({ icon: '🛩️', name: '진숲 비행장', sub: '비행기 타기', walk: true, run: () => goPlace('air_hangar') });
+  if (F.turtle) go.push({ icon: '🐢', name: '바다거북 나루', sub: '바다 헤엄치기', walk: true, run: () => goPlace('turtle_beach') });
+  if (F.home && homeUI) go.push({ icon: '🏠', name: '내 집', sub: '꾸미기와 밭', run: () => { if (!village.atHome || homeUI.guest) homeUI.enter(); } });
+  if (guide) go.push({ icon: '🗺️', name: '마을 지도', sub: '어디에 무엇이 있나', run: () => guide.open() });
+  return [
+    { title: '🍎 열매와 은행', items: money },
+    { title: '🏢 마을 일과 회사', items: work },
+    { title: '🚶 가 보기', note: "'걸어가요' 칸은 누르면 그곳까지 걸어가요.", items: go },
+  ];
+}
 async function todayMissions() {
   const t = state.today || {}, cur = memory ? memory.current() : null, F = state.features || {};
   const out = [];

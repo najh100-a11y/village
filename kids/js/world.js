@@ -26,10 +26,12 @@ import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
 import { buildWorksIsle } from './worksisle.js';
+import { buildFirmsIsle } from './firmsisle.js';
 import { buildAirIsle } from './airisle.js';
 import { buildTurtleSpot } from './turtle.js';
 import { airRoadPoints } from './air-data.js';
 import { onWorks } from './works-data.js';
+import { onFirms } from './firms-data.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
 import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
@@ -435,6 +437,7 @@ export class Village {
     this.raceIsle = buildRaceIsle(this, { signMesh }); // 레이싱 경기장 (북동쪽 큰길, 경주로와 관람석)
     this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
     this.worksIsle = buildWorksIsle(this, { signMesh }); // 마을 일터: 진숲 목공소, 진숲 전력 (들판 큰길 양쪽), 큰길 벤치 (벤치 목록 맨 뒤)
+    this.firmsIsle = buildFirmsIsle(this, { signMesh }); // 진숲 자동차 공장(레이싱 경기장 서쪽), 진숲 건설(이웃 마을과 놀이동산 사이), 진숲 조선소(무역 항구 끝), 마을 물가판
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
@@ -814,8 +817,8 @@ export class Village {
     // 진숲 비행장(2026-12-08)도 같다: 예전 땅과 구역으로 고르고, 비행장과 비행장 큰길에 걸린 것만 심지 않는다
     const OLD_D = DISTRICTS.filter((d) => !NEW_DISTRICTS.includes(d.id)), OLD_A = AVENUES.filter((a) => !NEW_DISTRICTS.includes(a.id));
     const ND = DISTRICTS.filter((d) => NEW_DISTRICTS.includes(d.id)), NA = AVENUES.filter((a) => NEW_DISTRICTS.includes(a.id));
-    // 마을 일터(2026-12-08) 자리도 같은 방법으로 비운다
-    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad);
+    // 마을 일터(2026-12-08)와 새 회사 셋(자동차 공장, 건설 사무실과 공사 마당) 자리도 같은 방법으로 비운다
+    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;

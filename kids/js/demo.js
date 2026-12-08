@@ -400,7 +400,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1131,6 +1131,11 @@ export class DemoBackend {
     bag[p_item] = (bag[p_item] || 0) + n;
     this.db.shopLog = this.db.shopLog || [];
     this.db.shopLog.push({ id: Date.now(), child: me, item: p_item, n, price: price * n, at: nowIso() });
+    // 탈것이 팔리면 진숲 자동차 공장에 조립 주문 (서버 kids__works_shop_trg와 같다)
+    if (String(p_item).startsWith('vh_')) {
+      const W = this.worksDb(), bay = ['cf1', 'cf2', 'cf3'].find((sp) => !W.breaks.some((b) => b.spot === sp && !b.done));
+      if (bay) W.breaks.push({ id: W.nextId++, spot: bay, account: 'car', kind: 'assemble', cause: 'order', at: Date.now() });
+    }
     return this.kids_shop({ p_token });
   }
   // ---------- 팔기: 잡은 물고기와 곤충 (팔아도 도감 기록은 남는다) ----------
@@ -1242,6 +1247,7 @@ export class DemoBackend {
     let done = false;
     if (o.got >= o.need) {
       o.done = true; done = true;
+      this.worksDb().ledger.push({ account: 'ship', day: iso(new Date()), kind: 'fee', amount: 2, item: 'trade_' + o.town }); // 진숲 조선소 운임 (서버 kids__ship_trade_trg)
       for (const id of new Set(o.gives.map((g) => g.child))) { if (!o.paid.includes(id)) { o.paid.push(id); const c = this.db.children.find((x) => x.id === id); if (c) c.fruits += o.bonus; } }
     }
     return { ...this.tradeJson(me), got: k, gave: n, item: o.item, done, bonus: done ? o.bonus : 0 };
@@ -1549,7 +1555,7 @@ export class DemoBackend {
     return { wage: n(v.works_wage, 2, 1, 5), cap: n(v.works_cap, 3, 0, 5), tax: n(v.works_tax, 10, 0, 20), fee: 3, demand: 100, per: 20, battery: 200, wood_use: 10, give: 10, outside: 4 };
   }
   worksDb() {
-    if (this.db.works) return this.db.works;
+    if (this.db.works) return this.firmsDemo(this.db.works);
     const now = Date.now(), H = 3600000, D = 86400000, day = (k) => iso(new Date(now - k * D));
     const breaks = [
       { id: 1, spot: 'bn_field', account: 'wood', kind: 'repair', cause: 'wind', at: now - 3 * H },
@@ -1572,7 +1578,21 @@ export class DemoBackend {
     });
     ledger.push({ account: 'wood', day: day(1), kind: 'wage', amount: -2, item: 'bn_park', child: 'c2' }, { account: 'village', day: day(1), kind: 'fee', amount: -3, item: 'bn_park' }, { account: 'wood', day: day(1), kind: 'fee', amount: 3, item: 'bn_park' });
     this.db.works = { breaks, ledger, days, battery: bat, nextId: 8, start: now - 6 * D };
+    this.firmsDemo(this.db.works);
     return this.db.works;
+  }
+  // 새 회사 셋 (서버 sql/2026-12-08-firms.sql과 같다): 처음 밑천 30개씩과 예시 일감. 예전 체험판 기록에도 한 번 더한다
+  firmsDemo(W) {
+    if (W.firms) return W;
+    const now = Date.now(), H = 3600000, td = iso(new Date());
+    for (const a of ['car', 'build', 'ship']) W.ledger.push({ account: a, day: td, kind: 'seed', amount: 30 });
+    W.breaks.push(
+      { id: W.nextId++, spot: 'rd4', account: 'build', kind: 'pave', cause: 'rain', at: now - 5 * H },
+      { id: W.nextId++, spot: 'cf1', account: 'car', kind: 'assemble', cause: 'order', at: now - 2 * H },
+      { id: W.nextId++, spot: 'sb_ship', account: 'ship', kind: 'scrape', cause: 'barnacle', at: now - 12 * H },
+      { id: W.nextId++, spot: 'sb_boat', account: 'ship', kind: 'boatfix', cause: 'wind', at: now - 7 * H });
+    W.firms = true;
+    return W;
   }
   // 상점에서 산 것의 세금과 목공소 매출 (서버의 kids_shop_log 트리거와 같다)
   worksLedger() {
@@ -1583,7 +1603,8 @@ export class DemoBackend {
       if (!(t >= W.start) || !(l.price > 0)) continue;
       const d = iso(new Date(t)), tax = Math.round(l.price * c.tax) / 100;
       if (tax > 0) out.push({ account: 'village', day: d, kind: 'tax', amount: tax, item: l.item });
-      if (WOOD.includes(l.item)) out.push({ account: 'wood', day: d, kind: 'sale', amount: Math.round((l.price - tax) * 100) / 100, item: l.item });
+      const firm = WOOD.includes(l.item) ? 'wood' : /^(vh|vp)_/.test(l.item) ? 'car' : /^(hs|home)_/.test(l.item) ? 'build' : null; // 목공소, 진숲 자동차, 진숲 건설 매출
+      if (firm) out.push({ account: firm, day: d, kind: 'sale', amount: Math.round((l.price - tax) * 100) / 100, item: l.item });
     }
     return out;
   }
@@ -1591,7 +1612,7 @@ export class DemoBackend {
     const W = this.worksDb(), c = this.worksConf(), now = Date.now(), td = iso(new Date()), L = this.worksLedger();
     const r2 = (x) => Math.round(x * 100) / 100, wk = iso(new Date(now - 7 * 86400000));
     const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
-    const accounts = ['village', 'wood', 'power', 'air'].map((a) => {
+    const accounts = ['village', 'wood', 'power', 'air', 'car', 'build', 'ship'].map((a) => {
       const rows = L.filter((x) => x.account === a), by = {};
       for (const x of rows) if (x.day > wk) { const o = by[x.day] || (by[x.day] = { day: x.day, in: 0, out: 0, give: 0 }); if (x.amount > 0 && x.kind !== 'seed') o.in += x.amount; else if (x.amount < 0 && x.kind !== 'give') o.out -= x.amount; if (x.kind === 'give') o.give -= x.amount; }
       const today = {};
@@ -1619,7 +1640,7 @@ export class DemoBackend {
     Object.assign(b, { done: Date.now(), by: me, wage: c.wage });
     this.child(me).fruits += c.wage;
     W.ledger.push({ account: b.account, day: td, kind: 'wage', amount: -c.wage, item: b.spot, child: me });
-    if (b.kind === 'repair') W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -c.fee, item: b.spot }, { account: 'wood', day: td, kind: 'fee', amount: c.fee, item: b.spot });
+    if (['repair', 'pave', 'boatfix', 'scrape'].includes(b.kind)) W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -c.fee, item: b.spot }, { account: b.account, day: td, kind: 'fee', amount: c.fee, item: b.spot });
     return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage };
   }
   // 체험판에서만: 센 바람이 불어 벤치 하나가 부서진다 (서버는 대구의 진짜 바람으로 정한다)
@@ -1627,6 +1648,11 @@ export class DemoBackend {
     const me = this.session(p_token, 'child'), W = this.worksDb();
     const spots = ['bn_pool', 'bn_park', 'bn_nbr', 'bn_board', 'bn_hide', 'bn_race', 'bn_field', 'bn_cave', 'bn_pond', 'bn_home', 'dock', 'yard'].filter((sp) => !W.breaks.some((b) => b.spot === sp && !b.done));
     if (spots.length) W.breaks.push({ id: W.nextId++, spot: spots[Math.floor(Math.random() * spots.length)], account: 'wood', kind: 'repair', cause: 'wind', at: Date.now() });
+    // 센 바람은 배도 흔들고, 비바람에 길도 팬다 (서버: 순간 바람 15m 넘으면 배, 시간당 비 5mm 넘으면 길)
+    const free = (L) => L.filter((sp) => !W.breaks.some((b) => b.spot === sp && !b.done));
+    const boat = free(['sb_boat', 'sb_ship']), road = free(['rd1', 'rd2', 'rd3', 'rd4', 'rd5', 'rd6', 'rd7', 'rd8']);
+    if (boat.length) W.breaks.push({ id: W.nextId++, spot: boat[0], account: 'ship', kind: 'boatfix', cause: 'wind', at: Date.now() });
+    if (road.length) W.breaks.push({ id: W.nextId++, spot: road[Math.floor(Math.random() * road.length)], account: 'build', kind: 'pave', cause: 'rain', at: Date.now() });
     return this.worksJson(me);
   }
   kids_t_works({ p_token }) {

@@ -1,9 +1,11 @@
 // 진숲 어린이 마을 — 마을 일터: 진숲 목공소와 진숲 전력 회사의 자리와 이름 (2026-12-08)
+// 진숲 자동차, 진숲 건설, 진숲 조선소의 자리는 js/firms-data.js에 있고, 이름과 일 종류는 여기에 함께 둔다
 // 일터는 시내에서 마을 들판으로 가는 큰길(205도) 양쪽에 있다. 길 남쪽(시내에서 보아 왼쪽)에 목공소와 나무 마당,
 // 길 북쪽에 전력 회사 관리소와 태양광 판 여섯 장, 그 북쪽 바닷가 모래밭(새벽 언덕과 들판 사이 작은 만)에 풍력 발전기 세 대가 있다.
 // 자리는 일터 좌표(s: 시내 가운데에서 큰길을 따라 간 거리, t: 큰길에서 북쪽으로 떨어진 거리)로 적고 wkW로 마을 좌표로 바꾼다.
 // 고장 자리 이름(spot)은 서버(sql/2026-12-08-works.sql kids__works_spots)와 같아야 한다.
 import { AVENUES } from './isles.js';
+import { firmSpot } from './firms-data.js';
 
 const A = (205 * Math.PI) / 180, CA = Math.cos(A), SA = Math.sin(A);
 export const WK_ROT = -A; // 일터 묶음의 rotation.y (묶음의 x축이 s, z축이 t)
@@ -59,16 +61,24 @@ export const COMPANY = {
   wood: { name: '진숲 목공소', icon: '🪚', short: '목공소' },
   power: { name: '진숲 전력', icon: '⚡', short: '전력 회사' },
   air: { name: '진숲 비행장', icon: '🛩️', short: '비행장' },
+  car: { name: '진숲 자동차', icon: '🚗', short: '자동차' },
+  build: { name: '진숲 건설', icon: '🏗️', short: '건설' },
+  ship: { name: '진숲 조선소', icon: '⚓', short: '조선소' },
   village: { name: '마을 살림', icon: '🏛️', short: '마을 살림' },
 };
 export const KIND = {
-  repair: { verb: '고치기', icon: '🔨', tag: '고장', done: '고쳤어요' },
-  clean: { verb: '닦기', icon: '🧽', tag: '먼지', done: '닦았어요' },
-  snow: { verb: '눈 치우기', icon: '❄️', tag: '눈', done: '눈을 치웠어요' },
-  inspect: { verb: '점검하기', icon: '🔧', tag: '점검', done: '점검했어요' },
+  repair: { verb: '고치기', icon: '🔨', tag: '고장', done: '고쳤어요', when: '고치면' },
+  clean: { verb: '닦기', icon: '🧽', tag: '먼지', done: '닦았어요', when: '닦으면' },
+  snow: { verb: '눈 치우기', icon: '❄️', tag: '눈', done: '눈을 치웠어요', when: '치우면' },
+  inspect: { verb: '점검하기', icon: '🔧', tag: '점검', done: '점검했어요', when: '점검하면' },
+  pave: { verb: '길 메우기', icon: '🚧', tag: '패인 곳', done: '메웠어요', when: '메우면' },
+  assemble: { verb: '조립하기', icon: '🔩', tag: '조립', done: '조립했어요', when: '조립하면' },
+  boatfix: { verb: '배 고치기', icon: '🔨', tag: '배 고장', done: '고쳤어요', when: '고치면' },
+  scrape: { verb: '따개비 떼기', icon: '🧽', tag: '따개비', done: '깨끗이 했어요', when: '떼어 내면' },
 };
 export const CAUSE = {
   wind: '센 바람에 부서졌어요', old: '오래 써서 낡았어요', dust: '먼지가 앉았어요', snow: '눈이 덮였어요', check: '월요일 정기 점검이에요',
+  rain: '큰비에 길이 패었어요', thaw: '얼었던 땅이 녹으면서 길이 패었어요', order: '자동차 주문이 들어왔어요', barnacle: '배 밑바닥에 따개비가 붙었어요',
 };
 export const AUTO = { rain: '비가 먼지를 씻었어요', melt: '눈이 녹았어요', outside: '바깥 기술자가 점검했어요 (전력 회사가 열매 4개를 냈어요)' };
 // 서버 kids__wood_items와 같다: 목공소가 만든 나무 가구 (열매 상점에서 팔리면 값의 90%가 목공소 매출)
@@ -77,6 +87,8 @@ export const WOOD_ITEMS = ['h_bed', 'h_desk', 'h_chair', 'h_shelf', 'h_table', '
 
 // 자리 이름 → { name, x, z (고장 표시), door: {x, z} (서서 일하는 곳), bench (벤치 번호, 마을이 정한다) }
 export function spotInfo(spot) {
+  const f = firmSpot(spot);
+  if (f) return f;
   const b = AV_BENCHES.find((q) => q.spot === spot);
   if (b) return { name: b.name, x: b.x, z: b.z, ry: b.ry, bench: true };
   const o = OLD_BENCHES.find((q) => q.spot === spot);
