@@ -216,7 +216,8 @@ async function refresh() {
     rpc('kids_t_air', { p_token: token }).catch(() => null),
     rpc('kids_t_sea', { p_token: token }).catch(() => null),
     rpc('kids_t_food', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
+    rpc('kids_t_stocks', { p_token: token }).catch(() => null),
+  ]).then((r) => { stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -383,6 +384,7 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
+  stockData = await rpc('kids_t_stocks', { p_token: token }).catch(() => stockData);
   [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData, seaData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
     rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData), rpc('kids_t_sea', { p_token: token }).catch(() => seaData)]);
@@ -395,6 +397,7 @@ function renderVillage() {
   if (!v) { box.replaceChildren(h('p', { class: 'note' }, '마을 설정을 불러오지 못했어요.')); list.replaceChildren(); return; }
   renderRewards(v);
   renderBank();
+  renderStocks();
   renderNotices();
   renderTrade();
   renderField();
@@ -579,6 +582,66 @@ function renderBank() {
       h('tbody', {}, kids.map((k) => h('tr', {}, h('td', {}, k.name), h('td', {}, String(k.fruits)), h('td', {}, String(k.balance)), h('td', {}, String(k.earned)),
         h('td', {}, k.savings ? `매주 ${k.savings.weekly}개 · ${k.savings.paid}/${k.savings.weeks}번` : '-')))))
       : h('p', { class: 'note' }, '아직 은행을 쓴 아이가 없어요.'));
+}
+
+// 주식 창구: 회사 일곱 곳의 주식 값, 실적 값, 아이들이 가진 주식, 배당 (서버 kids_t_stocks, kids_t_stocks_set. 2026-12-09)
+let stockData = null;
+const STOCK_CO = { wood: ['🪚', '진숲 목공소'], power: ['⚡', '진숲 전력'], air: ['🛩️', '진숲 비행장'], car: ['🚗', '진숲 자동차'], build: ['🏗️', '진숲 건설'], ship: ['⚓', '진숲 조선소'], bake: ['🥖', '진숲 빵집'] };
+const stockName = (id, icon = true) => { const x = STOCK_CO[id]; return x ? (icon ? `${x[0]} ${x[1]}` : x[1]) : id; };
+const STOCK_WHY = { sunday: '오늘은 주일이라 쉬어요', hours: '지금은 여는 시간(월~토 아침 7시~밤 10시)이 아니에요', off: '닫아 두었어요' };
+function renderStocks() {
+  const box = $('#stockBox');
+  if (!box) return;
+  const d = stockData;
+  if (!d || !d.conf) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = d.conf;
+  const n2 = (x) => (Math.round(Number(x || 0) * 100) / 100).toString();
+  const sel = (key, label, list, fmt) => {
+    const cur = c[key];
+    const el = h('select', { 'aria-label': label }, (list.includes(cur) ? list : [...list, cur].sort((x, y) => x - y)).map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => {
+      el.disabled = true;
+      try { stockData = await call('kids_t_stocks_set', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; }
+      renderStocks();
+    });
+    return el;
+  };
+  const row = (title, text, ...sels) => h('div', { class: 'village-row' },
+    h('div', {}, h('h3', { style: 'margin:0' }, title), h('p', { class: 'note' }, text)),
+    h('div', { class: 'reward-sels' }, ...sels));
+  const w = d.week || {};
+  const kids = d.kids || [];
+  const days = [];
+  for (const x of d.cos || []) for (const y of (x.days || []).slice(0, 7)) days.push({ co: x.id, ...y });
+  days.sort((p, q) => (p.day < q.day ? 1 : p.day > q.day ? -1 : 0));
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '📈 주식 창구'),
+      h('p', { class: 'note' }, `열매 은행 안의 창구예요. 지금 ${d.why ? STOCK_WHY[d.why] || '닫혀 있어요' : '열려 있어요'}. 이번 주(일요일부터) 아이 ${w.traders || 0}명이 ${w.k_buy || 0}주를 사고 ${w.k_sell || 0}주를 팔았고, 배당은 모두 ${n2(w.div)}개가 쌓였어요(아이마다 1개가 될 때마다 열매로 들어가요).`)),
+    row('창구 열기', '닫으면 아이들은 값과 기록만 보고 사고팔 수 없어요. 다른 마을 거래도 멈춰요. 가진 주식과 배당은 그대로예요.',
+      sel('open', '주식 창구', [0, 1], (x) => (x ? '열기' : '닫기'))),
+    row('배당', `회사가 그날 이익을 내면 밤 마감 때 이익의 이 몫을 주식 ${c.shares}주에 똑같이 나눠요. 아이들은 가진 주식만큼 받고, 주인이 없는 주식 몫은 회사에 남아요. 회사 장부에 '주주 배당'으로 적혀요. 배당은 번 열매로 세서 십일조에 들어가요.`,
+      sel('div', '배당 몫', [0, 10, 20, 30, 40, 50], (x) => (x ? `이익의 ${x}%` : '배당 쉬기'))),
+    row('한 아이가 가질 주식', `회사마다 주식은 ${c.shares}주이고, 아이들이 다 합쳐 ${c.shares}주까지 가져요. 한 아이가 한 회사에서 가질 수 있는 수를 정해요. 줄여도 이미 가진 주식은 그대로예요.`,
+      sel('cap', '한 아이 한 회사 주식', [1, 2, 3, 5, 7, 10], (x) => `${x}주까지`)),
+    h('p', { class: 'note' }, `값 정하기: 실적 값 = (바탕 + 회사 통장 + 지난 7일 이익 × 2) ÷ ${c.shares}. 바탕은 창구를 연 날 통장의 4배예요. 지금 값 = 오늘 처음 값 × (1 + ${c.step}% × 오늘 순매수), 하루 ±${c.band}%까지. 다른 마을(놀이 속 마을)은 월~토 아침 8시~밤 10시에 한 시간마다 지금 값을 실적 값 쪽으로 30%쯤 옮기도록 사고팔고 작은 흔들림을 더해요. 밤 마감에서 다음 날 처음 값은 마지막 값과 실적 값의 가운데예요. 산 주식은 ${c.lock_h}시간 뒤에 팔 수 있어요.`),
+    h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['회사', '지금 값', '실적 값', '어제', '통장', '7일 이익', '아이들 주식', '주주'].map((t) => h('th', {}, t)))),
+      h('tbody', {}, (d.cos || []).map((x) => h('tr', {}, h('td', {}, stockName(x.id)), h('td', {}, n2(x.price)), h('td', {}, n2(x.fair)), h('td', {}, n2(x.prev)),
+        h('td', {}, n2(x.cash)), h('td', {}, n2(x.week)), h('td', {}, `${x.held}/${x.shares}`), h('td', {}, `${x.holders}명`))))),
+    kids.length ? h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['아이', '가진 주식', '산 값', '지금 값', '받은 배당'].map((t) => h('th', {}, t)))),
+      h('tbody', {}, kids.map((k) => h('tr', {}, h('td', {}, k.name),
+        h('td', { style: 'white-space:normal;text-align:left' }, Object.entries(k.rows || {}).map(([co, n]) => `${stockName(co, false)} ${n}주`).join(', ')),
+        h('td', {}, String(k.cost)), h('td', {}, String(k.value)), h('td', {}, `${k.div}개${Number(k.carry) > 0 ? ` (+${n2(k.carry)})` : ''}`)))))
+      : h('p', { class: 'note' }, '아직 주식을 가진 아이가 없어요.'),
+    days.length ? h('details', {}, h('summary', {}, '지난 마감 기록 (회사마다 7일)'),
+      h('table', { class: 'bank-kids' },
+        h('thead', {}, h('tr', {}, ...['날', '회사', '처음', '마지막', '실적 값', '이익', '한 주 배당', '아이 산·판', '다른 마을 산·판'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, days.map((y) => h('tr', {}, h('td', {}, String(y.day).slice(5).replace('-', '/')), h('td', {}, stockName(y.co, false)),
+          h('td', {}, n2(y.open)), h('td', {}, n2(y.close)), h('td', {}, n2(y.fair)), h('td', {}, n2(y.profit)), h('td', {}, Number(y.div_ps) ? n2(y.div_ps) : '-'),
+          h('td', {}, `${y.k_buy}·${y.k_sell}`), h('td', {}, `${y.o_buy}·${y.o_sell}`))))))
+      : h('p', { class: 'note' }, '아직 마감한 날이 없어요. 밤 11시 시간이 끝나면 첫 마감을 해요.'));
 }
 
 // 공지: 아이 화면의 🔔 알림판에 보인다 (300자까지). 지우지 않고 숨긴다 (서버 kids_t_notice_add, kids_t_notice_hide. 2026-12-08)
@@ -766,7 +829,7 @@ function renderField() {
 let worksData = null;
 const WORKS_CHOICES = { wage: [1, 2, 3, 4, 5], cap: [0, 1, 2, 3, 4, 5], tax: [0, 5, 10, 15, 20] };
 const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장', car: '진숲 자동차', build: '진숲 건설', ship: '진숲 조선소', bake: '진숲 빵집' };
-const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값', export: '수출 대금' };
+const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값', export: '수출 대금', div: '주주 배당' };
 function renderWorks() {
   const box = $('#worksBox');
   if (!box) return;

@@ -261,6 +261,7 @@ async function boot() {
   // 열매 은행: 보통 예금, 적금, 나눔 통장 (숫자와 규칙은 모두 서버가 정한다)
   bank = createBank({
     rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet,
+    hasStocks: () => !!(state.features || {}).stocks, demo: DEMO, // 주식 창구 (2026-12-09)
     onGive: (n) => { if (net) net.send('nanum', { n }); logLine(state.me.village_name, `💝 나눔 통장에 열매 ${n}개`, true); },
     onReached: (g) => { village.setNanum([g]); if (net) net.send('nanum', { r: 1 }); },
   });
@@ -2182,6 +2183,7 @@ function showNews() {
   if (state.features.air) news.unshift(['air', "새 소식! 시내 북서쪽 큰길 끝에 '진숲 비행장'이 생겼어요. 격납고에서 비행기를 빌려 섬 하늘을 마음껏 날고, 공중제비와 옆으로 한 바퀴 같은 곡예도 해 봐요. 열매를 모아 내 비행기를 살 수도 있어요. 관제탑에는 고리 코스 기록판이 있어요."]);
   if (state.features.works) news.unshift(['steps', "새 소식! 이제 마을 일은 모두 세 단계예요. 한 친구는 한 일에서 한 단계만 할 수 있어서, 세 친구가 하나씩 이어서 해야 끝나요. 단계마다 놀이가 더 어려워졌어요. 실수가 많거나 시간이 다 되면 그 단계를 처음부터 다시 해요. 단계를 마칠 때마다 품삯을 받아요. 친구에게 '다음 단계 해 줘!' 하고 알려 줘요."]);
   if (state.features.export && state.features.works) news.unshift(['export', "새 소식! 이제 다른 나라에서도 주문이 와요. 해바라기 나라, 눈꽃 나라 같은 나라들이 하루 한두 번 자동차, 배, 가구, 빵을 주문해요. 공장 조립 칸, 조선소 비탈길, 목공소, 빵집에서 하나씩 만들면 회사가 품삯 열매를 주고, 회사 통장에는 수출 대금이 들어와요. 다음 날(토요일 주문은 월요일) 밤 11시까지 다 만들어 보내요! 바로가기의 '마을 일자리'에서 주문을 봐요."]);
+  if (state.features.stocks && state.features.bank) news.unshift(['stocks', "새 소식! 열매 은행에 '📈 주식 창구'가 생겼어요. 진숲 목공소, 전력, 비행장, 자동차, 건설, 조선소, 빵집의 주식을 열매로 사면 그 회사의 주주가 돼요. 회사가 열매를 잘 벌면 값이 오르고, 이익을 낸 날 밤에는 배당을 받아요. 산 주식은 사흘이 지나야 팔 수 있어요. 바로가기의 '주식 창구'로 가 봐요."]);
   if (state.features.bakery) news.unshift(['bakery', "새 소식! 이제 마을에서 놀면 배가 고파져요. 배가 고프면 천천히 걷고 달리기를 못 해요. 광장 남동쪽 '진숲 빵집'에서 빵을 사 먹거나, 들판에서 거둔 밀을 들판 북동쪽 풍차 '진숲 방앗간'에서 빻아 빵집에서 구워요. 빵은 친구에게 나눠 주고, 무역 항구에 오는 다른 마을 배에도 팔아요. 마을 식탁에서 친구 요리를 먹어도 배가 차요."]);
   if (state.features.firms) news.unshift(['quick', "새 소식! 오른쪽 맨 위 초록 '⭐ 바로가기' 단추를 누르면 오늘 할 일, 열매 은행, 헌금함, 가방, 상점, 마을 일자리, 마을 물가판을 걸어가지 않고 바로 열어요. 컴퓨터에서는 Q 키를 눌러도 돼요."]);
   if (state.features.firms) news.unshift(['firms', "새 소식! 회사 셋이 새로 생겼어요. 비행장 가는 큰길 가에 '진숲 자동차' 공장, 이웃 마을과 놀이동산 사이 숲에 '진숲 건설', 무역 항구 잔교 끝에 '진숲 조선소'가 있어요. 탈것이 팔리면 자동차를 조립하고, 큰비가 오면 패인 길을 메우고, 센 바람이 불면 배를 고쳐요. 열매 은행 북쪽 길가의 '마을 물가판'에서는 회사들의 오늘 장사를 한눈에 봐요."]);
@@ -3803,6 +3805,7 @@ function quickGroups() {
   const money = [], work = [], go = [];
   if (F.bakery && food) money.push({ icon: '🍞', name: '먹을 것', sub: '빵 먹기·나눠 주기', run: () => food.openEat() });
   if (F.bank) money.push({ icon: '🏦', name: '열매 은행', sub: '맡기기·찾기·적금·나눔', run: () => bank.open() });
+  if (F.bank && F.stocks) money.push({ icon: '📈', name: '주식 창구', sub: '마을 회사 주식', run: () => bank.open('stocks') });
   if (F.tithe) money.push({ icon: '💝', name: '감사 헌금함', sub: '십일조와 하나님 나라의 일', run: () => tithe.open() });
   money.push({ icon: '🎒', name: '가방', sub: '가진 물건과 도감', run: () => openBag() });
   if (F.shop) money.push({ icon: '🛒', name: '열매 상점', sub: '사고팔기', run: () => openShop() });

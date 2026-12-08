@@ -4,6 +4,7 @@ import { h, modal, toast, confetti, josa } from './ui.js';
 import { sfx } from './sound.js';
 import { message } from './api.js';
 import { guideCard, firstVisit } from './social.js';
+import { createStocks } from './stocks.js';
 
 // 나눔 통장 목표 (서버 kids__nanum_goal의 차례와 같다)
 export const NANUM_GOALS = {
@@ -19,8 +20,15 @@ const LOG_TEXT = {
 const day = (at) => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
 const svGet = (s) => s.weekly * s.weeks + Math.round((s.weekly * s.weeks * s.bonus_pct) / 100);
 
-export function createBank({ rpc, getToken, onFruits, onSessionLost, onReached = () => {}, onGive = () => {}, openSheet }) {
-  let data = null, busy = false, amt = 5, body = null, breaking = false;
+export function createBank({ rpc, getToken, onFruits, onSessionLost, onReached = () => {}, onGive = () => {}, openSheet, hasStocks = () => false, demo = false }) {
+  let data = null, busy = false, amt = 5, body = null, breaking = false, tab = 'bank';
+  // 주식 창구 (2026-12-09): 은행 창 안의 두 번째 칸
+  const stocks = createStocks({
+    rpc, getToken, onSessionLost, demo,
+    onFruits: (f) => { onFruits(f); if (data) data.fruits = f; },
+    redraw: () => { if (modal.isOpen && body && body.isConnected) draw(); },
+    guide: () => { body.replaceChildren(guideCard('stocks'), h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => draw() }, '알겠어요'))); },
+  });
 
   async function call(fn, args = {}) {
     if (busy) return null;
@@ -39,6 +47,9 @@ export function createBank({ rpc, getToken, onFruits, onSessionLost, onReached =
 
   async function open(focus = null) {
     breaking = false;
+    tab = focus === 'stocks' && hasStocks() ? 'stocks' : 'bank';
+    stocks.reset();
+    if (tab === 'stocks') stocks.load();
     body = h('div', { class: 'talk bank' }, h('p', { class: 'fb-empty' }, '은행 문을 여는 중…'));
     openSheet('열매 은행', body, 'bank-sheet');
     try { data = await rpc('kids_bank', { p_token: getToken() }); } catch (e) {
@@ -48,6 +59,7 @@ export function createBank({ rpc, getToken, onFruits, onSessionLost, onReached =
     }
     if (!modal.isOpen) return;
     onFruits(data.fruits);
+    if (tab === 'stocks') { if (firstVisit('stocks')) { body.replaceChildren(guideCard('stocks'), h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => draw() }, '알겠어요'))); return; } draw(); return; }
     if (firstVisit('bank')) { showGuide(() => { draw(focus); newInterest(); }); return; }
     draw(focus);
     newInterest();
@@ -76,8 +88,24 @@ export function createBank({ rpc, getToken, onFruits, onSessionLost, onReached =
     }, String(n))));
   }
 
+  function tabs() {
+    if (!hasStocks()) return null;
+    return h('div', { class: 'trade-tabs bank-tabs', role: 'tablist' }, [['bank', '🏦 은행'], ['stocks', '📈 주식 창구']].map(([id, t]) => h('button', {
+      type: 'button', role: 'tab', class: tab === id ? 'on' : '', 'aria-selected': String(tab === id),
+      onclick: () => {
+        if (tab === id) { if (id === 'stocks') { stocks.reset(); draw(); } return; }
+        tab = id;
+        if (id === 'stocks') { stocks.reset(); stocks.load(); if (firstVisit('stocks')) { body.replaceChildren(guideCard('stocks'), h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => draw() }, '알겠어요'))); return; } }
+        draw();
+        const b = document.getElementById('modalBody'); if (b) b.scrollTop = 0;
+      },
+    }, t)));
+  }
+
   function draw(focus) {
     if (!body || !data) return;
+    const tb = tabs();
+    if (tab === 'stocks' && tb) { body.replaceChildren(tb, ...stocks.view()); return; }
     const c = data.conf || {}, sv = data.savings, nn = data.nanum || {};
     const secs = [];
     secs.push(h('div', { class: 'bank-top' },
@@ -175,7 +203,7 @@ export function createBank({ rpc, getToken, onFruits, onSessionLost, onReached =
     secs.push(h('p', { class: 'note' }, '진짜 은행의 이자는 이것보다 훨씬 작아요. 마을 은행은 열매를 꾸준히 모으고 함께 나누는 연습을 하는 곳이에요.'));
     secs.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => showGuide(() => draw()) }, '은행은 어떻게 써요?'),
       h('button', { class: 'btn btn-go', type: 'button', onclick: () => modal.close() }, '닫기')));
-    body.replaceChildren(...secs);
+    body.replaceChildren(...(tb ? [tb] : []), ...secs);
     if (focus === 'nanum') { const el = body.querySelector('.nanum'); if (el) el.scrollIntoView({ block: 'start' }); }
   }
 

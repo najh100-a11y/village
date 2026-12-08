@@ -88,8 +88,11 @@ function today() {
   return t < FIRST ? FIRST : t > LAST ? LAST : t;
 }
 // 번 열매로 세지 않는 거래 (서버 sql/2026-12-08-tithe.sql과 같다)
-const NOT_INCOME = ['kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_t_set_my_fruits',
+const NOT_INCOME = ['kids_stock_sell', 'kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_t_set_my_fruits',
   'kids_field_land', 'kids_t_field_free', 'kids_field_demo_fruits']; // 땅을 되판 값, 선생님이 돌려준 땅값, 체험판 들판 열매 (2026-12-08)
+// 주식 창구 회사와 다른 마을 (서버 kids__stock_cos, kids__stock_towns와 같다)
+const STOCK_COS = ['wood', 'power', 'air', 'car', 'build', 'ship', 'bake'];
+const STOCK_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을'];
 // 마을 들판 작물과 도구 (서버 kids__field_crop, kids__field_tool과 같다)
 const FIELD_CROP = {
   carrot: { kind: 'dry', need: 72, base: 24, seed: 3, water: 2 }, potato: { kind: 'dry', need: 96, base: 32, seed: 3, water: 2 },
@@ -400,7 +403,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -544,6 +547,195 @@ export class DemoBackend {
     const v = this.villageConf(), b = v.bank || (v.bank = {});
     for (const [k, x] of [['rate', p_rate], ['cap', p_cap], ['sv_bonus', p_sv_bonus], ['sv_weeks', p_sv_weeks], ['nanum_target', p_nanum_target]]) if (x != null) b[k] = x;
     return this.kids_t_bank({ p_token });
+  }
+  // ---------- 주식 창구 (서버 sql/2026-12-09-stocks.sql과 같은 셈. 체험판은 여는 시간을 따지지 않는다) ----------
+  stockConf() {
+    const s = this.villageConf().stocks || {}, n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
+    return { open: n(s.open, 1, 0, 1), div: n(s.div, 30, 0, 50), cap: n(s.cap, 5, 1, 10), shares: 20, step: 2, band: 20, lock_h: 72, from: 7, to: 22, max_n: 5 };
+  }
+  stockCash(co, L) { return L.filter((x) => x.account === co).reduce((a, x) => a + x.amount, 0); }
+  stockProfit(co, from, to, L) { return L.filter((x) => x.account === co && x.day >= from && x.day <= to && !['seed', 'give', 'div'].includes(x.kind)).reduce((a, x) => a + x.amount, 0); }
+  stockFair(s, L) {
+    const td = iso(new Date()), from = iso(new Date(Date.now() - 6 * 86400000));
+    return Math.max(1, Math.round(((s.base + this.stockCash(s.id, L) + 2 * this.stockProfit(s.id, from, td, L)) / s.shares) * 100) / 100);
+  }
+  stockPx(open, net) { return Math.max(1, Math.round(open * (1 + (this.stockConf().step / 100) * Math.max(-10, Math.min(10, net))) * 100) / 100); }
+  stockDb() {
+    const S = this.db.stocks;
+    if (S) { this.stockTowns(S); return S; }
+    const L = this.worksLedger(), now = Date.now(), D = 86400000, H = 3600000;
+    const cos = {};
+    STOCK_COS.forEach((id, i) => {
+      const s = { id, shares: 20, base: Math.round(4 * Math.max(0, this.stockCash(id, L)) * 100) / 100, net: 0, hist: [] };
+      const f = this.stockFair(s, L);
+      // 체험판 지난 14일 값: 실적 값 둘레를 오르내리는 예시 (진짜 마을은 밤마다 마감한 값이 쌓인다)
+      for (let k = 14; k >= 1; k--) {
+        const close = Math.max(1, Math.round(f * (1 + 0.07 * Math.sin(k * 0.8 + i * 1.7) + 0.005 * k * ((i % 3) - 1)) * 100) / 100);
+        s.hist.push({ day: iso(new Date(now - k * D)), open: close, close, fair: f, profit: 0, div_ps: 0, k_buy: 0, k_sell: 0, o_buy: 0, o_sell: 0 });
+      }
+      s.prev = s.hist[s.hist.length - 1].close;
+      s.open = Math.round((s.prev + 0.5 * (f - s.prev)) * 100) / 100;
+      s.price = s.open;
+      s.fair = f;
+      cos[id] = s;
+    });
+    // 예시 친구 하늘이: 자동차 3주(나흘 전), 빵집 2주(어제)
+    const lots = [
+      { id: 1, child: 'c2', co: 'car', bought: 3, n: 3, price: Math.max(1, Math.round(cos.car.hist[10].close)), at: now - 4 * D },
+      { id: 2, child: 'c2', co: 'bake', bought: 2, n: 2, price: Math.max(1, Math.round(cos.bake.prev)), at: now - D + 2 * H },
+    ];
+    const trades = lots.map((l, i) => ({ id: i + 1, co: l.co, who: 'kid', child: 'c2', side: 'buy', n: l.bought, price: l.price, at: l.at }));
+    // 다른 마을 거래는 어제 이맘때부터 셈해 둔다 (체험판에서 처음 열어도 거래 기록이 보이게)
+    this.db.stocks = { cos, lots, trades, carry: {}, divs: [], nextLot: 3, nextTrade: trades.length + 1, simHour: Math.floor(now / H) * H - 26 * H, vday: iso(new Date()) };
+    this.stockTowns(this.db.stocks);
+    return this.db.stocks;
+  }
+  // 다른 마을: 지난 시간마다 (아침 8시~밤 10시 전, 주일 빼고) 서버와 같은 셈으로 사고판다
+  stockTowns(S) {
+    const H = 3600000, last = Math.floor(Date.now() / H) * H - H, c = this.stockConf();
+    if (!c.open) { S.simHour = Math.max(S.simHour, last); return; }
+    const L = this.worksLedger();
+    const hs = (t) => { let x = 0; for (const ch of t) x = (x * 31 + ch.charCodeAt(0)) | 0; return Math.abs(x); };
+    let n = 0;
+    for (let t = S.simHour + H; t <= last && n < 30; t += H, n++) {
+      const d = new Date(t);
+      S.simHour = t;
+      if (d.getDay() === 0 || d.getHours() < 8 || d.getHours() > 21) continue;
+      for (const id of STOCK_COS) {
+        const s = S.cos[id], sd = hs(`stk:${id}:${t}`), f = this.stockFair(s, L);
+        const mv = Math.max(-3, Math.min(3, Math.round(((f - s.price) / (s.open * c.step / 100)) * 0.3)));
+        const nz = (sd % 3) - 1, e = Math.floor(sd / 3) % 3, nb = Math.max(mv + nz, 0) + e, ns = Math.max(-(mv + nz), 0) + e;
+        const ib = Math.floor(sd / 9) % 7, isl = (ib + 1 + (Math.floor(sd / 63) % 6)) % 7, px = Math.max(1, Math.round(s.price));
+        if (nb > 0) S.trades.push({ id: S.nextTrade++, co: id, who: 'town', town: STOCK_TOWNS[ib], side: 'buy', n: nb, price: px, at: t + 1800000 });
+        if (ns > 0) S.trades.push({ id: S.nextTrade++, co: id, who: 'town', town: STOCK_TOWNS[isl], side: 'sell', n: ns, price: px, at: t + 1800000 });
+        if (iso(d) !== iso(new Date())) continue; // 지난날 거래는 기록만 (그날 값은 지난 값 목록에 있다)
+        s.net = Math.max(-10, Math.min(10, s.net + nb - ns));
+        s.fair = f;
+        s.price = this.stockPx(s.open, s.net);
+      }
+    }
+    if (S.trades.length > 600) S.trades = S.trades.slice(-400);
+  }
+  stockJson(me) {
+    const S = this.stockDb(), c = this.stockConf(), L = this.worksLedger(), now = Date.now(), lk = c.lock_h * 3600000;
+    const td = iso(new Date()), from = iso(new Date(now - 6 * 86400000)), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const r1 = (x) => Math.round(x * 10) / 10, ip = (x) => Math.max(1, Math.round(x));
+    const cos = STOCK_COS.map((id) => {
+      const s = S.cos[id], all = S.lots.filter((l) => l.co === id && l.n > 0), mine = all.filter((l) => l.child === me);
+      const tr = S.trades.filter((t) => t.co === id), today = tr.filter((t) => t.at >= t0.getTime());
+      const sum = (w, sd) => today.filter((t) => t.who === w && t.side === sd).reduce((a, t) => a + t.n, 0);
+      const last = s.hist[s.hist.length - 1];
+      const locked = mine.filter((l) => l.at > now - lk);
+      return {
+        id, price: ip(s.price), prev: ip(s.prev), open: ip(s.open), shares: s.shares, left: s.shares - all.reduce((a, l) => a + l.n, 0),
+        cash: r1(this.stockCash(id, L)), today: r1(this.stockProfit(id, td, td, L)), week: r1(this.stockProfit(id, from, td, L)),
+        last: last ? { day: last.day, profit: r1(last.profit), div_ps: Math.round(last.div_ps * 1000) / 1000 } : null,
+        hist: s.hist.slice(-14).map((x) => ip(x.close)),
+        vol: { k_buy: sum('kid', 'buy'), k_sell: sum('kid', 'sell'), o_buy: sum('town', 'buy'), o_sell: sum('town', 'sell') },
+        feed: tr.slice(-6).reverse().map((t) => ({ who: t.who, town: t.town || null, side: t.side, n: t.n, price: t.price, at: new Date(t.at).toISOString(), me: t.child === me })),
+        mine: { n: mine.reduce((a, l) => a + l.n, 0), ok: mine.filter((l) => l.at <= now - lk).reduce((a, l) => a + l.n, 0), cost: mine.reduce((a, l) => a + l.n * l.price, 0),
+          next: locked.length ? new Date(Math.min(...locked.map((l) => l.at)) + lk).toISOString() : null,
+          lots: mine.slice().sort((p, q) => p.at - q.at).map((l) => ({ n: l.n, price: l.price, at: new Date(l.at).toISOString(), free: new Date(l.at + lk).toISOString() })) },
+      };
+    });
+    const cy = S.carry[me] || { carry: 0, paid: 0, last_day: null, last_paid: 0 };
+    const myDivs = S.divs.filter((x) => x.child === me), ld = myDivs.length ? myDivs[myDivs.length - 1].day : null;
+    return {
+      fruits: this.child(me).fruits, open: !!c.open, why: c.open ? null : 'off', conf: c, cos,
+      div: { carry: Math.round(cy.carry * 100) / 100, paid: cy.paid, last_day: cy.last_day, last_paid: cy.last_paid, day: ld,
+        got: ld ? Math.round(myDivs.filter((x) => x.day === ld).reduce((a, x) => a + x.amount, 0) * 100) / 100 : null },
+      log: S.trades.filter((t) => t.child === me).slice(-10).reverse().map((t) => ({ co: t.co, side: t.side, n: t.n, price: t.price, at: new Date(t.at).toISOString() })),
+      now: new Date().toISOString(),
+    };
+  }
+  kids_stocks({ p_token }) { return this.stockJson(this.session(p_token, 'child')); }
+  stockTrade(p_token, p_co, p_n, side) {
+    const me = this.session(p_token, 'child'), c = this.stockConf(), S = this.stockDb();
+    if (!c.open) fail('STOCK_OFF');
+    if (!Number.isInteger(p_n) || p_n < 1 || p_n > c.max_n) fail('BAD_N');
+    const s = S.cos[p_co] || fail('NO_STOCK'), px = Math.max(1, Math.round(s.price)), now = Date.now(), lk = c.lock_h * 3600000;
+    const mine = S.lots.filter((l) => l.child === me && l.co === p_co && l.n > 0);
+    if (side === 'buy') {
+      if (mine.reduce((a, l) => a + l.n, 0) + p_n > c.cap) fail('STOCK_CAP');
+      if (S.lots.filter((l) => l.co === p_co).reduce((a, l) => a + l.n, 0) + p_n > s.shares) fail('STOCK_LEFT');
+      this.takeFruits(me, px * p_n);
+      S.lots.push({ id: S.nextLot++, child: me, co: p_co, bought: p_n, n: p_n, price: px, at: now });
+    } else {
+      if (mine.reduce((a, l) => a + l.n, 0) < p_n) fail('NO_SHARES');
+      const ok = mine.filter((l) => l.at <= now - lk).sort((p, q) => p.at - q.at || p.id - q.id);
+      if (ok.reduce((a, l) => a + l.n, 0) < p_n) fail('STOCK_LOCKED');
+      let left = p_n;
+      for (const l of ok) { const k = Math.min(l.n, left); l.n -= k; left -= k; if (!left) break; }
+      this.child(me).fruits += px * p_n;
+    }
+    S.trades.push({ id: S.nextTrade++, co: p_co, who: 'kid', child: me, side, n: p_n, price: px, at: now });
+    s.net = Math.max(-10, Math.min(10, s.net + (side === 'buy' ? p_n : -p_n)));
+    s.price = this.stockPx(s.open, s.net);
+    return { ...this.stockJson(me), [side === 'buy' ? 'spent' : 'got']: px * p_n, price: px };
+  }
+  kids_stock_buy({ p_token, p_co, p_n }) { return this.stockTrade(p_token, p_co, p_n, 'buy'); }
+  kids_stock_sell({ p_token, p_co, p_n }) { return this.stockTrade(p_token, p_co, p_n, 'sell'); }
+  // 체험판에서만: 내 주식을 사흘 전에 산 것처럼 하고, 지난 사흘 이익으로 밤 마감(배당, 다음 날 처음 값)을 한 번 한다
+  kids_stock_demo_days({ p_token }) {
+    const me = this.session(p_token, 'child'), S = this.stockDb(), c = this.stockConf(), W = this.worksDb(), L = this.worksLedger();
+    const D = 86400000, td = iso(new Date()), from = iso(new Date(Date.now() - 2 * D)), band = c.band / 100;
+    for (const l of S.lots) if (l.child === me) l.at -= 3 * D;
+    const day = S.vday;
+    for (const id of STOCK_COS) {
+      const s = S.cos[id], pr = this.stockProfit(id, from, td, L), k = S.lots.filter((l) => l.co === id && l.n > 0).reduce((a, l) => a + l.n, 0);
+      let ps = 0, paid = 0;
+      if (pr > 0 && c.div > 0 && k > 0) {
+        ps = Math.round(((pr * c.div) / 100 / s.shares) * 10000) / 10000;
+        const by = {};
+        for (const l of S.lots) if (l.co === id && l.n > 0) by[l.child] = (by[l.child] || 0) + l.n;
+        for (const [ch, n] of Object.entries(by)) {
+          const amt = Math.round(ps * n * 10000) / 10000;
+          S.divs.push({ child: ch, day, co: id, n, amount: amt });
+          const cy = S.carry[ch] || (S.carry[ch] = { carry: 0, paid: 0, last_day: null, last_paid: 0 });
+          cy.carry += amt;
+          paid += amt;
+        }
+        if (paid > 0) W.ledger.push({ account: id, day: td, kind: 'div', amount: -Math.round(paid * 100) / 100, qty: k, item: 'div' });
+      }
+      const cl = s.price, f = this.stockFair(s, this.worksLedger());
+      s.hist.push({ day, open: s.open, close: cl, fair: f, profit: pr, div_ps: ps, k_buy: 0, k_sell: 0, o_buy: 0, o_sell: 0 });
+      const op = Math.max(1, Math.round(Math.max(cl * (1 - band), Math.min(cl * (1 + band), cl + 0.5 * (f - cl))) * 100) / 100);
+      Object.assign(s, { prev: cl, open: op, price: op, fair: f, net: 0 });
+    }
+    for (const [ch, cy] of Object.entries(S.carry)) {
+      if (cy.carry < 1) continue;
+      const pay = Math.floor(cy.carry);
+      const kid = this.db.children.find((x) => x.id === ch);
+      if (kid) kid.fruits += pay;
+      Object.assign(cy, { carry: cy.carry - pay, paid: cy.paid + pay, last_day: day, last_paid: pay });
+    }
+    const nd = new Date(day + 'T12:00:00'); nd.setDate(nd.getDate() + 1); S.vday = iso(nd);
+    return this.stockJson(me);
+  }
+  kids_t_stocks({ p_token }) {
+    this.session(p_token, 'teacher');
+    const S = this.stockDb(), c = this.stockConf(), L = this.worksLedger(), td = iso(new Date()), from = iso(new Date(Date.now() - 6 * 86400000));
+    const wk = this.bankWeek(), w0 = new Date(wk + 'T00:00:00').getTime();
+    const kidsMap = {};
+    for (const l of S.lots) if (l.n > 0) { const k = kidsMap[l.child] || (kidsMap[l.child] = { rows: {}, n: 0, cost: 0, value: 0 }); k.rows[l.co] = (k.rows[l.co] || 0) + l.n; k.n += l.n; k.cost += l.n * l.price; k.value += l.n * Math.max(1, Math.round(S.cos[l.co].price)); }
+    const tw = S.trades.filter((t) => t.who === 'kid' && t.at >= w0);
+    return {
+      conf: c, why: c.open ? null : 'off',
+      cos: STOCK_COS.map((id) => { const s = S.cos[id], held = S.lots.filter((l) => l.co === id && l.n > 0);
+        return { id, price: s.price, fair: s.fair, open: s.open, prev: s.prev, base: s.base, shares: s.shares, net: s.net, cash: Math.round(this.stockCash(id, L) * 10) / 10, week: Math.round(this.stockProfit(id, from, td, L) * 10) / 10,
+          held: held.reduce((a, l) => a + l.n, 0), holders: new Set(held.map((l) => l.child)).size, days: s.hist.slice(-14).reverse() }; }),
+      kids: Object.entries(kidsMap).map(([id, k]) => ({ name: (this.db.children.find((x) => x.id === id) || {}).village_name || '?', ...k, div: (S.carry[id] || {}).paid || 0, carry: Math.round(((S.carry[id] || {}).carry || 0) * 100) / 100 })).sort((p, q) => q.value - p.value),
+      week: { from: wk, k_buy: tw.filter((t) => t.side === 'buy').reduce((a, t) => a + t.n, 0), k_sell: tw.filter((t) => t.side === 'sell').reduce((a, t) => a + t.n, 0), traders: new Set(tw.map((t) => t.child)).size,
+        div: Math.round(S.divs.filter((x) => x.day >= wk).reduce((a, x) => a + x.amount, 0) * 100) / 100 },
+    };
+  }
+  kids_t_stocks_set({ p_token, p_open = null, p_div = null, p_cap = null }) {
+    this.session(p_token, 'teacher');
+    const bad = (x, lo, hi) => x != null && (!Number.isInteger(x) || x < lo || x > hi);
+    if (bad(p_open, 0, 1) || bad(p_div, 0, 50) || bad(p_cap, 1, 10)) fail('BAD_STOCKS');
+    const v = this.villageConf(), s = v.stocks || (v.stocks = {});
+    for (const [k, x] of [['open', p_open], ['div', p_div], ['cap', p_cap]]) if (x != null) s[k] = x;
+    return this.kids_t_stocks({ p_token });
   }
   // 쪽지함: 친구별 마지막 쪽지와 안 읽은 수 (최근 30일)
   kids_dm_box({ p_token }) {
