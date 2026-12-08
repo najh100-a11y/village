@@ -5,6 +5,7 @@
 import { h } from './ui.js';
 import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
+import { wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
@@ -38,7 +39,7 @@ const VIEWS = [
   { id: 'hide', name: '숨바꼭질 숲', tab: '숨바꼭질', box: [-44, -104.2, 76, 72], r: 2.6 },
   { id: 'nbr', name: '이웃 마을', tab: '이웃 마을', box: [-79.5, 9, 66, 66], r: 2.2 },
   { id: 'race', name: '레이싱 경기장', tab: '레이싱', box: [20.8, -98.1, 101, 101], r: 3.4 },
-  { id: 'field', name: '마을 들판', tab: '들판', box: [-104, -63, 54, 54], r: 2.0 },
+  { id: 'field', name: '마을 들판과 일터', tab: '들판', box: [-102, -66, 74, 74], r: 2.2 }, // 2026-12-08 일터(목공소, 전력)까지
   { id: 'all', name: '전체', tab: '전체', box: [-110, -116, 243, 214], r: 5.2 },
 ];
 const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장', field: '마을 들판' };
@@ -257,6 +258,27 @@ export function createGuide(o) {
           '"그런즉 심는 이나 물주는 이는 아무 것도 아니로되 오직 자라나게 하시는 하나님 뿐이니라" (고린도전서 3장 7절)'],
         go: { t: 'point', x: cW.x, z: cW.z } });
     }
+    // 마을 일터: 진숲 목공소, 진숲 전력 관리소, 고칠 곳 (2026-12-08)
+    if (F.works) {
+      const wW = wkW(WOOD_SHOP.s, WOOD_SHOP.t), pW = wkW(POWER_HOUSE.s, POWER_HOUSE.t);
+      add({ id: 'co_wood', isle: 'field', cat: 'town', icon: '🪚', name: '진숲 목공소', short: '고칠 곳 보기, 회사 통장', x: n2(wW.x), z: n2(wW.z), lbl: 's', need: 'works',
+        lines: ['나무로 가구를 만들고 마을의 벤치와 나무 다리를 고치는 회사예요.', '대구에 센 바람이 불거나 아침이 되면 고칠 곳이 생겨요. 가서 망치로 고치면 품삯 열매를 받아요.', '목공소 통장, 마을 살림 통장도 여기서 봐요.'],
+        go: { t: 'door', id: 'co_wood' } });
+      add({ id: 'co_power', isle: 'field', cat: 'town', icon: '⚡', name: '진숲 전력 관리소', short: '태양광·풍력 전기, 점검', x: n2(pW.x), z: n2(pW.z), lbl: 'n', need: 'works',
+        lines: ['대구의 진짜 햇빛과 바람으로 전기를 만들어 마을에 팔아요.', '태양광 판에 먼지나 눈이 앉으면 판 앞에서 닦고, 풍력 발전기 점검은 관리소 안에서 해요.'],
+        go: { t: 'door', id: 'co_power' } });
+      for (const j of (c.worksJobs || [])) {
+        if (j.kind === 'inspect') continue;
+        const info = wkSpot(j.spot);
+        let x = info.x, z = info.z;
+        if (info.benchIndex != null) { const b = (v.benches || [])[info.benchIndex]; if (!b) continue; x = b.x; z = b.z; }
+        if (!Number.isFinite(x)) continue;
+        const K = WK_KIND[j.kind] || WK_KIND.repair;
+        add({ id: 'job_' + j.spot, isle: regionOf(x, z), cat: 'town', icon: K.icon, name: info.name, label: K.tag, short: `${WK_CAUSE[j.cause] || K.tag} · ${K.verb}`, x: n2(x), z: n2(z), lbl: 'e', need: 'works', small: true,
+          lines: [`${WK_CAUSE[j.cause] || ''} 가서 ${K.verb === '고치기' ? '고치면' : K.verb === '닦기' ? '닦으면' : '치우면'} 품삯 열매를 받아요.`],
+          go: { t: 'door', id: 'job_' + j.spot } });
+      }
+    }
     if (F.nbr && v.nbrIsle) {
       const meId = c.me && c.me.id;
       for (const l of NB_LOTS) {
@@ -409,6 +431,19 @@ export function createGuide(o) {
         g.append(sv('rect', { x: -hw, y: -hd, width: hw * 2, height: hd * 2, rx: 0.5, transform: `translate(${n2(w.x)} ${n2(w.z)}) rotate(${deg})`, fill: '#E9D3B1', stroke: '#B8946A', 'stroke-width': 0.3 }));
       }
     }
+    // 마을 일터: 태양광 판 여섯 장과 바다 위 풍력 발전기 세 대 (works-data.js와 같은 값)
+    {
+      const deg = n2((-WK_ROT * 180) / Math.PI);
+      for (const p of PANELS) {
+        const w = wkW(p.s, p.t);
+        g.append(sv('rect', { x: -PANEL.w / 2, y: -PANEL.d / 2, width: PANEL.w, height: PANEL.d, rx: 0.15, transform: `translate(${n2(w.x)} ${n2(w.z)}) rotate(${deg})`, fill: '#3A6FB0', stroke: '#C9CED6', 'stroke-width': 0.2 }));
+      }
+      for (const tb of TURBINES) {
+        const w = wkW(tb.s, tb.t);
+        g.append(sv('circle', { cx: n2(w.x), cy: n2(w.z), r: 0.95, fill: '#F4F6F8', stroke: '#9AA3AD', 'stroke-width': 0.25 }));
+        for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 - Math.PI / 2; g.append(sv('line', { x1: n2(w.x), y1: n2(w.z), x2: n2(w.x + Math.cos(a) * 2.2), y2: n2(w.z + Math.sin(a) * 2.2), stroke: '#9AA3AD', 'stroke-width': 0.3, 'stroke-linecap': 'round' })); }
+      }
+    }
     // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다. 마을 들판은 위에서 따로 그렸다
     for (const ob of v.obstacles || []) {
       if (Math.hypot(ob.x - FIELD_ISLE.x, ob.z - FIELD_ISLE.z) < FIELD_ISLE.r) continue;
@@ -485,11 +520,11 @@ export function createGuide(o) {
       if (sp.nomap || sp.tree || sp.dig || sp.x == null) continue;
       if (sp.mini && view !== 'nbr') continue; // 이웃 마을 집은 이웃 마을 보기에서만
       const st = status(sp, c);
-      const r = sp.mini ? R * 0.55 : R;
+      const r = sp.mini ? R * 0.55 : sp.small ? R * 0.68 : R;
       const kids = [sv('circle', { class: 'gm-ring', r: n2(r * 1.32), 'stroke-width': n2(r * 0.12) }), sv('circle', { class: 'gm-dot', r, stroke: CAT[sp.cat].color, 'stroke-width': n2(r * 0.2) }),
         sv('text', { class: 'gm-emo', 'font-size': n2(r * 1.05) }, sp.icon)];
       if (st && st.cls !== 'ok') kids.push(sv('g', { transform: `translate(${n2(r * 0.78)} ${n2(-r * 0.78)})` }, sv('circle', { r: n2(r * 0.46), fill: '#fff' }), sv('text', { class: 'gm-emo', 'font-size': n2(r * 0.56) }, st.cls === 'soon' ? '⏳' : '🔒')));
-      if (!all) kids.push(lbl(sp.label || sp.name, sp.lbl, r, sp.mini ? R * 0.62 : R * 0.8));
+      if (!all) kids.push(lbl(sp.label || sp.name, sp.lbl, r, sp.mini || sp.small ? R * 0.62 : R * 0.8));
       g.append(pin(sp, sp.x, sp.z, r, 'place', kids));
     }
     // 구역 이름 (전체 보기)
@@ -718,6 +753,7 @@ export function createGuide(o) {
       ['숨바꼭질 숲 (북쪽 큰길, 내 집 뒤)', (s) => s.isle === 'hide'],
       ['이웃 마을 (남서쪽 큰길)', (s) => s.isle === 'nbr' && !s.mini],
       ['레이싱 경기장 (북동쪽 큰길)', (s) => s.isle === 'race'],
+      ['마을 들판과 일터 (서북서쪽 큰길)', (s) => s.isle === 'field'],
     ];
     const row = (sp) => {
       const st = status(sp, c);

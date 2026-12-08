@@ -400,7 +400,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1541,6 +1541,112 @@ export class DemoBackend {
     }
     Object.assign(p, { owner: null, how: null, until: null, paid: 0, st: {} });
     return this.kids_t_field({ p_token });
+  }
+  // ---------- 마을 일터 (서버 sql/2026-12-08-works.sql과 같다) ----------
+  // 체험판에는 대구 날씨를 받는 서버가 없어서 고장 몇 개와 지난 며칠 전기를 예시로 넣어 둔다 (날씨는 비워 둔다)
+  worksConf() {
+    const v = this.villageConf(), n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
+    return { wage: n(v.works_wage, 2, 1, 5), cap: n(v.works_cap, 3, 0, 5), tax: n(v.works_tax, 10, 0, 20), fee: 3, demand: 100, per: 20, battery: 200, wood_use: 10, give: 10, outside: 4 };
+  }
+  worksDb() {
+    if (this.db.works) return this.db.works;
+    const now = Date.now(), H = 3600000, D = 86400000, day = (k) => iso(new Date(now - k * D));
+    const breaks = [
+      { id: 1, spot: 'bn_field', account: 'wood', kind: 'repair', cause: 'wind', at: now - 3 * H },
+      { id: 2, spot: 'dock', account: 'wood', kind: 'repair', cause: 'old', at: now - 9 * H },
+      { id: 3, spot: 'bn_pond', account: 'wood', kind: 'repair', cause: 'old', at: now - 9 * H },
+      { id: 4, spot: 'pv2', account: 'power', kind: 'clean', cause: 'dust', at: now - 9 * H },
+      { id: 5, spot: 'pv5', account: 'power', kind: 'snow', cause: 'snow', at: now - 20 * H },
+      { id: 6, spot: 'wt2', account: 'power', kind: 'inspect', cause: 'check', at: now - 30 * H },
+      { id: 7, spot: 'bn_park', account: 'wood', kind: 'repair', cause: 'old', at: now - 26 * H, done: now - 22 * H, by: 'c2', wage: 2 },
+    ];
+    const ledger = [{ account: 'village', day: day(6), kind: 'seed', amount: 60 }, { account: 'wood', day: day(6), kind: 'seed', amount: 30 }, { account: 'power', day: day(6), kind: 'seed', amount: 30 }];
+    const days = [];
+    const made = [148, 62, 171, 39, 120, 155];
+    let bat = 100;
+    made.forEach((m, i) => {
+      const k = 6 - i, used = Math.min(100, m + bat);
+      bat = Math.min(200, m + bat - used);
+      days.push({ day: day(k), solar: m - 4, wind: 4, made: m, demand: 100, used, battery: bat, short: used < 100 });
+      ledger.push({ account: 'village', day: day(k), kind: 'power', amount: -used / 20, qty: used }, { account: 'power', day: day(k), kind: 'power', amount: used / 20, qty: used });
+    });
+    ledger.push({ account: 'wood', day: day(1), kind: 'wage', amount: -2, item: 'bn_park', child: 'c2' }, { account: 'village', day: day(1), kind: 'fee', amount: -3, item: 'bn_park' }, { account: 'wood', day: day(1), kind: 'fee', amount: 3, item: 'bn_park' });
+    this.db.works = { breaks, ledger, days, battery: bat, nextId: 8, start: now - 6 * D };
+    return this.db.works;
+  }
+  // 상점에서 산 것의 세금과 목공소 매출 (서버의 kids_shop_log 트리거와 같다)
+  worksLedger() {
+    const W = this.worksDb(), c = this.worksConf(), out = W.ledger.slice();
+    const WOOD = ['h_bed', 'h_desk', 'h_chair', 'h_shelf', 'h_table', 'h_toys', 'h_bunk', 'h_drawer', 'h_dresser', 'h_coffee', 'h_rocking', 'h_dtable', 'h_cupboard', 'y_bench', 'y_swing', 'y_birdhouse', 'y_picnic', 'y_doghouse', 'y_hutch', 'h_xcrib'];
+    for (const l of this.db.shopLog || []) {
+      const t = Date.parse(l.at);
+      if (!(t >= W.start) || !(l.price > 0)) continue;
+      const d = iso(new Date(t)), tax = Math.round(l.price * c.tax) / 100;
+      if (tax > 0) out.push({ account: 'village', day: d, kind: 'tax', amount: tax, item: l.item });
+      if (WOOD.includes(l.item)) out.push({ account: 'wood', day: d, kind: 'sale', amount: Math.round((l.price - tax) * 100) / 100, item: l.item });
+    }
+    return out;
+  }
+  worksJson(me) {
+    const W = this.worksDb(), c = this.worksConf(), now = Date.now(), td = iso(new Date()), L = this.worksLedger();
+    const r2 = (x) => Math.round(x * 100) / 100, wk = iso(new Date(now - 7 * 86400000));
+    const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
+    const accounts = ['village', 'wood', 'power'].map((a) => {
+      const rows = L.filter((x) => x.account === a), by = {};
+      for (const x of rows) if (x.day > wk) { const o = by[x.day] || (by[x.day] = { day: x.day, in: 0, out: 0, give: 0 }); if (x.amount > 0 && x.kind !== 'seed') o.in += x.amount; else if (x.amount < 0 && x.kind !== 'give') o.out -= x.amount; if (x.kind === 'give') o.give -= x.amount; }
+      const today = {};
+      for (const x of rows) if (x.day === td) today[x.kind] = r2((today[x.kind] || 0) + x.amount);
+      return { id: a, cash: r2(rows.reduce((s, x) => s + x.amount, 0)), days: Object.values(by).sort((p, q) => (p.day < q.day ? -1 : 1)).map((o) => ({ ...o, in: r2(o.in), out: r2(o.out), give: r2(o.give) })), today };
+    });
+    const doneToday = W.breaks.filter((b) => b.done && iso(new Date(b.done)) === td);
+    return {
+      now, today: td, sunday: new Date().getDay() === 0, conf: c, accounts,
+      jobs: W.breaks.filter((b) => !b.done).sort((p, q) => p.at - q.at).map((b) => ({ id: b.id, spot: b.spot, kind: b.kind, cause: b.cause, account: b.account, at: b.at })),
+      done: doneToday.sort((p, q) => q.done - p.done).map((b) => ({ spot: b.spot, kind: b.kind, by: b.by ? nameOf(b.by) : null, auto: b.auto || null, at: b.done })),
+      mine: me ? doneToday.filter((b) => b.by === me).length : 0,
+      power: { battery: W.battery, today: { solar: 0, wind: 0, hours: 0 }, days: W.days.slice(-7) },
+      weather: null,
+      fruits: me ? this.child(me).fruits : null,
+    };
+  }
+  kids_works({ p_token }) { return this.worksJson(this.session(p_token, 'child')); }
+  kids_job_done({ p_token, p_job }) {
+    const me = this.session(p_token, 'child'), W = this.worksDb(), c = this.worksConf(), td = iso(new Date());
+    if (new Date().getDay() === 0) fail('SUNDAY');
+    const b = W.breaks.find((x) => x.id === p_job) || fail('NO_JOB');
+    if (b.done) fail('JOB_DONE');
+    if (W.breaks.filter((x) => x.by === me && x.done && iso(new Date(x.done)) === td).length >= c.cap) fail('JOB_CAP');
+    Object.assign(b, { done: Date.now(), by: me, wage: c.wage });
+    this.child(me).fruits += c.wage;
+    W.ledger.push({ account: b.account, day: td, kind: 'wage', amount: -c.wage, item: b.spot, child: me });
+    if (b.kind === 'repair') W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -c.fee, item: b.spot }, { account: 'wood', day: td, kind: 'fee', amount: c.fee, item: b.spot });
+    return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage };
+  }
+  // 체험판에서만: 센 바람이 불어 벤치 하나가 부서진다 (서버는 대구의 진짜 바람으로 정한다)
+  kids_works_demo_storm({ p_token }) {
+    const me = this.session(p_token, 'child'), W = this.worksDb();
+    const spots = ['bn_pool', 'bn_park', 'bn_nbr', 'bn_board', 'bn_hide', 'bn_race', 'bn_field', 'bn_cave', 'bn_pond', 'bn_home', 'dock', 'yard'].filter((sp) => !W.breaks.some((b) => b.spot === sp && !b.done));
+    if (spots.length) W.breaks.push({ id: W.nextId++, spot: spots[Math.floor(Math.random() * spots.length)], account: 'wood', kind: 'repair', cause: 'wind', at: Date.now() });
+    return this.worksJson(me);
+  }
+  kids_t_works({ p_token }) {
+    this.session(p_token, 'teacher');
+    const W = this.worksDb(), L = this.worksLedger(), from = iso(new Date(Date.now() - 14 * 86400000)), g = {};
+    for (const x of L) if (x.day > from) { const k = `${x.account}|${x.day}|${x.kind}`; const o = g[k] || (g[k] = { account: x.account, day: x.day, kind: x.kind, amount: 0, qty: null }); o.amount = Math.round((o.amount + x.amount) * 100) / 100; if (x.qty != null) o.qty = (o.qty || 0) + x.qty; }
+    const w0 = this.bankWeek(), ws = {};
+    for (const b of W.breaks) if (b.by && iso(new Date(b.done)) >= w0) { const o = ws[b.by] || (ws[b.by] = { name: (this.db.children.find((x) => x.id === b.by) || {}).village_name || '?', jobs: 0, wage: 0 }); o.jobs++; o.wage += b.wage || 0; }
+    return { ...this.worksJson(null), ledger: Object.values(g).sort((p, q) => (p.day < q.day ? 1 : p.day > q.day ? -1 : p.account.localeCompare(q.account) || p.kind.localeCompare(q.kind))),
+      workers: Object.values(ws).sort((p, q) => q.jobs - p.jobs), nanum: 0, weather_hours: 0 };
+  }
+  kids_t_works_set({ p_token, p_wage = null, p_cap = null, p_tax = null }) {
+    this.session(p_token, 'teacher');
+    const bad = (x, lo, hi) => x != null && (!Number.isInteger(x) || x < lo || x > hi);
+    if (bad(p_wage, 1, 5) || bad(p_cap, 0, 5) || bad(p_tax, 0, 20)) fail('BAD_WORKS');
+    const v = this.villageConf();
+    if (p_wage != null) v.works_wage = p_wage;
+    if (p_cap != null) v.works_cap = p_cap;
+    if (p_tax != null) v.works_tax = p_tax;
+    return this.kids_t_works({ p_token });
   }
   // ---------- 선생님 공지 (서버 kids_notices, kids_t_notice_*와 같다) ----------
   noticeList(all) {

@@ -25,6 +25,8 @@ import { buildHideIsle, HS_SPOTS } from './hideisle.js';
 import { buildNbrIsle, nbRoadPoints } from './nbrisle.js';
 import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
+import { buildWorksIsle } from './worksisle.js';
+import { onWorks } from './works-data.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
 import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
@@ -429,6 +431,7 @@ export class Village {
     this.nbrIsle = buildNbrIsle(this, { signMesh }); // 이웃 마을 (남서쪽 큰길, 아이들 집이 모두 모여 있다)
     this.raceIsle = buildRaceIsle(this, { signMesh }); // 레이싱 경기장 (북동쪽 큰길, 경주로와 관람석)
     this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
+    this.worksIsle = buildWorksIsle(this, { signMesh }); // 마을 일터: 진숲 목공소, 진숲 전력 (들판 큰길 양쪽), 큰길 벤치 (벤치 목록 맨 뒤)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
     // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
@@ -805,7 +808,8 @@ export class Village {
     // 고른 자리가 들판이나 들판 큰길에 걸리면 그것만 심지 않는다 (뽑는 수는 똑같이 써서 뒤의 자리가 밀리지 않게)
     const OLD_D = DISTRICTS.filter((d) => d.id !== 'field'), OLD_A = AVENUES.filter((a) => a.id !== 'field');
     const FD = DISTRICTS.find((d) => d.id === 'field'), FA = AVENUES.find((a) => a.id === 'field');
-    const onField = (x, z, pad) => (FD && Math.hypot(x - FD.I.x, z - FD.I.z) < FD.I.r + 1.9 + pad) || (FA && segDist(x, z, FA.x0, FA.z0, FA.x1, FA.z1) < FA.hw + 2.2 + pad);
+    // 마을 일터(2026-12-08) 자리도 같은 방법으로 비운다
+    const onField = (x, z, pad) => (FD && Math.hypot(x - FD.I.x, z - FD.I.z) < FD.I.r + 1.9 + pad) || (FA && segDist(x, z, FA.x0, FA.z0, FA.x1, FA.z1) < FA.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
@@ -1945,6 +1949,8 @@ export class Village {
   walkToBench(i) {
     const b = this.benches[i];
     if (!b || !this.player) return;
+    // 고장 난 벤치에는 앉지 않고 고치는 곳으로 간다 (마을 일터)
+    if (this.brokenBench && this.brokenBench.has(i)) { if (this.on.onBrokenBench) this.on.onBrokenBench(this.brokenBench.get(i)); return; }
     const p = this.player.root.position;
     // 비어 있는 자리 가운데 가까운 쪽
     const sides = (b.lie ? [0] : [0, 1]).filter((s) => !this.benchTaken(i * 2 + s));

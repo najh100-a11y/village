@@ -212,7 +212,8 @@ async function refresh() {
     rpc('kids_t_tithe', { p_token: token }).catch(() => null),
     rpc('kids_t_kingdom', { p_token: token }).catch(() => null),
     rpc('kids_t_field', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; return r; });
+    rpc('kids_t_works', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -379,9 +380,9 @@ const timeOf = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
-  [tradeData, noticeData, titheData, kingdomData, fieldData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
+  [tradeData, noticeData, titheData, kingdomData, fieldData, worksData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
-    rpc('kids_t_field', { p_token: token }).catch(() => fieldData)]);
+    rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData)]);
   renderVillage();
 }
 function renderVillage() {
@@ -394,6 +395,7 @@ function renderVillage() {
   renderNotices();
   renderTrade();
   renderField();
+  renderWorks();
   renderTithe();
   renderKingdom();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
@@ -752,6 +754,47 @@ function renderField() {
           h('td', {}, p.how === 'own' ? `산 땅 (${p.paid}개)` : `빌린 땅 · ${new Date(p.until).getMonth() + 1}월 ${new Date(p.until).getDate()}일까지${p.until < now ? ' (끝남)' : ''}`),
           h('td', {}, st), h('td', {}, b));
       }))) : h('p', { class: 'note' }, '아직 땅을 가진 아이가 없어요.'));
+}
+
+// 마을 일터: 진숲 목공소, 진숲 전력, 마을 살림 통장, 품삯과 하루 일 수와 세금 (서버 kids_t_works*. 2026-12-08)
+let worksData = null;
+const WORKS_CHOICES = { wage: [1, 2, 3, 4, 5], cap: [0, 1, 2, 3, 4, 5], tax: [0, 5, 10, 15, 20] };
+const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력' };
+const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '가구 판 값', fee: '고친 값', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자' };
+function renderWorks() {
+  const box = $('#worksBox');
+  if (!box) return;
+  const w = worksData;
+  if (!w || !w.conf || !Array.isArray(w.accounts)) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = w.conf, n1 = (x) => { const v = Math.round((Number(x) || 0) * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
+  const sel = (key, label, fmt) => {
+    const cur = c[key], list = WORKS_CHOICES[key].includes(cur) ? WORKS_CHOICES[key] : [...WORKS_CHOICES[key], cur].sort((x, y) => x - y);
+    const el = h('select', { 'aria-label': label }, list.map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => {
+      el.disabled = true;
+      try { worksData = await call('kids_t_works_set', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; }
+      renderWorks();
+    });
+    return el;
+  };
+  const jobs = w.jobs || [], p = w.power || {}, rep = jobs.filter((j) => j.kind === 'repair').length;
+  const md = (d) => { const [, m, dd] = String(d).split('-'); return `${Number(m)}월 ${Number(dd)}일`; };
+  box.replaceChildren(
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🪚 마을 일터'),
+      h('p', { class: 'note' }, '마을 들판 가는 큰길 양쪽에 진숲 목공소와 진숲 전력이 있어요. 서버가 30분마다 대구 시간별 날씨(Open-Meteo)를 받아, 센 바람(초속 7m, 순간 13m 이상)이 분 시간에는 큰길 벤치나 나무 다리를 부수고, 아침 6시에는 낡은 곳 1~2곳과(주일 빼고) 비가 오지 않았으면 먼지 앉은 태양광 판 2장, 월요일에는 풍력 발전기 정기 점검을 만들어요. 아이가 가서 작은 놀이로 고치면 그 회사가 품삯을 줘요. 태양광과 풍력 전기는 실제 햇빛과 바람으로 셈하고, 마을은 하루 전기 100칸을 전력 회사에서 사요(20칸에 열매 1개). 열매 상점에서 물건이 팔리면 정한 세율만큼이 마을 살림 통장으로 가고(아이가 내는 값은 그대로), 나무 가구는 나머지가 목공소 매출이 돼요. 회사가 하루 이익을 내면 그 10%를 모아 나눔 통장에 내요. 주일에는 일을 쉬어요.')),
+    h('div', { class: 'village-row' },
+      h('div', {}, h('h3', { style: 'margin:0' }, '품삯과 세금'), h('p', { class: 'note' }, `한 번 일하면 품삯 열매 ${c.wage}개, 한 아이가 하루 ${c.cap}번까지 일해요${c.cap ? '' : '(지금은 일을 쉬어요)'}. 상점 세율은 ${c.tax}%예요.`)),
+      h('div', { class: 'reward-sels' }, sel('wage', '한 번 일한 품삯', (x) => `품삯 ${x}개`), sel('cap', '하루에 일할 수 있는 번', (x) => (x ? `하루 ${x}번` : '일 쉬기')), sel('tax', '상점 세율', (x) => `세율 ${x}%`))),
+    h('p', { class: 'note' }, `통장: ${w.accounts.map((a) => `${WORKS_ACC[a.id]} 열매 ${n1(a.cash)}개`).join(', ')}. 지금 고칠 곳 ${rep}곳, 닦거나 점검할 것 ${jobs.length - rep}개. 배터리 ${n1(p.battery)}/${c.battery}칸. 회사들이 나눔 통장에 낸 열매 모두 ${w.nanum || 0}개.`),
+    h('p', { class: 'note' }, w.weather_hours > 0 ? `대구 날씨를 잘 받고 있어요 (지난 24시간 가운데 ${w.weather_hours}시간).` : '⚠️ 지난 24시간 동안 대구 날씨를 받지 못했어요. 고장과 전기는 날씨가 오면 이어서 셈해요.'),
+    (w.workers || []).length ? h('table', { class: 'bank-kids' },
+      h('thead', {}, h('tr', {}, ...['이번 주 일한 아이', '일한 번', '받은 품삯'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, w.workers.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, `${x.jobs}번`), h('td', {}, `열매 ${x.wage}개`))))) : h('p', { class: 'note' }, '이번 주(일요일부터)에는 아직 일한 아이가 없어요.'),
+    (w.ledger || []).length ? h('details', {}, h('summary', {}, '지난 14일 장부 보기'),
+      h('table', { class: 'bank-kids' },
+        h('thead', {}, h('tr', {}, ...['날', '통장', '무엇', '열매'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, w.ledger.filter((l) => l.kind !== 'seed').map((l) => h('tr', {}, h('td', {}, md(l.day)), h('td', {}, WORKS_ACC[l.account] || l.account), h('td', {}, `${WORKS_KIND[l.kind] || l.kind}${l.qty != null && l.kind === 'power' ? ` (${n1(l.qty)}칸)` : ''}`), h('td', {}, `${l.amount > 0 ? '+' : ''}${n1(l.amount)}`)))))) : null);
 }
 
 // 열매 상점 할인과 하루에 팔아서 받는 열매
