@@ -64,6 +64,7 @@ export const COMPANY = {
   car: { name: '진숲 자동차', icon: '🚗', short: '자동차' },
   build: { name: '진숲 건설', icon: '🏗️', short: '건설' },
   ship: { name: '진숲 조선소', icon: '⚓', short: '조선소' },
+  bake: { name: '진숲 빵집', icon: '🥖', short: '빵집' },
   village: { name: '마을 살림', icon: '🏛️', short: '마을 살림' },
 };
 export const KIND = {

@@ -27,6 +27,8 @@ import { buildRaceIsle, raceRoadPoints } from './raceisle.js';
 import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
 import { buildWorksIsle } from './worksisle.js';
 import { buildFirmsIsle } from './firmsisle.js';
+import { buildFoodIsle } from './foodisle.js';
+import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
 import { buildTurtleSpot } from './turtle.js';
 import { airRoadPoints } from './air-data.js';
@@ -437,7 +439,8 @@ export class Village {
     this.raceIsle = buildRaceIsle(this, { signMesh }); // 레이싱 경기장 (북동쪽 큰길, 경주로와 관람석)
     this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
     this.worksIsle = buildWorksIsle(this, { signMesh }); // 마을 일터: 진숲 목공소, 진숲 전력 (들판 큰길 양쪽), 큰길 벤치 (벤치 목록 맨 뒤)
-    this.firmsIsle = buildFirmsIsle(this, { signMesh }); // 진숲 자동차 공장(레이싱 경기장 서쪽), 진숲 건설(이웃 마을과 놀이동산 사이), 진숲 조선소(무역 항구 끝), 마을 물가판
+    this.firmsIsle = buildFirmsIsle(this, { signMesh }); // 진숲 자동차 공장(비행장 가는 큰길 가), 진숲 건설(이웃 마을과 놀이동산 사이), 진숲 조선소(무역 항구 끝), 마을 물가판
+    this.foodIsle = buildFoodIsle(this, { signMesh }); // 진숲 방앗간(들판 북동쪽 풍차)과 진숲 빵집(광장 남동쪽)
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
@@ -2330,7 +2333,7 @@ export class Village {
     const ghosts = []; // 새 길 때문에 뺀 것들 (자리 계산에는 있는 것처럼 둔다)
     const onNew = (x, z, pad) => nearPath(x, z, pad, NEW_PATHS, false) || Math.hypot(x, z) > TOWN_R + 0.3
       || (Math.abs(x - BANK.x) < BANK.hw + 0.6 + pad && Math.abs(z - BANK.z) < BANK.hd + 0.8 + pad) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.5 + pad
-      || Math.hypot(x - OFFERING.x, z - OFFERING.z) < 2.0 + pad;
+      || Math.hypot(x - OFFERING.x, z - OFFERING.z) < 2.0 + pad || onBakery(x, z, pad);
     const blocked = (x, z, pad) => {
       if (Math.hypot(x, z) > 29.5) return true;
       if (nearPath(x, z, pad, OLD_PATHS)) return true;
@@ -3262,7 +3265,8 @@ export class Village {
     this.on.onLocalMove(msg);
     this.net = { moving: true, sent: this.time, tx, tz, run, v, vl };
   }
-  isRunning() { return !!(this.running || this.shiftRun); }
+  isRunning() { return !this.hungry && !!(this.running || this.shiftRun); } // 배고프면 달리지 못한다 (2026-12-08)
+  setHungry(on) { this.hungry = !!on; }
   setRunning(on) { this.running = !!on; }
   reportStop() {
     if (!this.on.onLocalStop || !this.player) return;
@@ -4877,7 +4881,7 @@ export class Village {
     if (len > 0.001) {
       const run = this.isRunning();
       // 물속에서는 천천히 (튜브는 더 천천히), 탈것을 타면 탈것 빠르기
-      const speed = inPool(p.x, p.z) ? (this.stroke === 'tube' ? (run ? 3.6 : 2.6) : run ? 4.6 : 3.2) : this.ride ? vehSpeed(this.ride) : (run ? RUN_SPEED : WALK_SPEED);
+      const speed = (inPool(p.x, p.z) ? (this.stroke === 'tube' ? (run ? 3.6 : 2.6) : run ? 4.6 : 3.2) : this.ride ? vehSpeed(this.ride) : (run ? RUN_SPEED : WALK_SPEED)) * (this.hungry && !this.ride ? HUNGRY_SPEED : 1);
       const before = p.clone();
       // 눌러서 가는 마지막 목적지는 지나치지 않게 (탈것처럼 빠르면 한 번에 가는 거리가 도착 범위보다 길어 앞뒤로 흔들린다)
       const stepLen = !this.keys.size && this.target && !(this.via && this.via.length) ? Math.min(speed * dt, len) : speed * dt;

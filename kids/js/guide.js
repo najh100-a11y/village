@@ -9,6 +9,7 @@ import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js'
 import { TURTLE_SPOT } from './turtle-data.js';
 import { wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { CAR, carDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
+import { MILL, BAKERY } from './food-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
 import { NB_LOTS, NB_BRIDGE_DEG, NB_PLAZA_R, NB_STREET_R, NB_STREET_W, NB_BOARD, NB_HW, NB_HD } from './nbrisle.js';
@@ -142,7 +143,7 @@ export function createGuide(o) {
         '"모든 것이 주께로 말미암았사오니 우리가 주의 손에서 받은 것으로 주께 드렸을 뿐이니이다" (역대상 29장 14절 뒷부분)'],
       go: { t: 'door', id: 'offering' } });
     if (F.trade) add({ id: 'harbor', isle: 'main', cat: 'town', icon: '⚓', name: '무역 항구', short: '다른 마을 배 주문, 오늘 시세', x: HARBOR.door.x, z: HARBOR.door.z - 3.4, lbl: 'e',
-      lines: ['날마다 다른 마을 배 세 척이 와서 밭에서 거둔 채소와 꽃을 주문해요. 마을 친구들과 함께 채우고, 다 채우면 함께 보낸 친구 모두가 열매를 더 받아요.',
+      lines: ['날마다 다른 마을 배 네 척이 와서 밭에서 거둔 채소와 꽃, 진숲 빵집에서 구운 빵을 주문해요. 마을 친구들과 함께 채우고, 다 채우면 함께 보낸 친구 모두가 열매를 더 받아요.',
         '오늘 시세판에서 작물과 꽃의 오늘 값을 봐요. 그날 마을에서 많이 팔린 것은 값이 내려가고, 다음 날이면 처음 값으로 돌아가요.',
         '"네 하나님 여호와를 기억하라 그가 네게 재물 얻을 능을 주셨음이라" (신명기 8장 18절 앞부분)'],
       subs: [{ icon: '📈', name: '오늘 시세판', text: '작물과 꽃마다 오늘 값과 오늘 마을에서 팔린 수를 봐요.', go: { t: 'door', id: 'harbor_market' } },
@@ -298,6 +299,16 @@ export function createGuide(o) {
       add({ id: 'co_ship', isle: 'main', cat: 'town', icon: '⚓', name: '진숲 조선소', short: '배 고치기, 따개비 떼기', x: n2(SHIP_OFFICE.x), z: n2(SHIP_OFFICE.z), lbl: 's', need: 'works',
         lines: ['무역 항구 잔교 끝에 있는 배 고치는 곳이에요. 센 바람에 배가 다치면 고치고, 수요일 아침에는 배 밑바닥 따개비를 떼어 내요.', '다른 마을 주문을 마을이 다 채우면 짐을 실어 가는 값(운임)을 조선소가 받아요.'],
         go: { t: 'door', id: 'co_ship' } });
+    }
+    // 배고픔과 진숲 방앗간·빵집 (2026-12-08, food-data.js와 같은 값)
+    {
+      const bd = { x: BAKERY.x + Math.sin(BAKERY.rot) * BAKERY.door, z: BAKERY.z + Math.cos(BAKERY.rot) * BAKERY.door };
+      add({ id: 'bakery', isle: 'main', cat: 'town', icon: '🥖', name: '진숲 빵집', short: '빵 사기, 내 밀가루로 굽기', x: n2(bd.x), z: n2(bd.z), lbl: 'w', need: 'bakery',
+        lines: ['마을에서 놀면 배가 조금씩 고파져요. 배가 고프면 천천히 걷고 달리기를 못 해요.', '빵집에서 열매로 빵을 사거나, 방앗간에서 빻은 밀가루를 가져와 반죽하고 오븐에 구워요.', '빵은 먹고, 친구에게 나눠 주고, 무역 항구에 온 다른 마을 배에도 팔아요.'],
+        go: { t: 'door', id: 'bakery' } });
+      add({ id: 'mill', isle: 'field', cat: 'town', icon: '🌾', name: '진숲 방앗간', short: '밀을 빻아 밀가루 만들기', x: MILL.x, z: MILL.z, lbl: 'n', need: 'bakery',
+        lines: ['마을 들판 북동쪽의 풍차 방앗간이에요. 바람이 세게 불면 날개가 더 빨리 돌아요.', '들판에서 거둔 밀을 맷돌에 빻아 밀가루를 만들어요. 밀가루는 진숲 빵집에서 빵으로 구워요.'],
+        go: { t: 'door', id: 'mill' } });
     }
     if (F.works || F.trade) add({ id: 'econ_board', isle: 'main', cat: 'town', icon: '📈', name: '마을 물가판', short: '회사들의 오늘 장사, 작물 시세', x: ECON_BOARD.x, z: ECON_BOARD.z, lbl: 'n',
       lines: ['마을 회사들이 오늘 열매를 얼마나 벌고 썼는지, 지난 7일 이익은 어땠는지 한눈에 봐요.', '마을 살림에 들어온 세금과 오늘 값이 내려간 작물도 봐요.'],
@@ -478,6 +489,12 @@ export function createGuide(o) {
         g.append(sv('circle', { cx: n2(w.x), cy: n2(w.z), r: 0.95, fill: '#F4F6F8', stroke: '#9AA3AD', 'stroke-width': 0.25 }));
         for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 - Math.PI / 2; g.append(sv('line', { x1: n2(w.x), y1: n2(w.z), x2: n2(w.x + Math.cos(a) * 2.2), y2: n2(w.z + Math.sin(a) * 2.2), stroke: '#9AA3AD', 'stroke-width': 0.3, 'stroke-linecap': 'round' })); }
       }
+    }
+    // 진숲 빵집과 진숲 방앗간 (food-data.js와 같은 값)
+    if ((o.ctx().features || {}).bakery) {
+      g.append(sv('rect', { x: -BAKERY.hw, y: -BAKERY.hd, width: BAKERY.hw * 2, height: BAKERY.hd * 2, rx: 0.3, transform: `translate(${n2(BAKERY.x)} ${n2(BAKERY.z)}) rotate(${n2((-BAKERY.rot * 180) / Math.PI)})`, fill: '#FBE9CF', stroke: '#C8823E', 'stroke-width': 0.35 }));
+      g.append(sv('circle', { cx: MILL.x, cy: MILL.z, r: MILL.r, fill: '#F4EBDD', stroke: '#B08A5A', 'stroke-width': 0.35 }));
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; g.append(sv('line', { x1: MILL.x, y1: MILL.z, x2: n2(MILL.x + Math.cos(a) * 3.2), y2: n2(MILL.z + Math.sin(a) * 3.2), stroke: '#8A6A44', 'stroke-width': 0.35, 'stroke-linecap': 'round' })); }
     }
     // 새 회사 셋: 자동차 공장, 건설 사무실과 공사 마당, 조선소 수리 부두 (firms-data.js와 같은 값)
     if ((o.ctx().features || {}).firms) {

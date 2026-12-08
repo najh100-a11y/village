@@ -400,7 +400,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -644,9 +644,10 @@ export class DemoBackend {
     const d = (this.db.dishes || []).find((x) => x.id === p_dish && !x.hidden) || fail('NOT_FOUND');
     if (d.child === me) fail('OWN_DISH');
     this.db.dishEats = this.db.dishEats || [];
-    if (!this.db.dishEats.some((e) => e.dish === d.id && e.child === me)) this.db.dishEats.push({ dish: d.id, child: me, at: nowIso() });
+    const fresh = !this.db.dishEats.some((e) => e.dish === d.id && e.child === me);
+    if (fresh) { this.db.dishEats.push({ dish: d.id, child: me, at: nowIso() }); this.hungerAdd(me, this.foodConf().dish); this.foodLog(me, 'dish', 1); }
     const eaters = this.dishEaters(d.id);
-    return { id: d.id, name: d.name, eaters: eaters.slice(0, 10), eaten: eaters.length };
+    return { id: d.id, name: d.name, eaters: eaters.slice(0, 10), eaten: eaters.length, full: this.hungerOf(me).belly, filled: fresh };
   }
 
   // ---------- 곤충 채집 ----------
@@ -1202,8 +1203,13 @@ export class DemoBackend {
   tradeMake() {
     const d = today();
     this.db.trade = this.db.trade || [];
-    if (this.db.trade.some((o) => o.day === d)) return;
+    if (this.db.trade.some((o) => o.day === d && o.slot === 4)) return;
     const h = strHash(`kids_trade:${d}`), c = this.tradeConf();
+    const t0 = Math.floor(h / 1440) % 7;
+    if (this.db.trade.some((o) => o.day === d)) { // 예전 체험판 기록: 빵 주문(넷째 배)만 더한다
+      this.db.trade.push({ id: Date.now() * 10 + 4, day: d, slot: 4, town: TOWNS[(t0 + 6) % 7], item: 'bread', size: 1, need: c.trade_need, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] });
+      return;
+    }
     const i1 = VEG_IDS[h % VEG_IDS.length], i2 = FLOWER_IDS[Math.floor(h / 8) % FLOWER_IDS.length];
     let k = Math.floor(h / 80) % CROP_IDS.length, i3 = CROP_IDS[k];
     while (i3 === i1 || i3 === i2) { k = (k + 1) % CROP_IDS.length; i3 = CROP_IDS[k]; }
@@ -1212,6 +1218,7 @@ export class DemoBackend {
       const size = HARVEST[item].sell;
       this.db.trade.push({ id: Date.now() * 10 + slot, day: d, slot, town, item, size, need: size * c.trade_need, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] });
     });
+    this.db.trade.push({ id: Date.now() * 10 + 4, day: d, slot: 4, town: TOWNS[(t + 6) % 7], item: 'bread', size: 1, need: c.trade_need, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] });
     // 체험판: 예시 친구가 첫 주문에 조금 보내 둔다
     const o = this.db.trade.find((x) => x.day === d && x.slot === 1), ex = this.db.children.find((x) => x.id === 'c3');
     if (o && ex) { o.got = o.size * 3; o.gives.push({ child: ex.id, n: o.size * 3 }); }
@@ -1223,7 +1230,7 @@ export class DemoBackend {
       mine: o.gives.filter((g) => g.child === me).reduce((a, g) => a + g.n, 0),
       helpers: [...new Set(o.gives.map((g) => g.child))].map((id) => (this.db.children.find((c) => c.id === id) || {}).village_name).filter(Boolean),
       paid: o.paid.includes(me) }));
-    return { day: d, orders, filled: (this.db.trade || []).filter((o) => o.done).length, crops: this.cropsOf(me), market: this.market(), today: info.today, cap: info.cap, fruits: this.child(me).fruits };
+    return { day: d, orders, filled: (this.db.trade || []).filter((o) => o.done).length, crops: this.cropsOf(me), foods: this.foodsOf(me), market: this.market(), today: info.today, cap: info.cap, fruits: this.child(me).fruits };
   }
   kids_trade({ p_token }) { const me = this.session(p_token, 'child'); this.tradeMake(); return this.tradeJson(me); }
   kids_trade_give({ p_token, p_order, p_bundles }) {
@@ -1237,8 +1244,13 @@ export class DemoBackend {
     k = Math.min(k, Math.ceil((o.need - o.got) / o.size));
     if (info.today + k > info.cap) fail('SELL_DAY');
     const n = o.size * k;
-    if ((this.cropsOf(me)[o.item] || 0) < n) fail('NO_ITEM');
-    this.addCrop(me, o.item, -n);
+    if (o.item === 'bread') {
+      if ((this.foodsOf(me).bread || 0) < n) fail('NO_ITEM');
+      this.foodAdd(me, 'bread', -n); this.foodLog(me, 'trade', n);
+    } else {
+      if ((this.cropsOf(me)[o.item] || 0) < n) fail('NO_ITEM');
+      this.addCrop(me, o.item, -n);
+    }
     this.child(me).fruits += k;
     this.db.sellLog = this.db.sellLog || [];
     this.db.sellLog.push({ id: Date.now(), child: me, kind: 'trade', item: o.item, n, fruits: k, at: nowIso() });
@@ -1579,6 +1591,7 @@ export class DemoBackend {
     ledger.push({ account: 'wood', day: day(1), kind: 'wage', amount: -2, item: 'bn_park', child: 'c2' }, { account: 'village', day: day(1), kind: 'fee', amount: -3, item: 'bn_park' }, { account: 'wood', day: day(1), kind: 'fee', amount: 3, item: 'bn_park' });
     this.db.works = { breaks, ledger, days, battery: bat, nextId: 8, start: now - 6 * D };
     this.firmsDemo(this.db.works);
+    this.bakeDemo(this.db.works);
     return this.db.works;
   }
   // 새 회사 셋 (서버 sql/2026-12-08-firms.sql과 같다): 처음 밑천 30개씩과 예시 일감. 예전 체험판 기록에도 한 번 더한다
@@ -1592,6 +1605,13 @@ export class DemoBackend {
       { id: W.nextId++, spot: 'sb_ship', account: 'ship', kind: 'scrape', cause: 'barnacle', at: now - 12 * H },
       { id: W.nextId++, spot: 'sb_boat', account: 'ship', kind: 'boatfix', cause: 'wind', at: now - 7 * H });
     W.firms = true;
+    return W;
+  }
+  // 진숲 빵집 (서버 sql/2026-12-08-bakery.sql과 같다): 처음 밑천 30개. 예전 체험판 기록에도 한 번 더한다
+  bakeDemo(W) {
+    if (W.bake) return W;
+    W.ledger.push({ account: 'bake', day: iso(new Date()), kind: 'seed', amount: 30 });
+    W.bake = true;
     return W;
   }
   // 상점에서 산 것의 세금과 목공소 매출 (서버의 kids_shop_log 트리거와 같다)
@@ -1612,7 +1632,7 @@ export class DemoBackend {
     const W = this.worksDb(), c = this.worksConf(), now = Date.now(), td = iso(new Date()), L = this.worksLedger();
     const r2 = (x) => Math.round(x * 100) / 100, wk = iso(new Date(now - 7 * 86400000));
     const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
-    const accounts = ['village', 'wood', 'power', 'air', 'car', 'build', 'ship'].map((a) => {
+    const accounts = ['village', 'wood', 'power', 'air', 'car', 'build', 'ship', 'bake'].map((a) => {
       const rows = L.filter((x) => x.account === a), by = {};
       for (const x of rows) if (x.day > wk) { const o = by[x.day] || (by[x.day] = { day: x.day, in: 0, out: 0, give: 0 }); if (x.amount > 0 && x.kind !== 'seed') o.in += x.amount; else if (x.amount < 0 && x.kind !== 'give') o.out -= x.amount; if (x.kind === 'give') o.give -= x.amount; }
       const today = {};
@@ -1829,6 +1849,125 @@ export class DemoBackend {
       top: Object.entries(by).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, n]) => ({ name: nm(id), trash: n })),
       all: S.days.reduce((a, d) => a + d.trash, 0), seen };
   }
+  // ---------- 배고픔과 진숲 방앗간·빵집 (서버 sql/2026-12-08-bakery.sql과 같다) ----------
+  foodConf() {
+    const v = this.db.foodConf || {}, n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
+    return { price: n(v.price, 2, 1, 5), hunger: n(v.on, 1, 0, 1) === 1, minutes: n(v.minutes, 40, 20, 120), mill: 3, bake: 2, eat: 40, dish: 20, hungry: 30, peckish: 60, full: 95,
+      stuff: 1, give_day: 5, tax: this.worksConf().tax };
+  }
+  foodsOf(me) {
+    const out = {};
+    for (const [k, n] of Object.entries(((this.db.food || {})[me]) || {})) if (n > 0) out[k] = n;
+    return out;
+  }
+  foodAdd(me, food, n) {
+    this.db.food = this.db.food || {};
+    const f = this.db.food[me] || (this.db.food[me] = {});
+    const v = (f[food] || 0) + n;
+    if (v < 0) fail('NO_FOOD');
+    if (v > 99) fail('BAG_FULL');
+    f[food] = v;
+  }
+  foodLog(me, kind, n) { (this.db.foodLog || (this.db.foodLog = [])).push({ child: me, kind, n, at: nowIso() }); }
+  hungerOf(me) {
+    this.db.hunger = this.db.hunger || {};
+    return this.db.hunger[me] || (this.db.hunger[me] = { belly: 100, tick: Date.now() });
+  }
+  hungerAdd(me, n) { const H = this.hungerOf(me); H.belly = Math.min(100, H.belly + n); H.ate = Date.now(); return H.belly; }
+  breadGiftLeft(me) {
+    const t0 = startOfToday();
+    return Math.max(0, 5 - (this.db.gifts || []).filter((g) => g.from === me && g.item === 'bread' && g.at >= t0).reduce((a, g) => a + g.n, 0));
+  }
+  foodJson(me) {
+    // 체험판: 처음 한 번 밀 6단과 빵 1개를 넣어 두어 방앗간과 빵집을 바로 해 볼 수 있게 한다
+    this.db.foodSeed = this.db.foodSeed || {};
+    if (!this.db.foodSeed[me]) { this.db.foodSeed[me] = true; this.addCrop(me, 'wheat', 6); this.foodAdd(me, 'bread', 1); }
+    return { full: Math.round(this.hungerOf(me).belly * 100) / 100, foods: this.foodsOf(me), wheat: this.cropsOf(me).wheat || 0, conf: this.foodConf(),
+      give_left: this.breadGiftLeft(me), fruits: this.child(me).fruits };
+  }
+  kids_food({ p_token }) { return this.foodJson(this.session(p_token, 'child')); }
+  kids_hunger_tick({ p_token }) {
+    const me = this.session(p_token, 'child'), H = this.hungerOf(me), c = this.foodConf(), dt = (Date.now() - H.tick) / 1000;
+    if (dt < 20) return this.foodJson(me);
+    if (dt <= 180 && c.hunger) H.belly = Math.max(0, Math.round((H.belly - (Math.min(dt, 90) / 60) * ((100 - c.hungry) / c.minutes)) * 100) / 100);
+    H.tick = Date.now();
+    return this.foodJson(me);
+  }
+  kids_food_eat({ p_token, p_food }) {
+    const me = this.session(p_token, 'child'), c = this.foodConf();
+    if (p_food !== 'bread') fail('BAD_ITEM');
+    if (this.hungerOf(me).belly > c.full) fail('FULL');
+    this.foodAdd(me, 'bread', -1);
+    this.hungerAdd(me, c.eat); this.foodLog(me, 'eat', 1);
+    return { ...this.foodJson(me), ate: 'bread' };
+  }
+  kids_mill({ p_token, p_n }) {
+    const me = this.session(p_token, 'child'), c = this.foodConf(), n = p_n || 0;
+    if (!Number.isInteger(n) || n < 1 || n > 10) fail('BAD_ITEM');
+    const w = n * c.mill;
+    if ((this.cropsOf(me).wheat || 0) < w) fail('NO_WHEAT');
+    this.addCrop(me, 'wheat', -w);
+    this.foodAdd(me, 'flour', n); this.foodLog(me, 'mill', n);
+    return { ...this.foodJson(me), crops: this.cropsOf(me), made: n };
+  }
+  kids_bake({ p_token, p_n }) {
+    const me = this.session(p_token, 'child'), c = this.foodConf(), n = p_n || 0;
+    if (!Number.isInteger(n) || n < 1 || n > 5) fail('BAD_ITEM');
+    if ((this.foodsOf(me).flour || 0) < n) fail('NO_FOOD');
+    this.foodAdd(me, 'flour', -n); this.foodAdd(me, 'bread', n * c.bake); this.foodLog(me, 'bake', n * c.bake);
+    return { ...this.foodJson(me), made: n * c.bake };
+  }
+  kids_bread_buy({ p_token, p_n }) {
+    const me = this.session(p_token, 'child'), c = this.foodConf(), n = p_n || 0;
+    if (!Number.isInteger(n) || n < 1 || n > 5) fail('BAD_ITEM');
+    const price = n * c.price, kid = this.child(me);
+    if (kid.fruits < price) fail('NO_FRUIT');
+    this.foodAdd(me, 'bread', n);
+    kid.fruits -= price;
+    const tax = (price * c.tax) / 100, td = iso(new Date()), L = this.worksDb().ledger;
+    if (tax > 0) L.push({ account: 'village', day: td, kind: 'tax', amount: tax, item: 'bread' });
+    L.push({ account: 'bake', day: td, kind: 'sale', amount: price - tax, qty: n, item: 'bread' }, { account: 'bake', day: td, kind: 'stuff', amount: -c.stuff * n, qty: n, item: 'bread' });
+    this.foodLog(me, 'buy', n);
+    return { ...this.foodJson(me), bought: n };
+  }
+  kids_food_give({ p_token, p_to, p_n, p_msg }) {
+    const me = this.session(p_token, 'child'), n = p_n || 0;
+    const to = this.db.children.find((x) => x.id === p_to && x.village_name);
+    if (!to || p_to === me) fail('NOT_FOUND');
+    if (!Number.isInteger(n) || n < 1 || n > 5 || !['thanks', 'bday', 'cheer', 'play', 'bless', 'best'].includes(p_msg)) fail('BAD_GIFT');
+    this.db.gifts = this.db.gifts || [];
+    if (this.db.gifts.some((g) => g.from === me && Date.now() - Date.parse(g.at) < 3000)) fail('TOO_FAST');
+    if (this.breadGiftLeft(me) < n) fail('BREAD_GIFT_DAY');
+    if ((this.foodsOf(me).bread || 0) < n) fail('NO_FOOD');
+    if ((this.foodsOf(p_to).bread || 0) + n > 99) fail('BAG_FULL_TO');
+    this.foodAdd(me, 'bread', -n); this.foodAdd(p_to, 'bread', n);
+    this.db.gifts.push({ id: Date.now(), from: me, to: p_to, n, item: 'bread', msg: p_msg, at: nowIso(), seen: false });
+    this.foodLog(me, 'give', n); this.foodLog(p_to, 'got', n);
+    return { ...this.foodJson(me), gave: n };
+  }
+  kids_t_food({ p_token }) {
+    this.session(p_token, 'teacher');
+    const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - start.getDay()); // 이번 주 일요일
+    const w = (this.db.foodLog || []).filter((l) => Date.parse(l.at) >= start.getTime()), week = {}, by = (k) => {
+      const m = {};
+      for (const l of w.filter((x) => x.kind === k)) m[l.child] = (m[l.child] || 0) + l.n;
+      return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, n]) => ({ name: (this.db.children.find((x) => x.id === id) || {}).village_name || '?', n }));
+    };
+    for (const l of w) week[l.kind] = (week[l.kind] || 0) + l.n;
+    const live = Object.values(this.db.hunger || {}).filter((H) => Date.now() - H.tick < 600000), c = this.foodConf();
+    return { conf: c, week, now: { playing: live.length, hungry: live.filter((H) => H.belly < c.hungry).length, peckish: live.filter((H) => H.belly >= c.hungry && H.belly < c.peckish).length },
+      bakers: by('bake'), sharers: by('give'), cash: this.worksLedger().filter((l) => l.account === 'bake').reduce((a, l) => a + l.amount, 0) };
+  }
+  kids_t_food_set({ p_token, p_price, p_on, p_minutes }) {
+    this.session(p_token, 'teacher');
+    const bad = (x, lo, hi) => x != null && (!Number.isInteger(x) || x < lo || x > hi);
+    if (bad(p_price, 1, 5) || bad(p_on, 0, 1) || bad(p_minutes, 20, 120)) fail('BAD_FOOD');
+    const v = this.db.foodConf || (this.db.foodConf = {});
+    if (p_price != null) v.price = p_price;
+    if (p_on != null) v.on = p_on;
+    if (p_minutes != null) v.minutes = p_minutes;
+    return this.kids_t_food({ p_token });
+  }
   // ---------- 선생님 공지 (서버 kids_notices, kids_t_notice_*와 같다) ----------
   noticeList(all) {
     const since = Date.now() - 60 * 86400000;
@@ -1853,7 +1992,7 @@ export class DemoBackend {
   // ---------- 선물: 친구에게 열매 주기 ----------
   giftLeft(me) {
     const t0 = startOfToday();
-    return Math.max(0, GIFT.day - (this.db.gifts || []).filter((g) => g.from === me && g.at >= t0).reduce((a, g) => a + g.n, 0));
+    return Math.max(0, GIFT.day - (this.db.gifts || []).filter((g) => g.from === me && !g.item && g.at >= t0).reduce((a, g) => a + g.n, 0));
   }
   kids_gift_send({ p_token, p_to, p_n, p_msg }) {
     const me = this.session(p_token, 'child');
@@ -1926,7 +2065,7 @@ export class DemoBackend {
   }
   petGiftLeft(me) {
     const t0 = startOfToday();
-    return Math.max(0, 3 - (this.db.gifts || []).filter((g) => g.from === me && g.item && g.at >= t0).length);
+    return Math.max(0, 3 - (this.db.gifts || []).filter((g) => g.from === me && g.item && g.item !== 'bread' && g.at >= t0).length);
   }
   // 친구에게 애완동물 선물하기 (이름도 함께 간다. 친구가 세 마리보다 적게 데리고 다니면 바로 따라다닌다)
   kids_pet_gift({ p_token, p_to, p_pet, p_msg }) {

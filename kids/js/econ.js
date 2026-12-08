@@ -10,7 +10,7 @@ import { cropIcon } from './trade.js';
 const n1 = (x) => { const v = Math.round((Number(x) || 0) * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + n1(Math.abs(x));
 const md = (d) => { const [, m, dd] = String(d).split('-'); return `${Number(m)}/${Number(dd)}`; };
-const ORDER = ['wood', 'power', 'air', 'car', 'build', 'ship'];
+const ORDER = ['wood', 'power', 'air', 'car', 'build', 'ship', 'bake'];
 
 export function createEcon({ rpc, getToken, openSheet, close, works, features, onSessionLost, openMarket = () => {}, openCompany = () => {} }) {
   let body = null;
@@ -42,7 +42,7 @@ export function createEcon({ rpc, getToken, openSheet, close, works, features, o
     const out = [h('p', { class: 'wk-lead' }, '마을 회사들이 오늘 열매를 얼마나 벌고 썼는지, 작물 값이 어떤지 한눈에 봐요.')];
     if (wd) {
       const accs = wd.accounts || [], acc = (id) => accs.find((a) => a.id === id);
-      const ids = ORDER.filter((id) => acc(id) && (id !== 'air' || F.air) && (!['car', 'build', 'ship'].includes(id) || F.firms));
+      const ids = ORDER.filter((id) => acc(id) && (id !== 'air' || F.air) && (!['car', 'build', 'ship'].includes(id) || F.firms) && (id !== 'bake' || F.bakery));
       const todayOf = (a) => {
         let inn = 0, outn = 0, give = 0;
         for (const [k, v] of Object.entries(a.today || {})) { if (k === 'seed') continue; if (k === 'give') give -= v; else if (v > 0) inn += v; else outn -= v; }
@@ -58,7 +58,7 @@ export function createEcon({ rpc, getToken, openSheet, close, works, features, o
         h('div', { class: 'ec-wrap' }, h('table', { class: 'ec-table' },
           h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '회사'), h('th', { scope: 'col' }, '들어옴'), h('th', { scope: 'col' }, '나감'), h('th', { scope: 'col' }, '이익'), h('th', { scope: 'col' }, '가진 열매'))),
           h('tbody', {}, rows))),
-        h('p', { class: 'note' }, '이익은 들어온 열매에서 나간 열매(품삯, 전기 값 같은 것)를 뺀 거예요. 회사 이름을 누르면 그 회사 통장을 봐요. 하루에 이익이 남으면 그 10분의 1을 밤에 나눔 통장에 내요.')));
+        h('p', { class: 'note' }, '이익은 들어온 열매에서 나간 열매(품삯, 전기 값, 재료 값 같은 것)를 뺀 거예요. 회사 이름을 누르면 그 회사 통장을 봐요. 하루에 이익이 남으면 그 10분의 1을 밤에 나눔 통장에 내요.')));
       // 지난 7일 이익 (회사마다 작은 막대)
       const days = dayList(wd.today);
       const series = ids.map((id) => {

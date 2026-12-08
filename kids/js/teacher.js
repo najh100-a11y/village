@@ -215,7 +215,8 @@ async function refresh() {
     rpc('kids_t_works', { p_token: token }).catch(() => null),
     rpc('kids_t_air', { p_token: token }).catch(() => null),
     rpc('kids_t_sea', { p_token: token }).catch(() => null),
-  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; return r; });
+    rpc('kids_t_food', { p_token: token }).catch(() => null),
+  ]).then((r) => { villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -400,6 +401,7 @@ function renderVillage() {
   renderWorks();
   renderAir();
   renderSea();
+  renderFood();
   renderTithe();
   renderKingdom();
   $('#chatCount').textContent = v.chat.length ? `(${v.chat.length})` : '';
@@ -452,7 +454,7 @@ function renderVillage() {
     h('time', { datetime: l.at }, timeOf(l.at)),
     h('div', {}, h('span', { class: 'who' }, l.name || '-', h('small', {}, l.village_name || '')), ' ',
       l.sell ? h('span', { class: 'pill green' }, `팔아서 열매 +${l.fruits}개`) : h('span', { class: 'pill' }, `열매 ${l.price}개`),
-      h('div', { class: 'body' }, l.sell ? (l.kind === 'pet' ? `${ITEM[l.item] || l.item}를 열매 상점에 다시 팔았어요` : l.kind === 'treasure' ? `${(treasureById(l.item) || {}).name || l.item} ${l.n}개를 팔았어요` : l.kind === 'crop' ? `거둔 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 팔았어요` : l.kind === 'trade' ? `무역 항구 주문에 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 보냈어요` : `${(l.kind === 'fish' ? FISH_NAME : BUG_NAMES)[l.item] || l.item} ${l.n}마리를 팔았어요`) : String(l.item).startsWith('home_') ? (ITEM[l.item] || l.item) : `${ITEM[l.item] || l.item} ${l.n}개`,
+      h('div', { class: 'body' }, l.sell ? (l.kind === 'pet' ? `${ITEM[l.item] || l.item}를 열매 상점에 다시 팔았어요` : l.kind === 'treasure' ? `${(treasureById(l.item) || {}).name || l.item} ${l.n}개를 팔았어요` : l.kind === 'crop' ? `거둔 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 팔았어요` : l.kind === 'trade' ? `무역 항구 주문에 ${l.item === 'bread' ? '빵' : (HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 보냈어요` : `${(l.kind === 'fish' ? FISH_NAME : BUG_NAMES)[l.item] || l.item} ${l.n}마리를 팔았어요`) : String(l.item).startsWith('home_') ? (ITEM[l.item] || l.item) : `${ITEM[l.item] || l.item} ${l.n}개`,
         h('small', { class: 'muted' }, `  · 지금 남은 열매 ${l.fruits_left}개`))))) : [h('div', { class: 'card empty' }, '아직 사거나 판 것이 없어요.')]));
   const gl = $('#giftList');
   const gifts = v.gifts || [];
@@ -460,7 +462,7 @@ function renderVillage() {
     h('time', { datetime: g.at }, timeOf(g.at)),
     h('div', {}, h('span', { class: 'who' }, g.name || '-', h('small', {}, g.village_name || '')), ' ',
       h('span', { class: 'pill' }, `→ ${g.to_name || '-'}(${g.to_village_name || '-'})에게`), ' ',
-      h('span', { class: 'pill green' }, g.item ? ITEM[g.item] || g.item : `열매 ${g.n}개`),
+      h('span', { class: 'pill green' }, g.item === 'bread' ? `빵 ${g.n}개` : g.item ? ITEM[g.item] || g.item : `열매 ${g.n}개`),
       h('div', { class: 'body' }, `"${GIFT_MSGS[g.msg] || ''}"`)))) : [h('div', { class: 'card empty' }, '아직 주고받은 선물이 없어요.')]));
   const cl = $('#commentList');
   const cms = v.comments || [];
@@ -692,13 +694,13 @@ function renderTrade() {
   const row = (title, text, ...sels) => h('div', { class: 'village-row' },
     h('div', {}, h('h3', { style: 'margin:0' }, title), h('p', { class: 'note' }, text)),
     h('div', { class: 'reward-sels' }, ...sels));
-  const name = (id) => (HARVEST[id] || {}).name || id, unit = (id) => (HARVEST[id] || {}).unit || '개';
+  const name = (id) => (id === 'bread' ? '빵' : (HARVEST[id] || {}).name || id), unit = (id) => (HARVEST[id] || {}).unit || '개';
   const days = [...new Set((t.orders || []).map((o) => o.day))];
   const mk = t.market || {};
   const down = Object.entries(mk).filter(([, m]) => m.now > m.base);
   box.replaceChildren(
     h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '⚓ 무역 항구'),
-      h('p', { class: 'note' }, '날마다 다른 마을 배 세 척이 작물과 꽃을 주문해요(작물 하나, 꽃 하나, 아무거나 하나). 아이들이 함께 채우고, 보낼 때마다 처음 값으로 열매를 받아요. 이 열매는 하루에 팔아서 받는 열매 한도에 들어가요. 다 채우면 보낸 아이 모두가 보너스를 받아요(한도와 따로).')),
+      h('p', { class: 'note' }, '날마다 다른 마을 배 네 척이 작물과 꽃, 빵을 주문해요(작물 하나, 꽃 하나, 아무거나 하나, 빵 하나. 빵은 하나에 열매 1개). 아이들이 함께 채우고, 보낼 때마다 처음 값으로 열매를 받아요. 이 열매는 하루에 팔아서 받는 열매 한도에 들어가요. 다 채우면 보낸 아이 모두가 보너스를 받아요(한도와 따로).')),
     row('주문 크기와 보너스', `주문 하나는 처음 값으로 열매 ${c.trade_need}개어치예요(예: 당근이면 ${c.trade_need * 2}개). 바꾸면 다음 날 주문부터 바뀌어요.`,
       sel('trade_need', 'need', '주문 크기', (x) => `열매 ${x}개어치`),
       sel('trade_bonus', 'bonus', '다 채운 보너스', (x) => (x ? `보너스 ${x}개` : '보너스 없음'))),
@@ -763,8 +765,8 @@ function renderField() {
 // 마을 일터: 진숲 목공소, 진숲 전력, 마을 살림 통장, 품삯과 하루 일 수와 세금 (서버 kids_t_works*. 2026-12-08)
 let worksData = null;
 const WORKS_CHOICES = { wage: [1, 2, 3, 4, 5], cap: [0, 1, 2, 3, 4, 5], tax: [0, 5, 10, 15, 20] };
-const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장', car: '진숲 자동차', build: '진숲 건설', ship: '진숲 조선소' };
-const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값' };
+const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장', car: '진숲 자동차', build: '진숲 건설', ship: '진숲 조선소', bake: '진숲 빵집' };
+const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값' };
 function renderWorks() {
   const box = $('#worksBox');
   if (!box) return;
@@ -866,6 +868,40 @@ function renderSea() {
       h('thead', {}, h('tr', {}, ...['이번 주 쓰레기를 주운 아이', '주운 수'].map((x) => h('th', {}, x)))),
       h('tbody', {}, d.top.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, `${x.trash}개`))))) : null,
     seen.length ? h('p', { class: 'note' }, `도감에 남긴 바다 친구: ${seen.map(([k, n]) => `${SEA_NAME[k] || k} ${n}명`).join(', ')}`) : null].filter(Boolean));
+}
+
+// 배고픔과 진숲 방앗간·빵집: 빵 값, 배고픔 켜기·끄기, 몇 분 놀면 배고파지는지 (서버 kids_t_food. 2026-12-08)
+let foodData = null;
+const FOOD_CHOICES = { price: [1, 2, 3, 4, 5], minutes: [20, 30, 40, 60, 90, 120] };
+function renderFood() {
+  const box = $('#foodBox');
+  if (!box) return;
+  const d = foodData;
+  if (!d || !d.conf) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = d.conf, w = d.week || {}, now = d.now || {};
+  const sel = (key, label, list, cur, fmt) => {
+    const el = h('select', { 'aria-label': label }, list.map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => {
+      el.disabled = true;
+      try { foodData = await call('kids_t_food_set', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; }
+      renderFood();
+    });
+    return el;
+  };
+  box.replaceChildren(...[
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🍞 배고픔과 진숲 방앗간·빵집'),
+      h('p', { class: 'note' }, `아이가 마을에서 노는 동안 1분마다 배가 조금씩 꺼져요(안 들어온 동안은 줄지 않아요). 정한 시간만큼 놀면 '배고파요'가 되어 천천히 걷고 달리기를 못 해요(열매와 놀이는 그대로). 빵 하나를 먹으면 ${c.eat}, 마을 식탁에서 친구 요리를 처음 먹으면 ${c.dish}만큼 차요. 들판 북동쪽 풍차 '진숲 방앗간'에서 밀 ${c.mill}단을 빻아 밀가루 한 봉지, 광장 남동쪽 '진숲 빵집'에서 밀가루 한 봉지로 빵 ${c.bake}개를 구워요(값 없음). 빵집에서 열매로 살 수도 있고(세금은 마을 살림, 나머지는 진숲 빵집 매출, 빵 하나마다 재료 값 열매 ${c.stuff}개), 친구에게 하루 ${c.give_day}개까지 나눠 주고, 무역 항구의 넷째 배에 빵 하나에 열매 1개로 팔아요.`)),
+    h('div', { class: 'village-row' },
+      h('div', {}, h('h3', { style: 'margin:0' }, '빵 값과 배고픔'), h('p', { class: 'note' }, c.hunger ? `빵 하나에 열매 ${c.price}개. ${c.minutes}분쯤 놀면 배가 고파져요.` : `빵 하나에 열매 ${c.price}개. 지금은 배고픔을 쉬고 있어요(배가 꺼지지 않아요).`)),
+      h('div', { class: 'reward-sels' },
+        sel('price', '빵 값', FOOD_CHOICES.price, c.price, (x) => `빵 하나에 열매 ${x}개`),
+        sel('on', '배고픔', [1, 0], c.hunger ? 1 : 0, (x) => (x ? '배고픔 켜기' : '배고픔 쉬기')),
+        sel('minutes', '배고파지는 시간', FOOD_CHOICES.minutes.includes(c.minutes) ? FOOD_CHOICES.minutes : [...FOOD_CHOICES.minutes, c.minutes].sort((x, y) => x - y), c.minutes, (x) => `${x}분 놀면`))),
+    h('p', { class: 'note' }, `지금(10분 안) 마을에 있는 아이 ${now.playing || 0}명 가운데 배고픈 아이 ${now.hungry || 0}명, 출출한 아이 ${now.peckish || 0}명.`),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 빻은 밀가루 ${w.mill || 0}봉지, 구운 빵 ${w.bake || 0}개, 산 빵 ${w.buy || 0}개, 먹은 빵 ${w.eat || 0}개, 나눠 준 빵 ${w.give || 0}개, 배에 판 빵 ${w.trade || 0}개, 식탁에서 먹은 친구 요리 ${w.dish || 0}번. 진숲 빵집 통장 열매 ${Math.round((Number(d.cash) || 0) * 10) / 10}개.`),
+    (d.bakers || []).length ? h('p', { class: 'note' }, `이번 주 빵을 구운 아이: ${d.bakers.map((x) => `${x.name} ${x.n}개`).join(', ')}`) : null,
+    (d.sharers || []).length ? h('p', { class: 'note' }, `이번 주 빵을 나눈 아이: ${d.sharers.map((x) => `${x.name} ${x.n}개`).join(', ')}`) : null].filter(Boolean));
 }
 
 // 열매 상점 할인과 하루에 팔아서 받는 열매

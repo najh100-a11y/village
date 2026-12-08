@@ -48,6 +48,7 @@ import { spotInfo as workSpot, KIND as WORK_KIND } from './works-data.js';
 import { createNoticeBoard } from './notice.js';
 import { createEcon } from './econ.js';
 import { createQuick } from './quick.js';
+import { createFood } from './food.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
 import { VEHICLES, VEH_IDS, vehicleModel, makeVehicle, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS, VEH_COLORS, defaultLook, lookCode, parseLook, lookBonus, lookOwned, lookToSaved, lookFromSaved, hornOf } from './vehicles.js';
@@ -63,7 +64,7 @@ let memory = null;
 let qt = null;
 let copy = null;
 let net = null;
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, econ = null, quick = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, econ = null, quick = null, food = null;
 const online = new Set();
 let hintShown = false;
 
@@ -277,6 +278,7 @@ async function boot() {
     enabled: () => !!(state.features || {}).works,
     hasAir: () => !!(state.features || {}).air,
     hasFirms: () => !!(state.features || {}).firms, // 진숲 자동차, 진숲 건설, 진숲 조선소 (2026-12-08)
+    hasBakery: () => !!(state.features || {}).bakery, // 진숲 빵집 통장
     onJobDone: (j) => { if (net) net.send('job', { s: j.spot }); logLine(state.me.village_name, `${WORK_KIND[j.kind].icon} ${workSpot(j.spot).name} ${WORK_KIND[j.kind].done}`, true); },
   });
   // 진숲 비행장: 격납고(빌려 타기, 사기, 색), 관제탑(고리 코스 기록, 배지). 나는 것은 play3d.flight (숫자와 규칙은 서버가 정한다)
@@ -301,6 +303,16 @@ async function boot() {
     turtleName: () => petName('pet_turtle'),
     openShopPets: () => { petTab = 'wild'; openShop('pet'); },
     onFound: (k) => logLine(state.me.village_name, `🐢 바닷속에서 ${SEA_KINDS[k].icon} ${josa(SEA_KINDS[k].name, '을', '를')} 만났어요!`, true),
+  });
+  // 🍞 배고픔과 먹기, 진숲 방앗간, 진숲 빵집 (숫자와 규칙은 서버가 정한다)
+  food = createFood({
+    village, rpc, getToken: token, onFruits: setFruits, onCrops: (c) => setCrops(c), onSessionLost: sessionLost, openSheet,
+    enabled: () => !!(state.features || {}).bakery, goPlace: (id) => goPlace(id), msgs: GIFT_MSGS,
+    people: () => { const me = state.me && state.me.id; return [...state.people.values()].filter((q) => q.id !== me && q.name).map((q) => ({ ...q, online: online.has(q.id) }))
+      .sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, 'ko')); },
+    drawFace: (cv, q) => drawFaceIcon(cv, normalizeAvatar(q.avatar)),
+    onGave: (id, n, m) => { if (net) net.send('gift', { to: id, n, m }); logLine(state.me.village_name, `🍞 친구에게 빵 ${n}개를 나눠 주었어요`, true); },
+    say: (t) => village.say('me', t),
   });
   // 📈 마을 물가판: 회사들의 오늘 장사와 지난 7일 이익, 마을 세금, 오늘 작물 시세 (숫자는 서버가 셈한 것 그대로)
   econ = createEcon({
@@ -785,7 +797,10 @@ function setupPad() {
     if (say) toast(on ? '달리기! 이제 빨리 달려요. 다시 누르면 걸어요.' : '이제 천천히 걸어요.', 1800);
   };
   setRun(store.get('run') === '1');
-  runBtn.addEventListener('click', () => { setRun(!village.running, true); sfx.pop(); });
+  runBtn.addEventListener('click', () => {
+    if (document.body.classList.contains('hungry')) { sfx.bonk(); toast('배가 고파서 달릴 힘이 없어요. 빵을 먹으면 다시 달려요! (위쪽 배 그림을 눌러요)', 2600); return; }
+    setRun(!village.running, true); sfx.pop();
+  });
   runBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   // 우산 단추: 누르면 펴고 다시 누르면 접는다. 무늬와 색은 옷장의 '우산' 칸에서 고른다
   $('#btnUmb').addEventListener('click', () => {
@@ -923,6 +938,7 @@ async function enterVillage(greet) {
     showNews(); checkFeedbackReply(); checkGifts(); loadMail(true); checkNotices(); rainCheck();
     if (state.features.field && field) field.load().catch(() => {}); // 마을 들판 땅 모습
     if (state.features.works && works) works.load().catch(() => {}); // 마을 일터: 고장 난 곳 표시
+    if (food) { if (state.features.bakery) food.start(); else food.stop(); } // 배고픔: 마을에서 노는 동안 1분마다
     if (state.features.air && air) air.load().catch(() => {}); // 진숲 비행장: 격납고에 내 비행기
     if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
     // 마을의 '○○의 집'을 고른 집 모양으로
@@ -2159,6 +2175,7 @@ function showNews() {
   if (state.features.tithe) news.unshift(['tithe', "새 소식! 광장 큰 나무 서쪽에 감사 헌금함과 '하나님 나라의 일' 게시판이 생겼어요. 이번 주 번 열매의 십분의 일을 하나님께 감사하며 드리고, 세상 곳곳의 하나님 나라 일을 알고 함께 기도해요."]);
   if (state.features.turtle) news.unshift(['turtle', "새 소식! 열매 상점 '특별한 친구' 칸에 푸른바다거북이 왔어요. 바다거북 친구가 있으면 바닷가 마을 동쪽 '바다거북 나루'에서 등에 타고 마을 둘레 바다를 헤엄쳐요. 잠수하면 산호, 잘피, 해파리, 문어, 해마를 만나고, 물 위에서는 돌고래를 만나요. 떠다니는 바다 쓰레기도 주워요."]);
   if (state.features.air) news.unshift(['air', "새 소식! 시내 북서쪽 큰길 끝에 '진숲 비행장'이 생겼어요. 격납고에서 비행기를 빌려 섬 하늘을 마음껏 날고, 공중제비와 옆으로 한 바퀴 같은 곡예도 해 봐요. 열매를 모아 내 비행기를 살 수도 있어요. 관제탑에는 고리 코스 기록판이 있어요."]);
+  if (state.features.bakery) news.unshift(['bakery', "새 소식! 이제 마을에서 놀면 배가 고파져요. 배가 고프면 천천히 걷고 달리기를 못 해요. 광장 남동쪽 '진숲 빵집'에서 빵을 사 먹거나, 들판에서 거둔 밀을 들판 북동쪽 풍차 '진숲 방앗간'에서 빻아 빵집에서 구워요. 빵은 친구에게 나눠 주고, 무역 항구에 오는 다른 마을 배에도 팔아요. 마을 식탁에서 친구 요리를 먹어도 배가 차요."]);
   if (state.features.firms) news.unshift(['quick', "새 소식! 오른쪽 맨 위 초록 '⭐ 바로가기' 단추를 누르면 오늘 할 일, 열매 은행, 헌금함, 가방, 상점, 마을 일자리, 마을 물가판을 걸어가지 않고 바로 열어요. 컴퓨터에서는 Q 키를 눌러도 돼요."]);
   if (state.features.firms) news.unshift(['firms', "새 소식! 회사 셋이 새로 생겼어요. 비행장 가는 큰길 가에 '진숲 자동차' 공장, 이웃 마을과 놀이동산 사이 숲에 '진숲 건설', 무역 항구 잔교 끝에 '진숲 조선소'가 있어요. 탈것이 팔리면 자동차를 조립하고, 큰비가 오면 패인 길을 메우고, 센 바람이 불면 배를 고쳐요. 열매 은행 북쪽 길가의 '마을 물가판'에서는 회사들의 오늘 장사를 한눈에 봐요."]);
   if (state.features.works) news.unshift(['works', "새 소식! 마을 들판 가는 큰길에 '진숲 목공소'와 '진숲 전력'이 생겼어요. 대구에 진짜로 센 바람이 불면 큰길 벤치가 부서지고, 태양광 판에는 먼지와 눈이 앉아요. 가서 고치고 닦으면 회사가 품삯 열매를 줘요. 회사마다 통장이 있고, 마을 살림 통장도 있어요. 주일에는 일을 쉬어요."]);
@@ -2205,7 +2222,7 @@ const NEWS_DATES = {
   arcstrong: '2026-11-22', arcoop: '2026-11-22', arcade2: '2026-11-22', pethouse: '2026-11-22', arcade: '2026-11-22', arclevel: '2026-11-25',
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
-  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08',
+  farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2225,6 +2242,7 @@ const NEWS_GO = {
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
   firms: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
   quick: { go: () => quick && quick.open(), goText: '⭐ 바로가기 열기' },
+  bakery: { go: () => goPlace('bakery'), goText: '🥖 진숲 빵집으로 가기' },
   city: { go: () => guide && guide.open(), goText: '🗺️ 마을 지도 보기' },
   guide: { go: () => guide && guide.open(), goText: '🗺️ 마을 지도 보기' },
 };
@@ -2868,7 +2886,11 @@ async function checkGifts(live = false) {
     }
     for (const g of r.gifts || []) {
       let text, line;
-      if (g.item && PET_ITEMS[g.item]) {
+      if (g.item === 'bread') {
+        text = `🎁 ${josa(g.name, '이가', '가')} 빵 ${g.n}개를 나눠 주었어요! "${GIFT_MSGS[g.msg] || ''}" 배가 고플 때 먹어요.`;
+        line = `🍞 빵 ${g.n}개 선물`;
+        if (food) food.load();
+      } else if (g.item && PET_ITEMS[g.item]) {
         const kind = PET_ITEMS[g.item].name, nm = petName(g.item);
         const call = nm ? `${kind} ${nm}` : kind;
         const follow = myPets().includes(g.item);
@@ -2977,9 +2999,10 @@ async function eatDish(d) {
   if (eatingDish) return;
   eatingDish = true;
   try {
-    await rpc('kids_dish_eat', { p_token: token(), p_dish: d.id });
+    const r = await rpc('kids_dish_eat', { p_token: token(), p_dish: d.id });
     modal.close();
     village.eatDish(d);
+    if (food && state.features.bakery) food.dishAte(r); // 친구 요리를 처음 먹으면 배가 찬다
     if (net) net.send('ate', { d: d.id });
     dishAt = 0;
     setTimeout(refreshDishes, 2600);
@@ -3618,6 +3641,7 @@ function onEnter(id) {
   if (String(id).startsWith('harbor') && state.features.trade) return trade.open(id === 'harbor_market' ? 'market' : 'orders'); // 무역 항구, 시세판, 주문 게시판
   if (id === 'offering' && state.features.tithe) return tithe.open(); // 감사 헌금함 (청지기 헌금)
   if (state.features.field && field && field.onDoor(id)) return; // 마을 들판: 땅, 농기구 가게, 들판 관리소
+  if (id === 'mill' || id === 'bakery') { if (state.features.bakery && food) food.onDoor(id); else toast('진숲 방앗간과 빵집은 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 방앗간(풍차), 진숲 빵집
   if (id === 'econ_board') { if (state.features.works || state.features.trade) econ.open(); else toast('마을 물가판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 마을 물가판 (열매 은행 북쪽)
   if (state.features.works && works && works.onDoor(id)) return; // 마을 일터: 목공소, 전력 관리소, 자동차 공장, 건설 사무실, 조선소, 고칠 곳
   if (/^(co_|job_)/.test(String(id))) { toast('마을 일터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
@@ -3768,6 +3792,7 @@ async function checkNotices() {
 function quickGroups() {
   const F = state.features || {};
   const money = [], work = [], go = [];
+  if (F.bakery && food) money.push({ icon: '🍞', name: '먹을 것', sub: '빵 먹기·나눠 주기', run: () => food.openEat() });
   if (F.bank) money.push({ icon: '🏦', name: '열매 은행', sub: '맡기기·찾기·적금·나눔', run: () => bank.open() });
   if (F.tithe) money.push({ icon: '💝', name: '감사 헌금함', sub: '십일조와 하나님 나라의 일', run: () => tithe.open() });
   money.push({ icon: '🎒', name: '가방', sub: '가진 물건과 도감', run: () => openBag() });
@@ -3775,6 +3800,8 @@ function quickGroups() {
   if (F.works && works) work.push({ icon: '🔨', name: '마을 일자리', sub: '일하고 품삯 받기', run: () => works.openJobs() });
   if ((F.works || F.trade) && econ) work.push({ icon: '📈', name: '마을 물가판', sub: '회사 장사와 작물 시세', run: () => econ.open() });
   if (F.works && works) work.push({ icon: '🏛️', name: '마을 살림 통장', sub: '세금과 마을 돈', run: () => works.openCompany('village') });
+  if (F.bakery) go.push({ icon: '🥖', name: '진숲 빵집', sub: '빵 사기·굽기', walk: true, run: () => goPlace('bakery') });
+  if (F.bakery) go.push({ icon: '🌾', name: '진숲 방앗간', sub: '밀 빻기', walk: true, run: () => goPlace('mill') });
   if (F.trade) go.push({ icon: '⚓', name: '무역 항구', sub: '배 주문 채우기', walk: true, run: () => goPlace('harbor') });
   if (F.field) go.push({ icon: '🌾', name: '마을 들판', sub: '땅과 농사', walk: true, run: () => goPlace('field_office') });
   if (F.air) go.push({ icon: '🛩️', name: '진숲 비행장', sub: '비행기 타기', walk: true, run: () => goPlace('air_hangar') });
@@ -3813,6 +3840,7 @@ async function todayMissions() {
   if (F.field && field) jobs.push(field.mission().catch(() => null));
   if (F.works && works) jobs.push(works.mission().catch(() => null));
   for (const m of await Promise.all(jobs)) if (m) out.push(m);
+  if (F.bakery && food) { const hm = food.mission(); if (hm) out.unshift(hm); } // 배고프면 맨 위에
   return out;
 }
 // 비가 밭에 물을 준다: 대구에 비가 오면 (진짜 날씨일 때, 30분에 한 번) 물을 줄 수 있는 식물 모두에 물을 준다
@@ -3900,6 +3928,7 @@ function askLogout() {
 
 async function logout() {
   modal.close();
+  if (food) food.stop();
   if (homeUI && village.atHome) { try { await homeUI.exit(); } catch (e) { /* 그대로 나간다 */ } }
   try { await rpc('kids_logout', { p_token: token() }); } catch (e) { /* 이미 끊겼어도 괜찮다 */ }
   state.token = null;
@@ -3911,6 +3940,7 @@ async function logout() {
 
 function sessionLost() {
   modal.close();
+  if (food) food.stop();
   state.token = null;
   store.del('token');
   showLogin();

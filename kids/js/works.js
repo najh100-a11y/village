@@ -21,6 +21,7 @@ const ACC_KIND = {
   car: { seed: '처음 밑천', sale: '탈것과 부품 판 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매' },
   build: { seed: '처음 밑천', sale: '집 모양·집 넓히기 판 값', fee: '길 메운 값 (마을 살림에서)', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매' },
   ship: { seed: '처음 밑천', fee: '배 고친 값과 무역 배 운임', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매' },
+  bake: { seed: '처음 밑천', sale: '빵 판 값', stuff: '밀가루와 재료 값', give: '나눔 통장에 낸 열매' },
 };
 // 고칠 곳이 어느 회사 일인지
 const accOf = (spot) => firmOf(spot) || (/^(pv|wt)/.test(spot) ? 'power' : 'wood');
@@ -49,7 +50,7 @@ const DIG = { 0: 'b', 1: 'l', 2: '', 3: 'b', 4: '', 5: '', 6: 'b', 7: 'l', 8: 'l
 const pj = (w, withB, withoutB) => { const ch = String(w).slice(-1); return /[0-9]/.test(ch) ? w + (DIG[ch] ? withB : withoutB) : josa(w, withB, withoutB); };
 const verse = (k) => h('blockquote', { class: 'tithe-verse small' }, h('p', {}, `"${VERSE[k][0]}"`), h('cite', {}, VERSE[k][1]));
 
-export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {}, hasAir = () => false, hasFirms = () => false }) {
+export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {}, hasAir = () => false, hasFirms = () => false, hasBakery = () => false }) {
   const v = village;
   let data = null, fetchedAt = 0, busy = false, body = null, view = null, loading = null, tab = 'wood', atHouse = null, raf = 0;
   const nowMs = () => (data ? data.now + (Date.now() - fetchedAt) : Date.now());
@@ -110,7 +111,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
 
   function tabs() {
     const has = (id) => ((data && data.accounts) || []).some((a) => a.id === id);
-    const ids = ['wood', 'power', ...(hasAir() && has('air') ? ['air'] : []), ...(hasFirms() ? FIRMS.filter(has) : []), 'village'];
+    const ids = ['wood', 'power', ...(hasAir() && has('air') ? ['air'] : []), ...(hasFirms() ? FIRMS.filter(has) : []), ...(hasBakery() && has('bake') ? ['bake'] : []), 'village'];
     return h('div', { class: 'trade-tabs', role: 'tablist' }, ids.map((id) => h('button', {
       type: 'button', role: 'tab', class: tab === id ? 'on' : '', 'aria-selected': tab === id ? 'true' : 'false',
       onclick: () => { tab = id; view = companyView; shown = null; redraw(); },
@@ -234,6 +235,9 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       h('p', {}, '그래서 메울 때는 먼저 구멍 속을 깨끗하고 마르게 한 다음 새 아스팔트를 채우고 다져요.'),
       h('p', { class: 'note' }, '자료: 미국 메릴랜드주 도로청(MDOT SHA) 「Potholes」 안내문'),
       verse('rock'));
+    if (id === 'bake') return h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
+      h('p', {}, '진숲 빵집은 빵을 구워 팔아요. 빵이 하나 팔리면 세금을 뺀 값이 빵집 통장에 들어오고, 빵집은 빵 하나마다 밀가루와 재료 값을 써요. 들어온 열매에서 재료 값을 빼고 남은 것이 빵집의 이익이에요.'),
+      h('p', {}, '방앗간에서 밀을 빻고 빵집에서 굽는 것은 값이 없어요. 아이들이 직접 구운 빵은 아이들 것이에요.'));
     if (id === 'ship') return h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
       h('p', {}, '진숲 조선소는 무역 항구에 오는 배와 바다 낚시 배를 손봐요. 다른 마을 주문을 마을이 다 채우면 그 짐을 배로 실어 가는 값(운임)으로 열매 2개를 조선소가 받아요.'),
       h('p', {}, '배 밑바닥에는 따개비 같은 바다 생물과 작은 생물, 바다풀이 붙어 자라요. 이것을 생물 부착(바이오파울링)이라고 해요. 붙은 것이 많을수록 배 겉이 거칠어져 물의 저항이 커지고, 배가 연료를 더 많이 써요. 다른 바다로 생물을 옮겨 퍼뜨리기도 해요.'),
@@ -256,6 +260,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     else if (tab === 'air') out.push(h('p', { class: 'wk-lead' }, '비행기를 빌려주고 팔아요.'), ledger('air'), lessons('air'));
     else if (tab === 'car') out.push(h('p', { class: 'wk-lead' }, '탈것과 부품을 만들어 팔고, 주문이 오면 자동차를 조립해요.'), jobsSec('car'), ledger('car'), lessons('car'));
     else if (tab === 'build') out.push(h('p', { class: 'wk-lead' }, '집 모양과 집 넓히기를 팔고, 마을 길의 패인 곳을 메워요.'), jobsSec('build'), ledger('build'), lessons('build'));
+    else if (tab === 'bake') out.push(h('p', { class: 'wk-lead' }, '빵을 구워 팔아요. 방앗간에서는 아이들이 밀을 빻아요.'), h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('bakery'); } }, '🥖 진숲 빵집으로 가기')), ledger('bake'), lessons('bake'));
     else if (tab === 'ship') out.push(h('p', { class: 'wk-lead' }, '배를 고치고 따개비를 떼어 내고, 무역 배 짐을 실어 날라요.'), jobsSec('ship'), ledger('ship'), lessons('ship'));
     else out.push(h('p', { class: 'wk-lead' }, '마을 살림은 마을 모두의 통장이에요.'), ledger('village'), lessons('village'));
     if (demo) out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoStorm() }, '🌬️ 체험판에서만: 센 바람이 불게 하기')));
@@ -275,7 +280,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
           return L.length ? [h('p', { class: 'wk-co' }, `${COMPANY[id].icon} ${COMPANY[id].name}`), ...L.map(jobRow)] : [];
         })) : h('p', { class: 'bank-good' }, '지금은 일자리가 없어요. 바람이 세게 불거나, 큰비가 오거나, 아침이 되면 생겨요.')),
       h('section', { class: 'bank-sec' }, h('h3', {}, '🏢 회사 통장 보기'),
-        h('div', { class: 'wk-cos' }, [...ids, ...(hasAir() && ((data && data.accounts) || []).some((a) => a.id === 'air') ? ['air'] : []), 'village'].map((id) => h('button', {
+        h('div', { class: 'wk-cos' }, [...ids, ...(hasAir() && ((data && data.accounts) || []).some((a) => a.id === 'air') ? ['air'] : []), ...(hasBakery() && ((data && data.accounts) || []).some((a) => a.id === 'bake') ? ['bake'] : []), 'village'].map((id) => h('button', {
           class: 'btn btn-soft btn-small', type: 'button', onclick: () => { tab = id; view = companyView; shown = null; redraw(); },
         }, `${COMPANY[id].icon} ${COMPANY[id].short}`)))),
       h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기')));
@@ -285,7 +290,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   function openCompany(id, house = null) {
     tab = id;
     atHouse = house;
-    const HOUSE = { power: '⚡ 진숲 전력 관리소', wood: '🪚 진숲 목공소', car: '🚗 진숲 자동차 공장', build: '🏗️ 진숲 건설 사무실', ship: '⚓ 진숲 조선소' };
+    const HOUSE = { power: '⚡ 진숲 전력 관리소', wood: '🪚 진숲 목공소', car: '🚗 진숲 자동차 공장', build: '🏗️ 진숲 건설 사무실', ship: '⚓ 진숲 조선소', bake: '🥖 진숲 빵집 통장' };
     show(HOUSE[house] || (id === 'air' ? '🛩️ 진숲 비행장 통장' : '🏢 마을 일터'), companyView);
   }
 

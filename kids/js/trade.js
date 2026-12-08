@@ -1,6 +1,6 @@
 // 진숲 어린이 마을 — 무역 항구: 다른 마을 배 주문, 오늘 시세 (2026-12-08)
 // 규칙과 숫자는 모두 서버(sql/2026-12-08-farm-trade.sql)가 정하고 셈한다. 화면은 서버가 돌려준 것을 보여 주기만 한다.
-// 배 주문: 날마다 다른 마을 배 세 척이 주문을 낸다. 마을 친구들이 함께 채우고, 보낼 때마다 처음 값으로 열매를 받는다.
+// 배 주문: 날마다 다른 마을 배 네 척이 주문을 낸다(넷째 배는 빵, 2026-12-08). 마을 친구들이 함께 채우고, 보낼 때마다 처음 값으로 열매를 받는다.
 //          다 채우면 보낸 친구 모두가 보너스 열매를 받는다. 받은 열매는 하루 팔기 한도에 들어간다(보너스는 따로).
 // 오늘 시세: 그날 마을에서 많이 팔린 것은 열매 1개에 더 많이 내야 한다. 다음 날이면 처음 값으로 돌아간다.
 import { h, modal, toast, confetti, josa } from './ui.js';
@@ -18,10 +18,13 @@ const STORY = {
   sunflower: '마을 길을 해바라기로 꾸민대요', tulip: '꽃 장식을 한대요', rose: '결혼식 꽃다발을 만든대요', mum: '국화 전시회를 연대요',
   cosmos: '코스모스 꽃길을 만든대요', hydrangea: '마을 회관을 꽃으로 꾸민대요', lavender: '향긋한 라벤더 주머니를 만든대요',
   lily: '교회 꽃꽂이를 한대요', daisy: '꽃반지 만들기 대회를 연대요', carnation: '어르신들께 드릴 꽃을 준비한대요',
+  bread: '마을 사람들과 아침을 함께 먹는대요',
 };
-export const cropIcon = (id, cls = 'trade-ic') => h('img', { class: cls, alt: '', 'aria-hidden': 'true', src: objThumb(`crop_${id}`, () => buildCrop(id), [0.1, 0.7, 1]) || '' });
-const unitOf = (id) => (HARVEST[id] || {}).unit || '개';
-const nameOf = (id) => (HARVEST[id] || {}).name || id;
+// 빵(2026-12-08 진숲 빵집)은 작물이 아니라 넷째 배가 주문한다. 그림은 그림 글자로
+export const cropIcon = (id, cls = 'trade-ic') => (id === 'bread' ? h('span', { class: cls + ' emoji', 'aria-hidden': 'true' }, '🍞')
+  : h('img', { class: cls, alt: '', 'aria-hidden': 'true', src: objThumb(`crop_${id}`, () => buildCrop(id), [0.1, 0.7, 1]) || '' }));
+const unitOf = (id) => (id === 'bread' ? '개' : (HARVEST[id] || {}).unit || '개');
+const nameOf = (id) => (id === 'bread' ? '빵' : (HARVEST[id] || {}).name || id);
 
 export function createTrade({ rpc, getToken, onFruits, onCrops, onSessionLost, openSheet, onDone = () => {} }) {
   let data = null, busy = false, body = null, tab = 'orders';
@@ -75,7 +78,7 @@ export function createTrade({ rpc, getToken, onFruits, onCrops, onSessionLost, o
     return out;
   }
   function orderCard(o) {
-    const have = (data.crops || {})[o.item] || 0, u = unitOf(o.item), nm = nameOf(o.item);
+    const have = (o.item === 'bread' ? (data.foods || {}).bread : (data.crops || {})[o.item]) || 0, u = unitOf(o.item), nm = nameOf(o.item);
     const leftN = Math.max(0, o.need - o.got), leftB = Math.ceil(leftN / o.size);
     const maxB = Math.min(Math.floor(have / o.size), leftB, capLeft(), 30);
     if (!want[o.id] || want[o.id] > maxB) want[o.id] = Math.max(1, Math.min(maxB, 1));
@@ -88,7 +91,8 @@ export function createTrade({ rpc, getToken, onFruits, onCrops, onSessionLost, o
     if (o.done) act = h('p', { class: 'bank-good' }, o.paid ? `다 채웠어요! 함께 보낸 친구들과 보너스 열매 ${o.bonus}개를 받았어요. 🎉` : '마을 친구들이 다 채웠어요! 배가 떠날 준비를 해요. ⛵');
     else if (data.cap <= 0) act = h('p', { class: 'note' }, '지금은 선생님이 팔기를 쉬게 했어요.');
     else if (!capLeft()) act = h('p', { class: 'note' }, '오늘 팔아서 받을 수 있는 열매를 다 받았어요. 내일 또 보내요!');
-    else if (maxB < 1) act = h('p', { class: 'note' }, have ? `${nm} ${o.size}${u}를 모으면 보낼 수 있어요 (지금 ${have}${u}).` : `수확 바구니에 ${josa(nm, '이', '가')} 없어요. 밭에서 길러 거둬 봐요.`);
+    else if (maxB < 1) act = h('p', { class: 'note' }, have ? `${nm} ${o.size}${u}를 모으면 보낼 수 있어요 (지금 ${have}${u}).`
+      : o.item === 'bread' ? '빵이 없어요. 들판의 밀을 진숲 방앗간에서 빻아 진숲 빵집에서 구워요(밀가루 한 봉지에 빵 2개).' : `수확 바구니에 ${josa(nm, '이', '가')} 없어요. 밭에서 길러 거둬 봐요.`);
     else act = h('div', { class: 'acts' },
       h('div', { class: 'stepper' },
         h('button', { class: 'btn btn-plain btn-small', type: 'button', 'aria-label': '하나 빼기', onclick: () => step(-1) }, '−'), num,
