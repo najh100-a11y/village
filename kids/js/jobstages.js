@@ -156,8 +156,10 @@ function timing(d, win) {
   raf = requestAnimationFrame(tick);
   // 손가락이 닿는 순간 판정한다(휴대폰은 click이 손을 뗄 때 와서 늦다). 자판 Enter·Space는 click으로
   const btn = h('button', { class: 'btn btn-go wk-big jg-holdbtn', type: 'button' }, d.btn);
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
-  btn.addEventListener('click', (e) => { if (e.detail === 0) press(); });
+  // 손가락으로 누른 뒤 따라오는 click은 두 번 누른 것으로 세지 않는다(몇몇 휴대폰은 이 click의 detail이 0이다)
+  let lastDown = -1e9;
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); lastDown = performance.now(); press(); });
+  btn.addEventListener('click', () => { if (performance.now() - lastDown > 700) press(); });
   return { els: [a.el, meter, count, msg, h('div', { class: 'row' }, btn)],
     stop: () => { if (raf) cancelAnimationFrame(raf); raf = 0; } };
 }
