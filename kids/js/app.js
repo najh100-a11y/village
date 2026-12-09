@@ -328,7 +328,7 @@ async function boot() {
     openMarket: () => goPlace('harbor_market'),
     openCompany: (id) => { if (works) works.openCompany(id); },
   });
-  // ⭐ 바로가기: 오늘 할 일과 자주 쓰는 창을 한곳에 (은행·헌금·가방·상점·일자리·물가판은 그 자리에서 열고, 놀이하는 곳은 걸어간다)
+  // 🎯 오늘 미션(예전 이름 바로가기): 오늘 할 일과 자주 쓰는 창을 한곳에 (은행·헌금·가방·상점·일자리·물가판은 그 자리에서 열고, 놀이하는 곳은 걸어간다)
   quick = createQuick({
     openSheet, close: () => modal.close(), missions: todayMissions,
     fruits: () => (state.me && Number.isInteger(state.me.fruits) ? state.me.fruits : null),
@@ -398,7 +398,7 @@ function bindUi() {
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') modal.close(); });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { if (modal.isOpen) modal.close(); else $('#sayPanel').hidden = true; }
-    // Q: 바로가기 (글을 쓰는 중이거나 놀이 중이면 열지 않는다)
+    // Q: 오늘 미션 (글을 쓰는 중이거나 놀이 중이면 열지 않는다)
     if ((e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') && !e.ctrlKey && !e.metaKey && !e.altKey && quick && state.me && !modal.isOpen && !$('#btnQuick').hidden
       && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') && !document.body.classList.contains('in-game') && $('#hud') && !$('#hud').hidden) { e.preventDefault(); quick.open(); }
   });
@@ -639,6 +639,7 @@ async function refreshToday() {
   }
   if (!state.todayChecked) setTimeout(showQtNudge, 4500);
   state.todayChecked = true;
+  if (quick) setTimeout(() => quick.refresh(true), 1500); // 오늘 미션 단추의 남은 수
 }
 
 // ---------- 마을에 있다고 알리기 (집 잠그기) ----------
@@ -2185,10 +2186,10 @@ function showNews() {
   if (state.features.turtle) news.unshift(['turtle', "새 소식! 열매 상점 '특별한 친구' 칸에 푸른바다거북이 왔어요. 바다거북 친구가 있으면 바닷가 마을 동쪽 '바다거북 나루'에서 등에 타고 마을 둘레 바다를 헤엄쳐요. 잠수하면 산호, 잘피, 해파리, 문어, 해마를 만나고, 물 위에서는 돌고래를 만나요. 떠다니는 바다 쓰레기도 주워요."]);
   if (state.features.air) news.unshift(['air', "새 소식! 시내 북서쪽 큰길 끝에 '진숲 비행장'이 생겼어요. 격납고에서 비행기를 빌려 섬 하늘을 마음껏 날고, 공중제비와 옆으로 한 바퀴 같은 곡예도 해 봐요. 열매를 모아 내 비행기를 살 수도 있어요. 관제탑에는 고리 코스 기록판이 있어요."]);
   if (state.features.works) news.unshift(['steps', "새 소식! 이제 마을 일은 모두 세 단계예요. 한 친구는 한 일에서 한 단계만 할 수 있어서, 세 친구가 하나씩 이어서 해야 끝나요. 단계마다 놀이가 더 어려워졌어요. 실수가 많거나 시간이 다 되면 그 단계를 처음부터 다시 해요. 단계를 마칠 때마다 품삯을 받아요. 친구에게 '다음 단계 해 줘!' 하고 알려 줘요."]);
-  if (state.features.export && state.features.works) news.unshift(['export', "새 소식! 이제 다른 나라에서도 주문이 와요. 해바라기 나라, 눈꽃 나라 같은 나라들이 하루 한두 번 자동차, 배, 가구, 빵을 주문해요. 공장 조립 칸, 조선소 비탈길, 목공소, 빵집에서 하나씩 만들면 회사가 품삯 열매를 주고, 회사 통장에는 수출 대금이 들어와요. 다음 날(토요일 주문은 월요일) 밤 11시까지 다 만들어 보내요! 바로가기의 '마을 일자리'에서 주문을 봐요."]);
-  if (state.features.stocks && state.features.bank) news.unshift(['stocks', "새 소식! 열매 은행에 '📈 주식 창구'가 생겼어요. 진숲 목공소, 전력, 비행장, 자동차, 건설, 조선소, 빵집의 주식을 열매로 사면 그 회사의 주주가 돼요. 회사가 열매를 잘 벌면 값이 오르고, 이익을 낸 날 밤에는 배당을 받아요. 산 주식은 사흘이 지나야 팔 수 있어요. 바로가기의 '주식 창구'로 가 봐요."]);
+  if (state.features.export && state.features.works) news.unshift(['export', "새 소식! 이제 다른 나라에서도 주문이 와요. 해바라기 나라, 눈꽃 나라 같은 나라들이 하루 한두 번 자동차, 배, 가구, 빵을 주문해요. 공장 조립 칸, 조선소 비탈길, 목공소, 빵집에서 하나씩 만들면 회사가 품삯 열매를 주고, 회사 통장에는 수출 대금이 들어와요. 다음 날(토요일 주문은 월요일) 밤 11시까지 다 만들어 보내요! 오른쪽 위 '오늘 미션'의 '마을 일자리'에서 주문을 봐요."]);
+  if (state.features.stocks && state.features.bank) news.unshift(['stocks', "새 소식! 열매 은행에 '📈 주식 창구'가 생겼어요. 진숲 목공소, 전력, 비행장, 자동차, 건설, 조선소, 빵집의 주식을 열매로 사면 그 회사의 주주가 돼요. 회사가 열매를 잘 벌면 값이 오르고, 이익을 낸 날 밤에는 배당을 받아요. 산 주식은 사흘이 지나야 팔 수 있어요. 오른쪽 위 '오늘 미션'의 '주식 창구'로 가 봐요."]);
   if (state.features.bakery) news.unshift(['bakery', "새 소식! 이제 마을에서 놀면 배가 고파져요. 배가 고프면 천천히 걷고 달리기를 못 해요. 광장 남동쪽 '진숲 빵집'에서 빵을 사 먹거나, 들판에서 거둔 밀을 들판 북동쪽 풍차 '진숲 방앗간'에서 빻아 빵집에서 구워요. 빵은 친구에게 나눠 주고, 무역 항구에 오는 다른 마을 배에도 팔아요. 마을 식탁에서 친구 요리를 먹어도 배가 차요."]);
-  if (state.features.firms) news.unshift(['quick', "새 소식! 오른쪽 맨 위 초록 '⭐ 바로가기' 단추를 누르면 오늘 할 일, 열매 은행, 헌금함, 가방, 상점, 마을 일자리, 마을 물가판을 걸어가지 않고 바로 열어요. 컴퓨터에서는 Q 키를 눌러도 돼요."]);
+  if (state.features.firms) news.unshift(['quick', "새 소식! 오른쪽 맨 위 초록 '🎯 오늘 미션' 단추를 누르면 오늘 할 일, 열매 은행, 헌금함, 가방, 상점, 마을 일자리, 마을 물가판을 걸어가지 않고 바로 열어요. 컴퓨터에서는 Q 키를 눌러도 돼요."]);
   if (state.features.firms) news.unshift(['firms', "새 소식! 회사 셋이 새로 생겼어요. 비행장 가는 큰길 가에 '진숲 자동차' 공장, 이웃 마을과 놀이동산 사이 숲에 '진숲 건설', 무역 항구 잔교 끝에 '진숲 조선소'가 있어요. 탈것이 팔리면 자동차를 조립하고, 큰비가 오면 패인 길을 메우고, 센 바람이 불면 배를 고쳐요. 열매 은행 북쪽 길가의 '마을 물가판'에서는 회사들의 오늘 장사를 한눈에 봐요."]);
   if (state.features.works) news.unshift(['works', "새 소식! 마을 들판 가는 큰길에 '진숲 목공소'와 '진숲 전력'이 생겼어요. 대구에 진짜로 센 바람이 불면 큰길 벤치가 부서지고, 태양광 판에는 먼지와 눈이 앉아요. 가서 고치고 닦으면 회사가 품삯 열매를 줘요. 회사마다 통장이 있고, 마을 살림 통장도 있어요. 주일에는 일을 쉬어요."]);
   if (state.features.field) news.unshift(['field', "새 소식! 시내 서북서쪽 큰길 끝에 '마을 들판'이 생겼어요. 들판 관리소에서 땅을 사거나 빌리고, 농기구 가게에서 도구를 사거나 빌려 밭과 논에 농사를 지어요. 쌀과 밀도 거둘 수 있어요."]);
@@ -2204,6 +2205,8 @@ function showNews() {
   news.unshift(['sfx1209', '새 소식! 소리가 진짜처럼 바뀌었어요. 폴짝 뛰면 통통 튀는 소리, 걸으면 발소리, 모래밭에서는 사각사각 모래 소리가 나요. 강아지는 멍멍, 고양이는 야옹, 안아 주면 그르릉, 병아리는 삐약삐약 울어요. 소리는 \'소리\' 단추(휴대폰은 \'메뉴\' 안)로 끄고 켤 수 있어요.']);
   // 2026-12-09: 디자인 다듬기 (README '디자인 다듬기와 Kenney 모델')
   news.unshift(['look1209', '새 소식! 마을이 한결 예뻐졌어요. 빛과 그늘이 부드러워지고, 시내 길에 동글동글한 돌을 깔았어요. 열매 상점, 빵집, 목공소, 들판의 헛간과 관리소, 열매 은행을 새로 단장했어요. 강아지 눈은 반짝반짝, 고양이는 머리가 조금 커져서 더 귀엽고, 신발에는 흰 밑창이 생겼어요. 내가 고른 모습과 산 물건은 그대로예요.']);
+  // 2026-12-09: 바로가기를 '오늘 미션'으로 (js/quick.js)
+  if (state.features.firms) news.unshift(['mission1209', "새 소식! 오른쪽 맨 위 초록 단추가 '🎯 오늘 미션'이 되었어요. 빨간 숫자는 오늘 남은 미션 수예요. 하나씩 하면 단추 아래 노란 막대가 차오르고, 다 하면 노란 별이 떠요. 묵상, 암송, 필사 미션에는 받을 열매 수도 적혀 있어요."]);
   // 2026-12-09: 점토 인형 아이들 (README '점토 인형 아이들')
   news.unshift(['clay1209', '새 소식! 마을 아이들이 말랑말랑한 점토 인형처럼 바뀌었어요. 눈이 더 커지고 몸이 동글동글해졌고, 머리카락에는 손으로 빚은 결이 생겼어요. 내가 고른 머리, 옷, 모자와 산 물건은 그대로예요.']);
   news.unshift(['guide', "새 소식! 오른쪽 '마을 지도' 단추를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요. 가고 싶은 곳을 고르면 그곳까지 걸어가요."]);
@@ -2241,7 +2244,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2260,7 +2263,7 @@ const NEWS_GO = {
   farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
   firms: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
-  quick: { go: () => quick && quick.open(), goText: '⭐ 바로가기 열기' },
+  quick: { go: () => quick && quick.open(), goText: '🎯 오늘 미션 열기' },
   bakery: { go: () => goPlace('bakery'), goText: '🥖 진숲 빵집으로 가기' },
   export: { go: () => works && works.openJobs(), goText: '🌏 수출 주문 보기' },
   steps: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
@@ -3809,7 +3812,7 @@ async function checkNotices() {
   if (n && state.me) notice_(`📢 선생님 공지가 ${n}개 있어요! 오른쪽 '🔔 알림'을 눌러 읽어 봐요.`, 5600);
 }
 // 오늘 할 일: 말씀 활동, 밭, 항구 주문. 누르면 그곳으로 간다
-// ⭐ 바로가기 칸 (기능이 켜진 것만)
+// 🎯 오늘 미션 창의 칸 (기능이 켜진 것만)
 function quickGroups() {
   const F = state.features || {};
   const money = [], work = [], go = [];
@@ -3839,9 +3842,10 @@ function quickGroups() {
 async function todayMissions() {
   const t = state.today || {}, cur = memory ? memory.current() : null, F = state.features || {};
   const out = [];
-  if (t.qt) out.push({ icon: '🌿', title: '오늘 묵상', sub: t.qt.title, done: !!t.qt.done, go: () => goPlace('qt') });
-  if (cur) out.push({ icon: '📖', title: '이번 주 암송', sub: cur.ref, done: !!cur.passed, state: cur.passed ? '도장' : cur.practice_count ? '연습 중' : '아직', go: () => goPlace('memory') });
-  if (t.copy) out.push({ icon: '✏️', title: '이번 주 필사', sub: t.theme || t.copy.ref, done: !!t.copy.done, go: () => goPlace('library') });
+  // 말씀 활동에는 받을 열매 수를 붙인다 (선생님이 정한 숫자, js/economy.js REWARD)
+  if (t.qt) out.push({ icon: '🌿', title: '오늘 묵상', sub: t.qt.title, done: !!t.qt.done, reward: `🍎 ${REWARD.qt}개`, go: () => goPlace('qt') });
+  if (cur) out.push({ icon: '📖', title: '이번 주 암송', sub: cur.ref, done: !!cur.passed, state: cur.passed ? '도장' : cur.practice_count ? '연습 중' : '아직', reward: REWARD.memory ? `🍎 구절마다 ${REWARD.memory}개` : '', go: () => goPlace('memory') });
+  if (t.copy) out.push({ icon: '✏️', title: '이번 주 필사', sub: t.theme || t.copy.ref, done: !!t.copy.done, reward: `🍎 ${REWARD.copy}개`, go: () => goPlace('library') });
   const jobs = [];
   if (F.farm && F.home) jobs.push(rpc('kids_home', { p_token: token() }).then((r) => {
     setServerNow(r.now);

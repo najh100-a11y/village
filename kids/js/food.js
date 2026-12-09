@@ -1,7 +1,7 @@
 // 진숲 어린이 마을 — 배고픔과 먹기, 진숲 방앗간, 진숲 빵집 (2026-12-08)
 // 규칙과 숫자는 모두 서버(sql/2026-12-08-bakery.sql)가 정하고 셈한다. 화면은 서버가 돌려준 것을 보여 주기만 한다.
 // 배고픔: 마을에서 노는 동안 1분마다 서버에 알리면(kids_hunger_tick) 논 시간만큼 배가 꺼진다. 배고프면 천천히 걷고 달리기를 못 한다.
-// 먹기: 빵(가방에서, 바로가기에서), 마을 식탁의 친구 요리. 빵은 방앗간에서 밀을 빻아 빵집에서 굽거나, 빵집에서 열매로 산다.
+// 먹기: 빵(가방에서, 오늘 미션 창에서), 마을 식탁의 친구 요리. 빵은 방앗간에서 밀을 빻아 빵집에서 굽거나, 빵집에서 열매로 산다.
 import { h, modal, toast, confetti, josa } from './ui.js';
 import { sfx } from './sound.js';
 import { message as apiMessage } from './api.js';
@@ -43,7 +43,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     village.setHungry && village.setHungry(slow);
     document.body.classList.toggle('hungry', slow);
     if (lastLevel && L !== lastLevel) {
-      if (L === 'hungry') { sfx.bonk(); say('꼬르륵… 배고파요'); toast('꼬르륵! 배가 고파서 걸음이 느려졌어요. 빵을 먹으면 다시 힘이 나요. (위쪽 배 그림이나 바로가기를 눌러요)', 5200); }
+      if (L === 'hungry') { sfx.bonk(); say('꼬르륵… 배고파요'); toast('꼬르륵! 배가 고파서 걸음이 느려졌어요. 빵을 먹으면 다시 힘이 나요. (위쪽 배 그림이나 오른쪽 위 \'오늘 미션\'을 눌러요)', 5200); }
       else if (L === 'peckish' && lastLevel === 'full') toast('조금 출출해요. 빵을 챙겨 두면 좋아요.', 3000);
     }
     lastLevel = L;

@@ -68,6 +68,7 @@ export const modal = {
     const cb = modalClose;
     modalClose = null;
     if (cb) cb();
+    document.dispatchEvent(new Event('kv-modal-close')); // 오늘 미션 단추가 남은 수를 다시 센다
   },
   get isOpen() { return !document.getElementById('modal').hidden; },
 };

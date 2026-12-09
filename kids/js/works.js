@@ -317,7 +317,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기')));
     return out;
   }
-  // 바로가기의 '마을 일자리': 모든 회사의 일을 한눈에 (누르면 그곳으로 간다)
+  // 오늘 미션 창의 '마을 일자리': 모든 회사의 일을 한눈에 (누르면 그곳으로 간다)
   function jobsAllView() {
     const out = [h('div', { class: 'bank-top' }, h('span', { class: 'pill' }, `🍎 가진 열매 ${data.fruits}개`))];
     if (data.sunday) out.push(sundayBox());
