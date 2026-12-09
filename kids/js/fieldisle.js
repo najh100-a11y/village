@@ -9,6 +9,8 @@ import { toon, toonGradient } from './avatar.js';
 import { FIELD_ISLE, makeIsle, makeTree } from './isles.js';
 import { mergeStatic, mergeColored } from './merge.js';
 import { buildPlant } from './home.js';
+import { hasPack, put as putModel } from './models.js';
+import { townHouse, palette } from './townkit.js';
 
 const I = FIELD_ISLE;
 const D2R = Math.PI / 180;
@@ -262,16 +264,30 @@ export function buildFieldIsle(v, { signMesh } = {}) {
   {
     const g = new THREE.Group();
     const wall = toon('#C9483B'), trim = toon('#FFFDF7'), roof = toon('#6B6F78'), wood = toon('#8B5E3C');
-    g.add(box(5.0, 2.4, 3.2, wall, 0, 1.2, -0.3));
-    for (const s of [-1, 1]) { const r = box(2.9, 0.16, 3.6, roof, s * 1.25, 2.95, -0.3); r.rotation.z = s * -0.5; g.add(r); }
-    g.add(box(0.2, 0.2, 3.6, roof, 0, 3.6, -0.3));
-    // 박공 (앞뒤 세모 벽)
-    const gable = new THREE.Shape(); gable.moveTo(-2.5, 0); gable.lineTo(2.5, 0); gable.lineTo(0, 1.25); gable.lineTo(-2.5, 0);
-    for (const z of [1.3, -1.9]) { const gm = mk(new THREE.ShapeGeometry(gable), wall, 0, 2.4, z); gm.material = wall; g.add(gm); }
-    // 큰 문틀과 X자 문살 (열려 있다)
-    g.add(box(2.4, 1.9, 0.08, toon('#5B3424'), 0, 0.95, 1.32));
-    for (const x of [-1.25, 1.25]) g.add(box(0.14, 2.0, 0.14, trim, x, 1.0, 1.36));
-    g.add(box(2.64, 0.14, 0.14, trim, 0, 2.0, 1.36));
+    const kit = hasPack('town');
+    if (kit) {
+      // 빨간 판자 헛간 (Kenney Fantasy Town Kit 조각. 2026-12-09)
+      const h = townHouse({ W: 3, D: 2, cw: 5.0 / 3, cd: 1.6, roof: 'high', ridge: 'z', roofH: 1.45, eave: 0.25,
+        variant: palette({ plank: '#C9483B', timber: '#FFF4E4', roof: '#959CAA', stone: '#8B8F98' }),
+        floors: [{ h: 2.4, wood: true, front: ['wall-window-shutters', 'wall-doorway-square-wide', 'wall-window-shutters'], back: ['wall', 'wall-window-small', 'wall'], left: ['wall-window-small', 'wall'], right: ['wall', 'wall-window-small'] }],
+        extras: (hh, { hw, o }) => {
+          for (const sx of [-1, 1]) putModel(hh, 'town', 'lantern', sx * (hw + 0.28), 0, 1.0, 0, 1.0, o);
+        } });
+      h.position.z = -0.3;
+      g.add(h);
+      g.add(box(1.5, 1.9, 0.06, toon('#5B3424'), 0, 0.95, 1.05)); // 문 안쪽 그늘
+    } else {
+      g.add(box(5.0, 2.4, 3.2, wall, 0, 1.2, -0.3));
+      for (const s of [-1, 1]) { const r = box(2.9, 0.16, 3.6, roof, s * 1.25, 2.95, -0.3); r.rotation.z = s * -0.5; g.add(r); }
+      g.add(box(0.2, 0.2, 3.6, roof, 0, 3.6, -0.3));
+      // 박공 (앞뒤 세모 벽)
+      const gable = new THREE.Shape(); gable.moveTo(-2.5, 0); gable.lineTo(2.5, 0); gable.lineTo(0, 1.25); gable.lineTo(-2.5, 0);
+      for (const z of [1.3, -1.9]) { const gm = mk(new THREE.ShapeGeometry(gable), wall, 0, 2.4, z); gm.material = wall; g.add(gm); }
+      // 큰 문틀과 X자 문살 (열려 있다)
+      g.add(box(2.4, 1.9, 0.08, toon('#5B3424'), 0, 0.95, 1.32));
+      for (const x of [-1.25, 1.25]) g.add(box(0.14, 2.0, 0.14, trim, x, 1.0, 1.36));
+      g.add(box(2.64, 0.14, 0.14, trim, 0, 2.0, 1.36));
+    }
     // 도구 걸이: 괭이, 낫, 물뿌리개
     const rack = new THREE.Group();
     rack.add(box(1.9, 0.08, 0.08, wood, 0, 1.55, 0));
@@ -280,7 +296,7 @@ export function buildFieldIsle(v, { signMesh } = {}) {
     const can = new THREE.Group(); can.add(cyl(0.14, 0.16, 0.3, toon('#3E9A5A'), 0, 0, 0, 12)); const sp = cyl(0.025, 0.04, 0.35, toon('#3E9A5A'), 0.2, 0.08, 0, 6); sp.rotation.z = -0.9; can.add(sp); can.position.set(0.62, 1.2, 0.05); rack.add(can);
     rack.position.set(0, 0, 1.38);
     g.add(rack);
-    g.add(v.windowMesh(0.7, 0.6, -1.85, 1.5, 1.32), v.windowMesh(0.7, 0.6, 1.85, 1.5, 1.32));
+    if (!kit) g.add(v.windowMesh(0.7, 0.6, -1.85, 1.5, 1.32), v.windowMesh(0.7, 0.6, 1.85, 1.5, 1.32));
     const sg = signMesh('농기구 가게', 2.4, { bg: '#FFFDF7', fg: '#8E2E25', border: '#8E2E25' });
     sg.position.set(0, 2.65, 1.36);
     g.add(sg);
@@ -306,13 +322,26 @@ export function buildFieldIsle(v, { signMesh } = {}) {
   {
     const g = new THREE.Group();
     const wall = toon('#F3E6CC'), roof = toon('#4F8A4B'), wood = toon('#8B5E3C');
-    g.add(box(4.2, 2.2, 3.0, wall, 0, 1.1, -0.2));
-    for (const s of [-1, 1]) { const r = box(2.5, 0.16, 3.4, roof, s * 1.05, 2.62, -0.2); r.rotation.z = s * -0.45; g.add(r); }
-    const gable = new THREE.Shape(); gable.moveTo(-2.1, 0); gable.lineTo(2.1, 0); gable.lineTo(0, 0.95); gable.lineTo(-2.1, 0);
-    for (const z of [1.3, -1.7]) g.add(mk(new THREE.ShapeGeometry(gable), wall, 0, 2.2, z));
-    g.add(box(1.0, 1.7, 0.08, toon('#8B5E3C'), 0, 0.85, 1.32));
-    g.add(ball(0.05, toon('#F2C94C'), 0.35, 0.85, 1.38, 6));
-    g.add(v.windowMesh(0.8, 0.6, -1.35, 1.35, 1.32), v.windowMesh(0.8, 0.6, 1.35, 1.35, 1.32));
+    if (hasPack('town')) {
+      // 하얀 회벽과 나무 기둥, 초록 지붕 (Kenney Fantasy Town Kit 조각. 2026-12-09)
+      const h = townHouse({ W: 3, D: 2, cw: 1.4, cd: 1.5, roof: 'low', ridge: 'x', roofH: 1.2, eave: 0.3,
+        variant: palette({ plaster: '#FBF1DD', timber: '#8B5E3C', roofLow: '#5E9A55', stone: '#9A9488' }),
+        floors: [{ h: 2.2, front: ['wall-window-shutters', 'wall-door', 'wall-window-shutters'], back: ['wall-window-glass', 'wall', 'wall-window-glass'], left: ['wall-window-round', 'wall'], right: ['wall', 'wall-window-round'] }],
+        extras: (hh, { hw, top, o }) => {
+          putModel(hh, 'town', 'chimney', -hw + 0.7, top - 0.35, -0.45, 0, [1.3, 1.9, 1.3], o);
+          putModel(hh, 'town', 'banner-green', hw + 0.02, 1.15, 0.45, 0, [1, 1.2, 1], o);
+        } });
+      h.position.z = -0.2;
+      g.add(h);
+    } else {
+      g.add(box(4.2, 2.2, 3.0, wall, 0, 1.1, -0.2));
+      for (const s of [-1, 1]) { const r = box(2.5, 0.16, 3.4, roof, s * 1.05, 2.62, -0.2); r.rotation.z = s * -0.45; g.add(r); }
+      const gable = new THREE.Shape(); gable.moveTo(-2.1, 0); gable.lineTo(2.1, 0); gable.lineTo(0, 0.95); gable.lineTo(-2.1, 0);
+      for (const z of [1.3, -1.7]) g.add(mk(new THREE.ShapeGeometry(gable), wall, 0, 2.2, z));
+      g.add(box(1.0, 1.7, 0.08, toon('#8B5E3C'), 0, 0.85, 1.32));
+      g.add(ball(0.05, toon('#F2C94C'), 0.35, 0.85, 1.38, 6));
+      g.add(v.windowMesh(0.8, 0.6, -1.35, 1.35, 1.32), v.windowMesh(0.8, 0.6, 1.35, 1.35, 1.32));
+    }
     // 들판 지도판 (문 옆)
     const { t: mapTex } = canvasTex(256, 192, (c, w, h) => {
       c.fillStyle = '#FFFDF7'; c.fillRect(0, 0, w, h);

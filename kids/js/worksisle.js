@@ -9,6 +9,8 @@ import {
   WK_ROT, wkW, WOOD_SHOP, LUMBER, POWER_HOUSE, PANEL, PANELS, TURBINES, TOWER_H, ROTOR_R, AV_BENCHES, OLD_BENCHES, WOOD_SPOTS, KIND, spotInfo,
 } from './works-data.js';
 import { isFirmSpot } from './firms-data.js';
+import { hasPack, put as putModel } from './models.js'; // Kenney 동화 마을 조각 (2026-12-09). 꾸러미가 없으면 예전 모양
+import { townHouse, palette } from './townkit.js';
 
 const FONT = '"Maplestory Bold", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 function mk(geo, mat, x = 0, y = 0, z = 0) {
@@ -199,15 +201,22 @@ export function buildWorksIsle(v, { signMesh } = {}) {
     const g = new THREE.Group();
     const wall = toon('#C8955B'), beam = toon('#7A5233'), roof = toon('#8E4A34'), trim = toon('#FFFDF7');
     const W = WOOD_SHOP.hw * 2, D = WOOD_SHOP.hd * 2;
-    g.add(box(W, 2.5, D, wall, 0, 1.25, 0));
-    for (let y = 0.3; y < 2.5; y += 0.42) g.add(box(W + 0.04, 0.05, D + 0.04, toon('#B07F4E'), 0, y, 0)); // 널빤지 줄
-    for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) g.add(box(0.18, 2.6, 0.18, beam, x, 1.3, z));
-    for (const s of [-1, 1]) { const r = box(W + 0.5, 0.16, D / 2 + 0.75, roof, 0, 2.95, s * (D / 4 + 0.32)); r.rotation.x = s * 0.55; g.add(r); }
-    g.add(box(W + 0.5, 0.2, 0.2, beam, 0, 3.42, 0));
-    const gable = new THREE.Shape(); gable.moveTo(-D / 2, 0); gable.lineTo(D / 2, 0); gable.lineTo(0, 0.95); gable.lineTo(-D / 2, 0);
-    for (const x of [-W / 2, W / 2]) { const gm = mk(new THREE.ShapeGeometry(gable), wall, x, 2.5, 0); gm.rotation.y = Math.PI / 2; g.add(gm); const gm2 = gm.clone(); gm2.rotation.y = -Math.PI / 2; g.add(gm2); }
+    if (hasPack('town')) {
+      // 나무 판벽 공방: 앞 가운데는 넓은 문간, 양옆은 덧창
+      g.add(townHouse({ W: 4, D: 2, cw: W / 4, cd: D / 2, roof: 'low', ridge: 'x', roofH: 1.25, eave: 0.3, variant: palette({ roofLow: '#C8704B', plank: '#E7B47C', timber: '#B07A4C' }), floors: [
+        { h: 2.5, wood: true, front: ['wall-doorway-square-wide', 'wall-doorway-square-wide-curved', 'wall-window-shutters', 'wall-window-shutters'], back: ['wall', 'wall-window-small', 'wall-window-small', 'wall'], left: ['wall-window-round', 'wall'], right: ['wall', 'wall-window-round'] },
+      ], extras: (h, { hw, top, o }) => putModel(h, 'town', 'chimney', -hw + 0.7, top - 0.3, -0.35, 0, [1.4, 1.8, 1.4], o) }));
+    } else {
+      g.add(box(W, 2.5, D, wall, 0, 1.25, 0));
+      for (let y = 0.3; y < 2.5; y += 0.42) g.add(box(W + 0.04, 0.05, D + 0.04, toon('#B07F4E'), 0, y, 0)); // 널빤지 줄
+      for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) g.add(box(0.18, 2.6, 0.18, beam, x, 1.3, z));
+      for (const s of [-1, 1]) { const r = box(W + 0.5, 0.16, D / 2 + 0.75, roof, 0, 2.95, s * (D / 4 + 0.32)); r.rotation.x = s * 0.55; g.add(r); }
+      g.add(box(W + 0.5, 0.2, 0.2, beam, 0, 3.42, 0));
+      const gable = new THREE.Shape(); gable.moveTo(-D / 2, 0); gable.lineTo(D / 2, 0); gable.lineTo(0, 0.95); gable.lineTo(-D / 2, 0);
+      for (const x of [-W / 2, W / 2]) { const gm = mk(new THREE.ShapeGeometry(gable), wall, x, 2.5, 0); gm.rotation.y = Math.PI / 2; g.add(gm); const gm2 = gm.clone(); gm2.rotation.y = -Math.PI / 2; g.add(gm2); }
+    }
     // 열린 큰 문과 안쪽 작업대
-    g.add(box(1.9, 1.95, 0.06, toon('#4A3222'), -0.4, 0.98, D / 2 + 0.01));
+    if (!hasPack('town')) g.add(box(1.9, 1.95, 0.06, toon('#4A3222'), -0.4, 0.98, D / 2 + 0.01));
     for (const x of [-1.42, 0.62]) g.add(box(0.14, 2.05, 0.14, trim, x, 1.02, D / 2 + 0.05));
     g.add(box(2.18, 0.14, 0.14, trim, -0.4, 2.02, D / 2 + 0.05));
     g.add(box(1.4, 0.08, 0.6, toon('#D9AE78'), -0.4, 0.82, D / 2 - 0.45));
@@ -245,12 +254,19 @@ export function buildWorksIsle(v, { signMesh } = {}) {
     const g = new THREE.Group();
     const wall = toon('#F4F1EA'), roof = toon('#3D7DDB'), trim = toon('#2F5E9E');
     const W = POWER_HOUSE.hw * 2, D = POWER_HOUSE.hd * 2;
-    g.add(box(W, 2.2, D, wall, 0, 1.1, 0));
-    g.add(box(W + 0.3, 0.2, D + 0.3, roof, 0, 2.3, 0));
-    g.add(box(W + 0.34, 0.08, D + 0.34, trim, 0, 2.43, 0));
-    g.add(box(0.95, 1.7, 0.06, trim, -0.75, 0.85, D / 2 + 0.01));
-    g.add(ball(0.045, toon('#F2C94C'), -0.42, 0.85, D / 2 + 0.06, 6));
-    g.add(v.windowMesh(0.7, 0.55, 0.85, 1.45, D / 2 + 0.01));
+    if (hasPack('town')) {
+      // 하얀 회벽에 파란 평지붕 (지붕 위 번개 표시는 그대로)
+      g.add(townHouse({ W: 2, D: 2, cw: W / 2, cd: D / 2, roof: 'low', ridge: 'x', roofH: 0.55, eave: 0.25, variant: palette({ plaster: '#F6F3EC', timber: '#4F7FC9', roofLow: '#3D7DDB' }), floors: [
+        { h: 2.2, front: ['wall-door', 'wall-window-glass'], back: ['wall', 'wall-window-small'], left: ['wall-window-small', 'wall'], right: ['wall', 'wall-window-small'] },
+      ] }));
+    } else {
+      g.add(box(W, 2.2, D, wall, 0, 1.1, 0));
+      g.add(box(W + 0.3, 0.2, D + 0.3, roof, 0, 2.3, 0));
+      g.add(box(W + 0.34, 0.08, D + 0.34, trim, 0, 2.43, 0));
+      g.add(box(0.95, 1.7, 0.06, trim, -0.75, 0.85, D / 2 + 0.01));
+      g.add(ball(0.045, toon('#F2C94C'), -0.42, 0.85, D / 2 + 0.06, 6));
+      g.add(v.windowMesh(0.7, 0.55, 0.85, 1.45, D / 2 + 0.01));
+    }
     // 지붕 위 번개 표시와 안테나
     const bolt = new THREE.Shape(); bolt.moveTo(0.05, 0.5); bolt.lineTo(-0.2, 0); bolt.lineTo(0, 0); bolt.lineTo(-0.08, -0.45); bolt.lineTo(0.22, 0.08); bolt.lineTo(0.02, 0.08); bolt.lineTo(0.05, 0.5);
     const bm = mk(new THREE.ExtrudeGeometry(bolt, { depth: 0.06, bevelEnabled: false }), toon('#F2C94C'), 0.5, 2.95, -0.03);

@@ -14,8 +14,14 @@ def ver(rel):
 
 js = sorted(f for f in os.listdir(os.path.join(ROOT, 'js')) if f.endswith('.js'))
 imap = {'imports': {f'./js/{f}': f'./js/{f}?v={ver("js/" + f)}' for f in js}}
+# 3D 모델 꾸러미(models/*.glb)도 내용이 바뀌면 주소가 바뀌게 한 표를 붙인다 (js/models.js가 KV_MODEL_V를 읽는다. 2026-12-09)
+mh = hashlib.sha1()
+for f in sorted(os.listdir(os.path.join(ROOT, 'models'))):
+    if f.endswith('.glb'):
+        mh.update(f.encode()); mh.update(open(os.path.join(ROOT, 'models', f), 'rb').read())
 block = ('<!-- kv-importmap: tools/stamp_versions.py가 만든다. 손으로 고치지 않는다 -->\n'
          '<script type="importmap">' + json.dumps(imap, separators=(',', ':')) + '</script>\n'
+         f'<script>window.KV_MODEL_V = \'{mh.hexdigest()[:8]}\';</script>\n'
          '<!-- /kv-importmap -->\n')
 for page, entry in [('index.html', 'app.js'), ('teacher.html', 'teacher.js')]:
     p = os.path.join(ROOT, page)

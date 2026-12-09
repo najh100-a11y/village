@@ -1,6 +1,7 @@
 // 진숲 어린이 마을 — 주민 꾸미기 (머리 모양·머리 색·눈썹·눈·코·입·옷·모자)
 import * as THREE from './three.module.min.js';
 import { Avatar, toon } from './avatar.js';
+import { applyLook } from './look.js';
 import { PARTS, PALETTE, randomAvatar, normalizeAvatar, drawPartTile, ONE_PIECE } from './face.js';
 import { h, icon, josa } from './ui.js';
 import { WARDROBE, WEAR_OFF, wearItem, missingItems } from './wardrobe.js';
@@ -107,14 +108,17 @@ export class Maker {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
+    applyLook(r); // 마을과 같은 빛깔 (2026-12-09)
     this.renderer = r;
     const scene = new THREE.Scene();
     this.scene = scene;
-    scene.add(new THREE.HemisphereLight('#ffffff', '#9CD07A', 1.7));
-    const sun = new THREE.DirectionalLight('#FFF4E0', 2.1);
+    scene.add(new THREE.HemisphereLight('#EEF2FF', '#A9CF8A', 1.6));
+    const sun = new THREE.DirectionalLight('#FFEBCF', 2.3);
     sun.position.set(3, 7, 5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.0008; // 얼굴에 그림자 줄무늬가 생기지 않게 (2026-12-09)
+    sun.shadow.normalBias = 0.03;
     const sc = sun.shadow.camera;
     sc.left = -3; sc.right = 3; sc.top = 3; sc.bottom = -3;
     scene.add(sun);

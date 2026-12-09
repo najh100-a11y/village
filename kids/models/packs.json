@@ -1,0 +1,60 @@
+{
+ "town": {
+  "src": "fantasy-town-kit",
+  "files": [
+   "banner-green",
+   "banner-red",
+   "chimney",
+   "lantern",
+   "overhang",
+   "roof",
+   "roof-high",
+   "stall-red",
+   "wall",
+   "wall-door",
+   "wall-window-glass",
+   "wall-window-round",
+   "wall-window-shutters",
+   "wall-window-small",
+   "wall-wood",
+   "wall-wood-doorway-square-wide",
+   "wall-wood-doorway-square-wide-curved",
+   "wall-wood-window-round",
+   "wall-wood-window-shutters",
+   "wall-wood-window-small",
+   "wall-doorway-square-wide",
+   "wall-doorway-square-wide-curved",
+   "wall-wood-door",
+   "wall-wood-window-glass"
+  ]
+ },
+ "food": {
+  "src": "food-kit",
+  "files": [
+   "apple",
+   "banana",
+   "bread",
+   "cherries",
+   "croissant",
+   "grapes",
+   "lemon",
+   "loaf-baguette",
+   "loaf-round",
+   "muffin",
+   "orange",
+   "pear",
+   "pineapple",
+   "strawberry",
+   "watermelon"
+  ]
+ },
+ "ind": {
+  "src": "city-kit-industrial",
+  "files": [
+   "chimney-basic",
+   "chimney-medium",
+   "water-tower"
+  ]
+ },
+ "_note": "쓰는 조각만 묶는다 (2026-12-09). 새 조각을 쓰려면 여기에 이름을 더하고 tools/pack_models.mjs를 다시 돌린다."
+}

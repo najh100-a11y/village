@@ -11,6 +11,7 @@ import {
 } from './firms-data.js';
 import { KIND } from './works-data.js';
 import { tagSprite } from './worksisle.js';
+import { hasPack, put as putModel } from './models.js';
 
 
 function mk(geo, mat, x = 0, y = 0, z = 0) {
@@ -169,6 +170,13 @@ export function buildFirmsIsle(v, { signMesh } = {}) {
     for (const [x, z, n] of [[-CAR.hw - 0.8, -0.9, 3], [-CAR.hw - 0.75, 0.1, 2]]) for (let k = 0; k < n; k++) {
       g.add(cyl(0.36, 0.36, 0.22, toon('#2B2D33'), x, 0.11 + k * 0.22, z, 14));
       g.add(cyl(0.18, 0.18, 0.23, toon('#5B6470'), x, 0.11 + k * 0.22, z, 10));
+    }
+    if (hasPack('ind')) {
+      // 지붕 뒤쪽 굴뚝 둘 (빨강·크림 줄무늬)과 물탱크 (Kenney City Kit Industrial. 2026-12-09)
+      const stripe = { variant: [[4, 2, '#F4EDE2'], [5, 1, '#E0533D'], [5, 2, '#5B4A46'], [7, 2, '#FFF8EE']] };
+      putModel(g, 'ind', 'chimney-medium', W / 2 - 1.1, H + 0.1, -D / 2 + 0.55, 0, 2.1, stripe);
+      putModel(g, 'ind', 'chimney-basic', W / 2 - 2.0, H + 0.1, -D / 2 + 0.45, 0, 2.3, stripe);
+      putModel(g, 'ind', 'water-tower', -W / 2 + 1.25, H + 0.1, -D / 2 + 0.85, 0.4, 1.35, { variant: [[5, 2, '#5E7FA8'], [6, 2, '#F4EDE2'], [4, 2, '#7A8796'], [5, 1, '#E0533D'], [7, 2, '#FFF8EE']] });
     }
     v.placeBuilding('co_car', g, { x: CAR.x, z: CAR.z, rot: CAR.rot, hw: CAR.hw, hd: CAR.hd, doorZ: CAR.hd + 1.25, name: '진숲 자동차 공장', fade: 4.6 });
     const d = v.doors[v.doors.length - 1], od = carDoor(CAR_OFFICE.lx);

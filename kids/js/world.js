@@ -28,6 +28,9 @@ import { buildFieldIsle, fieldRoadPoints } from './fieldisle.js';
 import { buildWorksIsle } from './worksisle.js';
 import { buildFirmsIsle } from './firmsisle.js';
 import { buildLabels } from './labels.js';
+import { applyLook } from './look.js';
+import { loadPacks, hasPack, put as putModel } from './models.js';
+import { townHouse, palette } from './townkit.js';
 import { buildFoodIsle } from './foodisle.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
@@ -313,7 +316,7 @@ export function islandRadius(a) {
 
 const SKY = {
   dawn: { sky: '#F7CFAE', hemiSky: '#FFE9D2', hemiGround: '#9CC772', hemi: 1.5, sun: '#FFD8B0', sunI: 1.8, glow: 0.3 },
-  day: { sky: '#A6DDF6', hemiSky: '#FFFFFF', hemiGround: '#9CD07A', hemi: 1.75, sun: '#FFF4E0', sunI: 2.3, glow: 0 },
+  day: { sky: '#A6DDF6', hemiSky: '#E3E9FF', hemiGround: '#A9CF8A', hemi: 1.45, sun: '#FFE8C4', sunI: 2.75, glow: 0 }, // 그늘은 살짝 푸르게, 햇빛은 따뜻하게 (2026-12-09)
   dusk: { sky: '#F3A98C', hemiSky: '#FFD6C2', hemiGround: '#8DB46A', hemi: 1.35, sun: '#FFB98A', sunI: 1.6, glow: 0.6 },
   night: { sky: '#2E3E6E', hemiSky: '#9DB2F0', hemiGround: '#3E5A48', hemi: 0.95, sun: '#BFD0FF', sunI: 0.7, glow: 1 },
 };
@@ -390,11 +393,14 @@ export class Village {
         new Promise((r) => setTimeout(r, 6000)),
       ]);
     } catch (e) { /* 글꼴이 없어도 기본 글꼴로 그린다 */ }
+    // Kenney 모델 꾸러미 (2026-12-09). 못 받으면 예전 모양으로 짓는다
+    try { await loadPacks(['town', 'food', 'ind']); } catch (e) { console.warn('models', e); }
     const coarse = matchMedia('(pointer: coarse)').matches;
     const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.6 : 1.75));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
+    applyLook(r); // 빛깔 다듬기: 색 보정과 테두리 빛 (2026-12-09)
     this.renderer = r;
     const scene = new THREE.Scene();
     this.scene = scene;
@@ -525,12 +531,42 @@ export class Village {
       };
       drawPaths(2.7, '#CDB27C');
       drawPaths(2.3, '#EAD7A8');
-      // 길 위 작은 돌
-      for (let i = 0; i < 260; i++) {
-        const x = (rnd() - 0.5) * 60, z = (rnd() - 0.5) * 60;
-        if (!nearPath(x, z, -0.4)) continue;
-        ctx.fillStyle = rnd() < 0.5 ? '#DCC594' : '#F3E4BE';
-        ctx.beginPath(); ctx.ellipse(px(x), px(z), 3 + rnd() * 5, 2 + rnd() * 4, rnd() * 3, 0, 7); ctx.fill();
+      // 길과 광장에 둥근 돌을 깐다 (2026-12-09 빛깔 다듬기: 맨 흙길보다 아기자기하게). 돌 무늬를 따로 그린 뒤 길 모양으로만 오려 붙인다
+      {
+        const stones = document.createElement('canvas'); stones.width = S; stones.height = S;
+        const sc = stones.getContext('2d'), sr = rng(37), cell = 0.62 * u, tones = ['#F2E2BA', '#EEDCB0', '#F6E8C6', '#E9D5A6', '#F4E4C0'];
+        sc.fillStyle = '#D9C28F'; sc.fillRect(0, 0, S, S);
+        for (let row = 0, y = 0; y < S + cell; row++, y += cell * 0.86) {
+          for (let x = (row % 2) * cell * 0.5 - cell; x < S + cell; x += cell) {
+            const w = cell * (0.78 + sr() * 0.12), h = cell * (0.66 + sr() * 0.1), cx = x + (sr() - 0.5) * cell * 0.12, cy = y + (sr() - 0.5) * cell * 0.1;
+            sc.fillStyle = tones[(sr() * tones.length) | 0];
+            sc.beginPath(); if (sc.roundRect) sc.roundRect(cx - w / 2, cy - h / 2, w, h, Math.min(w, h) * 0.42); else sc.ellipse(cx, cy, w / 2, h / 2, 0, 0, 7); sc.fill(); // 오래된 사파리는 roundRect가 없다
+            sc.fillStyle = 'rgba(255,255,255,.35)';
+            sc.beginPath(); sc.ellipse(cx - w * 0.12, cy - h * 0.16, w * 0.22, h * 0.13, -0.3, 0, 7); sc.fill();
+          }
+        }
+        const mask = document.createElement('canvas'); mask.width = S; mask.height = S;
+        const mc = mask.getContext('2d');
+        const saveCtx = ctx;
+        // drawPaths는 바깥 ctx에 그리므로 잠시 mask에 그리게 바꾼다
+        const draw = (c, width) => {
+          c.strokeStyle = '#000'; c.fillStyle = '#000'; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = width * u;
+          for (const p of PATHS) { c.beginPath(); p.forEach(([x, z], i) => (i ? c.lineTo(px(x), px(z)) : c.moveTo(px(x), px(z)))); c.stroke(); }
+          for (const [o, rr] of [[PLAZA, PLAZA.r], [YARD, YARD.r]]) { c.beginPath(); c.arc(px(o.x), px(o.z), (rr + (width - 2.3) / 2) * u, 0, Math.PI * 2); c.fill(); }
+        };
+        draw(mc, 2.05);
+        sc.globalCompositeOperation = 'destination-in';
+        sc.drawImage(mask, 0, 0);
+        saveCtx.drawImage(stones, 0, 0);
+      }
+      // 풀밭 작은 꽃과 클로버 점 (길 위는 빼고)
+      for (let i = 0; i < 900; i++) {
+        const x = (rnd() - 0.5) * 64, z = (rnd() - 0.5) * 64;
+        if (nearPath(x, z, 0.6)) continue;
+        const c = rnd();
+        ctx.fillStyle = c < 0.45 ? 'rgba(255,255,255,.75)' : c < 0.7 ? 'rgba(255,226,120,.8)' : c < 0.85 ? 'rgba(255,182,206,.8)' : 'rgba(112,178,82,.55)';
+        const r0 = c < 0.85 ? 2.2 + rnd() * 1.6 : 4 + rnd() * 3;
+        ctx.beginPath(); ctx.arc(px(x), px(z), r0, 0, 7); ctx.fill();
       }
       // 광장 무늬
       ctx.strokeStyle = 'rgba(190,160,110,.6)';
@@ -573,6 +609,11 @@ export class Village {
       for (let i = 0; i < 90; i++) {
         const x = 6 + rr() * 500, y = 6 + rr() * 500;
         ctx.beginPath(); ctx.moveTo(x - 4, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + 4, y - 5); ctx.stroke();
+      }
+      for (let i = 0; i < 26; i++) {
+        const x = 8 + rr() * 496, y = 8 + rr() * 496, c = rr();
+        ctx.fillStyle = c < 0.5 ? 'rgba(255,255,255,.75)' : c < 0.8 ? 'rgba(255,226,120,.8)' : 'rgba(255,182,206,.8)';
+        ctx.beginPath(); ctx.arc(x, y, 2.2 + rr() * 1.4, 0, 7); ctx.fill();
       }
     });
     grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
@@ -622,7 +663,7 @@ export class Village {
   // 둘레 길: 시내를 도는 아스팔트 길(차로 두 줄, 가운데 흰 점선, 양쪽 연석). 큰길: 둘레 길에서 구역 문까지.
   // 큰길과 시내 길이 만나는 곳에는 둘레 길을 가로지르는 건널목이 있다. 바깥 둘레에는 가로수, 안쪽에는 가로등.
   buildStreets() {
-    const R = RING_ROAD, asph = toon('#7E838B'), curb = toon('#E9E2D2'), white = new THREE.MeshBasicMaterial({ color: '#F4F4EE' });
+    const R = RING_ROAD, asph = toon('#B4B0C0'), curb = toon('#FFF4E2'), white = new THREE.MeshBasicMaterial({ color: '#FFF1BE' }); // 길은 연한 보랏빛 회색, 선은 크림색 (2026-12-09)
     const lift = (mat, k) => { mat.polygonOffset = true; mat.polygonOffsetFactor = -2 - k; mat.polygonOffsetUnits = -4 - k * 2; return mat; };
     lift(asph, 0); lift(curb, 1); lift(white, 2);
     const flat = (geo, mat, y) => { const o = new THREE.Mesh(geo, mat); o.rotation.x = -Math.PI / 2; o.position.y = y; o.receiveShadow = true; return o; };
@@ -701,9 +742,12 @@ export class Village {
       if (nearCross(an, 0.14)) continue;
       const x = Math.cos(an) * 28.05, z = Math.sin(an) * 28.05;
       const l = new THREE.Group();
-      l.add(m(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 8), pole, 0, 1.3, 0));
-      l.add(m(new THREE.BoxGeometry(0.5, 0.08, 0.08), pole, 0.22, 2.55, 0));
-      l.add(m(new THREE.SphereGeometry(0.17, 12, 8), lampTop, 0.45, 2.45, 0));
+      if (hasPack('town')) this.lanternAt(l, 0, 0, lampTop); // 2026-12-09: Kenney 동화 마을 가로등
+      else {
+        l.add(m(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 8), pole, 0, 1.3, 0));
+        l.add(m(new THREE.BoxGeometry(0.5, 0.08, 0.08), pole, 0.22, 2.55, 0));
+        l.add(m(new THREE.SphereGeometry(0.17, 12, 8), lampTop, 0.45, 2.45, 0));
+      }
       l.position.set(x, 0, z);
       l.rotation.y = Math.atan2(-Math.cos(an), -Math.sin(an)) - Math.PI / 2;
       lamps.add(l);
@@ -1205,8 +1249,40 @@ export class Village {
       this.placeBuilding('library', g, { x: 11.2, z: -13.4, rot: -0.32, hw: 4.5, hd: 3.6, doorZ: 5.1, name: '필사 도서관', fade: 5.8 });
     }
 
-    // 열매 상점
-    {
+    // 열매 상점 (2026-12-09: Kenney 동화 마을 조각으로 다시 지었다. 꾸러미가 없으면 아래 예전 모양)
+    if (hasPack('town')) {
+      const g = new THREE.Group();
+      g.add(box(6.0, 0.36, 4.8, toon('#E6D6B8'), 0, 0.18, 0));
+      const R = (dx, dz) => Math.atan2(-dz, dx);
+      const v = palette({ plaster: '#FFEBCB', timber: '#D99A62', roofLow: '#D2694B', plank: '#C98552' });
+      const body = townHouse({ W: 3, D: 2, cw: 1.8, cd: 2.0, roof: 'low', ridge: 'x', roofH: 1.7, eave: 0.35, variant: v, floors: [
+        { h: 2.7, front: ['wall-window-shutters', 'wall-door', 'wall-window-shutters'], left: ['wall-window-round', 'wall'], right: ['wall', 'wall-window-round'], back: ['wall', 'wall-window-small', 'wall'] },
+      ], extras: (h, { hw, hd, top, o }) => {
+        putModel(h, 'town', 'chimney', hw - 0.9, top - 0.2, -0.7, 0, [1.6, 2.0, 1.6], o);
+        // 문 위 차양과 양쪽 과일 좌판(빨간 차양)
+        putModel(h, 'town', 'overhang', 0, 2.2, hd + 0.02, R(0, 1), [2.2, 1.6, 2.0], o);
+        for (const sx of [-1, 1]) putModel(h, 'town', 'stall-red', sx * 2.05, 0, hd + 0.75, 0, [1.25, 1.2, 1.05], o);
+        for (const sx of [-1, 1]) putModel(h, 'town', 'lantern', sx * (hw + 0.35), 0, hd + 0.35, 0, 1.15, o);
+      } });
+      body.position.y = 0.36;
+      g.add(body);
+      // 좌판 위 과일 (Kenney Food Kit)
+      const fruits = [['apple', 'orange', 'pear', 'apple', 'lemon', 'grapes'], ['banana', 'strawberry', 'watermelon', 'cherries', 'pineapple', 'apple']];
+      [-1, 1].forEach((sx, k) => fruits[k].forEach((f, i) => putModel(g, 'food', f, sx * 2.05 - 0.38 + (i % 3) * 0.38, 0.36 + 0.78, 2.0 + 0.55 + Math.floor(i / 3) * 0.36, i * 0.9, f === 'watermelon' ? 0.9 : f === 'pineapple' ? 1.1 : 1.6)));
+      const apple = ball(0.85, toon('#EF6461'), 0, 5.6, 0, 24);
+      g.add(apple);
+      g.add(cyl(0.06, 0.08, 0.4, toon('#6B4429'), 0, 6.55, 0, 8));
+      const leaf = ball(0.25, toon('#6CC24A'), 0.25, 6.55, 0, 12);
+      leaf.scale.set(1, 0.4, 0.6);
+      g.add(leaf);
+      const sign = signMesh('열매 상점', 2.2, { bg: '#FFFDF7', fg: '#C2453A', border: '#B5774B' });
+      sign.position.set(0, 3.45, 2.42);
+      g.add(sign);
+      const soon = signMesh('곧 열려요', 1.2, { bg: '#F6D55C', fg: '#6B4429', border: '#E2A93B', w: 320, h: 120 });
+      soon.position.set(0, 1.55, 2.48);
+      g.add(soon);
+      this.placeBuilding('shop', g, { x: 16.6, z: 1.6, rot: -0.75, hw: 3.0, hd: 2.4, doorZ: 3.9, name: '열매 상점' });
+    } else {
       const g = new THREE.Group();
       g.add(box(6.0, 0.36, 4.8, toon('#D9C8A8'), 0, 0.18, 0));
       g.add(box(5.4, 2.8, 4.2, toon('#FFE9C7'), 0, 1.76, 0));
@@ -1453,13 +1529,29 @@ export class Village {
     this.pickRoots.push(board);
     this.addObstacleBox(4.6, -6.2, 1.5, 0.3, -0.35);
     this.doors.push({ id: 'board', name: '마을 게시판', pos: new THREE.Vector3(4.6 + Math.sin(-0.35) * 1.4, 0, -6.2 + Math.cos(-0.35) * 1.4), group: board });
-    // 가로등
+    // 가로등 (2026-12-09: Kenney 동화 마을 등불, 꾸러미가 없으면 예전 모양)
+    const plazaLamps = new THREE.Group();
     for (const [x, z] of [[-2.2, 9], [2.2, 4], [-6.4, -9], [6.4, -9], [-9, -1.6], [9, -1.6], [2, -14]]) {
-      this.scene.add(cyl(0.09, 0.12, 2.6, toon('#4A4A55'), x, 1.3, z, 8));
-      this.scene.add(ball(0.26, this.glow('#FFF4CF'), x, 2.75, z, 12));
+      if (hasPack('town')) this.lanternAt(plazaLamps, x, z, this.glow('#FFF4CF'));
+      else {
+        plazaLamps.add(cyl(0.09, 0.12, 2.6, toon('#4A4A55'), x, 1.3, z, 8));
+        plazaLamps.add(ball(0.26, this.glow('#FFF4CF'), x, 2.75, z, 12));
+      }
       this.addObstacleCircle(x, z, 0.25);
       this.lampSpots.push([x, z, 2.75, 0.12]);
     }
+    mergeStatic(plazaLamps);
+    this.scene.add(plazaLamps);
+  }
+
+  // Kenney 동화 마을 등불 하나 (높이 약 2.7). 유리 안에 밤에 빛나는 공을 넣는다 (2026-12-09)
+  lanternAt(group, x, z, glowMat) {
+    const s = 1.75;
+    putModel(group, 'town', 'lantern', x, 0, z, 0, s, { variant: palette({ stone: '#5E6472' }) });
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), glowMat);
+    b.position.set(x, 1.36 * s, z);
+    group.add(b);
+    return group;
   }
 
   boardTexture(ref) {
@@ -2531,7 +2623,22 @@ export class Village {
     const stone = toon('#E9DDC6'), wall = toon('#F8EEDC'), white = toon('#FFFDF7'), roof = toon('#3E8E7E'), gold = toon('#F2C14E'), wood = toon('#8B5E3C');
     g.add(box(5.0, 0.3, 4.4, stone, 0, 0.15, 0)); // 바닥돌
     g.add(box(3.0, 0.15, 0.5, stone, 0, 0.08, 2.45)); // 계단
-    g.add(box(4.4, 2.6, 3.2, wall, 0, 1.6, -0.3)); // 벽 (앞은 기둥이 선 복도)
+    const kit = hasPack('town');
+    if (kit) {
+      // 벽: 크림색 회벽에 흰 기둥 띠와 창 (Kenney Fantasy Town Kit 조각. 2026-12-09. 뒤와 옆에서도 은행답게)
+      const h = townHouse({ W: 3, D: 2, cw: 4.4 / 3, cd: 1.6, roof: 'none',
+        variant: palette({ plaster: '#F8EEDC', timber: '#FFFDF7', stone: '#C9B48E' }),
+        floors: [{ h: 2.6, front: ['wall-window-glass', 'wall-door', 'wall-window-glass'], back: ['wall-window-round', 'wall-window-glass', 'wall-window-round'], left: ['wall-window-glass', 'wall-window-glass'], right: ['wall-window-glass', 'wall-window-glass'] }] });
+      h.position.set(0, 0.3, -0.3);
+      g.add(h);
+      g.add(box(4.36, 0.2, 3.16, wall, 0, 2.95, -0.3)); // 벽 위 (가로대 아래 틈 메우기)
+      for (const sx of [-1, 1]) putModel(g, 'town', 'banner-green', sx * 2.21, 1.4, -0.3, sx < 0 ? Math.PI : 0, [1, 1.25, 1], { variant: palette({ roofLow: '#3E8E7E', timber: '#C9A24E' }) });
+      for (const sx of [-1, 1]) {
+        this.lanternAt(g, sx * 1.75, 2.75, this.glow('#FFE7A8'));
+        const lx = sx * 1.75, lz = 2.75, c = Math.cos(B.rot), sn = Math.sin(B.rot);
+        this.addObstacleCircle(B.x + lx * c + lz * sn, B.z - lx * sn + lz * c, 0.22);
+      }
+    } else g.add(box(4.4, 2.6, 3.2, wall, 0, 1.6, -0.3)); // 벽 (앞은 기둥이 선 복도)
     for (const x of [-1.8, -0.65, 0.65, 1.8]) { // 흰 기둥
       g.add(cyl(0.17, 0.19, 2.5, white, x, 1.55, 1.75, 14));
       g.add(box(0.48, 0.12, 0.48, white, x, 2.86, 1.75));
@@ -2551,9 +2658,11 @@ export class Village {
     ap.scale.z = 0.55;
     g.add(ap);
     g.add(box(0.03, 0.09, 0.03, wood, 0, 4.06, 2.36));
-    g.add(box(1.1, 1.85, 0.1, wood, 0, 1.22, 1.32)); // 문
-    g.add(ball(0.05, gold, 0.38, 1.2, 1.4, 8));
-    g.add(this.windowMesh(0.8, 1.0, -1.45, 1.75, 1.33), this.windowMesh(0.8, 1.0, 1.45, 1.75, 1.33));
+    if (!kit) {
+      g.add(box(1.1, 1.85, 0.1, wood, 0, 1.22, 1.32)); // 문
+      g.add(ball(0.05, gold, 0.38, 1.2, 1.4, 8));
+      g.add(this.windowMesh(0.8, 1.0, -1.45, 1.75, 1.33), this.windowMesh(0.8, 1.0, 1.45, 1.75, 1.33));
+    }
     const sign = signMesh('열매 은행', 2.7, { bg: '#FFFDF7', fg: '#2F6F62', border: '#3E8E7E' });
     sign.position.set(0, 3.22, 2.1);
     g.add(sign);

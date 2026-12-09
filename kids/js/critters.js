@@ -162,11 +162,11 @@ function makeCat(d) {
   if (L.mark) for (const x of [-0.034, 0, 0.034]) shell(toon(L.stripes), 0.009, 0.035, 0.01, x, 0.085, 0.095, head).rotation.x = -0.7; // 이마 M자 무늬
   if (puff) shell(coat, 0.17 * hw, 0.08, 0.09, 0, -0.07, -0.02, head); // 얼굴 둘레 긴 털
   merge(head);
-  head.scale.setScalar(1.12); // 몸에 비해 머리가 조금 크다 (귀엽게)
+  head.scale.setScalar(1.24); // 몸에 비해 머리가 크다 (귀엽게. 2026-12-09에 1.12에서 키웠다)
   body.add(head);
   // 다리: 가늘고 곧다. 대각선 두 짝씩 함께 움직인다 (앞왼+뒤오, 앞오+뒤왼)
   const lr = puff ? 1.3 : 1;
-  const legGeo = new THREE.CylinderGeometry(0.035 * lr, 0.03 * lr, H, 8);
+  const legGeo = new THREE.CylinderGeometry(0.042 * lr, 0.037 * lr, H, 10); // 2026-12-09 조금 통통하게 (예전 0.035·0.03)
   const legs = [];
   for (const pair of [[[-1, 1], [1, -1]], [[1, 1], [-1, -1]]]) {
     const g = new THREE.Group();
@@ -175,7 +175,7 @@ function makeCat(d) {
       const x = sx * 0.085 * wide, z = sz * 0.2 * len;
       g.add(mesh(legGeo, legC, x, -H / 2, z));
       const paw = ball(1, pawC, x, -H + 0.022, z + 0.015, 10);
-      paw.scale.set(0.038 * lr, 0.026, 0.048 * lr);
+      paw.scale.set(0.045 * lr, 0.028, 0.055 * lr);
       g.add(paw);
     }
     merge(g);
@@ -299,7 +299,12 @@ function makePet(d) {
     if (L.eye) { // 고양이 눈동자 색
       head.add(ball(0.036, toon(L.eye), s * 0.075, 0.05, 0.14 + fz, 8, false));
       shell(dark, 0.012, 0.024, 0.012, s * 0.075, 0.05, 0.172 + fz, head);
-    } else head.add(ball(0.03, dark, s * 0.075, 0.05, (cat ? 0.145 : 0.16) + fz, 8, false));
+    } else {
+      // 눈: 까만 눈에 반짝이는 흰 점 (2026-12-09)
+      const ez = (cat ? 0.145 : 0.16) + fz;
+      head.add(ball(0.034, dark, s * 0.075, 0.05, ez, 10, false));
+      head.add(ball(0.011, toon('#FFFFFF'), s * 0.075 + 0.011, 0.064, ez + 0.026, 6, false));
+    }
   }
   if (pointC) shell(pointC, 0.13, 0.12, 0.09, 0, -0.03, 0.09, head); // 얼굴 가운데 진한 무늬
   if (L.blaze) shell(toon(L.blaze), 0.03, 0.1, 0.03, 0, 0.07, hr - 0.02, head).rotation.x = -0.5; // 이마의 흰 줄
@@ -310,6 +315,7 @@ function makePet(d) {
   head.add(snout);
   const noseZ = Math.max(snout.position.z + snout.scale.z * (cat ? 1 : 0.95), hr * 0.98 + fz);
   head.add(ball(0.032, dark, 0, -0.02, noseZ, 8, false));
+  head.add(ball(0.009, toon('#FFFFFF'), 0.009, -0.006, noseZ + 0.024, 6, false)); // 코의 반짝임
   if (L.bow) { // 머리 위 리본 (말티즈, 요크셔테리어)
     shell(headC, 0.06, 0.05, 0.06, 0, hr - 0.02, -0.01, head);
     const bc = toon(L.bow);
@@ -318,11 +324,12 @@ function makePet(d) {
   }
   if (L.fluff === 'curly' && !L.round) shell(coat, 0.1, 0.09, 0.1, 0, 0.15, -0.02, head); // 푸들 머리 위 털 뭉치
   merge(head);
+  head.scale.setScalar(1.14); // 몸에 비해 머리를 조금 크게 (귀엽게. 2026-12-09)
   body.add(head);
   // 다리: 대각선 두 짝씩 함께 움직인다 (앞왼+뒤오, 앞오+뒤왼)
   const lr = L.fluff === 'curly' ? 1.35 : L.fluff === 'puff' ? 1.3 : 1;
-  const legGeo = new THREE.CylinderGeometry(0.045 * lr, 0.04 * lr, H, 6);
-  const pawGeo = new THREE.SphereGeometry(0.05 * lr, 8, 6);
+  const legGeo = new THREE.CylinderGeometry(0.054 * lr, 0.048 * lr, H, 10); // 조금 통통한 다리 (2026-12-09. 예전 0.045·0.04)
+  const pawGeo = new THREE.SphereGeometry(0.06 * lr, 10, 8);
   const legs = [];
   for (const pair of [[[-1, 1], [1, -1]], [[1, 1], [-1, -1]]]) {
     const g = new THREE.Group();

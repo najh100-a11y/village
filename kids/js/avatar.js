@@ -14,11 +14,15 @@ const BACK = Math.PI * 1.5;
 export const HEAD_Y = 1.42;
 
 let gradTex = null;
+// 툰 그늘: 해를 등진 쪽 0.64, 옆 0.84, 해를 받는 쪽 1.0의 세 톤을 부드럽게 잇는다 (2026-12-09. 예전에는 0.47·0.69·0.86·1.0 네 계단을 딱 끊었다)
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function toonGradient() {
   if (!gradTex) {
-    gradTex = new THREE.DataTexture(new Uint8Array([120, 175, 220, 255]), 4, 1, THREE.RedFormat);
-    gradTex.minFilter = THREE.NearestFilter;
-    gradTex.magFilter = THREE.NearestFilter;
+    const N = 32, d = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { const c = (i + 0.5) / N; d[i] = Math.round(255 * (0.64 + 0.2 * smooth(0.36, 0.48, c) + 0.16 * smooth(0.58, 0.7, c))); }
+    gradTex = new THREE.DataTexture(d, N, 1, THREE.RedFormat);
+    gradTex.minFilter = THREE.LinearFilter;
+    gradTex.magFilter = THREE.LinearFilter;
     gradTex.generateMipmaps = false;
     gradTex.needsUpdate = true;
   }
@@ -375,11 +379,17 @@ function buildHat(style, color) {
       break;
     }
     case 'ribbon': {
+      // 통통한 고리 두 개와 짧은 꼬리 두 가닥 (2026-12-09. 예전에는 원뿔 두 개)
       const bow = new THREE.Group();
-      const cone = new THREE.ConeGeometry(0.17, 0.3, 14);
-      const l = mesh(cone, m, -0.16, 0, 0); l.rotation.z = Math.PI / 2; l.scale.set(1, 1, 0.55);
-      const r = mesh(cone, m, 0.16, 0, 0); r.rotation.z = -Math.PI / 2; r.scale.set(1, 1, 0.55);
-      bow.add(l, r, mesh(sph(0.075), dark));
+      const loop = sph(1, 16, 12);
+      for (const s of [-1, 1]) {
+        const l = mesh(loop, m, s * 0.15, 0.015, 0);
+        l.scale.set(0.16, 0.115, 0.075); l.rotation.z = s * 0.38;
+        const t = mesh(loop, m, s * 0.06, -0.1, -0.01);
+        t.scale.set(0.045, 0.11, 0.03); t.rotation.z = s * 0.45;
+        bow.add(l, t);
+      }
+      bow.add(mesh(sph(0.065, 12, 10), dark));
       bow.position.copy(onHead(0.55, 0.62, 1.12));
       bow.rotation.set(-0.3, 0.5, -0.35);
       g.add(bow);
@@ -1060,6 +1070,11 @@ function torsoGeometry() {
     [0.11, 0.945], [0.001, 0.955]].map(([x, y]) => new THREE.Vector2(x, y));
   return new THREE.LatheGeometry(pts, 36, Math.PI, Math.PI * 2);
 }
+// 반소매: 위가 둥근 소매 (어깨에 붙은 상자처럼 보이지 않게. 2026-12-09)
+const SLEEVE_PTS = [[0.108, -0.085], [0.114, -0.075], [0.117, -0.03], [0.11, 0.015], [0.088, 0.05], [0.05, 0.07], [0.001, 0.075]];
+function sleeveGeo() {
+  return new THREE.LatheGeometry(SLEEVE_PTS.map(([x, y]) => new THREE.Vector2(x, y)), 16);
+}
 function skirtGeometry(long) {
   const pts = long
     ? [[0.33, 0.64], [0.37, 0.46], [0.41, 0.22], [0.43, 0.06]]
@@ -1153,6 +1168,8 @@ export class Avatar {
     if (one) legMat = ['dress', 'robe'].includes(av.outfit) ? skin : av.outfit === 'pajama' ? clothMat : toon(['overall', 'hero'].includes(av.outfit) ? clothC : bottomC);
     else legMat = BARE_LEGS.has(bot) || bot === 'long' || bot === 'chima' ? skin : toon(bottomC);
     const shoeMat = toon(av.outfit === 'robe' ? '#9A6A43' : colorOf(av, 'shoeColor'));
+    const shoeC = av.outfit === 'robe' ? '#9A6A43' : colorOf(av, 'shoeColor');
+    const soleMat = toon(av.outfit === 'robe' ? '#6E4A2E' : shoeC === '#FAF6EC' ? '#D9D3C8' : '#FFF8EE');
     const botTex = one ? null : bottomTexture(av);
     const botMat = botTex ? new THREE.MeshToonMaterial({ map: botTex, gradientMap: toonGradient(), side: THREE.DoubleSide }) : null;
     if (botTex) { this.ownTextures.push(botTex); this.ownMaterials.push(botMat); }
@@ -1167,9 +1184,13 @@ export class Avatar {
       const pivot = new THREE.Group();
       pivot.position.set(s * 0.13, 0.36, 0);
       pivot.add(mesh(legGeo, legMat, 0, -0.12, 0));
-      const shoe = mesh(shoeGeo, shoeMat, 0, -0.29, 0.035);
-      shoe.scale.set(0.125, 0.075, 0.165);
+      const shoe = mesh(shoeGeo, shoeMat, 0, -0.282, 0.035);
+      shoe.scale.set(0.122, 0.078, 0.16);
       pivot.add(shoe);
+      // 밑창: 신발이 운동화처럼 보이게 (흰 신발은 연한 회색 밑창. 2026-12-09)
+      const sole = mesh(new THREE.CylinderGeometry(1, 1, 1, 18), soleMat, 0, -0.342, 0.04);
+      sole.scale.set(0.13, 0.036, 0.172);
+      pivot.add(sole);
       if (bot === 'shorts') pivot.add(mesh(new THREE.CylinderGeometry(0.128, 0.122, 0.15, 14), botPlain, 0, -0.03, 0)); // 반바지 자락
       if (bot === 'jeans') pivot.add(mesh(new THREE.CylinderGeometry(0.107, 0.107, 0.05, 14), toon(shade(bottomC, -0.25)), 0, -0.215, 0)); // 걷어 올린 단
       if (bot === 'jogger') {
@@ -1272,7 +1293,7 @@ export class Avatar {
       pivot.rotation.z = s * 0.2;
       pivot.add(mesh(armGeo, short || bare ? skin : sleeveMat, 0, -0.2, 0));
       if (av.outfit === 'blouse') { const puff = mesh(sph(1, 14, 10), sleeveMat, 0, -0.04, 0); puff.scale.set(0.135, 0.11, 0.135); pivot.add(puff); } // 퍼프 소매
-      else if (short) pivot.add(mesh(new THREE.CylinderGeometry(0.112, 0.105, 0.16, 14), sleeveMat, 0, -0.05, 0));
+      else if (short) pivot.add(mesh(sleeveGeo(), sleeveMat, 0, -0.05, 0));
       if (av.outfit === 'jeogori') pivot.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 14), toon(['#EF6461', '#9E3B4D', '#F6A2C4'].includes(clothC) ? '#30477F' : '#D6455A'), 0, -0.33, 0)); // 끝동
       if (av.outfit === 'jumper') pivot.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 14), toon(shade(clothC, 0.1)), 0, -0.33, 0)); // 소매 시보리
       pivot.add(mesh(handGeo, skin, 0, -0.42, 0));
@@ -1337,6 +1358,8 @@ export class Avatar {
     // 움직이지 않는 부분끼리 합쳐 그리기 횟수를 줄인다 (팔·다리·머리는 따로 움직이므로 묶음별로)
     for (const g of [...this.legs, ...this.arms, head]) mergeStatic(g);
     mergeStatic(this.body, { shallow: true });
+    // 얼굴에는 그림자를 받지 않는다: 머리카락·모자 그림자가 얼굴에 얼룩처럼 지지 않게 (2026-12-09)
+    head.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
   }
 
   celebrate() { this.hop = 1; }

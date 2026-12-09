@@ -68,7 +68,7 @@ export function mergeStatic(root, { shallow = false } = {}) {
     victims.push(o);
   };
   if (shallow) [...root.children].forEach(visit); else root.traverse(visit);
-  for (const o of victims) { o.parent.remove(o); o.geometry.dispose(); }
+  for (const o of victims) { o.parent.remove(o); if (!o.userData.shared) o.geometry.dispose(); } // 모델 꾸러미 조각은 모양을 같이 쓰므로 지우지 않는다
   for (const { mat, items, cast } of buckets.values()) {
     const mesh = new THREE.Mesh(mergeGeos(items), mat);
     mesh.castShadow = cast;
