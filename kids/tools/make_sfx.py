@@ -25,16 +25,17 @@ MC = 'mc2/mods/ENTITIES/mobs_mc/sounds/'
 MT = 'mtg/mods/default/sounds/'
 
 # 이름: [(파일, 고르기), ...]. 고르기: None(전부), ('split',)(조용한 틈으로 나눈 조각마다), ('loud', 길이)(가장 큰 부분), ('seg', 시작, 길이)
-# 소리마다 끝을 부드럽게 줄이는 길이(fade)와 크기(rms: 0.05초 창의 가장 큰 RMS를 이 dBFS로)
+# 소리마다 끝을 부드럽게 줄이는 길이(fade)와 크기(rms: 0.05초 창의 가장 큰 RMS를 이 dBFS로).
+# 크기는 휴대폰·태블릿 스피커가 내는 높이(400Hz 위)에서 잰다 (2026-12-09: 낮은 소리가 많은 소리가 휴대폰에서 작게 들렸다).
+# hp: 이 높이 아래의 낮은 울림을 던다 (기본 90Hz. '뽁', '톡'처럼 쿵 하는 바닥 소리가 섞인 것은 더 높게)
 CLIPS = {
     'jump': dict(src=[(KP + 'jump.ogg', None)], rms=-14),
-    'land': dict(src=[(KP + 'land.ogg', None)], rms=-14),
+    'land': dict(src=[(KP + 'land.ogg', None)], rms=-14, hp=200),
     'coin': dict(src=[(KP + 'coin.ogg', None)], rms=-14),
-    'step': dict(src=[(KP + 'walking.ogg', ('split',))], rms=-14),
+    'step': dict(src=[(KP + 'walking.ogg', ('split',))], rms=-14, hp=200),
     'sand': dict(src=[(MT + f'default_sand_footstep.{i}.ogg', None) for i in (1, 2, 3)], rms=-14),
-    'pop': dict(src=[(KC + f'placement-{c}.ogg', None) for c in 'abcd'], rms=-14),
-    'click': dict(src=[(KC + 'rotate.ogg', None)], rms=-14, fade=0.008),
-    'crash': dict(src=[(KR + 'impact.ogg', None)], rms=-14, fade=0.12),
+    'pop': dict(src=[(KC + f'placement-{c}.ogg', None) for c in 'abcd'], rms=-14, hp=250),
+    'crash': dict(src=[(KR + 'impact.ogg', None)], rms=-14, fade=0.12, hp=150),
     'dig': dict(src=[(MT + f'default_gravel_dig.{i}.ogg', None) for i in (1, 2)], rms=-14),
     'splash': dict(src=[(MT + f'default_water_footstep.{i}.ogg', ('loud', 0.55)) for i in (1, 2, 3)], rms=-14, fade=0.18, fadein=0.03),
     'woof': dict(src=[(DB + f'dogblocks_lb.{i}.ogg', None) for i in (0, 1, 2, 3)], rms=-14),
@@ -43,7 +44,9 @@ CLIPS = {
     'chick': dict(src=[(MC + 'mobs_mc_chicken_child.ogg', None)], rms=-14),
     'parrot': dict(src=[(MC + 'mobs_mc_parrot_random.2.ogg', None), (MC + 'mobs_mc_parrot_random.1.ogg', ('seg', 0.0, 0.58))], rms=-14, fade=0.06),
     'sniff': dict(src=[(MC + f'mobs_mc_rabbit_random.{i}.ogg', None) for i in (1, 2, 3, 4)], rms=-14),
-    'growl': dict(src=[(MC + f'mobs_mc_bear_growl.{i}.ogg', ('loud', 1.3)) for i in (1, 2, 3)], rms=-14, fade=0.3, fadein=0.06),
+    # 곰 으르렁 녹음은 소리가 거의 다 200Hz 아래라 휴대폰·태블릿 스피커로는 잘 안 들린다 (2026-12-09 목사님: '티라노 크아앙 소리가 잘 안 들리네').
+    # 그래서 아주 낮은 소리를 덜고 살짝 찌그러뜨려 스피커가 내는 높이(300~2500Hz)에 배음을 만들고, 그 높이에서 잰 크기로 맞춘다 (proc 'roar', phone)
+    'growl': dict(src=[(MC + f'mobs_mc_bear_growl.{i}.ogg', ('loud', 1.3)) for i in (1, 2, 3)], rms=-14, fade=0.3, fadein=0.06, proc='roar'),
     'eat': dict(src=[(MC + 'mobs_mc_animal_eat_generic.ogg', None)], rms=-14),
 }
 
@@ -55,10 +58,36 @@ def load(path):
 
 
 def win_rms(x, w=int(0.05 * SR)):
-    if len(x) < w:
+    if len(x) <= w:
         return np.array([np.sqrt(np.mean(x ** 2))])
     c = np.cumsum(np.concatenate([[0], x ** 2]))
     return np.sqrt((c[w:] - c[:-w]) / w)
+
+
+def filt(x, H):
+    # 주파수 응답 H(f)로 거른다 (짧은 소리라 한 번에 FFT로)
+    n = 1 << int(np.ceil(np.log2(len(x) + SR // 10)))
+    X = np.fft.rfft(x, n)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    return np.fft.irfft(X * H(np.maximum(f, 1.0)), n)[:len(x)]
+
+
+def highpass(x, fc, order=2):
+    return filt(x, lambda f: 1 / np.sqrt(1 + (fc / f) ** (2 * order)))
+
+
+def phone_view(x):
+    # 휴대폰·태블릿 작은 스피커가 내는 소리만 (400Hz 아래를 거의 못 낸다)
+    return highpass(x, 400, 2)
+
+
+def roar(x):
+    # 아주 낮은 소리를 덜고(220Hz 아래), 살짝 찌그러뜨려 배음을 만들고, 500~2500Hz를 키운 뒤, 남은 낮은 울림(150Hz 아래)을 한 번 더 던다
+    y = highpass(x, 220, 3)
+    y = y / max(1e-9, np.abs(y).max())
+    y = np.tanh(4.0 * y) / np.tanh(4.0)
+    band = filt(y, lambda f: 1 / np.sqrt(1 + (500 / f) ** 4) / np.sqrt(1 + (f / 2500) ** 4))
+    return highpass(y + 1.5 * band, 150, 2)
 
 
 def trim(x, rel_db=-45):
@@ -112,13 +141,13 @@ def pick(x, how):
     raise ValueError(how)
 
 
-def shape(x, rms_db, fade=0.02, fadein=0.002):
-    x = x.copy()
+def shape(x, rms_db, fade=0.02, fadein=0.002, proc=None, hp=90):
+    x = roar(x) if proc == 'roar' else highpass(x, hp, 2)
     fi, fo = max(1, int(fadein * SR)), max(1, int(fade * SR))
     fi, fo = min(fi, len(x) // 3), min(fo, len(x) // 2)
     x[:fi] *= np.linspace(0, 1, fi)
     x[-fo:] *= np.linspace(1, 0, fo) ** 1.5
-    g = 10 ** (rms_db / 20) / max(1e-9, win_rms(x).max())
+    g = 10 ** (rms_db / 20) / max(1e-9, win_rms(phone_view(x)).max())
     g = min(g, 0.95 / max(1e-9, np.abs(x).max()))  # 깨지지 않게
     return x * g
 
@@ -130,7 +159,7 @@ def main():
         table[name] = []
         for path, how in c['src']:
             for part in pick(load(os.path.join(SRC, path)), how):
-                y = shape(part, c['rms'], c.get('fade', 0.02), c.get('fadein', 0.002))
+                y = shape(part, c['rms'], c.get('fade', 0.02), c.get('fadein', 0.002), c.get('proc'), c.get('hp', 90))
                 pieces.append(np.zeros(int(GAP * SR)))
                 pieces.append(y)
                 table[name].append([round(t, 4), round(len(y) / SR, 4)])
