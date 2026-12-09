@@ -167,13 +167,20 @@ export function drawEye(ctx, x, y, u, style, eyeColor, side, blink) {
       ellipse(ctx, x, y, u * 0.4, u * 0.56, eyeColor === '#2B2525' ? INK : dark);
       ellipse(ctx, x + u * 0.12, y - u * 0.22, u * 0.14, u * 0.14, '#fff');
       break;
-    case 'round':
+    case 'round': {
       ellipse(ctx, x, y, u * 0.6, u * 0.78, dark);
-      ellipse(ctx, x, y + u * 0.12, u * 0.48, u * 0.58, eyeColor);
-      ellipse(ctx, x, y + u * 0.08, u * 0.3, u * 0.42, INK);
-      ellipse(ctx, x + u * 0.2, y - u * 0.3, u * 0.2, u * 0.2, '#fff');
-      ellipse(ctx, x - u * 0.2, y + u * 0.32, u * 0.09, u * 0.09, '#fff');
+      const gi = ctx.createLinearGradient(x, y - u * 0.5, x, y + u * 0.7);
+      gi.addColorStop(0, shade(eyeColor, -0.35));
+      gi.addColorStop(1, shade(eyeColor, 0.35));
+      ctx.beginPath(); ctx.ellipse(x, y + u * 0.1, u * 0.5, u * 0.62, 0, 0, Math.PI * 2); ctx.fillStyle = gi; ctx.fill();
+      ellipse(ctx, x, y + u * 0.06, u * 0.27, u * 0.38, INK);
+      strokeStyle(ctx, INK, u * 0.14); // 윗눈꺼풀
+      ctx.beginPath(); ctx.ellipse(x, y + u * 0.02, u * 0.64, u * 0.8, 0, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+      ellipse(ctx, x + u * 0.2, y - u * 0.28, u * 0.22, u * 0.2, '#fff');
+      ellipse(ctx, x - u * 0.2, y + u * 0.34, u * 0.1, u * 0.1, '#fff');
+      ellipse(ctx, x + u * 0.06, y + u * 0.42, u * 0.05, u * 0.05, 'rgba(255,255,255,.8)');
       break;
+    }
     case 'sparkle': {
       const g = ctx.createLinearGradient(x, y - u, x, y + u);
       g.addColorStop(0, INK);
@@ -497,15 +504,15 @@ export function drawFace(ctx, av, { blink = false, w = FACE_TEX.w, h = FACE_TEX.
   const eyeC = colorOf(av, 'eyeColor');
   const browC = shade(colorOf(av, 'hairColor'), 0.2);
   ctx.clearRect(0, 0, w, h);
-  const ex = 100 * k, ey = 180 * k;
-  drawCheeks(ctx, cx - 158 * k, cx + 158 * k, 244 * k, u, av.cheek);
-  drawBrow(ctx, cx - ex, ey - 74 * k, u, av.brows, browC, -1);
-  drawBrow(ctx, cx + ex, ey - 74 * k, u, av.brows, browC, 1);
-  drawEye(ctx, cx - ex, ey, u, av.eyes, eyeC, -1, blink);
-  drawEye(ctx, cx + ex, ey, u, av.eyes, eyeC, 1, blink);
-  drawNose(ctx, cx, 236 * k, u, av.nose, skin);
-  drawMouth(ctx, cx, 280 * k, u, av.mouth);
-  drawGlasses(ctx, cx, ey, ex, u, av.face);
+  const ex = 116 * k, ey = 200 * k, ue = 64 * k; // 귀엽게: 눈을 크게, 조금 아래로
+  drawCheeks(ctx, cx - 178 * k, cx + 178 * k, 262 * k, ue * 0.95, av.cheek);
+  drawBrow(ctx, cx - ex, ey - 100 * k, u, av.brows, browC, -1);
+  drawBrow(ctx, cx + ex, ey - 100 * k, u, av.brows, browC, 1);
+  drawEye(ctx, cx - ex, ey, ue, av.eyes, eyeC, -1, blink);
+  drawEye(ctx, cx + ex, ey, ue, av.eyes, eyeC, 1, blink);
+  drawNose(ctx, cx, 246 * k, u * 0.85, av.nose, skin);
+  drawMouth(ctx, cx, 274 * k, u * 0.9, av.mouth);
+  drawGlasses(ctx, cx, ey, ex, ue, av.face);
 }
 
 // 2D 얼굴 아이콘 (선생님 화면 목록, 마을 HUD 등)
@@ -543,14 +550,14 @@ export function drawFaceIcon(canvas, av) {
     ctx.quadraticCurveTo(s / 2, s * 0.3, s * 0.14, s * 0.42);
   }
   ctx.fill();
-  const u = s * 0.075;
-  const ex = s * 0.14, ey = s * 0.56;
+  const u = s * 0.075, ue = s * 0.096; // 3D 얼굴처럼 눈을 크게, 조금 아래로 (2026-12-09)
+  const ex = s * 0.158, ey = s * 0.585;
   const eyeC = colorOf(av, 'eyeColor');
-  drawCheeks(ctx, s / 2 - s * 0.23, s / 2 + s * 0.23, s * 0.66, u, av.cheek);
-  drawEye(ctx, s / 2 - ex, ey, u, av.eyes, eyeC, -1, false);
-  drawEye(ctx, s / 2 + ex, ey, u, av.eyes, eyeC, 1, false);
-  drawMouth(ctx, s / 2, s * 0.73, u, av.mouth);
-  drawGlasses(ctx, s / 2, ey, ex, u * 0.82, av.face);
+  drawCheeks(ctx, s / 2 - s * 0.25, s / 2 + s * 0.25, s * 0.69, ue * 0.9, av.cheek);
+  drawEye(ctx, s / 2 - ex, ey, ue, av.eyes, eyeC, -1, false);
+  drawEye(ctx, s / 2 + ex, ey, ue, av.eyes, eyeC, 1, false);
+  drawMouth(ctx, s / 2, s * 0.755, u, av.mouth);
+  drawGlasses(ctx, s / 2, ey, ex, ue * 0.82, av.face);
 }
 
 // 꾸미기 화면의 부품 미리보기 타일
