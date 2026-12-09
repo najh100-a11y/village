@@ -1,11 +1,16 @@
 # 효과음 출처 (audio/sfx.mp3)
 
+비행기를 탈 때 나는 바람 소리는 녹음이 아니라 브라우저에서 잡음으로 만든다(`js/sound.js`의 engine('wind')).
+
 `tools/make_sfx.py`가 아래 파일에서 쓸 부분만 잘라(앞뒤 조용한 부분, 긴 파일은 가장 큰 부분), 아주 낮은 울림(90Hz 아래, '뽁'·부딪힘·발소리는 150~250Hz 아래)을 덜고, 끝을 부드럽게 줄이고, 휴대폰 스피커가 내는 높이(400Hz 위)에서 잰 크기를 고르게 맞춘 뒤 한 파일에 이어 붙였다. 소리 이름은 `audio/sfx.json`의 이름이다. 2026년 12월 9일에 받은 저장소 판(커밋)과 Freesound 페이지의 라이선스를 적었다.
 
 ## CC0 (퍼블릭 도메인, 출처 표시 의무 없음. 고마움으로 적는다)
 
 - jump, land, coin, step: Kenney, Starter Kit 3D Platformer (github.com/KenneyNL/Starter-Kit-3D-Platformer, 커밋 3fa8a04)의 `sounds/jump.ogg`, `land.ogg`, `coin.ogg`, `walking.ogg`(네 걸음을 한 걸음씩 나눴다). README: "Assets included in this package (2D sprites, 3D models and sound effects) are CC0 licensed".
 - crash: Kenney, Starter Kit Racing (github.com/KenneyNL/Starter-Kit-Racing, 커밋 2f2e5f2)의 `audio/impact.ogg`. README: 같은 CC0 문장.
+- eng_car, eng_moto (엔진 소리, 2026-12-09): Kenney, Starter Kit Racing (github.com/KenneyNL/Starter-Kit-Racing, 커밋 2f2e5f2)의 `audio/engine.ogg`, `audio/engine-motorcycle.ogg`. README: 같은 CC0 문장. 1초 자리부터 1.8초 안팎을 한 바퀴로 잘라 끝을 앞과 0.04초 겹쳐 이음매 없이 되풀이되게 하고, 110Hz 아래를 덜고 400~2500Hz를 조금 키웠다.
+- eng_prop (경비행기 엔진 울림, 2026-12-09): APercy, pa28 (github.com/APercy/pa28, 커밋 6c11335)의 `sounds/pa28_engine.ogg`. README: "License of media (textures and sounds): CC0". 소리가 거의 다 200Hz 아래라 으르렁(growl)처럼 아주 낮은 소리를 덜고 배음을 만들었고, 끝을 앞과 겹쳐 되풀이되게 했다.
+- eng_buzz (프로펠러 붕붕 소리, 2026-12-09): APercy, airutils (github.com/APercy/airutils, 커밋 5c21c92)의 `sounds/airutils_engine.ogg`. README: "Except the media listed bellow, all media licence is CC0"(따로 적힌 것은 조종사 그림 두 장뿐이다). 150Hz 아래를 덜고 끝을 앞과 겹쳐 되풀이되게 했다.
 - pop: Kenney, Starter Kit City Builder (github.com/KenneyNL/Starter-Kit-City-Builder, 커밋 4535092)의 `sounds/placement-a~d.ogg`. README: 같은 CC0 문장.
 - woof: HybridDog, dogblocks (github.com/HybridDog/dogblocks, 커밋 628869e)의 `dogblocks_lb.0~3.ogg`(래브라도). README는 로트와일러, 테리어, 퍼그, 비숑 프리제 소리만 CC BY 3.0이고 "the other sounds are CC0"라고 적는다.
 - sand: Minetest Game (github.com/luanti-org/minetest_game, 커밋 9e895af)의 `default_sand_footstep.1~3.ogg`. 원본 worthahep88, "Running in place Dirt Tennis Shoes.wav" (freesound.org/people/worthahep88/sounds/319224, Creative Commons 0).

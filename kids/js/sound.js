@@ -240,7 +240,7 @@ const play = (fn) => (...a) => { if (ready()) { try { fn(...a); } catch (e) { /*
 // 처음 화면을 누를 때 한 번 받는다. mp3를 푸는 프로그램마다 앞에 붙는 빈 소리 길이가 달라서, 첫 소리 자리를 찾아 어긋난 만큼 옮긴다.
 const SAMPLE_VOL = 0.3; // 녹음 소리 기본 크기 (만든 소리와 비슷하게 들리도록 맞췄다)
 const SPRITE_Q = typeof window !== 'undefined' && window.KV_SFX_V ? `?v=${window.KV_SFX_V}` : '';
-let sprite = null, clips = null, shift = 0, spriteTry = 0;
+let sprite = null, clips = null, loopMap = null, shift = 0, spriteTry = 0;
 const lastPick = {};
 function loadSprite() {
   if (sprite || !ac || Date.now() - spriteTry < 15000) return; // 못 받았으면 15초 뒤에 다시 해 본다
@@ -254,6 +254,7 @@ function loadSprite() {
     while (i < end && Math.abs(d[i]) < 0.01) i++;
     if (i < end && Number.isFinite(map.onset)) shift = Math.max(-0.08, Math.min(0.12, i / b.sampleRate - map.onset));
     clips = map.clips;
+    loopMap = map.loops || null;
     sprite = b;
   })).catch(() => { /* 만든 소리를 쓴다 */ });
 }
@@ -280,6 +281,117 @@ function samp(name, { vol = 1, rate = 1, delay = 0, glide = 1 } = {}) {
 // 녹음이 있으면 녹음을, 없으면 만든 소리를
 const either = (name, opts, synth) => { if (!samp(name, opts)) synth(); };
 export function sfxReady() { return !!sprite; }
+
+// ---------- 엔진 소리 (2026-12-09) ----------
+// 녹음한 엔진 한 바퀴(audio/sfx.json의 loops: [시작, 길이, 앞 여유, 한 바퀴 길이])를 끊김 없이 돌리고,
+// 빠르기(level 0~1, 부스터를 쓰면 1을 조금 넘는다)와 가속(throttle 0~1)에 따라 높낮이와 크기를 바꾼다.
+// 내가 탄 오토바이·자동차(마을, 경주)와 비행기에만 쓴다. 자전거, 등에 타는 동물, 친구 탈것은 엔진 소리가 없다.
+// rate: [서 있을 때, 가장 빠를 때] 빠르기(높낮이도 같이 바뀐다), vol: [서 있을 때, 가장 빠를 때] 크기, th: 가속을 누르면 더하는 높낮이
+// wind: 녹음 대신 잡음으로 만드는 바람 소리 (빠를수록 크고 높다. 글라이더와 비행기)
+// 크기: 엔진은 계속 나는 소리라 짧은 효과음(점프 같은 것)의 가장 큰 순간보다 4dB쯤 작게 맞췄다 (휴대폰 스피커 높이에서 잰 크기)
+const ENGINES = {
+  car: { layers: [['eng_car', 1]], rate: [0.72, 1.6], vol: [0.14, 0.32], th: 0.08 },
+  moto: { layers: [['eng_moto', 1]], rate: [0.8, 1.8], vol: [0.13, 0.3], th: 0.1 },
+  prop: { layers: [['eng_prop', 0.75], ['eng_buzz', 0.65]], rate: [0.62, 1.22], vol: [0.16, 0.36], th: 0 },
+  wind: { wind: true, vol: [0, 0.035] },
+};
+const liveEngines = new Set();
+let windBuf = null;
+export function engine(kind) {
+  const E = ENGINES[kind];
+  if (!E) return null;
+  let srcs = null, out = null, filt = null, dead = false, lvl = 0, thr = 0, lastAt = 0, idleAt = 0;
+  const me = {};
+  function build() {
+    if (srcs || dead || !ready()) return;
+    if (E.wind) {
+      if (!windBuf) {
+        windBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+        const d = windBuf.getChannelData(0);
+        let b = 0;
+        for (let i = 0; i < d.length; i++) { b = 0.8 * b + 0.2 * (Math.random() * 2 - 1); d[i] = b * 2.2; } // 아주 높은 쉬익 소리를 덜어 낸 잡음
+      }
+      const s = ac.createBufferSource();
+      s.buffer = windBuf;
+      s.loop = true;
+      filt = ac.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.Q.value = 0.6;
+      filt.frequency.value = 400;
+      out = ac.createGain();
+      out.gain.value = 0.0001;
+      s.connect(filt);
+      filt.connect(out);
+      out.connect(master);
+      s.start(0, Math.random() * 1.5);
+      srcs = [s];
+    } else {
+      if (!sprite || !loopMap) { loadSprite(); return; }
+      out = ac.createGain();
+      out.gain.value = 0.0001;
+      out.connect(master);
+      srcs = [];
+      for (const [name, v] of E.layers) {
+        const L = loopMap[name];
+        if (!L) continue;
+        const s = ac.createBufferSource(), g = ac.createGain();
+        s.buffer = sprite;
+        s.loop = true;
+        s.loopStart = L[0] + shift + L[2];
+        s.loopEnd = s.loopStart + L[3];
+        s.playbackRate.value = E.rate[0];
+        g.gain.value = v;
+        s.connect(g);
+        g.connect(out);
+        s.start(0, s.loopStart + Math.random() * L[3] * 0.9); // 겹친 소리가 같은 박자로 맞물리지 않게 아무 데서나 시작한다
+        srcs.push(s);
+      }
+      if (!srcs.length) { out.disconnect(); out = null; srcs = null; return; }
+    }
+    liveEngines.add(me);
+  }
+  function apply(force = false) {
+    if (!srcs) return;
+    const t = ac.currentTime;
+    if (!force && t - lastAt < 0.05) return; // 1초에 스무 번까지만 바꾼다
+    lastAt = t;
+    const on = sfxOn() && !document.hidden;
+    const k = Math.max(0, Math.min(1.3, lvl));
+    if (E.wind) {
+      out.gain.setTargetAtTime(on ? Math.max(0.0001, E.vol[1] * k * k) : 0.0001, t, 0.15);
+      filt.frequency.setTargetAtTime(300 + 1300 * Math.min(1.2, k), t, 0.15);
+      return;
+    }
+    const rate = E.rate[0] + (E.rate[1] - E.rate[0]) * k + E.th * thr;
+    let vol = E.vol[0] + (E.vol[1] - E.vol[0]) * Math.min(1, 0.65 * k + 0.35 * thr);
+    // 서 있는 채로 5초가 지나면 엔진 소리를 줄인다 (탈것에 앉아 친구와 이야기할 때 시끄럽지 않게)
+    if (k < 0.03 && thr < 0.05) { if (!idleAt) idleAt = t; else if (t - idleAt > 5) vol *= 0.4; } else idleAt = 0;
+    for (const s of srcs) s.playbackRate.setTargetAtTime(rate, t, 0.12);
+    out.gain.setTargetAtTime(on ? SAMPLE_VOL * vol : 0.0001, t, idleAt && t - idleAt > 5 ? 0.8 : 0.08);
+  }
+  me.set = (level, throttle = 0) => {
+    lvl = Number.isFinite(level) ? level : 0;
+    thr = Math.max(0, Math.min(1, throttle || 0));
+    if (!srcs) build();
+    apply();
+  };
+  me.hush = () => { if (srcs) out.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); lastAt = 0; };
+  me.stop = () => {
+    dead = true;
+    liveEngines.delete(me);
+    if (!srcs) return;
+    const t = ac.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setTargetAtTime(0.0001, t, 0.07);
+    for (const s of srcs) { try { s.stop(t + 0.45); } catch (e) { /* 이미 멈췄다 */ } }
+    const o = out;
+    setTimeout(() => { try { o.disconnect(); } catch (e) { /* 무시 */ } }, 700);
+    srcs = null;
+  };
+  return me;
+}
+// 화면을 내리거나 다른 앱으로 가면 엔진 소리를 바로 줄인다 (돌아오면 다음 그림 때 다시 커진다)
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) liveEngines.forEach((e) => e.hush()); });
 
 // ---------- 불꽃놀이 소리 ----------
 // 불꽃 소리는 길게 끌리므로 3초짜리 잡음을 되풀이해 쓰고, 여러 개가 겹쳐도 깨지지 않게 압축기를 거친다.

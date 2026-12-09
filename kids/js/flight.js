@@ -10,7 +10,7 @@
 // 글라이더는 엔진이 없어서 비행장 위 높이 45m에서 견인줄을 풀고 시작하고, 상승 기류(마을 네 곳)를 만나면 올라간다.
 import * as THREE from './three.module.min.js';
 import { h, josa } from './ui.js';
-import { sfx } from './sound.js';
+import { sfx, engine } from './sound.js';
 import { landF } from './isles.js';
 import { buildPlane, spinProp } from './planes.js';
 import { PLANES, PLANE_IDS, RINGS, RING_R, THERMALS, THERMAL_LIFT, THERMAL_TOP, SKY, RUNWAY, airW, airLocal, AIR_VB, BADGES } from './air-data.js';
@@ -182,6 +182,9 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
       loops: 0, rolls: 0, sent: 0, respawnT: 0, camMode: 'chase', lastPos: V3(),
     };
     placeAtStart();
+    // 엔진 소리와 바람 소리 (2026-12-09). 글라이더는 엔진이 없어서 바람 소리만
+    F.eng = spec.engine !== false ? engine('prop') : null;
+    F.wind = engine('wind');
     // 조종사: 내 주민을 조종석에 앉힌다 (조금 작게)
     const pl = v.player;
     begin('fly', `${spec.icon} ${spec.name}`, game, [['eye', '시점', toggleCam], ['star', '고리 코스', toggleRings], ...(spec.smoke ? [['leaf', '연기', toggleSmoke]] : [])], -1);
@@ -474,6 +477,10 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
       F.pivot.position.copy(F.pos);
       F.pivot.quaternion.copy(F.q);
       spinProp(F.model, F.spec.engine === false ? 0 : 6 + F.throttle * 34, dt);
+      // 엔진은 손잡이(엔진 힘)를 따라 높아지고, 바람은 빠를수록 커진다. 부딪혀서 다시 나오는 동안에는 엔진을 낮추고 바람을 멈춘다
+      const gone = F.respawnT > 0, kv = F.speed / F.spec.max;
+      if (F.eng) F.eng.set(gone ? 0 : 0.82 * F.throttle + 0.18 * Math.min(1, kv), gone ? 0 : F.throttle);
+      if (F.wind) F.wind.set(gone || F.onGround ? 0.25 * kv : kv);
       // 연기
       if (F.smoke && !F.onGround && F.respawnT <= 0 && (F.smokeT += dt) > 0.05) { F.smokeT = 0; F.model.userData.tail.getWorldPosition(tmpV); puff(tmpV, '#FFFFFF', 1, 0.9); }
       tickPuffs(dt);
@@ -526,6 +533,8 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
     if (!F) return;
     const f = F;
     F = null;
+    if (f.eng) f.eng.stop();
+    if (f.wind) f.wind.stop();
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
     keys.clear();

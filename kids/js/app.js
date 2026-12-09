@@ -26,7 +26,7 @@ import { createHomeUI, houseThumb } from './homeui.js';
 import { createHideGame } from './hide.js';
 import { HOUSE_STYLES, HOUSE_IDS, HOUSE_ITEMS, houseItem, isFreeHouse } from './houses-data.js';
 import { REWARD, setRewards } from './economy.js';
-import { initSound, startMusic, stopMusic, setScene, sfx, cycleSound, soundMode, setRain, pianoKey } from './sound.js';
+import { initSound, startMusic, stopMusic, setScene, sfx, cycleSound, soundMode, setRain, pianoKey, engine } from './sound.js';
 import { XMAS_ON } from './xmas.js';
 import { TUBES } from './pool.js';
 import { createWeather, KINDS as WX_KINDS, KIND_IDS as WX_IDS, iconOf as wxIcon, WEATHER_CREDIT } from './weather.js';
@@ -165,6 +165,7 @@ async function boot() {
     onTubeBump: () => sfx.boing(),
     onSwim: (on) => onSwim(on),
     onRide: (n, why) => onRide(n, why),
+    onRideMove: (n, k) => { rideEngine(n); if (rideEng) rideEng.set(Math.min(1, k)); },
     onPlant: (id) => homeUI && homeUI.onPlant(id),
     onHomeItem: (id) => homeUI && homeUI.onHomeItem(id),
     onSlide: (k) => homeUI && homeUI.onSlide(k), // 미끄럼틀: 'go' 미끄러지기 시작, 'done' 다 탔다
@@ -1410,7 +1411,17 @@ function playHorn(n, L, say) {
   if (sfx[hn.sound]) sfx[hn.sound]();
   if (say) shout(hn.shout);
 }
+// 탈것 엔진 소리 (2026-12-09): 오토바이 칸(2)과 자동차 칸(3)만 낸다. 자전거와 등에 타는 동물(5)은 엔진이 없다
+let rideEng = null, rideEngN = 0;
+function rideEngine(n) {
+  const k = n === 3 ? 'car' : n === 2 ? 'moto' : '';
+  if ((k ? n : 0) === rideEngN) return;
+  if (rideEng) rideEng.stop();
+  rideEng = k ? engine(k) : null;
+  rideEngN = k ? n : 0;
+}
 function onRide(n, why) {
+  rideEngine(n);
   drawRideBtn();
   if (!n && why === 'pool') toast('물에 들어가서 탈것에서 내렸어요.', 2000);
 }
@@ -2205,6 +2216,8 @@ function showNews() {
   news.unshift(['sfx1209', '새 소식! 소리가 진짜처럼 바뀌었어요. 폴짝 뛰면 통통 튀는 소리, 걸으면 발소리, 모래밭에서는 사각사각 모래 소리가 나요. 강아지는 멍멍, 고양이는 야옹, 안아 주면 그르릉, 병아리는 삐약삐약 울어요. 소리는 \'소리\' 단추(휴대폰은 \'메뉴\' 안)로 끄고 켤 수 있어요.']);
   // 2026-12-09: 디자인 다듬기 (README '디자인 다듬기와 Kenney 모델')
   news.unshift(['look1209', '새 소식! 마을이 한결 예뻐졌어요. 빛과 그늘이 부드러워지고, 시내 길에 동글동글한 돌을 깔았어요. 열매 상점, 빵집, 목공소, 들판의 헛간과 관리소, 열매 은행을 새로 단장했어요. 강아지 눈은 반짝반짝, 고양이는 머리가 조금 커져서 더 귀엽고, 신발에는 흰 밑창이 생겼어요. 내가 고른 모습과 산 물건은 그대로예요.']);
+  // 2026-12-09: 엔진 소리 (README '엔진 소리')
+  news.unshift(['engine1209', '새 소식! 오토바이와 자동차를 타면 부릉부릉 엔진 소리가 나요. 빨리 달릴수록 소리가 높아져요. 비행기도 엔진을 올리면 붕붕 소리가 커지고, 하늘을 날면 바람 소리가 들려요.']);
   // 2026-12-09: 바로가기를 '오늘 미션'으로 (js/quick.js)
   if (state.features.firms) news.unshift(['mission1209', "새 소식! 오른쪽 맨 위 초록 단추가 '🎯 오늘 미션'이 되었어요. 빨간 숫자는 오늘 남은 미션 수예요. 하나씩 하면 단추 아래 노란 막대가 차오르고, 다 하면 노란 별이 떠요. 묵상, 암송, 필사 미션에는 받을 열매 수도 적혀 있어요."]);
   // 2026-12-09: 점토 인형 아이들 (README '점토 인형 아이들')
@@ -2244,7 +2257,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {

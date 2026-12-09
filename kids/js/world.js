@@ -5024,6 +5024,7 @@ export class Village {
     if (this.ride) {
       const steer = Math.max(-1, Math.min(1, wrapAng(pl.root.rotation.y - yaw0) / Math.max(dt, 1e-3) / 3));
       spinRide(pl, moved, steer, dt);
+      if (this.on.onRideMove) this.on.onRideMove(this.ride, moved / Math.max(dt, 1e-3) / vehSpeed(this.ride)); // 엔진 소리 (2026-12-09)
     }
     pl.update(dt, moving && !this.ride, run && moving ? 2.0 : 1.2);
     // 발소리 (2026-12-09): 한 걸음마다 한 번. 탈것을 탔거나 헤엄치거나 뛰어오른 동안에는 없다

@@ -15,7 +15,7 @@
 import * as THREE from './three.module.min.js';
 import { h, modal, josa, confetti } from './ui.js';
 import { message } from './api.js';
-import { sfx } from './sound.js';
+import { sfx, engine } from './sound.js';
 import { normalizeAvatar, drawFaceIcon } from './face.js';
 import { friendPicker } from './play.js';
 import { TRACK, GRID, trackPoint, trackProject, toLocal, gridPoint, BOOTH, toWorld, FACE_BRIDGE } from './raceisle.js';
@@ -560,6 +560,10 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
       const two = d.kind !== 'car';
       pl.root.rotation.z = two ? m.w * 0.24 * Math.max(0, Math.min(1, m.v / d.rs)) : 0; // 두발 탈것은 도는 쪽으로 기운다
       spinRide(pl, m.v * dt, -m.w, dt);
+      // 엔진 소리 (2026-12-09): 오토바이와 자동차만. 부스터를 쓰면 가장 빠를 때보다 조금 더 높아진다
+      const ek = d.kind === 'car' ? 'car' : d.kind === 'moto' ? 'moto' : '';
+      if (ek !== (R.engK || '')) { if (R.eng) R.eng.stop(); R.eng = ek ? engine(ek) : null; R.engK = ek; }
+      if (R.eng) R.eng.set(Math.max(0, m.v) / rs, gas || boosting ? 1 : 0);
       m.fxK += ((boosting ? 1 : 0) - m.fxK) * Math.min(1, dt * 8);
       boostFx(pl, m.fxK, nowS());
     }
@@ -745,6 +749,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
     if (!R) return;
     const r = R;
     R = null;
+    if (r.eng) { r.eng.stop(); r.eng = null; }
     clearInterval(adTimer); adTimer = 0;
     if (r.host && sendNet) sendNet('rroom', { g: r.room.gid, n: 0, m: RC.max, s: 2, e: 0 });
     try { r.room.close(); } catch (e) { /* 무시 */ }
