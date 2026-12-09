@@ -122,11 +122,13 @@ async function boot() {
     // 점프: 소리, 친구 화면에서도 폴짝 (너무 자주 보내지 않게)
     onJump: () => {
       sfx.jump();
+      setTimeout(() => sfx.land(), 560); // 폴짝 뛴 뒤 내려앉는 소리 (점프는 0.62초)
       hideHint();
       const now = performance.now();
       if (net && now - jumpSent > 800) { jumpSent = now; net.send('jp', {}); }
     },
     onLocalStop: (p) => { lastMove = ['st', p]; if (net) net.send('st', p); },
+    onStep: (surface, run) => sfx.step(surface, run), // 내 주민 발소리 (2026-12-09)
     onHouseMove: (p) => net && net.send('hm', p), // 집 안 움직임 (같은 집에 있는 친구만 본다)
     // 벤치에 앉기 (seat: 자리 번호, 일어나면 null)
     onSit: (seat, lie) => {
@@ -146,7 +148,7 @@ async function boot() {
       else if (what === 'stop') { setActivity(''); munchSaid = false; }
       else if (what === 'empty') toast('이 나무 열매는 다 땄어요. 조금 있으면 다시 열려요!', 2600);
     },
-    onPet: (r) => { if (r.busy) return; petSound(r.kind); if (r.mine) showPetBar(r.item); },
+    onPet: (r) => { if (r.busy) return; petSound(r.kind, r.item); if (r.mine) showPetBar(r.item); },
     onRestPet: (info) => homeUI && homeUI.onRestPet(info),
     onPetCare: (e) => onPetCare(e),
     onThunder: (v) => sfx.thunder(v),
@@ -1709,10 +1711,11 @@ function petIcon(id) {
   if (id === 'pet_parrot') return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6c-3 2-4 5-3 8" stroke="#3DBB5C" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="24" cy="26" r="15" fill="${c}" stroke="#5A3D2B" stroke-width="1.5"/><ellipse cx="24" cy="30" rx="10" ry="8" fill="#F6D55C"/><circle cx="17" cy="23" r="4" fill="#fff"/><circle cx="31" cy="23" r="4" fill="#fff"/><circle cx="17.5" cy="23.5" r="2" fill="#2E2A2A"/><circle cx="30.5" cy="23.5" r="2" fill="#2E2A2A"/><path d="M20 28q4-4 8 0q-1 7-4 8q-3-1-4-8z" fill="#F3E6C8" stroke="#5A3D2B" stroke-width="1.2"/></svg>`;
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="28" r="14" fill="${c}" stroke="#5A3D2B" stroke-width="1.5"/><path d="M22 13c1-3 3-4 5-3" stroke="#5A3D2B" stroke-width="1.5" fill="none"/>${eye}<path d="M20 30h8l-4 4z" fill="#F49A4C"/></svg>`;
 }
-function petSound(kind) {
-  if (kind === 'cat') sfx.meow(); else if (kind === 'rabbit') sfx.hop(); else if (kind === 'chick') sfx.peep(); else if (kind === 'parrot') sfx.squawk();
+// item: 품종 (강아지는 크기에 따라 짖는 소리 높낮이가 다르다)
+function petSound(kind, item) {
+  if (kind === 'cat') sfx.meow(); else if (kind === 'rabbit') sfx.sniff(); else if (kind === 'chick') sfx.peep(); else if (kind === 'parrot') sfx.squawk();
   else if (kind === 'lion' || kind === 'tiger') sfx.cubRoar(); else if (kind === 'bear') sfx.grumble(); else if (kind === 'trex') sfx.dinoRoar(); else if (kind === 'giraffe') sfx.snort(); else if (kind === 'turtle') sfx.blub();
-  else sfx.bark();
+  else sfx.bark(false, ((PET_ITEMS[item] || {}).look || {}).size || 1);
 }
 // ---------- 내 애완동물: 가진 동물은 모두 데리고 다닌다 (서버에 petsall이 없으면 예전처럼 세 마리까지) ----------
 // 2026-12-05 '애완동물 제한 없이 데리고 다니게 해 줘'에 따라 세 마리 제한을 풀었다 (sql/2026-12-05-pets-all.sql)
@@ -1789,7 +1792,7 @@ function doPetCare(what, item) {
 // 돌보는 동안 소리와 알림 (내 애완동물만)
 function onPetCare(e) {
   if (!e.mine) return;
-  if (e.phase === 'hug') petSound(e.kind);
+  if (e.phase === 'hug') { if (e.kind === 'cat') sfx.purr(); else petSound(e.kind, e.item); }
   else if (e.phase === 'eat') sfx.pop();
   else if (e.phase === 'bite') sfx.munch();
   else if (e.phase === 'done') {
@@ -2197,6 +2200,8 @@ function showNews() {
   if (state.features.farm && state.features.trade) news.unshift(['farm3', "새 소식! 열매 상점 '밭' 칸에 씨앗과 모종 열두 가지가 왔어요. 감자, 옥수수, 호박, 수박과 장미, 국화, 코스모스, 수국, 라벤더, 백합, 데이지, 카네이션을 길러 봐요. 이제 꽃도 따서 수확 바구니에 담고, 딴 꽃은 며칠 뒤에 또 피어요."]);
   // 2026-12 새 지도: 한 섬 도시 (가장 먼저 알린다)
   news.unshift(['city', "새 소식! 마을이 하나의 큰 섬 도시가 되었어요. 다리 대신 말씀 광장 둘레의 둘레 길에서 큰길 여섯 개가 놀이동산, 바닷가 마을, 이웃 마을, 보드게임 공원, 숨바꼭질 숲, 레이싱 경기장으로 이어져요. 수영장과 바다 낚시 나루터는 남동쪽 바닷가 마을로, 새벽 동굴은 북서쪽 새벽 언덕으로 옮겼어요. 오른쪽 '마을 지도'에서 새 길을 찾아봐요!"]);
+  // 2026-12-09: 녹음한 효과음 (README '녹음한 효과음')
+  news.unshift(['sfx1209', '새 소식! 소리가 진짜처럼 바뀌었어요. 폴짝 뛰면 통통 튀는 소리, 걸으면 발소리, 모래밭에서는 사각사각 모래 소리가 나요. 강아지는 멍멍, 고양이는 야옹, 안아 주면 그르릉, 병아리는 삐약삐약 울어요. 소리는 \'소리\' 단추(휴대폰은 \'메뉴\' 안)로 끄고 켤 수 있어요.']);
   // 2026-12-09: 디자인 다듬기 (README '디자인 다듬기와 Kenney 모델')
   news.unshift(['look1209', '새 소식! 마을이 한결 예뻐졌어요. 빛과 그늘이 부드러워지고, 시내 길에 동글동글한 돌을 깔았어요. 열매 상점, 빵집, 목공소, 들판의 헛간과 관리소, 열매 은행을 새로 단장했어요. 강아지 눈은 반짝반짝, 고양이는 머리가 조금 커져서 더 귀엽고, 신발에는 흰 밑창이 생겼어요. 내가 고른 모습과 산 물건은 그대로예요.']);
   news.unshift(['guide', "새 소식! 오른쪽 '마을 지도' 단추를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요. 가고 싶은 곳을 고르면 그곳까지 걸어가요."]);

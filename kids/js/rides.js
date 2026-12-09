@@ -154,7 +154,7 @@ export function createRides({ v, ui, begin, stopAll, portrait, shout, setActivit
       if (bumpT > 0) return;
       bumpT = 0.28;
       shake = hard ? 0.3 : 0.18;
-      sfx.bonk();
+      sfx.crash(!hard);
       pl.celebrate();
       const el = ui.label(hard ? '쿵!' : '콩!');
       el.classList.add('bonk');

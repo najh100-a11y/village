@@ -1,5 +1,6 @@
 // 진숲 어린이 마을 — 배경음악과 효과음
-// 배경음악은 audio/bgm.mp3를 되풀이하고, 효과음은 파일 없이 브라우저(Web Audio)에서 바로 만든다.
+// 배경음악은 audio/bgm.mp3를 되풀이한다. 효과음은 녹음한 소리(audio/sfx.mp3, 출처는 audio/sfx-credits.md)를 쓰고,
+// 녹음이 없는 소리나 아직 받지 못했을 때는 브라우저(Web Audio)에서 바로 만든다 (2026-12-09).
 // 브라우저는 아이가 화면을 한 번 누르기 전에는 소리를 못 내게 하므로, 첫 터치 때 소리를 깨운다.
 
 const KEY = 'kv.sound.v1';
@@ -46,6 +47,7 @@ function unlock() {
   const c = ensureCtx();
   if (c && c.state === 'suspended') c.resume().then(() => applyRain()).catch(() => {});
   else if (c) applyRain();
+  if (c) loadSprite();
   if (wantMusic && musicOn()) playMusic();
 }
 
@@ -232,6 +234,50 @@ function noise({ dur = 0.25, vol = 0.15, freq = 1200, freq2 = 0, q = 1, kind = '
 
 const play = (fn) => (...a) => { if (ready()) { try { fn(...a); } catch (e) { /* 소리는 없어도 괜찮다 */ } } };
 
+// ---------- 녹음한 효과음 (2026-12-09) ----------
+// tools/make_sfx.py가 공개 저작권 효과음(CC0, CC BY, MIT)을 잘라 크기를 맞추고 audio/sfx.mp3 한 파일에 이어 붙였다.
+// 자리표 audio/sfx.json: { clips: { 이름: [[시작 초, 길이 초], ...] }, onset: 첫 소리가 시작하는 자리 }.
+// 처음 화면을 누를 때 한 번 받는다. mp3를 푸는 프로그램마다 앞에 붙는 빈 소리 길이가 달라서, 첫 소리 자리를 찾아 어긋난 만큼 옮긴다.
+const SAMPLE_VOL = 0.3; // 녹음 소리 기본 크기 (만든 소리와 비슷하게 들리도록 맞췄다)
+const SPRITE_Q = typeof window !== 'undefined' && window.KV_SFX_V ? `?v=${window.KV_SFX_V}` : '';
+let sprite = null, clips = null, shift = 0, spriteTry = 0;
+const lastPick = {};
+function loadSprite() {
+  if (sprite || !ac || Date.now() - spriteTry < 15000) return; // 못 받았으면 15초 뒤에 다시 해 본다
+  spriteTry = Date.now();
+  Promise.all([
+    fetch('audio/sfx.json' + SPRITE_Q).then((r) => (r.ok ? r.json() : Promise.reject(new Error('sfx.json ' + r.status)))),
+    fetch('audio/sfx.mp3' + SPRITE_Q).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sfx.mp3 ' + r.status)))),
+  ]).then(([map, buf]) => new Promise((res, rej) => ac.decodeAudioData(buf, res, rej)).then((b) => {
+    const d = b.getChannelData(0), end = Math.min(d.length, Math.floor(b.sampleRate * 1.0));
+    let i = 0;
+    while (i < end && Math.abs(d[i]) < 0.01) i++;
+    if (i < end && Number.isFinite(map.onset)) shift = Math.max(-0.08, Math.min(0.12, i / b.sampleRate - map.onset));
+    clips = map.clips;
+    sprite = b;
+  })).catch(() => { /* 만든 소리를 쓴다 */ });
+}
+// 녹음 소리 하나를 낸다. 여러 개 있는 소리는 지난번과 다른 것을 고른다. vol 크기, rate 빠르기(높낮이도 함께 바뀐다), delay 몇 초 뒤. 냈으면 true
+function samp(name, { vol = 1, rate = 1, delay = 0 } = {}) {
+  const list = sprite && clips && clips[name];
+  if (!list || !list.length) return false;
+  let k = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && k === lastPick[name]) k = (k + 1) % list.length;
+  lastPick[name] = k;
+  const [t0, d] = list[k];
+  const s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = sprite;
+  s.playbackRate.value = rate;
+  g.gain.value = SAMPLE_VOL * vol;
+  s.connect(g);
+  g.connect(master);
+  s.start(ac.currentTime + delay, Math.max(0, t0 + shift - 0.004), d + 0.03);
+  return true;
+}
+// 녹음이 있으면 녹음을, 없으면 만든 소리를
+const either = (name, opts, synth) => { if (!samp(name, opts)) synth(); };
+export function sfxReady() { return !!sprite; }
+
 // ---------- 불꽃놀이 소리 ----------
 // 불꽃 소리는 길게 끌리므로 3초짜리 잡음을 되풀이해 쓰고, 여러 개가 겹쳐도 깨지지 않게 압축기를 거친다.
 // 휴대폰 스피커는 아주 낮은 소리를 잘 못 내서, '펑'과 '타닥' 소리는 귀에 잘 들리는 높이로 만든다.
@@ -400,11 +446,11 @@ export const sfx = {
     fxNoise({ dur: 1.4, vol: 0.18 * v, freq: 900, freq2: 260, q: 0.6, kind: 'lowpass', attack: 0.02, delay: 0.05 });
     fxNoise({ dur: 1.8, vol: 0.28 * v, freq: 120, q: 0.8, kind: 'lowpass', attack: 0.2, delay: 0.6 });
   }),
-  tap: play(() => tone({ f: 760, f2: 1050, dur: 0.07, vol: 0.09 })),
-  pop: play((soft = false) => tone({ f: rnd(480, 560), f2: rnd(880, 980), dur: 0.09, vol: soft ? 0.07 : 0.14 })),
+  tap: play(() => either('click', { vol: 0.5, rate: rnd(0.95, 1.08) }, () => tone({ f: 760, f2: 1050, dur: 0.07, vol: 0.09 }))),
+  pop: play((soft = false) => either('pop', { vol: soft ? 0.42 : 0.7, rate: rnd(0.95, 1.1) }, () => tone({ f: rnd(480, 560), f2: rnd(880, 980), dur: 0.09, vol: soft ? 0.07 : 0.14 }))),
   open: play(() => { tone({ f: 523, type: 'triangle', dur: 0.13, vol: 0.12 }); tone({ f: 784, type: 'triangle', dur: 0.16, vol: 0.12, delay: 0.07 }); }),
   close: play(() => { tone({ f: 784, type: 'triangle', dur: 0.1, vol: 0.09 }); tone({ f: 587, type: 'triangle', dur: 0.13, vol: 0.09, delay: 0.06 }); }),
-  fruit: play(() => { tone({ f: 1047, type: 'triangle', dur: 0.11, vol: 0.13 }); tone({ f: 1568, type: 'triangle', dur: 0.18, vol: 0.13, delay: 0.08 }); tone({ f: 2093, dur: 0.2, vol: 0.04, delay: 0.14 }); }),
+  fruit: play(() => { if (samp('coin', { vol: 0.74 })) { samp('coin', { vol: 0.39, rate: 1.5, delay: 0.09 }); return; } tone({ f: 1047, type: 'triangle', dur: 0.11, vol: 0.13 }); tone({ f: 1568, type: 'triangle', dur: 0.18, vol: 0.13, delay: 0.08 }); tone({ f: 2093, dur: 0.2, vol: 0.04, delay: 0.14 }); }),
   success: play(() => {
     [523, 659, 784, 1047].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.24, vol: 0.12, delay: i * 0.09 }));
     tone({ f: 2093, dur: 0.5, vol: 0.04, delay: 0.36 });
@@ -412,7 +458,7 @@ export const sfx = {
   fail: play(() => { tone({ f: 392, f2: 330, type: 'triangle', dur: 0.16, vol: 0.11 }); tone({ f: 294, f2: 247, type: 'triangle', dur: 0.24, vol: 0.11, delay: 0.14 }); }),
   ding: play(() => { tone({ f: 1046, dur: 0.3, vol: 0.1 }); tone({ f: 1568, dur: 0.25, vol: 0.05, delay: 0.02 }); }),
   invite: play(() => { [0, 0.28].forEach((d) => { tone({ f: 1318, dur: 0.5, vol: 0.11, delay: d }); tone({ f: 1975, dur: 0.35, vol: 0.04, delay: d }); }); }),
-  splash: play(() => { noise({ dur: 0.38, vol: 0.22, freq: 1400, freq2: 500, q: 0.8 }); tone({ f: 320, f2: 120, dur: 0.2, vol: 0.1, delay: 0.05 }); }),
+  splash: play(() => { if (samp('splash', { vol: 0.8, rate: rnd(0.9, 1.1) })) return; noise({ dur: 0.38, vol: 0.22, freq: 1400, freq2: 500, q: 0.8 }); tone({ f: 320, f2: 120, dur: 0.2, vol: 0.1, delay: 0.05 }); }),
   bite: play(() => { tone({ f: 1400, dur: 0.06, vol: 0.12 }); tone({ f: 1860, dur: 0.08, vol: 0.12, delay: 0.07 }); }),
   tick: play(() => tone({ f: rnd(1700, 1950), dur: 0.03, vol: 0.06 })),
   stone: play(() => { noise({ dur: 0.05, vol: 0.28, freq: 2600, q: 1.5, kind: 'highpass' }); tone({ f: 210, f2: 160, type: 'triangle', dur: 0.07, vol: 0.13 }); }),
@@ -440,10 +486,14 @@ export const sfx = {
   quack: play(() => { [0, 0.22].forEach((d) => { tone({ f: 620, f2: 380, type: 'sawtooth', dur: 0.14, vol: 0.05, delay: d }); noise({ dur: 0.1, vol: 0.04, freq: 1200, q: 2, delay: d }); }); }),
   tune: play(() => { [523, 659, 784, 1046].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.2, vol: 0.09, delay: i * 0.13 })); }),
   // 열매 먹기: 아삭
-  munch: play(() => { noise({ dur: 0.08, vol: 0.3, freq: rnd(2400, 3200), q: 1.4 }); noise({ dur: 0.06, vol: 0.18, freq: rnd(1500, 2000), q: 1.2, delay: 0.06 }); }),
+  munch: play(() => { if (samp('eat', { vol: 0.73, rate: rnd(0.92, 1.12) })) return; noise({ dur: 0.08, vol: 0.3, freq: rnd(2400, 3200), q: 1.4 }); noise({ dur: 0.06, vol: 0.18, freq: rnd(1500, 2000), q: 1.2, delay: 0.06 }); }),
   // 동물 소리 (soft면 작게)
-  bark: play((soft = false) => { const v = soft ? 0.07 : 0.13; tone({ f: 520, f2: 330, type: 'sawtooth', dur: 0.09, vol: v * 0.6 }); tone({ f: 470, f2: 300, type: 'triangle', dur: 0.1, vol: v, delay: 0.16 }); }),
-  meow: play((soft = false) => { const v = soft ? 0.06 : 0.11; tone({ f: 620, f2: 880, type: 'triangle', dur: 0.16, vol: v }); tone({ f: 880, f2: 520, type: 'triangle', dur: 0.26, vol: v, delay: 0.15 }); }),
+  // 강아지: 멍멍 (size: 품종 크기. 작은 강아지는 높고 빠르게, 큰 개는 낮게)
+  bark: play((soft = false, size = 1) => {
+    const r = Math.max(0.82, Math.min(1.45, 1.08 / Math.max(0.6, size)));
+    if (samp('woof', { vol: soft ? 0.3 : 0.64, rate: r * rnd(0.96, 1.04) })) { samp('woof', { vol: soft ? 0.26 : 0.56, rate: r * rnd(0.96, 1.06), delay: 0.24 / r }); return; }
+    const v = soft ? 0.07 : 0.13; tone({ f: 520, f2: 330, type: 'sawtooth', dur: 0.09, vol: v * 0.6 }); tone({ f: 470, f2: 300, type: 'triangle', dur: 0.1, vol: v, delay: 0.16 }); }),
+  meow: play((soft = false) => { if (samp('meow', { vol: soft ? 0.35 : 0.7, rate: rnd(1.0, 1.12) })) return; const v = soft ? 0.06 : 0.11; tone({ f: 620, f2: 880, type: 'triangle', dur: 0.16, vol: v }); tone({ f: 880, f2: 520, type: 'triangle', dur: 0.26, vol: v, delay: 0.15 }); }),
   // 불꽃놀이: 올라가는 소리와 터지는 소리 (kind: spark, flower, flower2, heart / vol: 거리에 따라 0.3~1)
   fwLaunch: play((vol = 1) => fwLaunch(vol)),
   firework: play((kind = 'spark', vol = 1) => fwBurst(kind, vol)),
@@ -451,18 +501,20 @@ export const sfx = {
   // 애완동물: 토끼 깡충, 병아리 삐약
   // 튜브끼리 부딪힐 때 '뽀잉'
   boing: play(() => { tone({ f: 260, f2: 640, type: 'sine', dur: 0.16, vol: 0.14 }); tone({ f: 640, f2: 380, type: 'triangle', dur: 0.16, vol: 0.06, delay: 0.13 }); }),
+  // 토끼: 코를 킁킁 (녹음), 없으면 깡충 소리
+  sniff: play(() => either('sniff', { vol: 0.54, rate: rnd(1.0, 1.15) }, () => sfx.hop())),
   hop: play(() => { tone({ f: 420, f2: 880, type: 'triangle', dur: 0.12, vol: 0.09 }); tone({ f: 560, f2: 1100, type: 'triangle', dur: 0.1, vol: 0.06, delay: 0.14 }); }),
-  peep: play((soft = false) => { const v = soft ? 0.05 : 0.09; tone({ f: 2300, f2: 3000, dur: 0.07, vol: v }); tone({ f: 2400, f2: 3100, dur: 0.07, vol: v, delay: 0.12 }); }),
+  peep: play((soft = false) => { if (samp('chick', { vol: soft ? 0.28 : 0.52, rate: rnd(0.95, 1.1) })) { samp('chick', { vol: soft ? 0.24 : 0.45, rate: rnd(1.0, 1.15), delay: 0.17 }); return; } const v = soft ? 0.05 : 0.09; tone({ f: 2300, f2: 3000, dur: 0.07, vol: v }); tone({ f: 2400, f2: 3100, dur: 0.07, vol: v, delay: 0.12 }); }),
   // 폴짝 뛰기: 통 올라가는 소리
-  jump: play(() => { tone({ f: 330, f2: 760, type: 'triangle', dur: 0.14, vol: 0.1 }); tone({ f: 660, f2: 990, dur: 0.08, vol: 0.04, delay: 0.06 }); }),
+  jump: play(() => { if (samp('jump', { vol: 0.54, rate: rnd(0.96, 1.06) })) return; tone({ f: 330, f2: 760, type: 'triangle', dur: 0.14, vol: 0.1 }); tone({ f: 660, f2: 990, dur: 0.08, vol: 0.04, delay: 0.06 }); }),
   tweet: play(() => { [0, 0.13, 0.24].forEach((d, i) => tone({ f: 2600 + i * 300, f2: 3600 + i * 200, dur: 0.06, vol: 0.035, delay: d })); }),
   // 앵무새: 꽥 하고 높은 소리 두 번
   // 특별한 친구: 사자·호랑이 어흥, 곰 으르렁, 티라노 크아앙, 기린 킁킁 (무섭지 않게 작고 짧게)
-  cubRoar: play((soft = false) => { const v = soft ? 0.05 : 0.1; tone({ f: 330, f2: 190, type: 'sawtooth', dur: 0.34, vol: v * 0.45, attack: 0.03 }); tone({ f: 260, f2: 160, type: 'triangle', dur: 0.38, vol: v, attack: 0.03 }); noise({ dur: 0.3, vol: v * 0.5, freq: 800, freq2: 300, q: 0.9 }); }),
-  grumble: play((soft = false) => { const v = soft ? 0.05 : 0.1; tone({ f: 150, f2: 115, type: 'sawtooth', dur: 0.42, vol: v * 0.5, attack: 0.05 }); tone({ f: 125, f2: 100, type: 'triangle', dur: 0.46, vol: v, attack: 0.05 }); noise({ dur: 0.4, vol: v * 0.45, freq: 400, freq2: 200, q: 0.8, kind: 'lowpass' }); }),
-  dinoRoar: play((soft = false) => { const v = soft ? 0.05 : 0.1; tone({ f: 420, f2: 170, type: 'sawtooth', dur: 0.5, vol: v * 0.45, attack: 0.04 }); tone({ f: 330, f2: 150, type: 'triangle', dur: 0.52, vol: v, attack: 0.04 }); noise({ dur: 0.46, vol: v * 0.55, freq: 1000, freq2: 260, q: 0.8 }); }),
+  cubRoar: play((soft = false) => { if (samp('growl', { vol: soft ? 0.4 : 0.8, rate: rnd(1.18, 1.28) })) return; const v = soft ? 0.05 : 0.1; tone({ f: 330, f2: 190, type: 'sawtooth', dur: 0.34, vol: v * 0.45, attack: 0.03 }); tone({ f: 260, f2: 160, type: 'triangle', dur: 0.38, vol: v, attack: 0.03 }); noise({ dur: 0.3, vol: v * 0.5, freq: 800, freq2: 300, q: 0.9 }); }),
+  grumble: play((soft = false) => { if (samp('growl', { vol: soft ? 0.4 : 0.8, rate: rnd(0.95, 1.05) })) return; const v = soft ? 0.05 : 0.1; tone({ f: 150, f2: 115, type: 'sawtooth', dur: 0.42, vol: v * 0.5, attack: 0.05 }); tone({ f: 125, f2: 100, type: 'triangle', dur: 0.46, vol: v, attack: 0.05 }); noise({ dur: 0.4, vol: v * 0.45, freq: 400, freq2: 200, q: 0.8, kind: 'lowpass' }); }),
+  dinoRoar: play((soft = false) => { if (samp('growl', { vol: soft ? 0.38 : 0.76, rate: rnd(0.72, 0.8) })) return; const v = soft ? 0.05 : 0.1; tone({ f: 420, f2: 170, type: 'sawtooth', dur: 0.5, vol: v * 0.45, attack: 0.04 }); tone({ f: 330, f2: 150, type: 'triangle', dur: 0.52, vol: v, attack: 0.04 }); noise({ dur: 0.46, vol: v * 0.55, freq: 1000, freq2: 260, q: 0.8 }); }),
   snort: play((soft = false) => { const v = soft ? 0.07 : 0.14; noise({ dur: 0.1, vol: v, freq: 900, q: 1 }); noise({ dur: 0.12, vol: v, freq: 800, q: 1, delay: 0.16 }); tone({ f: 140, f2: 110, type: 'triangle', dur: 0.1, vol: v * 0.3, delay: 0.16 }); }),
-  squawk: play((soft = false) => { const v = soft ? 0.05 : 0.09; tone({ f: 1200, f2: 1700, type: 'sawtooth', dur: 0.09, vol: v * 0.5 }); tone({ f: 1500, f2: 1100, type: 'triangle', dur: 0.12, vol: v, delay: 0.12 }); }),
+  squawk: play((soft = false) => { if (samp('parrot', { vol: soft ? 0.28 : 0.55, rate: rnd(0.95, 1.08) })) return; const v = soft ? 0.05 : 0.09; tone({ f: 1200, f2: 1700, type: 'sawtooth', dur: 0.09, vol: v * 0.5 }); tone({ f: 1500, f2: 1100, type: 'triangle', dur: 0.12, vol: v, delay: 0.12 }); }),
   // 바다 낚시: 릴 감는 드르륵, 줄 푸는 스르륵, 물고기가 당길 때 덜컥, 줄 끊김
   reel: play((n = 5) => { for (let i = 0; i < n; i++) noise({ dur: 0.018, vol: 0.12, freq: 3200, q: 2.5, delay: i * 0.035 }); }),
   unreel: play(() => { noise({ dur: 0.35, vol: 0.06, freq: 2600, freq2: 1500, q: 1.2 }); }),
@@ -472,6 +524,22 @@ export const sfx = {
   bell: play(() => { tone({ f: 2093, dur: 1.1, vol: 0.12 }); tone({ f: 3136, dur: 0.7, vol: 0.05 }); tone({ f: 4186, dur: 0.4, vol: 0.03 }); tone({ f: 1046, type: 'triangle', dur: 0.5, vol: 0.05 }); }),
   card: play(() => { noise({ dur: 0.08, vol: 0.12, freq: 2600, freq2: 4600, q: 0.9 }); tone({ f: 420, f2: 300, type: 'triangle', dur: 0.05, vol: 0.05, delay: 0.05 }); }),
   clack: play(() => { for (let i = 0; i < 4; i++) { const d = 0.32 + i * rnd(0.05, 0.09); noise({ dur: 0.035, vol: 0.22, freq: rnd(1800, 2800), q: 2, delay: d }); tone({ f: rnd(240, 340), type: 'triangle', dur: 0.06, vol: 0.08, delay: d }); } }),
+  // 녹음 소리로 새로 생긴 것 (2026-12-09). 녹음이 없으면 소리를 내지 않거나 비슷한 만든 소리를 낸다
+  // 땅에 내려앉기 (점프 끝)
+  land: play(() => { samp('land', { vol: 0.38, rate: rnd(0.9, 1.05) }); }),
+  // 발소리: surface 'water'(헤엄), 'sand'(모래), 'wood'(나무 바닥), 그 밖(흙·풀·돌길). 달리면 조금 크게
+  step: play((surface = '', run = false) => {
+    const v = run ? 0.42 : 0.3;
+    if (surface === 'water') samp('splash', { vol: 0.21, rate: rnd(1.15, 1.35) });
+    else if (surface === 'sand') samp('sand', { vol: v * 0.56, rate: rnd(0.95, 1.15) });
+    else samp('step', { vol: v, rate: (surface === 'wood' ? 0.82 : 1) * rnd(0.92, 1.08) });
+  }),
+  // 부딪힘: 범퍼카, 경주차
+  crash: play((soft = false) => either('crash', { vol: soft ? 0.5 : 0.83, rate: rnd(0.92, 1.1) }, () => sfx.bonk())),
+  // 삽으로 모래 파기
+  dig: play(() => either('dig', { vol: 0.85, rate: rnd(0.95, 1.1) }, () => sfx.chop())),
+  // 고양이를 안아 줄 때 그르릉
+  purr: play(() => either('purr', { vol: 0.44, rate: rnd(0.95, 1.05) }, () => sfx.meow(true))),
 };
 
 // ---------- 새벽 동굴 오락실: 옛날 오락실 같은 소리 (네모 물결과 잡음) ----------

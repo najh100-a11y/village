@@ -19,9 +19,13 @@ mh = hashlib.sha1()
 for f in sorted(os.listdir(os.path.join(ROOT, 'models'))):
     if f.endswith('.glb'):
         mh.update(f.encode()); mh.update(open(os.path.join(ROOT, 'models', f), 'rb').read())
+# 효과음 묶음(audio/sfx.mp3, sfx.json)도 같은 방법으로 (js/sound.js가 KV_SFX_V를 읽는다)
+sh = hashlib.sha1()
+for f in ('sfx.mp3', 'sfx.json'):
+    sh.update(open(os.path.join(ROOT, 'audio', f), 'rb').read())
 block = ('<!-- kv-importmap: tools/stamp_versions.py가 만든다. 손으로 고치지 않는다 -->\n'
          '<script type="importmap">' + json.dumps(imap, separators=(',', ':')) + '</script>\n'
-         f'<script>window.KV_MODEL_V = \'{mh.hexdigest()[:8]}\';</script>\n'
+         f'<script>window.KV_MODEL_V = \'{mh.hexdigest()[:8]}\'; window.KV_SFX_V = \'{sh.hexdigest()[:8]}\';</script>\n'
          '<!-- /kv-importmap -->\n')
 for page, entry in [('index.html', 'app.js'), ('teacher.html', 'teacher.js')]:
     p = os.path.join(ROOT, page)

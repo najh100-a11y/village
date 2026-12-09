@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -5026,6 +5026,11 @@ export class Village {
       spinRide(pl, moved, steer, dt);
     }
     pl.update(dt, moving && !this.ride, run && moving ? 2.0 : 1.2);
+    // 발소리 (2026-12-09): 한 걸음마다 한 번. 탈것을 탔거나 헤엄치거나 뛰어오른 동안에는 없다
+    if (moving && !this.ride && !(pl.jumpT > 0) && this.on.onStep) {
+      const k = Math.floor(pl.walk / (this.swim ? Math.PI * 2 : Math.PI)); // 헤엄칠 때는 팔을 한 번 저을 때마다 첨벙
+      if (k !== this.stepK) { this.stepK = k; this.on.onStep(this.swim ? 'water' : this.surfaceAt(p.x, p.z), run); }
+    }
     // 달리기를 켜고 끄면 친구들에게 다시 알린다 (친구 화면에서도 같은 빠르기로)
     if (this.net.moving && (!!this.net.run !== run || (this.net.v || 0) !== this.rideNow() || (this.net.vl || '') !== (this.rideNow() ? this.rideLookNow() : ''))) this.reportMove(this.net.tx, this.net.tz);
     // 친구들에게 알리기: 자판으로 걸을 때는 조금 앞을 목표로 자주, 멈추면 한 번
@@ -5054,6 +5059,14 @@ export class Village {
     }
   }
 
+  // 발밑이 무엇인지 (발소리): 'sand' 바닷가 마을 모래밭, 'wood' 무역 항구 나무 부두, '' 그 밖 (풀, 흙, 돌길, 집 안)
+  surfaceAt(x, z) {
+    if (this.atHome) return '';
+    if (onHarbor(x, z)) return 'wood';
+    const I = POOL_ISLE;
+    if (Math.hypot(x - I.x, z - I.z) < I.r && !(Math.abs(x - POOL.x) < POOL.hw + POOL.deck + 0.3 && Math.abs(z - POOL.z) < POOL.hd + POOL.deck + 0.3)) return 'sand';
+    return '';
+  }
   celebrate() { if (this.player) this.player.celebrate(); }
   // 잠깐 하늘을 올려다보기 (불꽃놀이)
   lookUp(sec = 4.5) { this.lookUpT = Math.max(this.lookUpT || 0, sec); }

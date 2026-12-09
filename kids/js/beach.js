@@ -238,7 +238,7 @@ export class Beach {
       this.grains = this.grains || [];
       this.grains.push({ m, life: 0, vel: V(Math.cos(a) * s * 0.7, 1.6 + Math.random() * 1.2, Math.sin(a) * s * 0.7) });
     }
-    sfx.chop();
+    sfx.dig();
   }
   // 캔 보물을 구멍 위로 띄워 보여 준다
   popItem(i, id) {

@@ -525,7 +525,7 @@ export function createRace({ v, ui, begin, stopAll, portrait, rpc, getToken, los
       const tp = trackPoint(pr.s, pr.c);
       m.x = tp.x; m.z = tp.z;
       const hit = Math.abs(Math.sin(wrapA(m.yaw - tp.yaw)));
-      if (m.bumpT <= 0 && Math.abs(m.v) > 2) { m.v *= 1 - 0.6 * Math.min(1, hit * 2.2); m.bumpT = 0.5; if (hit > 0.2) sfx.bonk(); }
+      if (m.bumpT <= 0 && Math.abs(m.v) > 2) { m.v *= 1 - 0.6 * Math.min(1, hit * 2.2); m.bumpT = 0.5; if (hit > 0.2) sfx.crash(hit < 0.5); }
       if (m.v > 0) m.yaw = turnTo(m.yaw, tp.yaw, 2.2 * dt);
     }
     // 친구 탈것과 부딪히면 살짝 밀린다 (옆으로만. 뒤에서 민다고 앞으로 더 가지는 않는다)

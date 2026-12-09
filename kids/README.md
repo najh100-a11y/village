@@ -502,6 +502,17 @@ Supabase의 `kids_` 테이블과 `kids_*` 함수를 쓴다. 테이블은 모두 
 - 크리스마스 기간(대림절 첫째 주일부터 1월 6일까지, 위 '크리스마스 꾸미기'와 같은 날)에는 배경음악이 `audio/bgm-xmas.mp3`로 바뀐다. 보내 준 파일 morning_on_the_village_path.mp3(192kbps)를 128kbps로 다시 저장하고 파일 안의 태그 정보는 지웠다(길이 2분 55초, 약 2.8MB). 평소 음악(`audio/bgm.mp3`, 통합 음량 -12.43 LUFS)과 같은 크기로 들리도록 0.991배로 튼다(이 파일은 -12.35 LUFS. ffmpeg로 잰 값). 2026년 11월 30일에 peppermint_bells.mp3, first_snow_at_the_hearth.mp3를 차례로 썼다가 같은 날 오후 이 곡으로 바꿨다. 기간이 아닐 때는 내려받지 않는다.
 - 브라우저 규칙 때문에 아이가 화면을 한 번 누른 뒤부터 소리가 난다.
 
+### 녹음한 효과음 (2026년 12월 9일)
+
+목사님이 효과음이 더 게임답게, 점프할 때나 동물이 짖을 때처럼 알맞은 소리가 나면 좋겠다고 했다. 예전 효과음은 모두 브라우저에서 높낮이를 바꾼 '삐' 소리로 만든 것이어서, 저작권이 밝혀진 녹음 소리로 바꿨다.
+
+- 소리 파일: `tools/make_sfx.py`가 원본 파일에서 쓸 부분만 잘라 크기를 고르게 맞춘 뒤 `audio/sfx.mp3` 한 파일(38조각, 23초, 약 275KB)에 이어 붙이고, 자리표를 `audio/sfx.json`에 쓴다. 출처와 라이선스는 파일마다 `audio/sfx-credits.md`에 적었다. 대부분 CC0(Kenney의 Starter Kit 셋, HybridDog의 dogblocks, Freesound의 CC0 녹음)이고, 곰 으르렁(tbsounddesigns), 씹는 소리(InspectorJ), 물 첨벙(AGFX)은 CC BY라서 출처를 밝혔고, 고양이 야옹(TenPlus1)은 MIT다. 라이선스는 각 저장소의 README·라이선스 파일과 Freesound 원본 페이지에서 확인했다.
+- 처음 화면을 누를 때 한 번 받는다. 아직 받지 못했거나 받지 못하는 기기에서는 예전처럼 만든 소리를 낸다. mp3를 푸는 브라우저마다 앞에 붙는 빈 소리 길이가 달라서, 받은 뒤 첫 소리 자리를 찾아 어긋난 만큼 옮긴다. 배포할 때 `tools/stamp_versions.py`가 파일 내용으로 표를 붙여 바뀐 소리를 바로 받게 한다.
+- 녹음으로 바뀐 소리: 점프(폴짝)와 내려앉기, 열매 받기(동전 소리), 단추 '톡', 작은 '뽁', 물 첨벙, 열매·빵 먹기(아삭), 범퍼카·경주차 부딪힘, 모래 파기, 강아지 멍멍(래브라도 녹음. 품종 크기에 따라 작은 강아지는 높고 빠르게, 큰 개는 낮게), 고양이 야옹, 고양이를 안아 주면 그르릉, 병아리 삐약, 앵무새, 토끼 킁킁, 사자·호랑이 어흥과 곰 으르렁과 티라노 크아앙(곰 소리 녹음의 빠르기만 바꿔 낸다).
+- 새로 생긴 소리: 내 주민 발소리(한 걸음마다 작게. 바닷가 마을 모래밭에서는 모래 밟는 소리, 무역 항구 나무 부두에서는 조금 낮은 소리, 달리면 조금 크게), 헤엄칠 때 팔을 저을 때마다 작은 첨벙, 점프 뒤 내려앉는 소리.
+- 크기: 브라우저에서 소리를 실제로 내며 0.05초 창의 가장 큰 크기를 재어, 녹음 소리가 예전 만든 소리와 비슷하거나 1~2dB 큰 정도가 되게 맞췄다(점프 약 -18.5dBFS, 멍멍 약 -17dBFS). 발소리는 약 -29dBFS(모래는 -28.6, 헤엄 첨벙은 -27)로 작게 했다.
+- 그대로 둔 소리: 성공·실수·초대·알림 같은 짧은 가락, 불꽃놀이, 천둥, 피아노, 낚시 릴, 칼질, 망치, 오락실 소리는 예전처럼 만든 소리다.
+
 ## 실시간 메시지 양
 
 Supabase 무료 요금제의 실시간 한도는 동시 접속 200명, 초당 메시지 100개다. 방송 메시지는 보낸 1개에 받은 사람 수만큼 더해 센다고 안내되어 있어서, 접속한 사람이 늘수록 한 사람이 보내는 움직임 횟수를 줄이도록 했다(`js/config.js`의 `REALTIME_BUDGET`). 그래서 한꺼번에 스무 명 넘게 들어오면 친구들의 움직임이 몇 초에 한 번씩 뚝뚝 끊겨 보일 수 있다. 1:1 놀이는 두 사람만 듣는 채널을 따로 써서 이 한도와 거의 상관이 없다.
@@ -735,6 +746,7 @@ Supabase 무료 요금제의 실시간 한도는 동시 접속 200명, 초당 �
 
 - three.js r160 (`js/three.module.min.js`, MIT). 모델 불러오기에 같은 판의 `GLTFLoader.js`, `BufferGeometryUtils.js`(examples/jsm, MIT)를 쓰고, three를 가리키는 줄만 바꿨다.
 - Kenney Fantasy Town Kit 2.0, Food Kit 2.0, City Kit Industrial 2.0 (www.kenney.nl, CC0, `models/`, 라이선스 글은 `models/licenses/`)
+- 효과음 (`audio/sfx.mp3`): Kenney Starter Kit 3D Platformer·Racing·City Builder(CC0), HybridDog dogblocks(CC0), VoxeLibre와 Minetest Game을 거친 Freesound 녹음(CC0, CC BY 4.0: tbsounddesigns, InspectorJ, AGFX), TenPlus1(MIT). 파일마다 출처는 `audio/sfx-credits.md`
 - supabase-js 2.117.3 (`js/supabase.umd.js`, MIT)
 - 메이플스토리 서체 (© NEXON Korea, `fonts/`). 넥슨이 무료로 쓰도록 공개한 글꼴이며, 이용 조건에 따라 글꼴 파일을 고치지 않은 원본 그대로 쓴다. 글꼴 자체를 판매할 수 없다.
 - 배경음악과 앱 아이콘: 진실한숲교회에서 직접 만든 것
