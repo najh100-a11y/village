@@ -962,7 +962,7 @@ function renderFood() {
   };
   box.replaceChildren(...[
     h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🍞 배고픔과 진숲 방앗간·빵집'),
-      h('p', { class: 'note' }, `아이가 마을에서 노는 동안 1분마다 배가 조금씩 꺼져요(안 들어온 동안은 줄지 않아요). 정한 시간만큼 놀면 '배고파요'가 되어 천천히 걷고 달리기를 못 해요(열매와 놀이는 그대로). 빵 하나를 먹으면 ${c.eat}, 마을 식탁에서 친구 요리를 처음 먹으면 ${c.dish}만큼, 길가 나무 열매는 하나에 ${c.snack || 3}만큼 차요(하루 ${c.snack_day || 10}번까지). 들판 북동쪽 풍차 '진숲 방앗간'에서 밀 ${c.mill}단을 빻아 밀가루 한 봉지, 광장 남동쪽 '진숲 빵집'에서 밀가루 한 봉지로 빵 ${c.bake}개를 구워요(값 없음). 빵집에서 열매로 살 수도 있고(세금은 마을 살림, 나머지는 진숲 빵집 매출, 빵 하나마다 재료 값 열매 ${c.stuff}개), 친구에게 하루 ${c.give_day}개까지 나눠 주고, 무역 항구의 넷째 배에 빵 하나에 열매 ${c.price + 1}개(빵 값보다 1개 더, 2026-12-09부터)로 팔아요.`)),
+      h('p', { class: 'note' }, `아이가 마을에서 노는 동안 1분마다 배가 조금씩 꺼져요(안 들어온 동안은 줄지 않아요). 정한 시간만큼 놀면 '배고파요'가 되어 천천히 걷고 달리기를 못 해요(열매와 놀이는 그대로). 빵 하나를 먹으면 ${c.eat}, 마을 식탁에서 친구 요리를 처음 먹으면 ${c.dish}만큼, 길가 나무 열매와 집 식탁 요리는 하나에 ${c.snack || 3}만큼 차요(둘을 합쳐 하루 ${c.snack_day || 10}번까지). 들판 북동쪽 풍차 '진숲 방앗간'에서 밀 ${c.mill}단을 빻아 밀가루 한 봉지, 광장 남동쪽 '진숲 빵집'에서 밀가루 한 봉지로 빵 ${c.bake}개를 구워요(값 없음). 빵집에서 열매로 살 수도 있고(세금은 마을 살림, 나머지는 진숲 빵집 매출, 빵 하나마다 재료 값 열매 ${c.stuff}개), 친구에게 하루 ${c.give_day}개까지 나눠 주고, 무역 항구의 넷째 배에 빵 하나에 열매 ${c.price + 1}개(빵 값보다 1개 더, 2026-12-09부터)로 팔아요.`)),
     h('div', { class: 'village-row' },
       h('div', {}, h('h3', { style: 'margin:0' }, '빵 값과 배고픔'), h('p', { class: 'note' }, c.hunger ? `빵 하나에 열매 ${c.price}개. ${c.minutes}분쯤 놀면 배가 고파져요.` : `빵 하나에 열매 ${c.price}개. 지금은 배고픔을 쉬고 있어요(배가 꺼지지 않아요).`)),
       h('div', { class: 'reward-sels' },
@@ -970,7 +970,7 @@ function renderFood() {
         sel('on', '배고픔', [1, 0], c.hunger ? 1 : 0, (x) => (x ? '배고픔 켜기' : '배고픔 쉬기')),
         sel('minutes', '배고파지는 시간', FOOD_CHOICES.minutes.includes(c.minutes) ? FOOD_CHOICES.minutes : [...FOOD_CHOICES.minutes, c.minutes].sort((x, y) => x - y), c.minutes, (x) => `${x}분 놀면`))),
     h('p', { class: 'note' }, `지금(10분 안) 마을에 있는 아이 ${now.playing || 0}명 가운데 배고픈 아이 ${now.hungry || 0}명, 출출한 아이 ${now.peckish || 0}명.`),
-    h('p', { class: 'note' }, `이번 주(일요일부터): 빻은 밀가루 ${w.mill || 0}봉지, 구운 빵 ${w.bake || 0}개, 산 빵 ${w.buy || 0}개, 먹은 빵 ${w.eat || 0}개, 나눠 준 빵 ${w.give || 0}개, 배에 판 빵 ${w.trade || 0}개, 식탁에서 먹은 친구 요리 ${w.dish || 0}번, 배를 채운 나무 열매 ${w.snack || 0}번. 진숲 빵집 통장 열매 ${Math.round((Number(d.cash) || 0) * 10) / 10}개.`),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 빻은 밀가루 ${w.mill || 0}봉지, 구운 빵 ${w.bake || 0}개, 산 빵 ${w.buy || 0}개, 먹은 빵 ${w.eat || 0}개, 나눠 준 빵 ${w.give || 0}개, 배에 판 빵 ${w.trade || 0}개, 식탁에서 먹은 친구 요리 ${w.dish || 0}번, 배를 채운 간식(나무 열매, 집 식탁 요리) ${w.snack || 0}번. 진숲 빵집 통장 열매 ${Math.round((Number(d.cash) || 0) * 10) / 10}개.`),
     (d.bakers || []).length ? h('p', { class: 'note' }, `이번 주 빵을 구운 아이: ${d.bakers.map((x) => `${x.name} ${x.n}개`).join(', ')}`) : null,
     (d.sharers || []).length ? h('p', { class: 'note' }, `이번 주 빵을 나눈 아이: ${d.sharers.map((x) => `${x.name} ${x.n}개`).join(', ')}`) : null].filter(Boolean));
 }

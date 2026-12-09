@@ -250,6 +250,7 @@ async function boot() {
     onlineFriends, sendHouseInvite: (id) => net && net.send('hinv', { to: id }), sendPiano: (p) => net && net.send('pn', p),
     openMail: () => (mailOk() ? openMail() : null),
     onCrops: (c) => setCrops(c), openBasket: () => openBasket(),
+    onFed: (r) => food && food.fed(r), // 집 식탁 요리를 먹었을 때 배부름 표시 (2026-12-09)
     getFruits: () => (state.me && Number.isFinite(state.me.fruits) ? state.me.fruits : null),
     openCook: () => openGame('cook'),
     onShopData: (r) => { shopData = r; },
@@ -1415,8 +1416,8 @@ function playHorn(n, L, say) {
 // 길가 나무 열매를 다 먹었을 때 (2026-12-09): 배가 아주 살짝 찬다 (하루 열 번까지, 서버 kids_food_snack)
 async function treeSnack(name) {
   const r = food && state.features.bakery ? await food.snack() : null;
-  if (r && r.filled) toast(`${josa(name, '을', '를')} 냠냠 먹었어요. 배가 아주 살짝 찼어요!${r.left === 0 ? ' 나무 열매로 배를 채우는 건 오늘 여기까지예요.' : ''}`, 2800);
-  else if (r && r.left === 0) toast(`${josa(name, '을', '를')} 냠냠 먹었어요. 나무 열매로는 오늘 배를 더 채울 수 없어요. 배가 고프면 빵을 먹어요.`, 3200);
+  if (r && r.filled) toast(`${josa(name, '을', '를')} 냠냠 먹었어요. 배가 아주 살짝 찼어요!${r.left === 0 ? ' 간식(나무 열매, 집 식탁 요리)으로 배를 채우는 건 오늘 여기까지예요.' : ''}`, 2800);
+  else if (r && r.left === 0) toast(`${josa(name, '을', '를')} 냠냠 먹었어요. 간식으로는 오늘 배를 더 채울 수 없어요. 배가 고프면 빵을 먹어요.`, 3200);
   else toast(`${josa(name, '을', '를')} 냠냠 먹었어요. 정말 맛있어요!`, 2400);
 }
 // 탈것 엔진 소리 (2026-12-09): 오토바이 칸(2)과 자동차 칸(3)만 낸다. 자전거와 등에 타는 동물(5)은 엔진이 없다
@@ -2229,6 +2230,7 @@ function showNews() {
   if (state.features.bakery) news.unshift(['snack1209', '새 소식! 길가 나무의 사과, 감, 복숭아를 따 먹으면 배가 아주 살짝 차요(하루 열 번까지). 배가 많이 고플 때는 빵을 먹어요.']);
   if (state.features.works) news.unshift(['work1209', '새 소식! 마을 일은 이제 하루 몇 번 제한이 없어요. 한 일에서는 한 단계만 할 수 있지만, 다른 일은 얼마든지 할 수 있어요.']);
   if (state.features.trade && state.features.bakery) news.unshift(['bread1209', '새 소식! 무역 항구 빵 배가 빵 하나에 빵집에서 사는 값보다 1개 많은 열매를 줘요. 대신 빵 배는 빵을 조금만(4개쯤) 주문해요.']);
+  if (state.features.expand && state.features.bakery) news.unshift(['homeeat1209', '새 소식! 우리 집 식탁에 차린 요리를 누르고 ‘먹기’를 하면 길가 나무 열매처럼 배가 아주 살짝 차요. 나무 열매와 합쳐 하루 열 번까지예요.']);
   // 2026-12-09: 엔진 소리 (README '엔진 소리')
   news.unshift(['engine1209', '새 소식! 오토바이와 자동차를 타면 부릉부릉 엔진 소리가 나요. 빨리 달릴수록 소리가 높아져요. 비행기도 엔진을 올리면 붕붕 소리가 커지고, 하늘을 날면 바람 소리가 들려요.']);
   // 2026-12-09: 바로가기를 '오늘 미션'으로 (js/quick.js)
@@ -2270,7 +2272,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {

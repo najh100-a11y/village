@@ -2196,8 +2196,18 @@ export class DemoBackend {
     f[food] = v;
   }
   // 길가 나무 열매 (2026-12-09, sql/2026-12-09-tree-snack.sql과 같은 규칙)
-  kids_food_snack({ p_token }) {
+  kids_food_snack({ p_token }) { return this.snackFill(this.session(p_token, 'child')); }
+  // 우리 집 식탁 요리 먹기 (2026-12-09, sql/2026-12-09-home-dish-eat.sql): 나무 열매와 같은 간식 몫
+  kids_home_dish_eat({ p_token, p_table, p_slot }) {
     const me = this.session(p_token, 'child');
+    const d = (this.db.homeDishes || {})[`${me}|${p_table}|${p_slot}`];
+    if (!d || !d.on) fail('NOT_FOUND');
+    const r = this.snackFill(me);
+    if (r.fast) fail('TOO_FAST');
+    d.on = false;
+    return { ...r, name: d.name, table: p_table, slot: p_slot };
+  }
+  snackFill(me) {
     const c = this.foodConf();
     if (!c.hunger) return { filled: false, off: true };
     const H = this.hungerOf(me), mine = (this.db.foodLog || []).filter((l) => l.child === me && l.kind === 'snack');

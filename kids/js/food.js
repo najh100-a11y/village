@@ -92,7 +92,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
       h('div', { class: 'belly-top' }, h('span', { class: 'belly-face', 'aria-hidden': 'true' }, B.icon), h('div', {}, h('b', {}, B.name), h('span', {}, `배부름 ${Math.round(f)}`))),
       h('div', { class: 'bar belly-bar', role: 'img', 'aria-label': `배부름 ${Math.round(f)} / 100` }, h('b', { style: `width:${f}%;background:${B.color}` }), h('i', { style: `left:${c.hungry}%` }), h('i', { style: `left:${c.peckish}%` })),
       h('p', { class: 'note' }, c.hunger
-        ? `마을에서 놀면 배가 조금씩 꺼져요(${c.minutes}분쯤 놀면 배가 고파져요). 배가 고프면 천천히 걷고 달리기를 못 해요. 빵 하나를 먹으면 배가 ${c.eat}만큼, 마을 식탁에서 친구 요리를 먹으면 ${c.dish}만큼 차요. 길가 나무 열매는 하나에 ${c.snack}만큼 아주 살짝 차요(하루 ${c.snack_day}번까지).`
+        ? `마을에서 놀면 배가 조금씩 꺼져요(${c.minutes}분쯤 놀면 배가 고파져요). 배가 고프면 천천히 걷고 달리기를 못 해요. 빵 하나를 먹으면 배가 ${c.eat}만큼, 마을 식탁에서 친구 요리를 먹으면 ${c.dish}만큼 차요. 길가 나무 열매와 우리 집 식탁 요리는 하나에 ${c.snack}만큼 아주 살짝 차요(둘을 합쳐 하루 ${c.snack_day}번까지).`
         : '지금은 선생님이 배고픔을 쉬게 했어요. 배가 꺼지지 않아요.'));
   }
   function stock() {
@@ -400,6 +400,8 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     paint();
     if (r.filled) toast(`친구 요리를 먹었더니 배가 ${conf().dish}만큼 찼어요. ${BELLY[level()].name}.`, 3000);
   }
+  // 서버가 돌려준 배부름으로 표시를 바꾼다 (집 식탁 요리를 먹었을 때)
+  function fed(r) { if (r && r.full != null && data) { data = { ...data, full: Number(r.full) }; paint(); } }
   // 길가 나무 열매를 다 먹었을 때 (2026-12-09): 배가 아주 살짝(snack) 찬다. 하루 snack_day번까지, 20초 안에 또 먹으면 그대로 (서버가 센다)
   async function snack() {
     if (!data || !enabled() || !conf().hunger) return null;
@@ -409,7 +411,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     return r;
   }
   if (btn) btn.addEventListener('click', () => openEat());
-  const api = { load, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, snack, level, nextTab: (t) => { wantTab = t; }, get data() { return data; } };
+  const api = { load, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, snack, fed, level, nextTab: (t) => { wantTab = t; }, get data() { return data; } };
   if (window.kvDemo) window.kvFood = api; // 체험판 시험용
   return api;
 }

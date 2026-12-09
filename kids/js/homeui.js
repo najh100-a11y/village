@@ -243,14 +243,38 @@ export function createHomeUI(o) {
     const what = rc ? `요리책 요리 · ${rc.ref}에 나오는 음식` : ck ? `${ck[2]} ${ck[0]} · ${(d.items || []).map((id) => (ingInfo(id) || {}).name).filter(Boolean).join(', ')}` : '';
     const whose = guest ? `${josa(guest.name, '이가', '가')} 우리 집 식탁에 차린 요리예요.` : '우리 집 식탁에 차린 요리예요. 친구가 놀러 오면 볼 수 있어요.';
     const close = h('button', { class: 'btn btn-plain', type: 'button', onclick: () => o.modal.close() }, '닫기');
+    // 먹기 (2026-12-09): 길가 나무 열매처럼 배가 아주 살짝 찬다 (서버 kids_home_dish_eat. 나무 열매와 같은 간식 몫을 쓴다)
+    const eat = guest ? null : h('button', {
+      class: 'btn btn-go', type: 'button',
+      onclick: async (e) => {
+        const btn = e.currentTarget; // await 뒤에는 e.currentTarget이 비므로 미리 잡아 둔다
+        btn.disabled = true;
+        let r;
+        try { r = await o.rpc('kids_home_dish_eat', { p_token: o.getToken(), p_table: table, p_slot: slot }); } catch (err) {
+          if (err.code === 'SESSION') { o.onSessionLost(); return; }
+          toast(err.code === 'TOO_FAST' ? '방금 간식을 먹었어요. 조금 있다가 먹어요.' : o.message(err), 2600);
+          btn.disabled = false;
+          return;
+        }
+        if (v.homeSpace) v.homeSpace.clearTableDish(table, slot);
+        if (o.onFed) o.onFed(r);
+        o.modal.close();
+        if (o.sfx.munch) o.sfx.munch();
+        const nm = d.name || '요리';
+        toast(r && r.filled ? `${josa(nm, '을', '를')} 냠냠 먹었어요. 배가 아주 살짝 찼어요!${r.left === 0 ? ' 간식으로 배를 채우는 건 오늘 여기까지예요.' : ''}`
+          : r && r.left === 0 ? `${josa(nm, '을', '를')} 냠냠 먹었어요. 간식으로는 오늘 배를 더 채울 수 없어요. 배가 고프면 빵을 먹어요.`
+            : `${josa(nm, '을', '를')} 냠냠 먹었어요. 정말 맛있어요!`, 3000);
+      },
+    }, '먹기');
     const clear = guest ? null : h('button', {
       class: 'btn', type: 'button',
       onclick: async (e) => {
-        e.currentTarget.disabled = true;
+        const btn = e.currentTarget;
+        btn.disabled = true;
         try { await o.rpc('kids_home_dish_clear', { p_token: o.getToken(), p_table: table, p_slot: slot }); } catch (err) {
           if (err.code === 'SESSION') { o.onSessionLost(); return; }
           toast(o.message(err), 2600);
-          e.currentTarget.disabled = false;
+          btn.disabled = false;
           return;
         }
         if (v.homeSpace) v.homeSpace.clearTableDish(table, slot);
@@ -262,8 +286,8 @@ export function createHomeUI(o) {
       h('p', { class: 'result-big' }, d.name || '요리'),
       what ? h('p', {}, what) : null,
       h('p', { class: 'note' }, whose),
-      guest ? null : h('p', { class: 'note' }, '집 식탁 요리는 보기 위한 요리라 먹어도 배가 차지 않아요. 배는 빵이나 마을 식탁의 친구 요리로 채워요. 주방에서 또 요리하면 빈자리에 차려지고, 자리가 다 차면 가장 먼저 차린 요리와 바뀌어요.'),
-      h('div', { class: 'row' }, close, clear)), 'talk-sheet');
+      guest ? null : h('p', { class: 'note' }, '먹으면 길가 나무 열매처럼 배가 아주 살짝 차요(나무 열매와 합쳐 하루 열 번까지). 배가 많이 고플 때는 빵이나 마을 식탁의 친구 요리를 먹어요. 주방에서 또 요리하면 빈자리에 차려지고, 자리가 다 차면 가장 먼저 차린 요리와 바뀌어요.'),
+      h('div', { class: 'row' }, close, clear, eat)), 'talk-sheet');
   }
 
   // ---------- 애완동물 집에서 쉬는 동물 ----------
