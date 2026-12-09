@@ -409,7 +409,8 @@ export class DemoBackend {
   bankConf() {
     const b = this.villageConf().bank || {};
     const n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
-    return { rate: n(b.rate, 5, 0, 20), cap: n(b.cap, 10, 1, 50), sv_bonus: n(b.sv_bonus, 20, 0, 50), sv_weeks: n(b.sv_weeks, 4, 2, 8), nanum_target: n(b.nanum_target, 300, 50, 5000) };
+    const r10 = Number.isInteger(b.rate10) && b.rate10 >= 0 && b.rate10 <= 200 ? b.rate10 : 35; // 이율 (0.1% 단위. 2026-12-09부터 매주 3.5%, 상한 없음)
+    return { rate: r10 / 10, sv_bonus: n(b.sv_bonus, 20, 0, 50), sv_weeks: n(b.sv_weeks, 4, 2, 8), nanum_target: n(b.nanum_target, 300, 50, 5000) };
   }
   bankWeek() { return weekOf(iso(new Date())); } // 은행은 실제 오늘의 주 (일요일에 시작)
   nanumDone() { return (this.db.nanumDone || []).map((d) => d.goal); }
@@ -423,25 +424,27 @@ export class DemoBackend {
   bankAccrue(me) {
     const b = (this.db.bank || {})[me], cur = this.bankWeek();
     if (!b || b.week >= cur) return;
-    const { rate, cap } = this.bankConf();
+    const { rate } = this.bankConf();
     const weeks = Math.min(52, Math.floor((new Date(cur) - new Date(b.week)) / 604800000));
-    let bal = b.balance, total = 0;
+    let bal = b.balance, total = 0, car = b.carry || 0;
     for (let i = 1; i <= weeks; i++) {
       const base = i === 1 ? b.low : bal;
-      const it = rate === 0 ? 0 : Math.min(cap, Math.max(base >= 10 ? 1 : 0, Math.round((base * rate) / 100)));
+      let it = 0;
+      if (rate > 0) { const ex = (base * rate) / 100 + car; it = Math.floor(ex + 1e-9); car = Math.round((ex - it) * 10000) / 10000; }
       bal += it;
       total += it;
     }
-    Object.assign(b, { balance: bal, low: bal, week: cur, earned: b.earned + total, last_interest: total > 0 ? total : b.last_interest });
+    Object.assign(b, { balance: bal, low: bal, week: cur, earned: b.earned + total, carry: car, last_interest: total > 0 ? total : b.last_interest });
     if (total > 0) this.bankLog(me, 'interest', total);
   }
   bankJson(me) {
     const b = (this.db.bank || {})[me], c = this.bankConf(), cur = this.bankWeek(), g = this.nanumGoal();
     const s = (this.db.savings || []).find((x) => x.child === me && x.status === 'open');
-    const est = b && c.rate > 0 ? Math.min(c.cap, Math.max(b.low >= 10 ? 1 : 0, Math.round((b.low * c.rate) / 100))) : 0;
+    const exact = b && c.rate > 0 ? (b.low * c.rate) / 100 + (b.carry || 0) : 0;
+    const est = Math.floor(exact + 1e-9);
     const nl = (this.db.nanum || []).filter((x) => x.goal === g);
     return {
-      fruits: this.child(me).fruits, balance: b ? b.balance : 0, low: b ? b.low : 0, earned: b ? b.earned : 0, last_interest: b ? b.last_interest : 0, next_interest: est, week: cur, conf: c,
+      fruits: this.child(me).fruits, balance: b ? b.balance : 0, low: b ? b.low : 0, earned: b ? b.earned : 0, last_interest: b ? b.last_interest : 0, next_interest: est, next_exact: Math.round(exact * 100) / 100, carry: Math.round(((b && b.carry) || 0) * 100) / 100, week: cur, conf: c,
       savings: s ? { weekly: s.weekly, weeks: s.weeks, paid: s.paid, bonus_pct: s.bonus_pct, total: s.paid * s.weekly, bonus: Math.round((s.weekly * s.weeks * s.bonus_pct) / 100),
         can_pay: s.paid < s.weeks && (!s.last_week || s.last_week < cur), can_claim: s.paid >= s.weeks && s.last_week < cur } : null,
       nanum: { goal: g, target: c.nanum_target, total: nl.reduce((a, x) => a + x.n, 0), mine: nl.filter((x) => x.child === me).reduce((a, x) => a + x.n, 0),
@@ -540,12 +543,14 @@ export class DemoBackend {
     return { conf: this.bankConf(), kids, total_balance: Object.values(B).reduce((a, b) => a + b.balance, 0), total_interest: Object.values(B).reduce((a, b) => a + b.earned, 0),
       nanum: { goal: g, total: nl.reduce((a, x) => a + x.n, 0), friends: new Set(nl.map((x) => x.child)).size, done: this.nanumDone() } };
   }
-  kids_t_set_bank({ p_token, p_rate = null, p_cap = null, p_sv_bonus = null, p_sv_weeks = null, p_nanum_target = null }) {
+  kids_t_set_bank({ p_token, p_rate = null, p_sv_bonus = null, p_sv_weeks = null, p_nanum_target = null }) {
     this.session(p_token, 'teacher');
     const bad = (x, lo, hi) => x != null && (!Number.isInteger(x) || x < lo || x > hi);
-    if (bad(p_rate, 0, 20) || bad(p_cap, 1, 50) || bad(p_sv_bonus, 0, 50) || bad(p_sv_weeks, 2, 8) || bad(p_nanum_target, 50, 5000)) fail('BAD_BANK');
+    const badRate = p_rate != null && (typeof p_rate !== 'number' || p_rate < 0 || p_rate > 20 || Math.abs(p_rate * 10 - Math.round(p_rate * 10)) > 1e-9);
+    if (badRate || bad(p_sv_bonus, 0, 50) || bad(p_sv_weeks, 2, 8) || bad(p_nanum_target, 50, 5000)) fail('BAD_BANK');
     const v = this.villageConf(), b = v.bank || (v.bank = {});
-    for (const [k, x] of [['rate', p_rate], ['cap', p_cap], ['sv_bonus', p_sv_bonus], ['sv_weeks', p_sv_weeks], ['nanum_target', p_nanum_target]]) if (x != null) b[k] = x;
+    if (p_rate != null) b.rate10 = Math.round(p_rate * 10);
+    for (const [k, x] of [['sv_bonus', p_sv_bonus], ['sv_weeks', p_sv_weeks], ['nanum_target', p_nanum_target]]) if (x != null) b[k] = x;
     return this.kids_t_bank({ p_token });
   }
   // ---------- 주식 창구 (서버 sql/2026-12-09-stocks.sql과 같은 셈. 체험판은 여는 시간을 따지지 않는다) ----------

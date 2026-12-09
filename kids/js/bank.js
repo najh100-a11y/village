@@ -116,9 +116,13 @@ export function createBank({ rpc, getToken, onFruits, onSessionLost, onReached =
     // 보통 예금
     const dep = h('section', { class: 'bank-sec' }, h('h3', {}, '🏦 보통 예금'), h('p', { class: 'big-n' }, `${data.balance}개`));
     if (c.rate > 0) {
-      dep.append(h('p', { class: 'note' }, `한 주 내내 맡겨 둔 열매에 매주 일요일 이자가 붙어요. 이자는 ${c.rate}%이고, 한 주에 ${c.cap}개까지예요. 맡겨 둔 열매가 10개 넘으면 적어도 1개가 붙어요.`));
+      // 2026-12-09: 이율대로 (상한 없음). 1개가 안 되는 이자는 모아 두었다가 1개가 되면 붙는다
+      dep.append(h('p', { class: 'note' }, `한 주 내내 맡겨 둔 열매에 매주 일요일 이자가 붙어요. 이자율은 한 주에 ${c.rate}%예요(1년이 아니라 한 주 이자율이에요). 많이 맡길수록 이자도 그만큼 많아요. 1개가 안 되는 이자는 모아 두었다가 1개가 되면 붙어요.`));
+      const carry = Number(data.carry) || 0;
       if (data.next_interest > 0) dep.append(h('p', { class: 'bank-good' }, `이대로 두면 다음 일요일에 이자 ${data.next_interest}개가 붙어요.`));
-      else if (data.balance > 0) dep.append(h('p', { class: 'note' }, data.balance >= 10 ? '이번 주에 넣은 열매는 한 주를 꼬박 맡겨 두면 그다음 일요일부터 이자가 붙어요.' : '10개 넘게 한 주 동안 맡겨 두면 이자가 붙어요.'));
+      else if (data.balance > 0 && !data.low) dep.append(h('p', { class: 'note' }, '이번 주에 넣은 열매는 한 주를 꼬박 맡겨 두면 그다음 일요일부터 이자가 붙어요.'));
+      else if (data.balance > 0) dep.append(h('p', { class: 'note' }, `다음 일요일 이자는 ${data.next_exact}개라 아직 1개가 안 돼요. 모아 두었다가 1개가 되면 붙어요.`));
+      if (carry > 0) dep.append(h('p', { class: 'note' }, `모아 둔 이자 ${carry}개 (1개가 되면 붙어요)`));
     } else dep.append(h('p', { class: 'note' }, '지금은 선생님이 이자를 쉬게 해 두었어요. 열매를 안전하게 맡겨 둘 수는 있어요.'));
     if (data.earned > 0) dep.append(h('p', { class: 'note' }, `지금까지 받은 이자 ${data.earned}개`));
     dep.append(amounts(0, draw),

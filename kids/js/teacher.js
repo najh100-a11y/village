@@ -539,7 +539,7 @@ function renderRewards(v) {
 
 // 열매 은행: 이자, 적금, 나눔 통장 숫자와 아이들 통장 (서버 kids_t_bank, kids_t_set_bank. 2026-12-06)
 let bankData = null;
-const BANK_CHOICES = { rate: [0, 2, 3, 5, 7, 10], cap: [3, 5, 10, 15, 20], sv_bonus: [0, 10, 15, 20, 30], sv_weeks: [3, 4, 5, 6, 8], nanum_target: [100, 200, 300, 500, 1000] };
+const BANK_CHOICES = { rate: [0, 1, 2, 3, 3.5, 4, 5, 7, 10], sv_bonus: [0, 10, 15, 20, 30], sv_weeks: [3, 4, 5, 6, 8], nanum_target: [100, 200, 300, 500, 1000] };
 function renderBank() {
   const box = $('#bankBox');
   if (!box) return;
@@ -561,16 +561,16 @@ function renderBank() {
   const row = (title, text, ...sels) => h('div', { class: 'village-row' },
     h('div', {}, h('h3', { style: 'margin:0' }, title), h('p', { class: 'note' }, text)),
     h('div', { class: 'reward-sels' }, ...sels));
-  const ex = (n) => (c.rate ? Math.min(c.cap, Math.max(n >= 10 ? 1 : 0, Math.round((n * c.rate) / 100))) : 0);
+  const ex = (n) => Math.round(n * Number(c.rate || 0)) / 100; // 한 주 이자 (소수 둘째 자리까지. 소수는 모아 두었다가 1개가 되면 붙는다)
+  const yr = (n) => Math.round(n * Math.pow(1 + Number(c.rate || 0) / 100, 52)); // 1년(52주) 뒤
   const svGet = c.sv_weeks * 10 + Math.round((c.sv_weeks * 10 * c.sv_bonus) / 100);
   const nn = b.nanum || {};
   const kids = b.kids || [];
   box.replaceChildren(
     h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🏦 열매 은행'),
-      h('p', { class: 'note' }, `아이들이 맡긴 열매 모두 ${b.total_balance}개 · 지금까지 붙은 이자 모두 ${b.total_interest}개. 이자는 아이가 은행을 열거나 넣고 뺄 때 지난 주(들) 몫을 셈해 붙여요. 은행은 마을 열매가 너무 빨리 늘지 않게, 이자를 한 주 상한으로 막아 두었어요.`)),
-    row('보통 예금 이자', `일요일에 시작하는 한 주 동안 가장 적었던 잔액에 이자가 붙어요(넣고 빼기는 언제든). 맡긴 열매가 10개 이상이면 적어도 1개예요. 지금 숫자로는 50개면 한 주에 ${ex(50)}개, 100개면 ${ex(100)}개, 300개면 ${ex(300)}개가 붙어요.`,
-      sel('rate', '보통 예금 이자', (x) => (x ? `한 주 ${x}%` : '이자 쉬기')),
-      sel('cap', '한 주 이자 상한', (x) => `한 주 ${x}개까지`)),
+      h('p', { class: 'note' }, `아이들이 맡긴 열매 모두 ${b.total_balance}개 · 지금까지 붙은 이자 모두 ${b.total_interest}개. 이자는 아이가 은행을 열거나 넣고 뺄 때 지난 주(들) 몫을 셈해 붙여요. 이자에 상한은 없어요(2026-12-09부터).`)),
+    row('보통 예금 이자', `일요일에 시작하는 한 주 동안 가장 적었던 잔액에 이율대로 이자가 붙어요(넣고 빼기는 언제든, 상한 없음). 열매는 정수만 붙고, 1개가 안 되는 이자는 모아 두었다가 1개가 되면 붙어요. 지금 이율(한 주 ${c.rate}%)로는 50개면 한 주에 ${ex(50)}개, 100개면 ${ex(100)}개, 300개면 ${ex(300)}개이고, 이자에도 이자가 붙어 1년(52주) 뒤에는 100개가 약 ${yr(100)}개, 300개가 약 ${yr(300)}개가 돼요.`,
+      sel('rate', '보통 예금 이자', (x) => (x ? `한 주 ${x}%` : '이자 쉬기'))),
     row('적금', `매주 한 번 같은 수를 넣고, 정한 주만큼 다 넣으면 그다음 주부터 넣은 열매와 보너스를 함께 찾아요. 지금 숫자로 매주 10개를 넣으면 ${c.sv_weeks}주 뒤에 ${svGet}개를 찾아요. 중간에 깨면 넣은 열매만 돌려받아요. 바꾸면 새로 드는 적금부터 바뀌고, 이미 든 적금은 들 때의 숫자 그대로예요.`,
       sel('sv_weeks', '적금 주 수', (x) => `${x}주`),
       sel('sv_bonus', '적금 보너스', (x) => (x ? `보너스 ${x}%` : '보너스 없음'))),
