@@ -3879,6 +3879,7 @@ export class Village {
       const p = o.userData.pick;
       if (p.type === 'building') { this.walkTo(p.id); return true; }
       if (p.type === 'mypet') { this.petFollower(p.owner, p.item); return true; }
+      if (p.type === 'tabledish') { if (this.on.onTableDish) this.on.onTableDish(p.table, p.slot); return true; } // 식탁에 차린 요리 (2026-12-09)
       // 애완동물 집에서 쉬는 동물: 누르면 깨어나 깡충 (걸어가지 않는다)
       if (p.type === 'restpet') { const info = H.pokeRest(p.item); if (info && this.on.onRestPet) this.on.onRestPet(info); return true; }
       if (p.type === 'homeitem' && H.slidePath && H.slidePath(p.id)) {

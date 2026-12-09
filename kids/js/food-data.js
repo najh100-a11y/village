@@ -6,7 +6,7 @@ export const FOOD = {
   flour: { name: '밀가루', unit: '봉지' },
   bread: { name: '빵', unit: '개', icon: '🍞' },
 };
-export const FOOD_CONF = { price: 2, hunger: true, minutes: 40, mill: 3, bake: 2, eat: 40, dish: 20, hungry: 30, peckish: 60, full: 95, stuff: 1, give_day: 5, tax: 10 };
+export const FOOD_CONF = { price: 2, hunger: true, minutes: 40, mill: 3, bake: 2, eat: 40, dish: 20, hungry: 30, peckish: 60, full: 95, stuff: 1, give_day: 5, tax: 10, snack: 3, snack_day: 10 };
 
 // 배부름 단계: 든든해요(60 이상), 출출해요(30~59), 배고파요(30 미만: 천천히 걷고 달리기를 못 한다)
 export function bellyLevel(full, c = FOOD_CONF) {

@@ -92,7 +92,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
       h('div', { class: 'belly-top' }, h('span', { class: 'belly-face', 'aria-hidden': 'true' }, B.icon), h('div', {}, h('b', {}, B.name), h('span', {}, `배부름 ${Math.round(f)}`))),
       h('div', { class: 'bar belly-bar', role: 'img', 'aria-label': `배부름 ${Math.round(f)} / 100` }, h('b', { style: `width:${f}%;background:${B.color}` }), h('i', { style: `left:${c.hungry}%` }), h('i', { style: `left:${c.peckish}%` })),
       h('p', { class: 'note' }, c.hunger
-        ? `마을에서 놀면 배가 조금씩 꺼져요(${c.minutes}분쯤 놀면 배가 고파져요). 배가 고프면 천천히 걷고 달리기를 못 해요. 빵 하나를 먹으면 배가 ${c.eat}만큼, 마을 식탁에서 친구 요리를 먹으면 ${c.dish}만큼 차요.`
+        ? `마을에서 놀면 배가 조금씩 꺼져요(${c.minutes}분쯤 놀면 배가 고파져요). 배가 고프면 천천히 걷고 달리기를 못 해요. 빵 하나를 먹으면 배가 ${c.eat}만큼, 마을 식탁에서 친구 요리를 먹으면 ${c.dish}만큼 차요. 길가 나무 열매는 하나에 ${c.snack}만큼 아주 살짝 차요(하루 ${c.snack_day}번까지).`
         : '지금은 선생님이 배고픔을 쉬게 했어요. 배가 꺼지지 않아요.'));
   }
   function stock() {
@@ -273,7 +273,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
         h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => { view = () => bakeGame(bakeN); redraw(); } }, `🥣 반죽 시작 (빵 ${bakeN * c.bake}개)`)))
         : h('section', { class: 'bank-sec' }, h('p', { class: 'bank-good' }, '밀가루가 없어요. 진숲 방앗간에서 밀을 빻아 와요.'),
           h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('mill'); } }, '🌾 방앗간으로 가기'))));
-      out.push(h('p', { class: 'note' }, '구운 빵은 먹거나, 친구에게 나눠 주거나, 무역 항구에 온 다른 마을 배에 팔 수 있어요(빵 하나에 열매 1개).'));
+      out.push(h('p', { class: 'note' }, `구운 빵은 먹거나, 친구에게 나눠 주거나, 무역 항구에 온 다른 마을 배에 팔 수 있어요(빵 하나에 열매 ${c.price + 1}개, 빵집에서 사는 값보다 1개 더).`));
     } else if (tab === 'export') {
       // 다른 나라 수출 빵: 빵집 밀가루로 빵 상자를 구우면 빵집이 품삯을 주고 수출 대금을 받는다 (마을 일터 일감)
       const seen = new Set();
@@ -283,7 +283,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
         h('div', { class: 'wk-jobs' }, exJobs.map((j) => h('div', { class: 'wk-job ex' }, h('span', { class: 'wk-ic', 'aria-hidden': 'true' }, '📦'),
           h('div', {}, h('b', {}, j.ex ? `${j.ex.country}에 보낼 빵 상자` : '수출할 빵 상자'), h('span', {}, `오븐 ${String(j.spot).slice(2)} · ${j.step || 0}/${j.steps || 3}단계${(j.crew || []).length ? ` · ${j.crew.join(', ')}` : ''}`)),
           j.me ? h('span', { class: 'wk-mine' }, '내 단계 끝') : h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => openExportJob(j.spot) }, `${(j.step || 0) + 1}단계`)))),
-        h('p', { class: 'note' }, '마을 일은 하루에 몇 번까지만 할 수 있어요(다른 회사 일과 함께 세요).')));
+        h('p', { class: 'note' }, '한 친구는 한 일에서 한 단계만 할 수 있어요. 다른 일은 하루에 얼마든지 할 수 있어요.')));
     } else {
       out.push(h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
         h('p', {}, '빵 반죽이 부푸는 것은 이스트(효모) 덕분이에요. 이스트는 세포 하나로 된 아주 작은 균류예요. 반죽 속 당을 먹고(발효) 이산화탄소 기체를 내뿜는데, 이 기체가 반죽 속 글루텐에 갇혀 빵이 부풀어요.'),
@@ -400,8 +400,16 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     paint();
     if (r.filled) toast(`친구 요리를 먹었더니 배가 ${conf().dish}만큼 찼어요. ${BELLY[level()].name}.`, 3000);
   }
+  // 길가 나무 열매를 다 먹었을 때 (2026-12-09): 배가 아주 살짝(snack) 찬다. 하루 snack_day번까지, 20초 안에 또 먹으면 그대로 (서버가 센다)
+  async function snack() {
+    if (!data || !enabled() || !conf().hunger) return null;
+    let r = null;
+    try { r = await rpc('kids_food_snack', { p_token: getToken() }); } catch (e) { if (e.code === 'SESSION') onSessionLost(); return null; }
+    if (r && r.full != null) { data = { ...data, full: Number(r.full) }; paint(); }
+    return r;
+  }
   if (btn) btn.addEventListener('click', () => openEat());
-  const api = { load, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, level, nextTab: (t) => { wantTab = t; }, get data() { return data; } };
+  const api = { load, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, snack, level, nextTab: (t) => { wantTab = t; }, get data() { return data; } };
   if (window.kvDemo) window.kvFood = api; // 체험판 시험용
   return api;
 }

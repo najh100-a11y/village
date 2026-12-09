@@ -1,7 +1,7 @@
 // 진숲 어린이 마을 — 체험판 (서버 없이 이 브라우저 안에서만 돌아가는 가짜 서버)
 // 실제 서버의 RPC 함수와 같은 이름, 같은 규칙으로 흉내 낸다.
 import PLAN from './plan-data.js';
-import { FISH, FRIDGE as FRIDGE_IDS } from './play-data.js';
+import { FISH, FRIDGE as FRIDGE_IDS, RECIPES } from './play-data.js';
 import { toJpeg } from './images.js';
 import { cleanChat } from './chatfilter.js';
 import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, VEG_IDS, FLOWER_IDS, CROP_IDS, SPACES, BUILD_IDS, WALLS, FLOORS, INDOOR, cleanRooms, migrateLayout, XMAS_SET } from './homeitems.js';
@@ -824,6 +824,52 @@ export class DemoBackend {
     this.db.dishes = this.db.dishes.slice(-200);
     return { id, name };
   }
+  // ---------- 우리 집 식탁에 차린 요리 (2026-12-09, sql/2026-12-09-home-dishes.sql과 같은 규칙) ----------
+  kids_home_dish_put({ p_token, p_table, p_slot, p_name, p_kind, p_items }) {
+    const me = this.session(p_token, 'child');
+    this.gate(me);
+    const SLOTS = { h_dtable: 4, y_picnic: 2, h_table: 1 };
+    const e = (this.db.homes[me] || []).find((x) => x.id === p_table);
+    const n = e ? SLOTS[e.k] || 0 : 0;
+    if (!n) fail('NO_TABLE');
+    if (!(Number.isInteger(p_slot) && p_slot >= 0 && p_slot < n)) fail('BAD_DISH');
+    let name;
+    if (p_kind === 'recipe') {
+      const rc = Array.isArray(p_items) && p_items.length === 1 ? RECIPES.find((r) => r.id === p_items[0]) : null;
+      const book = (this.db.cook && this.db.cook[me]) || {};
+      if (!rc || !(book[rc.id] && book[rc.id].times > 0)) fail('BAD_DISH');
+      name = rc.name;
+    } else if (['soup', 'fry', 'grill', 'salad'].includes(p_kind)) {
+      if (!Array.isArray(p_items) || p_items.length < 1 || p_items.length > 4) fail('BAD_DISH');
+      const caught = new Set(this.db.fish.filter((f) => f.child === me).map((f) => `fish_${f.fish}`));
+      for (const it of p_items) {
+        if (FRIDGE_IDS.includes(it)) continue;
+        const k = FISH.find((f) => `fish_${f.id}` === it);
+        if (k && k.rarity >= 0 && caught.has(it)) continue;
+        fail('BAD_DISH');
+      }
+      name = [...cleanChat(p_name || '')].slice(0, 16).join('') || '나의 요리';
+    } else fail('BAD_DISH');
+    this.db.homeDishes = this.db.homeDishes || {};
+    const mine = Object.values(this.db.homeDishes).filter((d) => d.child === me);
+    if (mine.some((d) => Date.now() - d.at < 3000)) fail('TOO_FAST');
+    this.db.homeDishes[`${me}|${p_table}|${p_slot}`] = { child: me, table: p_table, slot: p_slot, name, kind: p_kind, items: p_items.slice(), on: true, at: Date.now() };
+    return { table: p_table, slot: p_slot, name, kind: p_kind, items: p_items.slice() };
+  }
+  kids_home_dish_clear({ p_token, p_table, p_slot }) {
+    const me = this.session(p_token, 'child');
+    const d = (this.db.homeDishes || {})[`${me}|${p_table}|${p_slot}`];
+    if (d) d.on = false;
+    return { ok: true };
+  }
+  kids_home_dishes({ p_token, p_child = null }) {
+    const me = this.session(p_token, 'child');
+    const host = p_child || me;
+    const SLOTS = { h_dtable: 4, y_picnic: 2, h_table: 1 };
+    const lay = this.db.homes[host] || [];
+    return Object.values(this.db.homeDishes || {}).filter((d) => d.child === host && d.on && lay.some((e) => e.id === d.table && d.slot < (SLOTS[e.k] || 0)))
+      .map((d) => ({ table: d.table, slot: d.slot, name: d.name, kind: d.kind, items: d.items, at: d.at }));
+  }
   dishEaters(id) {
     return (this.db.dishEats || []).filter((e) => e.dish === id).map((e) => (this.db.children.find((x) => x.id === e.child) || {}).village_name).filter(Boolean);
   }
@@ -1404,7 +1450,7 @@ export class DemoBackend {
     const h = strHash(`kids_trade:${d}`), c = this.tradeConf();
     const t0 = Math.floor(h / 1440) % 7;
     if (this.db.trade.some((o) => o.day === d)) { // 예전 체험판 기록: 빵 주문(넷째 배)만 더한다
-      this.db.trade.push({ id: Date.now() * 10 + 4, day: d, slot: 4, town: TOWNS[(t0 + 6) % 7], item: 'bread', size: 1, need: c.trade_need, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] });
+      this.db.trade.push({ id: Date.now() * 10 + 4, day: d, slot: 4, town: TOWNS[(t0 + 6) % 7], item: 'bread', size: 1, need: Math.max(2, Math.ceil(c.trade_need / (this.foodConf().price + 1))), price: this.foodConf().price + 1, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] });
       return;
     }
     const i1 = VEG_IDS[h % VEG_IDS.length], i2 = FLOWER_IDS[Math.floor(h / 8) % FLOWER_IDS.length];
@@ -1415,7 +1461,7 @@ export class DemoBackend {
       const size = HARVEST[item].sell;
       this.db.trade.push({ id: Date.now() * 10 + slot, day: d, slot, town, item, size, need: size * c.trade_need, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] });
     });
-    this.db.trade.push({ id: Date.now() * 10 + 4, day: d, slot: 4, town: TOWNS[(t + 6) % 7], item: 'bread', size: 1, need: c.trade_need, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] });
+    this.db.trade.push({ id: Date.now() * 10 + 4, day: d, slot: 4, town: TOWNS[(t + 6) % 7], item: 'bread', size: 1, need: Math.max(2, Math.ceil(c.trade_need / (this.foodConf().price + 1))), price: this.foodConf().price + 1, got: 0, bonus: c.trade_bonus, done: false, gives: [], paid: [] }); // 2026-12-09: 빵 배는 빵집 값보다 1개 더
     // 체험판: 예시 친구가 첫 주문에 조금 보내 둔다
     const o = this.db.trade.find((x) => x.day === d && x.slot === 1), ex = this.db.children.find((x) => x.id === 'c3');
     if (o && ex) { o.got = o.size * 3; o.gives.push({ child: ex.id, n: o.size * 3 }); }
@@ -1423,7 +1469,7 @@ export class DemoBackend {
   tradeJson(me) {
     const d = today(), info = this.sellInfo(me);
     const orders = (this.db.trade || []).filter((o) => o.day === d).sort((a, b) => a.slot - b.slot).map((o) => ({
-      id: o.id, slot: o.slot, town: o.town, item: o.item, size: o.size, need: o.need, got: o.got, bonus: o.bonus, done: o.done,
+      id: o.id, slot: o.slot, town: o.town, item: o.item, size: o.size, price: o.price || 1, need: o.need, got: o.got, bonus: o.bonus, done: o.done,
       mine: o.gives.filter((g) => g.child === me).reduce((a, g) => a + g.n, 0),
       helpers: [...new Set(o.gives.map((g) => g.child))].map((id) => (this.db.children.find((c) => c.id === id) || {}).village_name).filter(Boolean),
       paid: o.paid.includes(me) }));
@@ -1439,7 +1485,8 @@ export class DemoBackend {
     const o = (this.db.trade || []).find((x) => x.id === p_order && x.day === today()) || fail('NO_ORDER');
     if (o.done) fail('ORDER_DONE');
     k = Math.min(k, Math.ceil((o.need - o.got) / o.size));
-    if (info.today + k > info.cap) fail('SELL_DAY');
+    const pay = k * Math.max(1, o.price || 1);
+    if (info.today + pay > info.cap) fail('SELL_DAY');
     const n = o.size * k;
     if (o.item === 'bread') {
       if ((this.foodsOf(me).bread || 0) < n) fail('NO_ITEM');
@@ -1448,9 +1495,9 @@ export class DemoBackend {
       if ((this.cropsOf(me)[o.item] || 0) < n) fail('NO_ITEM');
       this.addCrop(me, o.item, -n);
     }
-    this.child(me).fruits += k;
+    this.child(me).fruits += pay;
     this.db.sellLog = this.db.sellLog || [];
-    this.db.sellLog.push({ id: Date.now(), child: me, kind: 'trade', item: o.item, n, fruits: k, at: nowIso() });
+    this.db.sellLog.push({ id: Date.now(), child: me, kind: 'trade', item: o.item, n, fruits: pay, at: nowIso() });
     o.gives.push({ child: me, n });
     o.got += n;
     let done = false;
@@ -1459,7 +1506,7 @@ export class DemoBackend {
       this.worksDb().ledger.push({ account: 'ship', day: iso(new Date()), kind: 'fee', amount: 2, item: 'trade_' + o.town }); // 진숲 조선소 운임 (서버 kids__ship_trade_trg)
       for (const id of new Set(o.gives.map((g) => g.child))) { if (!o.paid.includes(id)) { o.paid.push(id); const c = this.db.children.find((x) => x.id === id); if (c) c.fruits += o.bonus; } }
     }
-    return { ...this.tradeJson(me), got: k, gave: n, item: o.item, done, bonus: done ? o.bonus : 0 };
+    return { ...this.tradeJson(me), got: pay, gave: n, item: o.item, done, bonus: done ? o.bonus : 0 };
   }
   kids_t_trade({ p_token }) {
     this.session(p_token, 'teacher');
@@ -1920,7 +1967,7 @@ export class DemoBackend {
     if (p_step != null && p_step !== b.step) fail('STEP_TAKEN');
     W.steps = W.steps || [];
     if (W.steps.some((x) => x.break === b.id && x.child === me)) fail('STEP_MINE');
-    if (W.steps.filter((x) => x.child === me && iso(new Date(x.at)) === td).length >= c.cap) fail('JOB_CAP');
+    if (c.cap <= 0) fail('JOB_PAUSED'); // 2026-12-09: 하루 몇 번 제한은 없다 (한 일에서 한 단계만)
     W.steps.push({ break: b.id, step: b.step, child: me, wage: c.wage, at: Date.now() });
     b.step++;
     const fin = b.step >= b.steps;
@@ -2133,7 +2180,7 @@ export class DemoBackend {
   foodConf() {
     const v = this.db.foodConf || {}, n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
     return { price: n(v.price, 2, 1, 5), hunger: n(v.on, 1, 0, 1) === 1, minutes: n(v.minutes, 40, 20, 120), mill: 3, bake: 2, eat: 40, dish: 20, hungry: 30, peckish: 60, full: 95,
-      stuff: 1, give_day: 5, tax: this.worksConf().tax };
+      stuff: 1, give_day: 5, tax: this.worksConf().tax, snack: 3, snack_day: 10 };
   }
   foodsOf(me) {
     const out = {};
@@ -2147,6 +2194,19 @@ export class DemoBackend {
     if (v < 0) fail('NO_FOOD');
     if (v > 99) fail('BAG_FULL');
     f[food] = v;
+  }
+  // 길가 나무 열매 (2026-12-09, sql/2026-12-09-tree-snack.sql과 같은 규칙)
+  kids_food_snack({ p_token }) {
+    const me = this.session(p_token, 'child');
+    const c = this.foodConf();
+    if (!c.hunger) return { filled: false, off: true };
+    const H = this.hungerOf(me), mine = (this.db.foodLog || []).filter((l) => l.child === me && l.kind === 'snack');
+    if (mine.some((l) => Date.now() - new Date(l.at).getTime() < 20000)) return { filled: false, fast: true, full: H.belly };
+    const n = mine.filter((l) => l.at >= startOfToday()).length;
+    if (n >= c.snack_day) return { filled: false, left: 0, full: H.belly };
+    const full = this.hungerAdd(me, c.snack);
+    this.foodLog(me, 'snack', 1);
+    return { filled: true, add: c.snack, left: c.snack_day - n - 1, full };
   }
   foodLog(me, kind, n) { (this.db.foodLog || (this.db.foodLog = [])).push({ child: me, kind, n, at: nowIso() }); }
   hungerOf(me) {

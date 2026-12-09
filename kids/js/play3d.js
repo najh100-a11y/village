@@ -607,6 +607,7 @@ export function createPlay3D(ctx) {
   const { village: v, rpc, getToken, onSessionLost, onCelebrate, setActivity, setScene, hub, onlineFriends } = ctx;
   const ui = new GameUI(v);
   v.buildDish = makeFreeDish; // 마을 식탁 접시 그리기
+  v.buildRecipeDish = (id) => { const r = RECIPES.find((x) => x.id === id); return r ? makeDish(r) : null; }; // 우리 집 식탁의 요리책 요리
   let cur = null; // 지금 하는 놀이 { id, game }
   let menuTok = 0;
 
@@ -2148,6 +2149,17 @@ export function createPlay3D(ctx) {
   let freeReady = false;
   // 요리하는 곳 이름: 내 집 주방이면 '우리 집 주방', 아니면 놀이 마당 '숲속 부엌'
   const kitchenName = () => (v.atHome && v.homeSpace && v.homeSpace.kitchenSpot ? '우리 집 주방' : '숲속 부엌');
+  // 우리 집 식탁에 차리기 (2026-12-09): 집 주방에서 요리했을 때. 탁자 빈자리(없으면 가장 먼저 차린 자리)를 골라 서버에 올리고 바로 그린다
+  const homeKitchen = () => !!(v.atHome && v.homeSpace && v.homeSpace.kitchenSpot && v.homeSpace.freeDishSlot);
+  const homeTable = () => homeKitchen() && v.homeSpace.hasDishTable();
+  async function putOnHomeTable(kind, items, name) {
+    const H = v.homeSpace, at = H && H.freeDishSlot();
+    if (!at) throw Object.assign(new Error('NO_TABLE'), { code: 'NO_TABLE' });
+    const r = await rpc('kids_home_dish_put', { p_token: getToken(), p_table: at.table, p_slot: at.slot, p_name: name, p_kind: kind, p_items: items });
+    if (v.atHome && v.homeSpace) v.homeSpace.putTableDish({ table: r.table, slot: r.slot, name: r.name, kind: r.kind, items: r.items });
+    return { ...r, k: at.k };
+  }
+  const TABLE_NAME = { h_dtable: '식탁', y_picnic: '마당 피크닉 탁자', h_table: '동그란 탁자' };
   async function cookMenu() {
     const tok = ++menuTok;
     modal.open(kitchenName(), h('div', { class: 'mem game cook' }, h('p', { class: 'empty-big' }, '요리책을 펴고 있어요…')), { cls: 'game-sheet', onClose: () => { if (tok === menuTok) menuTok++; } });
@@ -2790,6 +2802,34 @@ export function createPlay3D(ctx) {
       if (!live(game)) return;
       ui.setPanel(h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cookMenu(); } }, '다른 요리 고르기'));
       ui.setMain('한 번 더', { onClick: () => { stopAll(); cook({ recipe: r }); } });
+      // 우리 집 주방에서 만들었으면 식탁에 차릴 수 있다
+      if (homeTable() && !together) {
+        let putting = false;
+        ui.setPanel(h('div', { class: 'g-row wrap' },
+          h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cook({ recipe: r }); } }, '한 번 더'),
+          h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cookMenu(); } }, '다른 요리 고르기')));
+        ui.setMain('우리 식탁에 차리기', {
+          pulse: true,
+          onClick: async () => {
+            if (putting) return;
+            putting = true;
+            ui.setMain('…', { disabled: true });
+            try {
+              const res = await putOnHomeTable('recipe', [r.id], r.name);
+              if (!live(game)) return;
+              sfx.success();
+              ui.banner('우리 집 식탁에 차렸어요!', `${TABLE_NAME[res.k] || '식탁'} 위에 ${r.name}`, 2600);
+              ui.say('주방에서 나와 식탁을 보면 차린 요리가 있어요. 친구가 놀러 오면 볼 수 있어요.');
+              ui.setMain('한 번 더', { onClick: () => { stopAll(); cook({ recipe: r }); } });
+            } catch (e) {
+              putting = false;
+              if (lost(e)) return;
+              toast(message(e), 3000);
+              ui.setMain('우리 식탁에 차리기', { pulse: true });
+            }
+          },
+        });
+      }
     }
 
     game.update = (dt, time) => {
@@ -3168,38 +3208,69 @@ export function createPlay3D(ctx) {
       pl.pose = showPose;
       game.cam = camPlate;
       const name0 = dishName(items, kind);
-      ui.banner(`${name0} 완성!`, '이름을 붙여 마을 식탁에 올려 봐요', 2800);
+      // 우리 집 주방에서 만들었고 집에 탁자가 있으면 우리 집 식탁에 차리는 것이 먼저, 마을 식탁은 따로 (2026-12-09)
+      const home = homeTable();
+      ui.banner(`${name0} 완성!`, home ? '이름을 붙여 우리 집 식탁에 차려 봐요' : '이름을 붙여 마을 식탁에 올려 봐요', 2800);
       confetti();
       onCelebrate();
-      ui.say('요리 이름을 바꿔도 돼요. 다 되면 ‘식탁에 올리기’를 눌러요.', `${kitchenName()} · ${name0}`);
+      ui.say(home ? '요리 이름을 바꿔도 돼요. 다 되면 ‘우리 식탁에 차리기’를 눌러요. 마을 식탁에도 올릴 수 있어요.'
+        : homeKitchen() ? '요리 이름을 바꿔도 돼요. 집 꾸미기에서 식탁을 놓으면 우리 집 식탁에도 차릴 수 있어요.'
+          : '요리 이름을 바꿔도 돼요. 다 되면 ‘식탁에 올리기’를 눌러요.', `${kitchenName()} · ${name0}`);
       const input = h('input', { class: 'dish-name', maxlength: 12, value: name0, 'aria-label': '요리 이름' });
-      ui.setPanel(h('div', { class: 'g-row' }, input), h('div', { class: 'g-row wrap' },
-        h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cookFree(); } }, '처음부터 다시'),
-        h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cookMenu(); } }, '요리책 보기')));
-      let saving = false;
-      ui.setMain('식탁에 올리기', {
-        pulse: true,
-        onClick: async () => {
-          if (saving) return;
-          saving = true;
-          ui.setMain('…', { disabled: true });
-          try {
-            const r = await rpc('kids_dish_save', { p_token: getToken(), p_name: cleanChat(input.value) || name0, p_kind: kind, p_items: items });
-            if (!live(game)) return;
-            ui.banner('마을 식탁에 올렸어요!', r && r.name ? r.name : '', 2600);
-            sfx.success();
-            if (ctx.onDishShared) ctx.onDishShared();
-            ui.say('놀이 마당 남쪽 ‘마을 식탁’에 내 요리가 놓였어요. 친구들도 볼 수 있어요.');
-            ui.setPanel(h('div', { class: 'g-row wrap' }, h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cookMenu(); } }, '요리책 보기')));
-            ui.setMain('또 만들기', { onClick: () => { stopAll(); cookFree(); } });
-          } catch (e) {
-            saving = false;
-            if (lost(e)) return;
-            toast(message(e));
-            ui.setMain('식탁에 올리기', { pulse: true });
-          }
-        },
-      });
+      const nameNow = () => cleanChat(input.value) || name0;
+      let saving = false, putting = false, shared = false, placed = false;
+      const chips = () => h('div', { class: 'g-row wrap' },
+        home && placed && !shared ? h('button', { class: 'g-chip', type: 'button', onclick: () => shareVillage() }, '마을 식탁에도 올리기') : null,
+        home && !placed ? h('button', { class: 'g-chip', type: 'button', onclick: () => shareVillage() }, '마을 식탁에 올리기') : null,
+        placed || shared ? null : h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cookFree(); } }, '처음부터 다시'),
+        h('button', { class: 'g-chip', type: 'button', onclick: () => { stopAll(); cookMenu(); } }, '요리책 보기'));
+      const drawPanel = () => ui.setPanel(placed || shared ? null : h('div', { class: 'g-row' }, input), chips());
+      const afterDone = () => {
+        drawPanel();
+        if (home && !placed) ui.setMain('우리 식탁에 차리기', { pulse: true, onClick: () => shareHome() });
+        else if (!home && !shared) ui.setMain('식탁에 올리기', { pulse: true, onClick: () => shareVillage() });
+        else ui.setMain('또 만들기', { onClick: () => { stopAll(); cookFree(); } });
+      };
+      async function shareVillage() {
+        if (saving || shared) return;
+        saving = true;
+        if (!home) ui.setMain('…', { disabled: true });
+        try {
+          const r = await rpc('kids_dish_save', { p_token: getToken(), p_name: nameNow(), p_kind: kind, p_items: items });
+          if (!live(game)) return;
+          shared = true;
+          ui.banner('마을 식탁에 올렸어요!', r && r.name ? r.name : '', 2600);
+          sfx.success();
+          if (ctx.onDishShared) ctx.onDishShared();
+          ui.say('놀이 마당 남쪽 ‘마을 식탁’에 내 요리가 놓였어요. 친구들도 볼 수 있어요.');
+        } catch (e) {
+          if (lost(e)) return;
+          toast(message(e));
+        }
+        saving = false;
+        if (live(game)) afterDone();
+      }
+      async function shareHome() {
+        if (putting || placed) return;
+        putting = true;
+        ui.setMain('…', { disabled: true });
+        try {
+          const r = await putOnHomeTable(kind, items, nameNow());
+          if (!live(game)) return;
+          placed = true;
+          sfx.success();
+          ui.banner('우리 집 식탁에 차렸어요!', `${TABLE_NAME[r.k] || '식탁'} 위에 ${r.name}`, 2600);
+          ui.say('주방에서 나와 식탁을 보면 차린 요리가 있어요. 친구가 놀러 오면 볼 수 있어요.');
+        } catch (e) {
+          if (lost(e)) return;
+          toast(message(e), 3000);
+        }
+        putting = false;
+        if (live(game)) afterDone();
+      }
+      drawPanel();
+      if (home) ui.setMain('우리 식탁에 차리기', { pulse: true, onClick: () => shareHome() });
+      else ui.setMain('식탁에 올리기', { pulse: true, onClick: () => shareVillage() });
     }
 
     const onTapBase = (ray, x, y) => {

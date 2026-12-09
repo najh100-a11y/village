@@ -60,7 +60,8 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   const acc = (id) => ((data && data.accounts) || []).find((a) => a.id === id) || { id, cash: 0, days: [], today: {} };
   const jobs = (account) => ((data && data.jobs) || []).filter((j) => (!account || j.account === account) && (hasFirms() || !FIRMS.includes(j.account)));
   const jobOf = (spot) => ((data && data.jobs) || []).find((j) => j.spot === spot) || null;
-  const left = () => Math.max(0, conf().cap - ((data && data.mine) || 0));
+  // 2026-12-09: 하루 몇 번 제한이 없어졌다. 한 일에서 한 단계만 하고, 다른 일은 얼마든지 한다. cap 0은 선생님이 마을 일을 쉬게 한 것
+  const paused = () => conf().cap <= 0;
 
   function apply(r) {
     data = r;
@@ -125,7 +126,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   }
   function capLine() {
     const c = conf(), mine = (data && data.mine) || 0;
-    return h('p', { class: 'wk-cap' }, data.sunday ? '주일에는 일을 쉬어요' : `오늘 한 일 ${mine}/${c.cap}번 · 한 단계에 품삯 열매 ${c.wage}개 · 한 일은 세 단계를 세 친구가 하나씩`);
+    return h('p', { class: 'wk-cap' }, data.sunday ? '주일에는 일을 쉬어요' : paused() ? '지금은 선생님이 마을 일을 쉬게 했어요' : `오늘 한 일 ${mine}번 · 한 단계에 품삯 열매 ${c.wage}개 · 한 일은 세 단계를 세 친구가 하나씩, 다른 일은 얼마든지`);
   }
   // 회사 통장: 가진 열매, 오늘 들어오고 나간 것, 지난 7일
   function ledger(id) {
@@ -164,12 +165,12 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     if (j.me) act = h('span', { class: 'wk-mine' }, '내 단계 끝 · 다른 친구 차례'); // 같은 일에서는 한 단계만
     else if (j.kind === 'inspect') {
       act = atHouse === 'power' && !data.sunday
-        ? h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: !left(), onclick: () => startJob(j) }, '점검하기')
+        ? h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: paused(), onclick: () => startJob(j) }, '점검하기')
         : h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('co_power'); } }, '관리소로 가기');
     } else if (houseOf(j.spot)) { // 수출 가구(목공소 안 작업대)와 빵 상자(빵집 오븐): 그 건물에서 한다
       const hs = houseOf(j.spot);
       act = hs.door === 'co_wood' && atHouse === 'wood' && !data.sunday
-        ? h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: !left(), onclick: () => startJob(j) }, '만들기')
+        ? h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: paused(), onclick: () => startJob(j) }, '만들기')
         : h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); if (hs.door === 'bakery') goBakeryExport(); else goPlace(hs.door); } }, `${pj(hs.name, '으로', '로')} 가기`);
     } else act = h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('job_' + j.spot); } }, '가기');
     const ex = exportOf(j);
@@ -362,10 +363,10 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     out.push(h('ol', { class: 'fd-steps jg-steps' }, L.map((x, i) => h('li', { class: i < st ? 'done' : i === st ? 'now' : '' }, x.name, i < st && crew[i] ? h('small', {}, ` (${crew[i]})`) : null))));
     if (data.sunday) { out.push(sundayBox()); }
     else if (j.me) out.push(h('p', { class: 'bank-good' }, '이 일에서 내 단계는 끝났어요. 다음 단계는 다른 친구가 해요. 친구에게 알려 줘요!'));
-    else if (!left()) out.push(h('p', { class: 'bank-good' }, `오늘은 일을 ${c.cap}번 다 했어요. 내일 또 일해요!`));
+    else if (paused()) out.push(h('p', { class: 'bank-good' }, '지금은 선생님이 마을 일을 쉬게 했어요.'));
     else {
       out.push(h('p', {}, `${st + 1}단계: ${L[st].name}. ${L[st].lead}`),
-        h('p', { class: 'note' }, `이 단계를 마치면 ${pj((COMPANY[j.account] || COMPANY.wood).name, '이', '가')} 품삯 열매 ${c.wage}개를 줘요. 한 친구는 이 일에서 한 단계만 할 수 있어요.${ex ? ` 세 단계가 다 끝나면 회사에 수출 대금 열매 ${n1(ex.price)}개가 들어와요.` : ''} 오늘 ${left()}번 더 할 수 있어요.`),
+        h('p', { class: 'note' }, `이 단계를 마치면 ${pj((COMPANY[j.account] || COMPANY.wood).name, '이', '가')} 품삯 열매 ${c.wage}개를 줘요. 한 친구는 이 일에서 한 단계만 할 수 있어요. 다른 일은 하루에 얼마든지 할 수 있어요.${ex ? ` 세 단계가 다 끝나면 회사에 수출 대금 열매 ${n1(ex.price)}개가 들어와요.` : ''}`),
         h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => startJob(j) }, `${K.icon} ${st + 1}단계 시작`)));
     }
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기')));
@@ -373,7 +374,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   }
   function startJob(j) {
     if (data.sunday) { toast(message({ code: 'SUNDAY' }), 2800); return; }
-    if (!left()) { toast(message({ code: 'JOB_CAP' }), 2800); return; }
+    if (paused()) { toast(message({ code: 'JOB_PAUSED' }), 2800); return; }
     const back = () => { stopRaf(); view = () => preJob(j); redraw(); };
     const ex = exportOf(j), K = KIND[j.kind] || KIND.repair;
     const title = ex ? `${ex.country}에 보낼 ${PRODUCT[ex.product].name}` : spotInfo(j.spot).name;
@@ -401,7 +402,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       view = () => [h('p', { class: 'result-big' }, fin ? `고마워요! 다 ${K.done}` : `${r.step}단계를 마쳤어요!`),
         fin ? h('p', { class: 'bank-good' }, `${crew.length ? `${crew.join(', ')} 친구가 한 단계씩 함께 했어요. ` : ''}${ex ? `${exLine} ${co}에 수출 대금 열매 ${n1(ex.price)}개가 들어왔어요.` : ''}`)
           : h('p', { class: 'bank-good' }, `남은 ${r.steps - r.step}단계는 다른 친구가 해요. 마을 친구에게 알려 줘요!`),
-        h('p', {}, `${pj(co, '이', '가')} 품삯 열매 ${r.wage}개를 줬어요. ${left() ? `오늘 ${left()}번 더 일할 수 있어요.` : '오늘 일은 다 했어요. 내일 또 일해요!'}`),
+        h('p', {}, `${pj(co, '이', '가')} 품삯 열매 ${r.wage}개를 줬어요. 다른 일도 얼마든지 할 수 있어요.`),
         verse(j.account === 'car' ? 'skill' : 'heart'),
         h('div', { class: 'row' },
           h('button', { class: 'btn btn-soft', type: 'button', onclick: () => { tab = j.account; view = companyView; redraw(); } }, '다른 일 보기'),
@@ -445,8 +446,8 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     const parts = [exn ? `🌏 수출 일 ${exn}개` : '', rep ? `고칠 곳 ${rep}곳` : '', cl ? `닦을 판 ${cl}장` : '', ins ? `점검 ${ins}대` : '', pv ? `메울 길 ${pv}곳` : '', asm ? `조립할 차 ${asm}대` : '', bt ? `손볼 배 ${bt}척` : '',
       sb ? `지을 배 ${sb}척` : '', fu ? `만들 가구 ${fu}점` : '', bo ? `구울 빵 상자 ${bo}개` : ''].filter(Boolean);
     const first = list.find((j) => j.kind !== 'inspect');
-    return { icon: '🔨', title: '마을 일자리', sub: mine >= c.cap ? `오늘 일 ${mine}/${c.cap}번을 다 했어요` : parts.length ? `${parts.join(', ')} · 품삯 열매 ${c.wage}개` : '지금은 일이 없어요',
-      done: mine >= c.cap || !list.length, state: mine >= c.cap ? '다 함' : list.length ? '일 있음' : '없음',
+    return { icon: '🔨', title: '마을 일자리', sub: paused() ? '지금은 마을 일을 쉬어요' : parts.length ? `${parts.join(', ')} · 품삯 열매 ${c.wage}개` : '지금은 일이 없어요',
+      done: paused() || !list.length, state: paused() ? '쉬어요' : list.length ? '일 있음' : '없음',
       go: () => (first && houseOf(first.spot) && houseOf(first.spot).door === 'bakery' ? goBakeryExport() : goPlace(first ? (houseOf(first.spot) ? houseOf(first.spot).door : 'job_' + first.spot) : list.length ? 'co_power' : 'co_wood')) };
   }
   // 고장 난 벤치를 누르면

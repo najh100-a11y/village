@@ -10,6 +10,7 @@ import {
 } from './homeitems.js';
 import { h, toast, josa, confetti } from './ui.js';
 import { openPiano } from './piano.js';
+import { RECIPES, COOK_KIND, ingInfo } from './play-data.js';
 import { PET_ITEMS } from './pets-data.js';
 import { pianoKey, setScene, sceneNow } from './sound.js';
 
@@ -153,6 +154,7 @@ export function createHomeUI(o) {
     refreshRest();
     if (housesOn()) v.setHomeLook(st.look); // 마을의 우리 집도 서버에 있는 모양으로
     tidyLayout();
+    loadDishes(null);
     o.setActivity('home');
     o.sfx.door();
     document.body.classList.add('at-home');
@@ -210,6 +212,7 @@ export function createHomeUI(o) {
     guest = { id, name: r.name || '친구', locked: !!r.locked };
     v.enterHome(r.layout || [], guest.name, id, true, plan(r, r.avatar ? v.autoRoofOf(r.avatar) : null), back);
     if (v.homeSpace) v.homeSpace.setRestPets(Array.isArray(r.rest_pets) ? r.rest_pets : []); // 친구가 집에 두고 다니는 동물
+    loadDishes(id);
     o.setActivity('visit');
     o.sfx.door();
     document.body.classList.add('at-home');
@@ -218,6 +221,51 @@ export function createHomeUI(o) {
     const nb = o.features().nbr && o.nbr;
     toast(`${guest.name}네 집에 놀러 왔어요! 가구에 앉아 보고, 마당과 밭도 구경해요.${nb ? " 나갈 때 '인사 남기기'로 인사 스티커를 남겨 봐요." : ''}`, nb ? 4200 : 3200);
   }
+  // ---------- 식탁에 차린 요리 (2026-12-09) ----------
+  // 집에 들어가면 서버에서 받아 탁자 위에 그린다 (못 받으면 빈 식탁). 받는 사이 다른 집으로 옮겼으면 버린다
+  async function loadDishes(child) {
+    if (!v.homeSpace || !v.homeSpace.setTableDishes) return;
+    const want = child || 'me';
+    let list = [];
+    try { list = await o.rpc('kids_home_dishes', child ? { p_token: o.getToken(), p_child: child } : { p_token: o.getToken() }); } catch (e) { return; }
+    if (!v.atHome || !v.homeSpace || (guest ? guest.id : 'me') !== want) return;
+    v.homeSpace.setTableDishes(list);
+  }
+
+  // 차린 요리를 눌렀을 때: 무슨 요리인지 보여 주고, 내 집이면 치울 수 있다
+  function onTableDish(table, slot) {
+    const H = v.homeSpace;
+    const d = H && H.tableDish ? H.tableDish(table, slot) : null;
+    if (!d) return;
+    o.sfx.pop(true);
+    const rc = d.kind === 'recipe' ? RECIPES.find((r) => r.id === (d.items || [])[0]) : null;
+    const ck = COOK_KIND[d.kind];
+    const what = rc ? `요리책 요리 · ${rc.ref}에 나오는 음식` : ck ? `${ck[2]} ${ck[0]} · ${(d.items || []).map((id) => (ingInfo(id) || {}).name).filter(Boolean).join(', ')}` : '';
+    const whose = guest ? `${josa(guest.name, '이가', '가')} 우리 집 식탁에 차린 요리예요.` : '우리 집 식탁에 차린 요리예요. 친구가 놀러 오면 볼 수 있어요.';
+    const close = h('button', { class: 'btn btn-plain', type: 'button', onclick: () => o.modal.close() }, '닫기');
+    const clear = guest ? null : h('button', {
+      class: 'btn', type: 'button',
+      onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        try { await o.rpc('kids_home_dish_clear', { p_token: o.getToken(), p_table: table, p_slot: slot }); } catch (err) {
+          if (err.code === 'SESSION') { o.onSessionLost(); return; }
+          toast(o.message(err), 2600);
+          e.currentTarget.disabled = false;
+          return;
+        }
+        if (v.homeSpace) v.homeSpace.clearTableDish(table, slot);
+        o.modal.close();
+        toast('식탁을 깨끗이 치웠어요.', 2000);
+      },
+    }, '치우기');
+    o.openSheet(`🍽️ ${d.name || '요리'}`, h('div', { class: 'talk' },
+      h('p', { class: 'result-big' }, d.name || '요리'),
+      what ? h('p', {}, what) : null,
+      h('p', { class: 'note' }, whose),
+      guest ? null : h('p', { class: 'note' }, '집 식탁 요리는 보기 위한 요리라 먹어도 배가 차지 않아요. 배는 빵이나 마을 식탁의 친구 요리로 채워요. 주방에서 또 요리하면 빈자리에 차려지고, 자리가 다 차면 가장 먼저 차린 요리와 바뀌어요.'),
+      h('div', { class: 'row' }, close, clear)), 'talk-sheet');
+  }
+
   // ---------- 애완동물 집에서 쉬는 동물 ----------
   let ownedPets = [];
   function refreshRest() {
@@ -629,7 +677,8 @@ export function createHomeUI(o) {
       showGhost();
       return;
     }
-    const p = H.pickAt(ray);
+    let p = H.pickAt(ray);
+    if (p && p.type === 'tabledish') p = { type: 'homeitem', id: p.table }; // 꾸밀 때 차린 요리를 누르면 그 탁자를 고른 것으로
     if (p && (p.type === 'homeitem' || p.type === 'plant')) {
       const e = H.entry(p.id);
       if (!e) return;
@@ -1250,7 +1299,7 @@ export function createHomeUI(o) {
 
   return {
     enter, exit, reset, onPlant, onHomeItem, onSlide, onShopChanged, startEdit, stopEdit, visit, refreshGuest, openInvite, remotePiano, openBuild, openLook, ownerLeft, openLock,
-    onRestPet, rainWater,
+    onRestPet, rainWater, onTableDish,
     // 데리고 다니는 동물이 바뀌었을 때 (새로 산 동물도 우리 집 동물에 더한다)
     refreshRest(items) { if (Array.isArray(items)) ownedPets = [...new Set([...ownedPets, ...items])]; refreshRest(); },
     get editing() { return editing; },

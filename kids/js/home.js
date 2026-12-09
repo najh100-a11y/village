@@ -23,6 +23,16 @@ export const SLIDE_TILT = Math.atan2(1.32, 2.15);
 const SLIDE_C = { y: 0.8, z: 0.25 };
 // seats의 [x, z] 뒤에 [보는 쪽, 일어서는 곳 z]를 더 줄 수 있다 (식탁 의자: 식탁을 마주 보고, 의자 뒤로 일어선다)
 // upper: 2층 침대 위 칸. y(누우면 엉덩이 높이), side(사다리 옆 일어서는 곳 [x, z]), ladder(사다리 앞 오르는 곳 [x, z]), top(다 올랐을 때 발 높이)
+
+// 식탁에 차린 요리 자리 (2026-12-09, 서버 sql/2026-12-09-home-dishes.sql의 kids__dish_slots와 자리 수가 같다)
+// 탁자 물건 안 좌표 [x, 윗면 높이, z, 크기]. 식탁은 놓여 있는 흰 접시 네 개 위, 피크닉 탁자는 체크무늬 천 양옆, 동그란 탁자는 찻잔 옆
+export const DISH_SLOTS = {
+  h_dtable: [[-0.42, 0.815, -0.28, 0.55], [0.42, 0.815, -0.28, 0.55], [-0.42, 0.815, 0.28, 0.55], [0.42, 0.815, 0.28, 0.55]],
+  y_picnic: [[-0.52, 0.785, 0.16, 0.55], [0.55, 0.785, 0.18, 0.55]],
+  h_table: [[-0.15, 0.63, -0.12, 0.45]],
+};
+const DISH_ORDER = ['h_dtable', 'y_picnic', 'h_table'];
+
 const REST = {
   h_bed: { lie: true, seats: [[0, -0.05]], y: 0.86, side: 1.45, front: 1.95 },
   h_bunk: { lie: true, seats: [[0, -0.05]], y: 0.77, side: 1.45, front: 1.95, upper: { y: 1.87, side: [1.45, 1.14], ladder: [1.2, 1.14], top: 1.55 } },
@@ -1893,6 +1903,7 @@ export class HomeSpace {
     this.layout = list.map((e) => ({ ...e }));
     for (const it of this.items.values()) this.dropObj(it);
     this.items.clear();
+    this.tableDishes = [];
     for (const e of this.layout) this.addObj(e);
     this.rebuildObs();
     this.refreshRest();
@@ -1922,6 +1933,7 @@ export class HomeSpace {
     this.itemRoot.add(g);
     this.pickRoots.push(g);
     this.placeObj(it);
+    if (DISH_SLOTS[e.k] && (this.tableDishes || []).some((d) => d.table === e.id)) this.drawTableDishes(); // 탁자를 다시 그리면 차린 요리도 다시 올린다
   }
   placeObj(it) {
     const c = centerOf(it.e);
@@ -1966,6 +1978,56 @@ export class HomeSpace {
     this.refreshRest();
     return e;
   }
+
+  // ---------- 식탁에 차린 요리 (2026-12-09) ----------
+  // list: [{ table, slot, name, kind, items }] (서버 kids_home_dishes). 요리는 탁자 물건의 자식으로 붙여서 탁자를 옮기거나 돌리면 함께 움직인다
+  setTableDishes(list) { this.tableDishes = Array.isArray(list) ? list.filter((d) => d && d.table) : []; this.drawTableDishes(); }
+  putTableDish(d) {
+    this.tableDishes = (this.tableDishes || []).filter((x) => !(x.table === d.table && x.slot === d.slot));
+    this.tableDishes.push({ ...d, at: d.at || Date.now() });
+    this.drawTableDishes();
+  }
+  clearTableDish(table, slot) { this.tableDishes = (this.tableDishes || []).filter((x) => !(x.table === table && x.slot === slot)); this.drawTableDishes(); }
+  tableDish(table, slot) { return (this.tableDishes || []).find((x) => x.table === table && x.slot === slot) || null; }
+  drawTableDishes() {
+    for (const m of this.dishObjs || []) {
+      m.removeFromParent();
+      m.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        const mt = o.material;
+        if (mt && mt.userData && mt.userData.own) { if (mt.map) mt.map.dispose(); mt.dispose(); }
+      });
+    }
+    this.dishObjs = [];
+    for (const d of this.tableDishes || []) {
+      const it = this.items.get(d.table), S = it && DISH_SLOTS[it.e.k];
+      if (!it || !it.obj || !S || !S[d.slot]) continue;
+      let seed = 7;
+      for (const ch of `${d.table}${d.slot}${d.name || ''}`) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+      const m = d.kind === 'recipe' ? (this.v.buildRecipeDish ? this.v.buildRecipeDish(d.items && d.items[0]) : null)
+        : this.v.buildDish ? this.v.buildDish(d.kind, d.items || [], seed + 1) : null;
+      if (!m) continue;
+      const [x, y, z, sc] = S[d.slot];
+      m.scale.setScalar(sc);
+      m.position.set(x, y, z);
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.y = 0.1;
+      m.add(hit);
+      m.userData.pick = { type: 'tabledish', table: d.table, slot: d.slot };
+      it.obj.add(m);
+      this.dishObjs.push(m);
+    }
+  }
+  // 요리를 차릴 자리: 식탁, 피크닉 탁자, 동그란 탁자 차례로 빈자리. 다 차 있으면 가장 먼저 차린 요리 자리. 탁자가 없으면 null
+  freeDishSlot() {
+    const tables = this.layout.filter((e) => DISH_SLOTS[e.k]).sort((a, b) => DISH_ORDER.indexOf(a.k) - DISH_ORDER.indexOf(b.k));
+    if (!tables.length) return null;
+    for (const e of tables) for (let i = 0; i < DISH_SLOTS[e.k].length; i++) if (!this.tableDish(e.id, i)) return { table: e.id, slot: i, k: e.k };
+    let old = null;
+    for (const e of tables) for (let i = 0; i < DISH_SLOTS[e.k].length; i++) { const d = this.tableDish(e.id, i); if (!old || (d.at || 0) < old.at) old = { table: e.id, slot: i, k: e.k, at: d.at || 0 }; }
+    return old;
+  }
+  hasDishTable() { return this.layout.some((e) => DISH_SLOTS[e.k]); }
 
   // ---------- 애완동물 집에서 쉬는 동물 ----------
   // list: [{ item, name }] 집에서 쉬는 동물. 동물마다 맞는 집(그 동물만 받는 집을 먼저, 그다음 동물 쿠션)에 한 마리씩 놓는다

@@ -80,17 +80,18 @@ export function createTrade({ rpc, getToken, onFruits, onCrops, onSessionLost, o
   function orderCard(o) {
     const have = (o.item === 'bread' ? (data.foods || {}).bread : (data.crops || {})[o.item]) || 0, u = unitOf(o.item), nm = nameOf(o.item);
     const leftN = Math.max(0, o.need - o.got), leftB = Math.ceil(leftN / o.size);
-    const maxB = Math.min(Math.floor(have / o.size), leftB, capLeft(), 30);
+    const pay = Math.max(1, o.price || 1); // 묶음 하나에 주는 열매 (2026-12-09: 빵 배는 빵집 값보다 1개 더)
+    const maxB = Math.min(Math.floor(have / o.size), leftB, Math.floor(capLeft() / pay), 30);
     if (!want[o.id] || want[o.id] > maxB) want[o.id] = Math.max(1, Math.min(maxB, 1));
     const pct = Math.min(100, Math.round((o.got / o.need) * 100));
     const num = h('b', { class: 'share-n' }, String(want[o.id]));
     const step = (d) => { want[o.id] = Math.max(1, Math.min(maxB, want[o.id] + d)); num.textContent = String(want[o.id]); sendBtn.textContent = sendText(); };
-    const sendText = () => `${want[o.id] * o.size}${u} 보내기 (열매 ${want[o.id]}개)`;
+    const sendText = () => `${want[o.id] * o.size}${u} 보내기 (열매 ${want[o.id] * pay}개)`;
     const sendBtn = h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => give(o, want[o.id]) }, sendText());
     let act;
     if (o.done) act = h('p', { class: 'bank-good' }, o.paid ? `다 채웠어요! 함께 보낸 친구들과 보너스 열매 ${o.bonus}개를 받았어요. 🎉` : '마을 친구들이 다 채웠어요! 배가 떠날 준비를 해요. ⛵');
     else if (data.cap <= 0) act = h('p', { class: 'note' }, '지금은 선생님이 팔기를 쉬게 했어요.');
-    else if (!capLeft()) act = h('p', { class: 'note' }, '오늘 팔아서 받을 수 있는 열매를 다 받았어요. 내일 또 보내요!');
+    else if (capLeft() < pay) act = h('p', { class: 'note' }, capLeft() ? `오늘 팔아서 받을 수 있는 열매가 ${capLeft()}개 남아서 ${nm} 하나(열매 ${pay}개)는 내일 보내요.` : '오늘 팔아서 받을 수 있는 열매를 다 받았어요. 내일 또 보내요!');
     else if (maxB < 1) act = h('p', { class: 'note' }, have ? `${nm} ${o.size}${u}를 모으면 보낼 수 있어요 (지금 ${have}${u}).`
       : o.item === 'bread' ? '빵이 없어요. 들판의 밀을 진숲 방앗간에서 빻아 진숲 빵집에서 구워요(밀가루 한 봉지에 빵 2개).' : `수확 바구니에 ${josa(nm, '이', '가')} 없어요. 밭에서 길러 거둬 봐요.`);
     else act = h('div', { class: 'acts' },
@@ -104,7 +105,7 @@ export function createTrade({ rpc, getToken, onFruits, onCrops, onSessionLost, o
         h('div', {}, h('h3', {}, `${o.town}의 배`), h('p', { class: 'note' }, `${STORY[o.item] || '잔치를 한대요'}. ${nm} ${o.need}${u}가 필요해요.`))),
       h('div', { class: 'trade-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(o.need), 'aria-valuenow': String(o.got) },
         h('span', { style: `width:${pct}%` }), h('b', {}, `${o.got} / ${o.need}${u}`)),
-      h('p', { class: 'note' }, `${o.size}${u}마다 열매 1개 · 다 채우면 함께 보낸 친구 모두 열매 ${o.bonus}개 더${o.mine ? ` · 내가 보낸 ${o.mine}${u}` : ''}`),
+      h('p', { class: 'note' }, `${pay > 1 ? `${nm} ${o.size}${u}에 열매 ${pay}개` : `${o.size}${u}마다 열매 1개`} · 다 채우면 함께 보낸 친구 모두 열매 ${o.bonus}개 더${o.mine ? ` · 내가 보낸 ${o.mine}${u}` : ''}`),
       helpers.length ? h('p', { class: 'trade-helpers' }, `함께 채운 친구: ${helpers.slice(0, 12).join(', ')}${helpers.length > 12 ? ` 외 ${helpers.length - 12}명` : ''}`) : null,
       act);
   }
