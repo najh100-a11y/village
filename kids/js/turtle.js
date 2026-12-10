@@ -4,15 +4,17 @@
 // 처음 만난 바다 친구는 도감에 남고(서버 kids_sea_log), 떠다니는 바다 쓰레기를 주우면 마을이 함께 모은 수에 더한다.
 // 사람은 물속에서 숨을 쉴 수 없어서 바닷속에서는 숨 막대가 줄어든다. 다 줄면 저절로 물 위로 올라간다(물 위에서 4초면 다시 찬다).
 // 바닷속 세상은 처음 헤엄칠 때 짓고, 헤엄치지 않을 때는 감춘다. 친구 화면에는 내 거북이 헤엄치는 모습이 보인다(sw 메시지).
+// 바닷속 풍경(물빛, 물결 빛무늬, 빛줄기, 산호 정원, 다시마 숲, 물고기 무리, 쥐가오리, 공기 방울)은 js/seascape.js (2026-12-10).
 import * as THREE from './three.module.min.js';
 import { h, josa } from './ui.js';
-import { sfx } from './sound.js';
+import { sfx, setSeaAmb } from './sound.js';
 import { toon } from './avatar.js';
 import { mergeStatic } from './merge.js';
 import { landF, landLoop, WORLD_CENTER } from './isles.js';
 import { makeAnyPet } from './critters.js';
 import { PET_ITEMS } from './pets-data.js';
 import { SEABED, SWIM, TURTLE_SPOT, TURTLE_WATER, SEA_KINDS, SEA_IDS, REEFS, TRASH, TRASH_KINDS } from './turtle-data.js';
+import { buildSeascape, seaToon } from './seascape.js';
 
 const SEA_TOP = -1.15; // 바다 면 (world.js buildWater와 같다)
 const RIDE_SCALE = 2.7; // 타는 거북 크기 (데리고 다니는 거북은 1.9)
@@ -82,7 +84,7 @@ function buildSeaWorld(scene) {
   const tick = []; // 움직이는 것 (dt, t)
   const spots = []; // 만날 수 있는 바다 친구 자리 { kind, p }
   // 바닥
-  const bed = new THREE.Mesh(new THREE.CircleGeometry(250, 64), toon('#CDBB8C'));
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(250, 64), seaToon('#D9C79A'));
   bed.rotation.x = -Math.PI / 2;
   bed.position.set(WORLD_CENTER.x, SEABED, WORLD_CENTER.z);
   root.add(bed);
@@ -102,15 +104,8 @@ function buildSeaWorld(scene) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const m = new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    root.add(new THREE.Mesh(geo, m));
+    root.add(new THREE.Mesh(geo, seaToon('#ffffff', { vertexColors: true, side: THREE.DoubleSide })));
   }
-  // 바닷속에서 올려다보는 물 면
-  const ceil = new THREE.Mesh(new THREE.CircleGeometry(420, 72), new THREE.MeshBasicMaterial({ color: '#8BD6EE', transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
-  ceil.rotation.x = Math.PI / 2;
-  ceil.position.set(WORLD_CENTER.x, SEA_TOP - 0.03, WORLD_CENTER.z);
-  ceil.visible = false;
-  root.add(ceil);
   // 바닷속 마을
   const reefs = REEFS.map(reefCenter);
   const rnd = (() => { let s = 2024; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; })();
@@ -184,7 +179,7 @@ function buildSeaWorld(scene) {
       const tail = new THREE.ConeGeometry(0.16, 0.26, 4);
       tail.rotateX(-Math.PI / 2); tail.scale(0.3, 1, 1); tail.translate(0, 0, -0.36);
       const geo = mergeTwo(body, tail);
-      const im = new THREE.InstancedMesh(geo, toon('#B9CBDB'), N), fish = [];
+      const im = new THREE.InstancedMesh(geo, seaToon('#C4D6E4', { caus: false, wig: true }), N), fish = [];
       for (let i = 0; i < N; i++) fish.push({ r: 3 + rnd() * 2.2, y: (rnd() - 0.5) * 2.4, ph: rnd() * Math.PI * 2, w: 0.42 + rnd() * 0.08 });
       const cy = Math.max(floorAt(c.x, c.z) + 3.5, -7.5);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = V3(1, 1, 1), p = V3();
@@ -295,8 +290,10 @@ function buildSeaWorld(scene) {
     trash.push({ g, kind, y0, float, alive: true, back: 0, ph: rnd() * 6 });
   }
   tick.push((dt, t) => { for (const q of trash) if (q.alive) { q.g.position.y = q.y0 + Math.sin(t * (q.float ? 1.6 : 0.6) + q.ph) * (q.float ? 0.06 : 0.35); q.g.rotation.y += dt * 0.2; } });
+  // 바닷속 풍경 (js/seascape.js)
+  const scape = buildSeascape(root, { reefs, at, rnd, floorAt, landF, center: WORLD_CENTER, top: SEA_TOP, bed: SEABED, bound: SWIM.bound, kinds: REEFS.map((r) => r.kinds) });
   scene.add(root);
-  return { root, ceil, tick, spots, trash, reefs };
+  return { root, ceil: scape.ceil, scape, tick, spots, trash, reefs };
 }
 function mergeTwo(a, b) {
   const g = new THREE.BufferGeometry(), A = a.toNonIndexed(), Bn = b.toNonIndexed();
@@ -546,7 +543,14 @@ export function createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet 
       camLook.set(T.pos.x + fx * 5, T.pos.y + 0.6, T.pos.z + fz * 5);
       if (T.under) camPos.y = clamp(camPos.y, floorAt(camPos.x, camPos.z) + 0.6, SEA_TOP - 0.45);
       else camPos.y = Math.max(camPos.y, SEA_TOP + 1.6);
-      W.ceil.visible = v.camPos && v.camPos.y < SEA_TOP - 0.02;
+      const cam = v.camera ? v.camera.position : v.camPos;
+      W.scape.update(dt, T.t, {
+        cam, under: !!(cam && cam.y < SEA_TOP - 0.02), uw: v.uwK || 0, light: v.uwLight == null ? 1 : v.uwLight, fog: scene.fog.color,
+        turtle: T.pos, diving: T.under, speed: T.speed / SWIM.fast, px: v.renderer ? v.renderer.domElement.height : 600,
+      });
+      // 바닷속 소리: 잔잔한 물소리와 가끔 보글보글
+      if (T.under !== T.ambOn) { T.ambOn = T.under; setSeaAmb(T.under ? 1 : 0); }
+      if (T.under && (T.blipT = (T.blipT || 2) - dt) <= 0) { T.blipT = 1.6 + Math.random() * 3.2; sfx.bubble(); }
       game.focus = T.pos;
       game.skyExtra = T.under ? 0 : 30;
       if (sendNet && (T.sent += dt) > 0.2) {
@@ -593,6 +597,7 @@ export function createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet 
     scene.remove(t.M.pivot);
     t.M.pivot.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
     if (W) { W.root.visible = false; W.ceil.visible = false; }
+    setSeaAmb(0);
     if (hud) { hud.box.remove(); hud = null; }
     document.body.classList.remove('flying', 'swimming');
     game.focus = null; game.skyExtra = 0;

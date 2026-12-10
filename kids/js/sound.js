@@ -173,7 +173,52 @@ function applyRain() {
     setTimeout(() => { try { src.stop(); } catch (e) { /* 이미 멈춤 */ } }, 2500);
   }
 }
-document.addEventListener('visibilitychange', () => applyRain());
+document.addEventListener('visibilitychange', () => { applyRain(); applySea(); });
+
+// ---------- 바닷속 소리: 거북을 타고 잠수하면 잔잔하게 웅웅거리는 물소리 (2026-12-10, 녹음이 아니라 여기서 만든 잡음) ----------
+// 낮은 소리는 휴대폰 스피커에서 잘 안 들려서 300~700Hz 쪽을 조금 남기고, 천천히 커졌다 작아진다.
+let seaSrc = null, seaGain = null, seaLevel = 0, seaBuf = null;
+export function setSeaAmb(level) { seaLevel = Math.max(0, Math.min(1, level || 0)); applySea(); }
+function applySea() {
+  const want = sfxOn() && seaLevel > 0 && !document.hidden ? seaLevel * 0.07 : 0;
+  if (!want && !seaSrc) return;
+  const c = ac;
+  if (!c || c.state !== 'running') return;
+  if (!seaSrc && want) {
+    if (!seaBuf) {
+      // 4초짜리 부드러운 잡음 (앞뒤가 이어지게 끝을 처음과 섞는다), 천천히 일렁이게 크기를 바꾼다
+      const n = c.sampleRate * 4, d = new Float32Array(n);
+      let last = 0;
+      for (let i = 0; i < n; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 9; }
+      const fade = Math.floor(c.sampleRate * 0.5);
+      for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + d[n - fade + i] * (1 - k); }
+      seaBuf = c.createBuffer(1, n - fade, c.sampleRate);
+      const out = seaBuf.getChannelData(0);
+      for (let i = 0; i < n - fade; i++) out[i] = d[i] * (0.75 + 0.25 * Math.sin((i / (n - fade)) * Math.PI * 2 * 2));
+    }
+    seaSrc = c.createBufferSource();
+    seaSrc.buffer = seaBuf;
+    seaSrc.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 700;
+    f.Q.value = 0.7;
+    seaGain = c.createGain();
+    seaGain.gain.value = 0.0001;
+    seaSrc.connect(f);
+    f.connect(seaGain);
+    seaGain.connect(master);
+    seaSrc.start();
+  }
+  const t = c.currentTime;
+  seaGain.gain.cancelScheduledValues(t);
+  seaGain.gain.setTargetAtTime(Math.max(0.0001, want), t, want ? 0.5 : 0.25);
+  if (!want) {
+    const src = seaSrc;
+    seaSrc = null;
+    setTimeout(() => { try { src.stop(); } catch (e) { /* 이미 멈춤 */ } }, 1500);
+  }
+}
 
 export function soundMode() { return mode; }
 export function cycleSound() {
@@ -578,6 +623,8 @@ export const sfx = {
   tick: play(() => tone({ f: rnd(1700, 1950), dur: 0.03, vol: 0.06 })),
   stone: play(() => { noise({ dur: 0.05, vol: 0.28, freq: 2600, q: 1.5, kind: 'highpass' }); tone({ f: 210, f2: 160, type: 'triangle', dur: 0.07, vol: 0.13 }); }),
   blub: play(() => tone({ f: rnd(260, 320), f2: rnd(640, 760), dur: 0.09, vol: 0.12 })),
+  // 바닷속 보글보글: 작은 방울 두세 개가 잇달아 올라간다
+  bubble: play(() => { const n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) tone({ f: rnd(420, 560), f2: rnd(900, 1250), dur: rnd(0.05, 0.08), vol: rnd(0.035, 0.06), delay: i * rnd(0.07, 0.13) }); }),
   whoosh: play(() => noise({ dur: 0.3, vol: 0.08, freq: 400, freq2: 2400, q: 0.7 })),
   // 레이싱 섬 부스터: 바람 소리가 높아지며 부웅
   boost: play(() => { noise({ dur: 0.55, vol: 0.12, freq: 300, freq2: 2600, q: 0.7 }); tone({ f: 220, f2: 880, type: 'sawtooth', dur: 0.45, vol: 0.04 }); tone({ f: 660, f2: 1320, type: 'triangle', dur: 0.3, vol: 0.05, delay: 0.1 }); }),
