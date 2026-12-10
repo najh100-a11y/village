@@ -20,7 +20,7 @@ import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
 import { COVER_HATS } from './avatar.js';
-import { GIFT, GIFT_MSGS } from './economy.js';
+import { GIFT, GIFT_MSGS, GIFT_MSG_TEXT, seoulWhen } from './economy.js';
 import { fishCanvas } from './fishing.js';
 import { createHomeUI, houseThumb } from './homeui.js';
 import { createHideGame } from './hide.js';
@@ -2626,7 +2626,11 @@ function drawShop(body, shop) {
   else if (shopTab === 'veh') rows = vehShopRows(shop, body);
   else if (shopTab === 'xmas') rows = xmasShopRows(shop, items);
   else rows = HOME_IDS.filter((id) => HOME_ITEMS[id].zone === shopTab && !HOME_ITEMS[id].xmas && (f.pethouse || !HOME_ITEMS[id].pethouse)).map((id) => homeRow(id, items[id] || 0, shop));
-  const sale = shop.sale > 0 && !['sell', 'gift'].includes(shopTab) ? h('p', { class: 'shop-sale' }, `🎉 지금 선생님이 모든 물건을 ${shop.sale}% 할인해 주고 있어요!`) : null;
+  // 할인 이벤트(서버 kids__sale_event, 2026-12-10 크리스마스)가 걸려 있으면 이벤트 이름과 끝나는 때를 보인다
+  const ev = shop.sale_event && shop.sale_event.pct >= shop.sale ? shop.sale_event : null;
+  const sale = shop.sale > 0 && !['sell', 'gift'].includes(shopTab) ? h('p', { class: 'shop-sale' + (ev ? ' event' : '') }, ev
+    ? `🎄 ${ev.name ? `${ev.name} 이벤트` : '할인 이벤트'}! ${seoulWhen(ev.to)}까지 모든 물건을 ${shop.sale}% 할인해요!`
+    : `🎉 지금 선생님이 모든 물건을 ${shop.sale}% 할인해 주고 있어요!`) : null;
   body.replaceChildren(...[
     h('p', { class: 'shop-fruit' }, `내 열매 🍎 ${shop.fruits}개`),
     tabs, sale,
@@ -2938,24 +2942,48 @@ async function checkGifts(live = false) {
     }
     for (const g of r.gifts || []) {
       let text, line;
+      if (g.msg === 'xmas') { xmasGift(g); continue; }
       if (g.item === 'bread') {
-        text = `🎁 ${josa(g.name, '이가', '가')} 빵 ${g.n}개를 나눠 주었어요! "${GIFT_MSGS[g.msg] || ''}" 배가 고플 때 먹어요.`;
+        text = `🎁 ${josa(g.name, '이가', '가')} 빵 ${g.n}개를 나눠 주었어요! "${GIFT_MSG_TEXT[g.msg] || ''}" 배가 고플 때 먹어요.`;
         line = `🍞 빵 ${g.n}개 선물`;
         if (food) food.load();
       } else if (g.item && PET_ITEMS[g.item]) {
         const kind = PET_ITEMS[g.item].name, nm = petName(g.item);
         const call = nm ? `${kind} ${nm}` : kind;
         const follow = myPets().includes(g.item);
-        text = `🎁 ${josa(g.name, '이가', '가')} ${josa(call, '을', '를')} 선물했어요! "${GIFT_MSGS[g.msg] || ''}" ${follow ? '지금 나를 따라다녀요.' : "가방의 '우리 집 친구'에서 데리고 다닐 수 있어요."}`;
+        text = `🎁 ${josa(g.name, '이가', '가')} ${josa(call, '을', '를')} 선물했어요! "${GIFT_MSG_TEXT[g.msg] || ''}" ${follow ? '지금 나를 따라다녀요.' : "가방의 '우리 집 친구'에서 데리고 다닐 수 있어요."}`;
         line = `🎁 ${kind} 선물`;
       } else {
-        text = `🎁 ${josa(g.name, '이가', '가')} 열매 ${g.n}개를 선물했어요! "${GIFT_MSGS[g.msg] || ''}"`;
+        text = `🎁 ${josa(g.name, '이가', '가')} 열매 ${g.n}개를 선물했어요! "${GIFT_MSG_TEXT[g.msg] || ''}"`;
         line = `🎁 열매 ${g.n}개 선물`;
       }
       if (live) { sfx.success(); confetti(); toast(text, 4600); logLine(g.name, line, false); }
       else notice_(text, 5200);
     }
   } catch (e) { if (e.code === 'SESSION') sessionLost(); } finally { giftChecking = false; }
+}
+// 크리스마스 선물 (서버가 정한 때에 모든 아이에게 보낸다, sql/2026-12-10-xmas-gift-sale.sql): 작은 알림 대신 큰 창으로 알린다.
+// 다른 창을 보고 있으면 가리지 않고 알림 글로만 알린다. 할인 이벤트가 걸려 있으면 끝나는 때도 함께 보인다
+function xmasGift(g) {
+  sfx.success();
+  confetti();
+  village.celebrate();
+  const text = `🎄 메리 크리스마스! ${josa(g.name, '이', '가')} 크리스마스 선물로 열매 ${g.n}개를 보냈어요.`;
+  setTimeout(async () => {
+    if (!state.me) return;
+    if (modal.isOpen) { notice_(text, 6000); return; }
+    const shop = state.features.shop ? await loadShop() : null;
+    if (modal.isOpen) { notice_(text, 6000); return; }
+    const ev = shop && shop.sale_event;
+    openSheet('🎄 메리 크리스마스!', h('div', { class: 'talk xmas-gift' },
+      h('p', { class: 'xg-big' }, `🎁 열매 ${g.n}개`),
+      h('p', {}, `${josa(g.name, '이', '가')} 크리스마스 선물로 열매 ${g.n}개를 보냈어요. 예수님이 우리에게 오신 날을 함께 기뻐해요!`),
+      h('blockquote', { class: 'xg-verse' }, h('p', {}, '오늘날 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라'), h('cite', {}, '누가복음 2:11')),
+      ev ? h('p', { class: 'shop-sale event' }, `${seoulWhen(ev.to)}까지 열매 상점 물건이 모두 ${ev.pct}% 할인이에요!`) : null,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn btn-plain', type: 'button', onclick: () => modal.close() }, '고마워요!'),
+        state.features.shop ? h('button', { class: 'btn', type: 'button', onclick: () => { modal.close(); openShop(); } }, '🛍️ 열매 상점 가기') : null)), 'talk-sheet');
+  }, 1800);
 }
 function homeIcon(id) {
   const ic = h('div', { class: 'fw-ic home', 'aria-hidden': 'true' });
@@ -3607,7 +3635,14 @@ function updateHud() {
 
 // 서버의 열매 수로 화면을 맞춘다 (선생님이 도장을 찍어 준 뒤 등)
 // 다른 탭(선생님 화면 등)에 다녀오면 열매 수를 다시 읽는다 (선생님이 주민 열매를 바꿨을 수 있다)
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me && state.token && !$('#hud').hidden) refreshFruits(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me && state.token && !$('#hud').hidden) { refreshFruits(); checkGifts(true); } });
+// 마을에 있는 동안 3분마다 받은 선물과 선생님 공지를 살핀다 (2026-12-10).
+// 예약해 둔 크리스마스 선물처럼 서버가 보낸 선물과 공지는 친구가 보내는 신호가 없어서, 마을에 있던 아이도 알 수 있게 한다
+setInterval(() => {
+  if (document.hidden || !state.me || !state.token || $('#hud').hidden) return;
+  checkGifts(true);
+  checkNotices(true);
+}, 180000);
 function refreshFruits() {
   rpc('kids_me', { p_token: token() }).then((m) => { if (m && Number.isFinite(m.fruits)) setFruits(m.fruits); }).catch(() => { /* 다음에 */ });
 }
@@ -3834,10 +3869,13 @@ function dayText(iso) {
 }
 // ---------- 🔔 알림판: 오늘 할 일과 선생님 공지 ----------
 // 선생님이 새 공지를 올렸으면 마을에 들어올 때 한 번 알려 준다 (공지는 알림판에서 읽는다)
-async function checkNotices() {
+// again: 마을에 있는 동안 다시 살필 때. 안 읽은 공지가 늘었을 때만 알린다
+let notesTold = 0;
+async function checkNotices(again = false) {
   if (!notice || !state.features.notice) return;
   const n = await notice.refreshNotes();
-  if (n && state.me) notice_(`📢 선생님 공지가 ${n}개 있어요! 오른쪽 '🔔 알림'을 눌러 읽어 봐요.`, 5600);
+  if (n && state.me && (!again || n > notesTold)) notice_(`📢 선생님 공지가 ${n}개 있어요! 오른쪽 '🔔 알림'을 눌러 읽어 봐요.`, 5600);
+  notesTold = n;
 }
 // 오늘 할 일: 말씀 활동, 밭, 항구 주문. 누르면 그곳으로 간다
 // 🎯 오늘 미션 창의 칸 (기능이 켜진 것만)

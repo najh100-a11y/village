@@ -87,6 +87,10 @@ function today() {
   const t = iso(new Date());
   return t < FIRST ? FIRST : t > LAST ? LAST : t;
 }
+// 할인 이벤트와 크리스마스 선물 (서버 sql/2026-12-10-xmas-gift-sale.sql의 kids_config 값, kids__xmas_gift_2026과 같다)
+const SALE_EVENT = { pct: 50, name: '크리스마스', from: '2026-12-20T10:00:00+09:00', to: '2026-12-27T10:00:00+09:00' };
+const XMAS_GIFT = { key: 'xmas_gift_2026', n: 300, at: '2026-12-20T10:00:00+09:00', until: '2026-12-27T10:00:00+09:00',
+  notice: '🎄 메리 크리스마스! 예수님 오신 날을 기뻐하며 마을의 모든 친구에게 열매 300개를 선물로 보냈어요. 그리고 오늘부터 12월 27일(주일) 오전 10시까지 일주일 동안 열매 상점 물건과 집 모양, 집 넓히기를 모두 50% 할인해요. "오늘날 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라" (누가복음 2:11)' };
 // 번 열매로 세지 않는 거래 (서버 sql/2026-12-08-tithe.sql과 같다)
 const NOT_INCOME = ['kids_stock_sell', 'kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_t_set_my_fruits',
   'kids_field_land', 'kids_t_field_free', 'kids_field_demo_fruits']; // 땅을 되판 값, 선생님이 돌려준 땅값, 체험판 들판 열매 (2026-12-08)
@@ -323,6 +327,7 @@ export class DemoBackend {
   child(id) { return this.db.children.find((c) => c.id === id) || fail('NOT_FOUND'); }
   call(fn, a) {
     this.db = this.load(); // 다른 탭이 바꾼 내용을 먼저 읽는다
+    this.xmasTick(); // 정한 때가 지났으면 크리스마스 선물 (서버 cron과 같다. 선물이라 번 열매로 세지 않는다)
     const before = new Map(this.db.children.map((c) => [c.id, c.fruits || 0]));
     const out = this[fn] ? this[fn](a) : fail('NOT_FOUND');
     // 번 열매 (서버의 kids_children 트리거와 같다): 열매가 늘면 그 주에 더한다. 번 것이 아닌 거래는 뺀다
@@ -384,6 +389,29 @@ export class DemoBackend {
     return this.db.qt.filter((q) => this.db.weeks.some((w) => w.week_start === q.week_start && w.is_published)).map((q) => q.day).sort();
   }
 
+  // 할인 이벤트: 끝나지 않았으면 { pct, name, from, to, active } (서버 kids__sale_event와 같다)
+  saleEvent() {
+    const t = Date.now();
+    return t < Date.parse(SALE_EVENT.to) ? { ...SALE_EVENT, active: t >= Date.parse(SALE_EVENT.from) } : null;
+  }
+  // 지금 걸린 할인: 선생님 할인과 진행 중인 이벤트 할인 가운데 큰 값 (서버 kids__sale와 같다)
+  saleNow() { const ev = this.saleEvent(); return Math.max(this.villageConf().sale, ev && ev.active ? ev.pct : 0); }
+  // 크리스마스 선물: 정한 때가 지나면 한 번만, 선생님 주민을 뺀 모든 아이에게 (서버 kids__gift_all과 같다)
+  xmasTick() {
+    const t = Date.now();
+    if (t < Date.parse(XMAS_GIFT.at) || t >= Date.parse(XMAS_GIFT.until) || (this.db.giftAll || {})[XMAS_GIFT.key]) return;
+    const from = this.db.children.find((c) => c.teacher);
+    this.db.gifts = this.db.gifts || [];
+    let n = 0;
+    for (const c of this.db.children) {
+      if (c.teacher) continue;
+      c.fruits = (c.fruits || 0) + XMAS_GIFT.n;
+      this.db.gifts.push({ id: t + n, from: from ? from.id : null, to: c.id, n: XMAS_GIFT.n, msg: 'xmas', at: nowIso(), seen: false });
+      n += 1;
+    }
+    (this.db.notices || (this.db.notices = [])).push({ id: t, body: XMAS_GIFT.notice, at: nowIso(), hidden: false });
+    (this.db.giftAll || (this.db.giftAll = {}))[XMAS_GIFT.key] = { at: nowIso(), n };
+  }
   // 누구나 놀이 날 (이 날짜까지는 말씀 활동을 안 해도 놀이 마당이 열린다)
   villageConf() {
     const v = this.db.village || (this.db.village = { chat_open: true, free_until: '' });
@@ -1315,9 +1343,9 @@ export class DemoBackend {
     const me = this.session(p_token, 'child');
     const items = {};
     for (const [k, n] of Object.entries((this.db.items || {})[me] || {})) if (n > 0) items[k] = n;
-    const sale = this.villageConf().sale;
+    const sale = this.saleNow(), ev = this.saleEvent();
     const prices = Object.fromEntries(Object.entries(ITEM_PRICE).map(([k, p]) => [k, salePrice(p, sale)]));
-    return { fruits: this.child(me).fruits, items, sale, prices, base: { ...ITEM_PRICE }, pet: this.child(me).pet || null,
+    return { fruits: this.child(me).fruits, items, sale, sale_event: ev && ev.active ? ev : null, prices, base: { ...ITEM_PRICE }, pet: this.child(me).pet || null,
       pets: petsJson(this.child(me)), pet_names: { ...(this.child(me).pet_names || {}) }, gift_left: this.giftLeft(me),
       pet_gift_left: this.petGiftLeft(me), sell: this.sellInfo(me), looks: { ...((this.db.vlooks || {})[me] || {}) } };
   }
@@ -1343,7 +1371,7 @@ export class DemoBackend {
   }
   kids_shop_buy({ p_token, p_item, p_n }) {
     const me = this.session(p_token, 'child');
-    const price = ITEM_PRICE[p_item] ? salePrice(ITEM_PRICE[p_item], this.villageConf().sale) : 0;
+    const price = ITEM_PRICE[p_item] ? salePrice(ITEM_PRICE[p_item], this.saleNow()) : 0;
     const pet = String(p_item || '').startsWith('pet_');
     const wear = String(p_item || '').startsWith('av_');
     const house = String(p_item || '').startsWith('hs_');
@@ -2342,7 +2370,7 @@ export class DemoBackend {
   // ---------- 선물: 친구에게 열매 주기 ----------
   giftLeft(me) {
     const t0 = startOfToday();
-    return Math.max(0, GIFT.day - (this.db.gifts || []).filter((g) => g.from === me && !g.item && g.at >= t0).reduce((a, g) => a + g.n, 0));
+    return Math.max(0, GIFT.day - (this.db.gifts || []).filter((g) => g.from === me && !g.item && g.msg !== 'xmas' && g.at >= t0).reduce((a, g) => a + g.n, 0));
   }
   kids_gift_send({ p_token, p_to, p_n, p_msg }) {
     const me = this.session(p_token, 'child');
@@ -2364,7 +2392,7 @@ export class DemoBackend {
     const me = this.session(p_token, 'child');
     const list = (this.db.gifts || []).filter((g) => g.to === me && !g.seen);
     list.forEach((g) => { g.seen = true; });
-    return { gifts: list.map((g) => ({ from: g.from, name: (this.db.children.find((c) => c.id === g.from) || {}).village_name || '친구', n: g.n, msg: g.msg, item: g.item || null, at: g.at })),
+    return { gifts: list.map((g) => ({ from: g.from, name: (this.db.children.find((c) => c.id === g.from) || {}).village_name || (g.msg === 'xmas' ? '선생님' : '친구'), n: g.n, msg: g.msg, item: g.item || null, at: g.at })),
       fruits: this.child(me).fruits };
   }
   kids_item_use({ p_token, p_item }) {
@@ -2494,7 +2522,7 @@ export class DemoBackend {
   kids_home({ p_token }) {
     const me = this.session(p_token, 'child');
     this.db.homes = this.db.homes || {};
-    const pl = this.homePlan(me), sale = this.villageConf().sale;
+    const pl = this.homePlan(me), sale = this.saleNow();
     return { layout: JSON.parse(JSON.stringify(this.db.homes[me] || [])), items: this.homeItems(me), fruits: this.child(me).fruits, crops: this.cropsOf(me), now: Date.now(),
       rooms: pl.rooms.slice(), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, houses: this.housesOf(me), sale, locked: !!(this.db.homeLock || {})[me],
       build: Object.fromEntries(BUILD_IDS.map((k) => [k, salePrice(SPACES[k].price, sale)])), build_base: Object.fromEntries(BUILD_IDS.map((k) => [k, SPACES[k].price])),
@@ -2506,7 +2534,7 @@ export class DemoBackend {
     if (!BUILD_IDS.includes(p_space)) fail('BAD_SPACE');
     const pl = this.homePlan(me);
     if (pl.rooms.includes(p_space) || pl.rooms.length >= 5) fail('BUILT');
-    const price = salePrice(SPACES[p_space].price, this.villageConf().sale);
+    const price = salePrice(SPACES[p_space].price, this.saleNow());
     const c = this.child(me);
     if (c.fruits < price) fail('NO_FRUIT');
     c.fruits -= price;
@@ -3387,7 +3415,7 @@ export class DemoBackend {
     this.session(p_token, 'teacher');
     const v = this.villageConf();
     return {
-      today: today(), chat_open: v.chat_open, free_until: v.free_until, play_free: this.playFree(), sale: v.sale, sell_day: v.sell_day, rewards: this.rewards(),
+      today: today(), chat_open: v.chat_open, free_until: v.free_until, play_free: this.playFree(), sale: v.sale, sale_now: this.saleNow(), sale_event: this.saleEvent(), sell_day: v.sell_day, rewards: this.rewards(),
       sells: (this.db.sellLog || []).slice().reverse().slice(0, 100).map((l) => {
         const c = this.db.children.find((x) => x.id === l.child) || {};
         return { id: l.id, name: c.name, village_name: c.village_name, kind: l.kind, item: l.item, n: l.n, fruits: l.fruits, fruits_left: c.fruits, at: l.at };

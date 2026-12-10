@@ -8,7 +8,7 @@ import { HOUSE_ITEMS } from './houses-data.js';
 import { VEHICLES, PARTS } from './vehicles-data.js';
 import { WARDROBE } from './wardrobe.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
-import { SALES, SELL_DAY_CHOICES, salePrice, GIFT_MSGS, BUG_NAMES, REWARD_CHOICES } from './economy.js';
+import { SALES, SELL_DAY_CHOICES, salePrice, GIFT_MSG_TEXT, seoulWhen, BUG_NAMES, REWARD_CHOICES } from './economy.js';
 import { FISH } from './play-data.js';
 import { treasureById } from './beach-data.js';
 
@@ -426,7 +426,7 @@ function renderVillage() {
       h('div', {}, h('h3', { style: 'margin:0' }, '오늘은 누구나 놀이 마당'),
         h('p', { class: 'note' }, v.play_free ? `오늘(${v.today})은 말씀 활동을 안 해도 누구나 낚시, 오목, 그림, 요리를 할 수 있어요. 내일부터는 저절로 평소대로 돌아가요.` : '평소에는 그날 암송 연습, 묵상, 필사 가운데 하나를 마쳐야 놀이 마당이 열려요. 첫날이나 행사 날처럼 오늘만 누구나 놀게 하려면 켜 주세요.')),
       sw(v.play_free, '오늘은 누구나 놀이 마당', (on) => call('kids_t_set_village', { p_chat_open: null, p_free_today: on }))),
-    ...(v.sale != null ? shopRows(v) : []),
+    ...(v.sale != null ? shopRows(v).filter(Boolean) : []),
     ...(v.muted.length ? [h('p', { class: 'note warn' }, '글 대화를 막아 둔 아이: ', v.muted.map((c) => `${c.name}(${c.village_name || '-'})`).join(', '))] : []));
   const dl = $('#dishList');
   const dishes = v.dishes || [];
@@ -466,7 +466,7 @@ function renderVillage() {
     h('div', {}, h('span', { class: 'who' }, g.name || '-', h('small', {}, g.village_name || '')), ' ',
       h('span', { class: 'pill' }, `→ ${g.to_name || '-'}(${g.to_village_name || '-'})에게`), ' ',
       h('span', { class: 'pill green' }, g.item === 'bread' ? `빵 ${g.n}개` : g.item ? ITEM[g.item] || g.item : `열매 ${g.n}개`),
-      h('div', { class: 'body' }, `"${GIFT_MSGS[g.msg] || ''}"`)))) : [h('div', { class: 'card empty' }, '아직 주고받은 선물이 없어요.')]));
+      h('div', { class: 'body' }, `"${GIFT_MSG_TEXT[g.msg] || ''}"`)))) : [h('div', { class: 'card empty' }, '아직 주고받은 선물이 없어요.')]));
   const cl = $('#commentList');
   const cms = v.comments || [];
   if (cl) cl.replaceChildren(...(cms.length ? cms.map((c) => h('div', { class: 'chat-row' },
@@ -979,7 +979,15 @@ function renderFood() {
 function shopRows(v) {
   const pick = pickSel;
   const ex = v.sale ? `예를 들어 강아지 30개는 ${salePrice(30, v.sale)}개, 침대 8개는 ${salePrice(8, v.sale)}개가 되고, 반짝 불꽃은 그대로 1개예요.` : '';
+  // 할인 이벤트 (서버 kids__sale_event, 2026-12-10 크리스마스). 'sale'은 선생님이 고른 할인이고, 이벤트 동안에는 둘 가운데 큰 쪽이 걸린다
+  const ev = v.sale_event;
+  const evName = ev && ev.name ? `${ev.name} 이벤트` : '할인 이벤트';
   return [
+    ev ? h('div', { class: 'village-row' },
+      h('div', {}, h('h3', { style: 'margin:0' }, `🎄 ${evName} ${ev.pct}% 할인`),
+        h('p', { class: 'note' }, ev.active
+          ? `지금 ${seoulWhen(ev.to)}까지 열매 상점 물건과 집 모양, 집 넓히기를 모두 ${ev.pct}% 할인하고 있어요. 이 동안에는 아래에서 고른 할인과 이벤트 할인 가운데 큰 쪽이 아이들에게 걸리고, 이벤트가 끝나면 저절로 아래에서 고른 할인으로 돌아와요.`
+          : `${seoulWhen(ev.from)}부터 ${seoulWhen(ev.to)}까지 열매 상점 물건과 집 모양, 집 넓히기를 모두 ${ev.pct}% 할인하는 이벤트가 예약되어 있어요. 시작하면 아이들 상점에 저절로 걸리고, 끝나면 아래에서 고른 할인으로 돌아와요.`))) : null,
     h('div', { class: 'village-row' },
       h('div', {}, h('h3', { style: 'margin:0' }, '열매 상점 할인'),
         h('p', { class: 'note' }, v.sale ? `지금 열매 상점의 모든 물건을 ${v.sale}% 싸게 팔아요. 깎은 값의 소수점은 버리고, 가장 싸도 열매 1개예요. ${ex} 끝내려면 '할인 없음'을 골라 주세요.` : '행사 날이나 생일 주간처럼 열매 상점 물건 값을 10%에서 50%까지 깎아 줄 수 있어요. 고르면 아이들 상점에 바로 할인 값과 안내가 보여요.')),

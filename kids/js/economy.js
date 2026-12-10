@@ -32,6 +32,17 @@ export const REWARD_CHOICES = {
 export const GIFT = { max: 10, day: 10, choices: [1, 2, 3, 5, 10] };
 // 선물과 함께 보내는 한마디 (정해진 말만 보낸다)
 export const GIFT_MSGS = { thanks: '고마워!', bday: '생일 축하해!', cheer: '힘내!', play: '같이 놀자!', bless: '축복해!', best: '네가 최고야!' };
+// 받은 선물·선생님 기록에 보이는 인사 (아이끼리는 위의 여섯 가지만 보낸다. xmas는 서버가 보내는 크리스마스 선물, 2026-12-10)
+export const GIFT_MSG_TEXT = { ...GIFT_MSGS, xmas: '메리 크리스마스!' };
+// 서울 시각으로 '12월 27일(주일) 오전 10시' (할인 이벤트 기간 안내에 쓴다)
+export function seoulWhen(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const k = new Date(t + 9 * 3600000);
+  const wd = '일월화수목금토'[k.getUTCDay()];
+  const hr = k.getUTCHours(), mi = k.getUTCMinutes();
+  return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일(${wd === '일' ? '주일' : wd + '요일'}) ${hr < 12 ? '오전' : '오후'} ${hr % 12 || 12}시${mi ? ` ${mi}분` : ''}`;
+}
 // 선생님이 고르는 열매 상점 할인 (퍼센트)
 export const SALES = [0, 10, 20, 30, 40, 50];
 // 할인한 값: 원래 값에서 할인만큼 빼고 소수점은 버린다 (가장 싸도 열매 1개)
