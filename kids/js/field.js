@@ -124,7 +124,7 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
   }
   function stepsBar(s) {
     const paddy = s.kind === 'paddy', st = stepOf(s);
-    const list = paddy ? [['plough', '갈기'], ['flood', '물 대기'], ['sow', '모내기'], ['grow', '김매기·비료'], ['harvest', '거두기']]
+    const list = paddy ? [['plough', '갈기'], ['flood', '물 대기'], ['sow', '모내기'], ['grow', '논물 관리·김매기'], ['harvest', '물 빼고 거두기']]
       : [['plough', '갈기'], ['sow', '씨 뿌리기'], ['grow', '물·김매기·비료'], ['harvest', '거두기']];
     const at = list.findIndex(([k]) => k === st);
     return h('ol', { class: 'fd-steps' }, list.map(([k, label], i) => h('li', { class: i < at ? 'done' : i === at ? 'now' : '' }, label)));
@@ -153,7 +153,7 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
       if (!paddy) {
         const wn = s.wn || 0, need2 = cp.water || 2, wait = s.wt ? 12 * 3600000 - (now - s.wt) : 0;
         facts.push(`💧 물 ${wn}/${need2}번${wn >= need2 ? ' (넉넉해요)' : s.wr ? ` · 지금 ${s.wr}/4줄 줬어요` : wait > 0 && !s.ripe ? ` · ${leftText(wait)} 뒤에 또 줄 수 있어요` : !s.ripe ? ' · 지금 줄 수 있어요' : ''}`);
-      } else facts.push('💧 논에 물이 차 있어서 따로 물을 주지 않아요');
+      } else facts.push(paddyFact(s, now));
       facts.push(`🌿 잡초 ${s.weeds || 0}포기${s.weeds ? ` (그대로 두면 거둘 양이 ${s.weeds * 10}% 줄어요)` : ''}`);
       facts.push(`🧪 비료 ${s.ft ? '줬어요 (거둘 양 +25%)' : '아직 안 줬어요'}`);
       if (s.est) facts.push(`🧺 ${s.yt ? '거둘 양' : '지금 거두면'} ${nameOf(s.c)} ${s.est}${unitOf(s.c)}${s.yt && s.hv ? ` (${s.hv}/4줄 거뒀어요)` : ''}`);
@@ -170,6 +170,29 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
     out.push(...landActs(p, s));
     if (demo && s.c && !s.ripe) out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoDay(id) }, '⏩ 체험판에서만: 하루 지나게 하기')));
     return out;
+  }
+  // ---------- 논물 관리 (2026-12-14): 중간 물떼기, 다시 물 대기, 거두기 전 물 빼기. 서버가 다음 할 일(pn)을 알려 준다 ----------
+  // 지금 할 수 있는 논물 일: 'mid' | 'refill' | 'final' | null
+  function paddyNow(s, now = nowMs()) {
+    const pn = s.pn;
+    if (!pn || now < pn.at) return null;
+    if (pn.till && now >= pn.till) return null;
+    return pn.act;
+  }
+  function paddyFact(s, now) {
+    const wn = Math.min(2, s.wn || 0), pn = s.pn, care = `물 관리 ${wn}/2번`;
+    if (!pn) return s.fl ? `💧 논에 물이 차 있어요 · ${care}` : `🟫 논물을 뺐어요. 논바닥이 말라 있어요 · ${care}`;
+    const wait = pn.at - now, can = wait <= 0;
+    if (pn.act === 'mid') return can ? `💧 지금 중간 물떼기를 할 때예요 (${leftText(pn.till - now)} 안에) · ${care}` : `💧 논에 물이 차 있어요. ${leftText(wait)} 뒤에 중간 물떼기를 해요 · ${care}`;
+    if (pn.act === 'refill') return can ? `🟫 이제 다시 물을 댈 때예요. 이삭이 팰 때는 물이 넉넉해야 해요 · ${care}` : `🟫 논물을 빼고 말리는 중이에요. 논바닥에 실금이 가며 뿌리가 튼튼해져요. ${leftText(wait)} 뒤에 다시 물을 대요 · ${care}`;
+    return can ? `🟫 거두기 전에 논물을 다 뺄 때예요 · ${care}` : `💧 이삭이 패고 여무는 동안 물이 차 있어요. ${leftText(wait)} 뒤부터 거두기 전 물 빼기를 해요 · ${care}`;
+  }
+  function paddyBtn(p, s) {
+    const act = paddyNow(s);
+    if (act === 'mid') return h('div', { class: 'fd-acts' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => work(p.id, 'drain') }, '🟫 물꼬를 열어 논물 빼기 (중간 물떼기)'));
+    if (act === 'refill') return h('div', { class: 'fd-acts' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => work(p.id, 'flood') }, '💧 물꼬를 열어 다시 물 대기'));
+    if (act === 'final') return h('div', { class: 'fd-acts' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => work(p.id, 'drain') }, '🟫 거두기 전에 논물 빼기'));
+    return null;
   }
   // 손 도구 단추와 기계 단추 (없으면 가게로 가는 안내)
   function toolBtns(p, s, act, label, handText, machText) {
@@ -194,13 +217,16 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
           h('div', {}, h('b', {}, cropWord(c)),
             h('p', {}, `${FIELD_CROPS[c].seed} 열매 ${cp.seed}개 · ${Math.round(cp.need / 24)}일 뒤에 거둬요`),
             // 씨앗 값과 거둔 것을 판 값을 견주어 보게 한다 (2026-12-14 들판 농사 셈)
-            h('p', { class: 'note' }, `잘 가꾸면 ${nameOf(c)} ${cp.base}${unitOf(c)}, 비료까지 주면 ${Math.round(cp.base * 1.25)}${unitOf(c)} · 시세 ${HARVEST[c].sell}${unitOf(c)}에 열매 1개라서 다 팔면 열매 약 ${Math.floor(Math.round(cp.base * 1.25) / HARVEST[c].sell)}개${c === 'wheat' ? ' (방앗간에서 빻아 빵으로 구우면 더 값져요)' : ''}`)),
+            h('p', { class: 'note' }, `잘 가꾸면 ${nameOf(c)} ${cp.base}${unitOf(c)}, 비료까지 주면 ${Math.round(cp.base * 1.25)}${unitOf(c)} · 시세 ${HARVEST[c].sell}${unitOf(c)}에 열매 1개라서 다 팔면 열매 약 ${Math.floor(Math.round(cp.base * 1.25) / HARVEST[c].sell)}개${c === 'wheat' ? ' (방앗간에서 빻아 빵으로 구우면 더 값져요)' : c === 'rice' ? ' · 논물 관리(중간 물떼기, 다시 물 대기)를 해야 다 거둬요' : ''}`)),
           h('div', { class: 'acts' }, h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: data.fruits < cp.seed, onclick: () => work(p.id, 'sow', { crop: c }) }, c === 'rice' ? '모내기' : '심기')));
       })));
     } else if (st === 'grow') {
       if (p.kind !== 'paddy') {
         const cp = price('crops', s.c), wn = s.wn || 0, wait = s.wt ? 12 * 3600000 - (nowMs() - s.wt) : 0;
         if (wn < (cp.water || 2) && (s.wr || wait <= 0)) out.push(toolBtns(p, s, 'water', '한 줄씩 물을 줘요', `🚿 물뿌리개로 한 줄 (${(s.wr || 0) + 1}번째 줄)`, '💦 스프링클러로 한 번에'));
+      } else {
+        const b = paddyBtn(p, s);
+        if (b) out.push(b);
       }
       if (s.weeds > 0) out.push(h('div', { class: 'fd-acts' }, has('hoe')
         ? h('button', { class: 'btn btn-go', type: 'button', onclick: () => work(p.id, 'weed') }, `🌿 괭이로 김매기 (잡초 ${s.weeds}포기)`)
@@ -209,7 +235,10 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
       if (!out.length) out.push(h('p', { class: 'bank-good' }, '오늘 할 일은 다 했어요. 하나님이 자라게 하실 거예요!'));
     } else if (st === 'harvest') {
       if (s.weeds > 0 && !s.yt && has('hoe') && s.active) out.push(h('div', { class: 'fd-acts' }, h('button', { class: 'btn btn-soft', type: 'button', onclick: () => work(p.id, 'weed') }, `🌿 거두기 전에 김매기 (잡초 ${s.weeds}포기)`)));
-      out.push(toolBtns(p, s, 'harvest', '한 줄씩 거둬요', `🌾 낫으로 한 줄 거두기 (${(s.hv || 0) + 1}번째 줄)`, '🚜 콤바인으로 한 번에 거두기'));
+      if (p.kind === 'paddy' && s.fl) { // 논에 물이 차 있으면 먼저 뺀다 (물이 찬 논에서는 낫질도 콤바인도 어렵다)
+        out.push(paddyBtn(p, s) || h('div', { class: 'fd-acts' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => work(p.id, 'drain') }, '🟫 거두기 전에 논물 빼기')));
+        out.push(h('p', { class: 'note' }, '논물을 다 빼야 거둘 수 있어요.'));
+      } else out.push(toolBtns(p, s, 'harvest', '한 줄씩 거둬요', `🌾 낫으로 한 줄 거두기 (${(s.hv || 0) + 1}번째 줄)`, '🚜 콤바인으로 한 번에 거두기'));
     }
     return out;
   }
@@ -217,7 +246,7 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
     if (st === 'plough') return '땅을 갈면 굳은 흙이 부드러워져서 뿌리가 잘 뻗어요. 거둔 뒤에는 다시 갈고 심어요.';
     if (st === 'flood') return '벼는 물을 댄 논에서 길러요. 수로의 물을 논으로 들이는 작은 문을 물꼬라고 해요. "땅을 권고하사 물을 대어 심히 윤택케 하시며" (시편 65편 9절)';
     if (st === 'sow') return p.kind === 'paddy' ? '모내기는 못자리에서 기른 어린 벼(모)를 논에 옮겨 심는 일이에요. 실제로는 늦봄에서 초여름에 모를 내어 가을에 거둬요.' : '실제 들판에서는 작물이 자라는 데 몇 달이 걸려요. 마을 들판에서는 며칠이면 자라요.';
-    if (st === 'grow') return p.kind === 'paddy' ? '잡초는 작물이 먹을 물과 양분을 나눠 가져요. 그래서 김을 매요. 비료는 작물이 자라는 데 필요한 양분을 흙에 더해 줘요.'
+    if (st === 'grow') return p.kind === 'paddy' ? '벼농사는 물 관리가 큰 일이에요. 벼가 새끼를 친 뒤에는 며칠 동안 논물을 빼서 논바닥에 실금이 가게 해요(중간 물떼기). 그러면 뿌리가 튼튼해지고 쓸모없는 새끼치기가 줄어 벼가 잘 쓰러지지 않아요. 이삭이 팰 때는 다시 물을 대고, 이삭이 팬 뒤 30~35일쯤 물을 다 빼요 (농촌진흥청 농사로).'
       : '밭 작물은 물이 모자라면 잘 자라지 못해요. 대구에 비가 오면 비가 대신 물을 줘요. 잡초는 작물이 먹을 물과 양분을 나눠 가져요.';
     if (s.c === 'rice') return '거둔 벼는 방앗간에서 껍질을 벗겨 쌀로 만들어요. 옛 이스라엘 농부들은 거둘 때 밭 모퉁이를 남겨 가난한 사람과 나그네가 거두게 했어요 (레위기 19장 9~10절).';
     return '옛 이스라엘 농부들은 거둘 때 밭 모퉁이를 남겨 가난한 사람과 나그네가 거두게 했어요 (레위기 19장 9~10절). 거둔 것은 나눌 수도 있어요.';
@@ -310,7 +339,8 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
         sfx.pop ? sfx.pop() : sfx.success();
         const msg = {
           plough: machine ? '경운기로 땅을 한 번에 갈았어요!' : (s.pr || 0) >= 4 ? `땅을 다 갈았어요! 이제 ${p.kind === 'paddy' ? '물꼬를 열어 물을 대요' : '씨를 뿌려요'}.` : `괭이로 한 줄 갈았어요 (${s.pr}/4줄).`,
-          flood: '수로의 물을 논에 댔어요. 이제 모를 심어요(모내기).',
+          flood: r.wact === 'refill' ? '다시 물을 댔어요! 이삭이 패고 꽃가루받이를 할 때는 물이 넉넉해야 해요.' : '수로의 물을 논에 댔어요. 이제 모를 심어요(모내기).',
+          drain: r.wact === 'mid' ? '물꼬를 열어 논물을 뺐어요(중간 물떼기). 논바닥이 마르며 실금이 가면 뿌리가 땅속 깊이 뻗어 튼튼해져요.' : '거두기 전에 논물을 다 뺐어요. 이제 벼가 다 자라면 거둬요!',
           sow: crop === 'rice' ? `모를 심었어요! ${Math.round((s.need || 144) / 24)}일 뒤에 거둬요.` : `${cropWord(crop)} ${crop === 'potato' ? '씨감자를 심었어요' : '씨를 뿌렸어요'}! ${Math.round((s.need || 72) / 24)}일 뒤에 거둬요.`,
           water: r.done ? `밭 한 칸에 물을 다 줬어요! (물 ${s.wn}번)` : `한 줄에 물을 줬어요 (${s.wr}/4줄).`,
           weed: `잡초를 뽑았어요! ${s.weeds ? `남은 잡초 ${s.weeds}포기` : '이제 잡초가 없어요.'}`,
@@ -396,7 +426,8 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
       h('details', { class: 'fd-how' }, h('summary', {}, '농사는 이렇게 지어요'), guideCard('field', { compact: true }),
         h('ul', { class: 'fd-facts' },
           ...Object.keys(FIELD_CROPS).map((cid) => { const cp = price('crops', cid); return h('li', {}, `${cropWord(cid)}: ${FIELD_CROPS[cid].seed} 열매 ${cp.seed}개, ${Math.round(cp.need / 24)}일, 잘 가꾸면 ${nameOf(cid)} ${cp.base}${unitOf(cid)}${cp.kind === 'paddy' ? ' (논)' : ''}`); }),
-          h('li', {}, '물을 한 번도 안 주면 거둘 양이 40% 줄고, 한 번 주면 20% 줄어요. 비료를 주면 25% 늘고, 남은 잡초 하나마다 10% 줄어요.'))),
+          h('li', {}, '밭은 물을 한 번도 안 주면 거둘 양이 40% 줄고, 한 번 주면 20% 줄어요. 논은 중간 물떼기와 다시 물 대기를 둘 다 안 하면 40%, 하나만 하면 20% 줄어요. 비료를 주면 25% 늘고, 남은 잡초 하나마다 10% 줄어요.'),
+          h('li', {}, '논물 관리: 모내기 뒤 하루 반이 지나면 논물을 빼요(중간 물떼기, 4일 반이 되기 전까지). 반나절이 지나면 다시 물을 대요. 5일째부터 거두기 전에 논물을 다 빼요. 물이 차 있으면 거두지 못해요.'))),
       h('p', { class: 'note fd-learn' }, '"땅을 권고하사 물을 대어 심히 윤택케 하시며 하나님의 강에 물이 가득하게 하시고 이 같이 땅을 예비하신 후에 저희에게 곡식을 주시나이다" (시편 65편 9절)'),
       demo ? h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoFruits() }, '🍎 체험판에서만: 들판을 해 볼 열매 50개 받기')) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => modal.close() }, '닫기'))];
@@ -423,11 +454,13 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
     for (const s of my) {
       const p = plotById(s.id), st = stepOf(s);
       if (s.how === 'rent' && s.until - now < 86400000) jobs.push(`${p.name} 빌린 기간이 ${s.until > now ? '곧 끝나요' : '끝났어요'}`);
-      if (s.ripe) jobs.push(`${p.name} 거두기`);
+      if (s.ripe) jobs.push(`${p.name} ${p.kind === 'paddy' && s.fl ? '논물 빼고 거두기' : '거두기'}`);
       else if (!s.c) jobs.push(`${p.name} ${st === 'plough' ? '땅 갈기' : st === 'flood' ? '물 대기' : '심기'}`);
       else {
         const cp = price('crops', s.c);
         if (p.kind !== 'paddy' && (s.wn || 0) < (cp.water || 2) && (s.wr || !s.wt || now - s.wt >= 12 * 3600000)) jobs.push(`${p.name} 물 주기`);
+        const pa = p.kind === 'paddy' ? paddyNow(s, now) : null;
+        if (pa) jobs.push(`${p.name} ${pa === 'mid' ? '중간 물떼기' : pa === 'refill' ? '다시 물 대기' : '거두기 전 물 빼기'}`);
         if (s.weeds) jobs.push(`${p.name} 김매기`);
       }
     }

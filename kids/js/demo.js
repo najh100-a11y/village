@@ -100,7 +100,7 @@ const STOCK_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '�
 // 마을 들판 작물과 도구 (서버 kids__field_crop, kids__field_tool과 같다)
 const FIELD_CROP = {
   carrot: { kind: 'dry', need: 72, base: 38, seed: 3, water: 2 }, potato: { kind: 'dry', need: 96, base: 48, seed: 3, water: 2 },
-  wheat: { kind: 'dry', need: 120, base: 64, seed: 2, water: 2 }, rice: { kind: 'paddy', need: 144, base: 62, seed: 3, water: 0 },
+  wheat: { kind: 'dry', need: 120, base: 64, seed: 2, water: 2 }, rice: { kind: 'paddy', need: 144, base: 62, seed: 3, water: 2 },
 };
 const FIELD_TOOL = {
   hoe: { hand: true, buy: 10, rent: 1 }, can: { hand: true, buy: 8, rent: 1 }, sickle: { hand: true, buy: 10, rent: 1 },
@@ -1631,6 +1631,16 @@ export class DemoBackend {
   fieldGrown(st, now) { return st.c && st.s ? Math.max(0, (now - st.s) / 3600000) : 0; }
   fieldRipe(st, now) { return !!st.c && this.fieldGrown(st, now) >= FIELD_CROP[st.c].need; }
   fieldWeeds(st, now) { return st.c ? Math.max(0, Math.min(3, Math.floor(Math.min(this.fieldGrown(st, now), FIELD_CROP[st.c].need) / 24)) - (st.wd || 0)) : 0; }
+  // 논물 관리 다음 할 일 (서버 kids__paddy_next와 같다, 2026-12-14)
+  paddyNext(st, now) {
+    const c = FIELD_CROP[st.c], H = 3600000;
+    if (!c || c.kind !== 'paddy' || st.s == null) return null;
+    const wn = st.wn || 0, fl = !!st.fl, g = this.fieldGrown(st, now);
+    if (wn === 0 && fl && g < 108) return { act: 'mid', at: st.s + 36 * H, till: st.s + 108 * H };
+    if (wn === 1 && !fl && g < c.need) return { act: 'refill', at: (st.dt != null ? st.dt : st.s) + 12 * H, till: st.s + c.need * H };
+    if (fl) return { act: 'final', at: st.s + 120 * H };
+    return null;
+  }
   fieldYield(st, now) {
     const c = FIELD_CROP[st.c];
     if (!c) return 0;
@@ -1646,8 +1656,9 @@ export class DemoBackend {
       if (p.how === 'rent') o.until = p.until;
       if (mine && p.how === 'own') o.paid = p.paid;
     } else o.active = false;
-    for (const k of ['look', 'c', 's', 'wn', 'wr', 'wt', 'wd', 'ft', 'hv', 'yt']) if (st[k] != null) o[k] = st[k];
+    for (const k of ['look', 'c', 's', 'wn', 'wr', 'wt', 'wd', 'ft', 'hv', 'yt', 'dt']) if (st[k] != null) o[k] = st[k];
     if (c) { o.need = c.need; o.weeds = this.fieldWeeds(st, now); o.ripe = this.fieldRipe(st, now); if (mine) o.est = st.yt != null ? st.yt : this.fieldYield(st, now); }
+    if (c && c.kind === 'paddy') { const pn = this.paddyNext(st, now); if (pn) o.pn = pn; }
     return o;
   }
   fieldJson(me) {
@@ -1718,11 +1729,11 @@ export class DemoBackend {
   }
   kids_field_work({ p_token, p_plot, p_act, p_crop = null, p_machine = false }) {
     const me = this.session(p_token, 'child'), F = this.fieldDb(), now = Date.now();
-    if (!['plough', 'flood', 'sow', 'water', 'weed', 'fert', 'harvest'].includes(p_act)) fail('BAD_ACT');
+    if (!['plough', 'flood', 'drain', 'sow', 'water', 'weed', 'fert', 'harvest'].includes(p_act)) fail('BAD_ACT');
     const p = F.plots[p_plot - 1] || fail('NO_PLOT');
     if (p.owner !== me || !this.fieldHeld(p)) fail('NOT_MINE');
-    if (p.how === 'rent' && p.until <= now && p_act !== 'harvest') fail('RENT_OVER');
-    let st = { ...p.st }, rows = 0, got = 0, done = false, crop = st.c || null;
+    if (p.how === 'rent' && p.until <= now && p_act !== 'harvest' && p_act !== 'drain') fail('RENT_OVER');
+    let st = { ...p.st }, rows = 0, got = 0, done = false, crop = st.c || null, pn = null;
     const c = FIELD_CROP[st.c], mach = !!p_machine, need = (t) => { if (!this.fieldHas(me, t)) fail('NEED_TOOL'); };
     if (p_act === 'plough') {
       if (c) fail('HAS_CROP');
@@ -1731,10 +1742,23 @@ export class DemoBackend {
       st = { pr: (st.pr || 0) + rows };
     } else if (p_act === 'flood') {
       if (p.kind !== 'paddy') fail('BAD_ACT');
-      if (c) fail('HAS_CROP');
-      if ((st.pr || 0) < 4) fail('NOT_PLOUGHED');
-      if (st.fl) fail('FLOODED');
-      st.fl = true;
+      if (c) { // 다시 물 대기 (중간 물떼기 뒤)
+        pn = this.paddyNext(st, now);
+        if (!pn || pn.act !== 'refill') fail('NO_REFILL');
+        if (now < pn.at) fail('TOO_EARLY');
+        st.fl = true; st.wn = 2; done = true;
+      } else {
+        if ((st.pr || 0) < 4) fail('NOT_PLOUGHED');
+        if (st.fl) fail('FLOODED');
+        st.fl = true;
+      }
+    } else if (p_act === 'drain') { // 논물 빼기: 중간 물떼기 또는 거두기 전 물 빼기
+      if (p.kind !== 'paddy' || !c) fail('BAD_ACT');
+      pn = this.paddyNext(st, now);
+      if (!pn || (pn.act !== 'mid' && pn.act !== 'final')) fail('NO_DRAIN');
+      if (now < pn.at) fail('TOO_EARLY');
+      if (pn.act === 'mid') { st.fl = false; st.wn = 1; st.dt = now; } else { st.fl = false; st.fd = true; }
+      done = true;
     } else if (p_act === 'sow') {
       if (c) fail('HAS_CROP');
       const cp = FIELD_CROP[p_crop];
@@ -1768,6 +1792,7 @@ export class DemoBackend {
     } else {
       if (!c) fail('NO_CROP_HERE');
       if (!this.fieldRipe(st, now)) fail('NOT_RIPE');
+      if (p.kind === 'paddy' && st.fl) fail('DRAIN_FIRST');
       const hv = st.hv || 0;
       if (mach) { need('combine'); rows = 4 - hv; } else { need('sickle'); rows = 1; }
       const yt = st.yt != null ? st.yt : this.fieldYield(st, now);
@@ -1777,7 +1802,7 @@ export class DemoBackend {
       else { st.hv = hv + rows; st.yt = yt; }
     }
     p.st = st;
-    return { ...this.fieldJson(me), act: p_act, plot: p.id, rows, got, crop, done, crops: this.cropsOf(me) };
+    return { ...this.fieldJson(me), act: p_act, plot: p.id, rows, got, crop, done, crops: this.cropsOf(me), wact: pn ? pn.act : null };
   }
   kids_field_rain({ p_token }) {
     const me = this.session(p_token, 'child'), F = this.fieldDb(), now = Date.now();
@@ -1795,6 +1820,7 @@ export class DemoBackend {
     if (p.owner !== me) fail('NOT_MINE');
     if (p.st.s) p.st.s -= 86400000;
     if (p.st.wt) p.st.wt -= 86400000;
+    if (p.st.dt) p.st.dt -= 86400000;
     return this.fieldJson(me);
   }
   // 체험판에서만: 들판을 해 볼 열매 50개 (서버에는 없다)

@@ -466,7 +466,16 @@ export function buildFieldIsle(v, { signMesh } = {}) {
       } else if (pr > i || s.c) { // 간 줄: 이랑 (물을 준 줄은 짙게)
         const wet = watered || (!paddy && s.c && i < (s.wr || 0));
         if (!paddy) g.add(box(PLOT_W - 0.3, 0.12, 0.5, mat(wet ? C.wet : C.ridge), 0, 0.14, z));
-        else g.add(box(PLOT_W - 0.3, 0.04, 0.6, mat(C.ridge), 0, 0.12, z));
+        else if (s.c && !s.fl) { // 물을 뺀 논 (중간 물떼기, 거두기 전): 마른 흙에 실금이 간다 (2026-12-14 논물 관리)
+          g.add(box(PLOT_W - 0.3, 0.04, 0.6, mat('#B39770'), 0, 0.12, z));
+          let r = (p.id * 31 + i * 7) % 97;
+          const rnd = () => { r = (r * 37 + 11) % 97; return r / 97; };
+          for (let k = 0; k < 7; k++) {
+            const cr = box(0.36 + rnd() * 0.4, 0.008, 0.025, mat('#6B5136'), -2.1 + k * 0.7 + rnd() * 0.3, 0.143, z + (rnd() - 0.5) * 0.42);
+            cr.rotation.y = (rnd() - 0.5) * 2.2;
+            g.add(cr);
+          }
+        } else g.add(box(PLOT_W - 0.3, 0.04, 0.6, mat(C.ridge), 0, 0.12, z));
       } else if (look === 'stub') {
         for (const x of PLANT_X) g.add(cyl(0.025, 0.03, 0.1, mat(C.stubStalk), x, 0.15, z, 5));
       } else { // 풀밭
@@ -615,6 +624,7 @@ export function buildFieldIsle(v, { signMesh } = {}) {
     else if (act === 'weed') puff(q, '#5FA64A', [Math.floor(Math.random() * 4)], 30, 1.4);
     else if (act === 'fert') puff(q, '#F2EEE4', [0, 1, 2, 3], 50, 0.9);
     else if (act === 'flood') puff(q, '#8FD3F0', [0, 1, 2, 3], 50, 1.0);
+    else if (act === 'drain') puff(q, '#B39770', [0, 1, 2, 3], 40, 0.6); // 논물 빼기: 물이 빠지며 흙이 드러난다
   }
   // 움직이는 것: 물레방아, 논물 차오르기, 일하는 모습
   v.tickers = v.tickers || [];
