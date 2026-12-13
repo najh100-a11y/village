@@ -193,7 +193,8 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
         return h('div', { class: 'shop-item fd-crop' }, cropIcon(c),
           h('div', {}, h('b', {}, cropWord(c)),
             h('p', {}, `${FIELD_CROPS[c].seed} 열매 ${cp.seed}개 · ${Math.round(cp.need / 24)}일 뒤에 거둬요`),
-            h('p', { class: 'note' }, `잘 가꾸면 ${nameOf(c)} ${cp.base}${unitOf(c)}${cp.water ? '' : ''}, 비료까지 주면 ${Math.round(cp.base * 1.25)}${unitOf(c)} · 시세 ${HARVEST[c].sell}${unitOf(c)}에 열매 1개`)),
+            // 씨앗 값과 거둔 것을 판 값을 견주어 보게 한다 (2026-12-14 들판 농사 셈)
+            h('p', { class: 'note' }, `잘 가꾸면 ${nameOf(c)} ${cp.base}${unitOf(c)}, 비료까지 주면 ${Math.round(cp.base * 1.25)}${unitOf(c)} · 시세 ${HARVEST[c].sell}${unitOf(c)}에 열매 1개라서 다 팔면 열매 약 ${Math.floor(Math.round(cp.base * 1.25) / HARVEST[c].sell)}개${c === 'wheat' ? ' (방앗간에서 빻아 빵으로 구우면 더 값져요)' : ''}`)),
           h('div', { class: 'acts' }, h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: data.fruits < cp.seed, onclick: () => work(p.id, 'sow', { crop: c }) }, c === 'rice' ? '모내기' : '심기')));
       })));
     } else if (st === 'grow') {
@@ -302,7 +303,8 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
         if (r.done) {
           confetti();
           const total = (before.yt || before.est || 0);
-          toast(`${pj(p.name, '을', '를')} 다 거뒀어요! ${r.crop === 'rice' ? '거둔 벼를 방앗간에서 찧어 ' : ''}${nameOf(r.crop)} 모두 ${total}${unitOf(r.crop)}가 수확 바구니에 담겼어요. ${giftLine()}`, 5600);
+          const worth = HARVEST[r.crop] ? Math.floor(total / HARVEST[r.crop].sell) : 0;
+          toast(`${pj(p.name, '을', '를')} 다 거뒀어요! ${r.crop === 'rice' ? '거둔 벼를 방앗간에서 찧어 ' : ''}${nameOf(r.crop)} 모두 ${total}${unitOf(r.crop)}가 수확 바구니에 담겼어요.${worth ? ` 처음 시세로 팔면 열매 ${worth}개예요.` : ''} ${giftLine()}`, 6400);
         } else toast(`${nameOf(r.crop)} ${r.got}${unitOf(r.crop)}를 거뒀어요 (${s.hv}/4줄).`, 2600);
       } else {
         sfx.pop ? sfx.pop() : sfx.success();

@@ -99,12 +99,12 @@ const STOCK_COS = ['wood', 'power', 'air', 'car', 'build', 'ship', 'bake'];
 const STOCK_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을'];
 // 마을 들판 작물과 도구 (서버 kids__field_crop, kids__field_tool과 같다)
 const FIELD_CROP = {
-  carrot: { kind: 'dry', need: 72, base: 24, seed: 3, water: 2 }, potato: { kind: 'dry', need: 96, base: 32, seed: 3, water: 2 },
-  wheat: { kind: 'dry', need: 120, base: 48, seed: 2, water: 2 }, rice: { kind: 'paddy', need: 144, base: 48, seed: 3, water: 0 },
+  carrot: { kind: 'dry', need: 72, base: 38, seed: 3, water: 2 }, potato: { kind: 'dry', need: 96, base: 48, seed: 3, water: 2 },
+  wheat: { kind: 'dry', need: 120, base: 64, seed: 2, water: 2 }, rice: { kind: 'paddy', need: 144, base: 62, seed: 3, water: 0 },
 };
 const FIELD_TOOL = {
   hoe: { hand: true, buy: 10, rent: 1 }, can: { hand: true, buy: 8, rent: 1 }, sickle: { hand: true, buy: 10, rent: 1 },
-  tiller: { hand: false, rent: 5 }, sprinkler: { hand: false, rent: 4 }, combine: { hand: false, rent: 6 },
+  tiller: { hand: false, rent: 4 }, sprinkler: { hand: false, rent: 3 }, combine: { hand: false, rent: 4 },
 };
 function weekOf(day) {
   const d = new Date(day + 'T00:00:00');
@@ -1458,7 +1458,7 @@ export class DemoBackend {
   // ---------- 오늘 시세 (서버 kids__market, kids__bundle_at과 같다) ----------
   marketSold(c) { const t0 = startOfToday(); return (this.db.sellLog || []).filter((l) => l.kind === 'crop' && l.item === c && l.at >= t0).reduce((a, l) => a + l.n, 0); }
   marketBundle(c) {
-    const b = HARVEST[c] ? HARVEST[c].sell : null, st = Number.isInteger(this.villageConf().market_step) ? this.villageConf().market_step : 10;
+    const b = HARVEST[c] ? HARVEST[c].sell : null, st = Number.isInteger(this.villageConf().market_step) ? this.villageConf().market_step : 20;
     if (!b) return null;
     return st === 0 ? b : b + Math.min(b, Math.floor(this.marketSold(c) / (b * st)));
   }
@@ -1470,7 +1470,7 @@ export class DemoBackend {
     return this.kids_sell_bundle({ p_token, p_kind: 'crop', p_item, p_bundles });
   }
   // ---------- 무역 항구 (서버 kids_trade, kids_trade_give와 같다) ----------
-  tradeConf() { const v = this.villageConf(); return { trade_need: Number.isInteger(v.trade_need) ? v.trade_need : 10, trade_bonus: Number.isInteger(v.trade_bonus) ? v.trade_bonus : 2, market_step: Number.isInteger(v.market_step) ? v.market_step : 10 }; }
+  tradeConf() { const v = this.villageConf(); return { trade_need: Number.isInteger(v.trade_need) ? v.trade_need : 10, trade_bonus: Number.isInteger(v.trade_bonus) ? v.trade_bonus : 2, market_step: Number.isInteger(v.market_step) ? v.market_step : 20 }; }
   tradeMake() {
     const d = today();
     this.db.trade = this.db.trade || [];
