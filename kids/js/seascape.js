@@ -113,7 +113,7 @@ export function seaToon(color, { caus = true, sway = 0, wig = false, flap = 0, v
   float c2 = texture2D(uCaus, cp * 1.37 + vec2(0.41 - uTime * 0.016, 0.17 + uTime * 0.023)).r;
   float cz = min(c1, c2) * 1.25;
   float up = clamp(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0, 1.0);
-  float sh = clamp((vCwp.y + 19.0) / 18.0, 0.25, 1.0);
+  float sh = clamp((vCwp.y + 31.0) / 28.0, 0.22, 1.0); // 깊을수록 물결 빛무늬가 옅어진다 (바닥 -30)
   gl_FragColor.rgb += vec3(0.55, 0.9, 1.0) * cz * uCausK * sh * (0.25 + 0.75 * up);
 }
 #endif`);
@@ -492,11 +492,11 @@ export function buildSeascape(root, o) {
     }
     for (let i = 0; i < Math.round(n / 8); i++) put('rock', at(c, R * 1.1), 0.8 + rnd() * 1.6, { sy: 0.5 + rnd() * 0.6, color: pick(PAL.rock), lift: 0.1 });
   };
-  // 다시마 숲 한 곳
+  // 다시마 숲 한 곳: 깊은 곳일수록 키가 크다 (물 깊이의 0.35~0.7배, 물 면 2m 아래까지)
   const forest = (c, R, plants) => {
     for (let i = 0; i < plants; i++) {
-      const p = at(c, R), hgt = 3.5 + rnd() * 5, col = pick(PAL.kelp), blades = 5 + Math.floor(rnd() * 5);
-      if (floorAt(p.x, p.z) + hgt > o.top - 1.2) continue; // 물 면 위로 나오지 않게
+      const p = at(c, R), water = o.top - floorAt(p.x, p.z), hgt = Math.min(water - 2, Math.max(3.5, water * (0.35 + rnd() * 0.35))), col = pick(PAL.kelp), blades = 5 + Math.floor(rnd() * 5);
+      if (hgt < 3) continue; // 너무 얕은 곳
       for (let j = 0; j < blades; j++) {
         const q = { x: p.x + (rnd() - 0.5) * 0.5, z: p.z + (rnd() - 0.5) * 0.5 };
         put('kelp', q, 1, { sy: hgt * (0.65 + rnd() * 0.35), color: col, rx: (rnd() - 0.5) * 0.25, rz: (rnd() - 0.5) * 0.25 });
@@ -512,6 +512,16 @@ export function buildSeascape(root, o) {
   for (let i = 0; i < 34; i++) { const c = seaSpot(10); if (c) garden(c, 5, 10 + Math.floor(rnd() * 8)); }
   for (let i = 0; i < 7; i++) { const c = seaSpot(13); if (c) forest(c, 6, 10); }
   for (let i = 0; i < 70; i++) { const c = seaSpot(7); if (c) put('rock', c, 0.5 + rnd() * 2.2, { sy: 0.45 + rnd() * 0.5, color: pick(PAL.rock), lift: 0.15 }); }
+  // 바다 절벽(바닷가에서 13~23m 나간 가파른 비탈, js/turtle.js bedY): 비탈에 박힌 바위와 거기 붙어 사는 해면, 부채산호
+  for (let i = 0, made = 0; i < 4000 && made < 260; i++) {
+    const a = rnd() * Math.PI * 2, d = 25 + rnd() * (o.bound - 30), p = { x: o.center.x + Math.cos(a) * d, z: o.center.z + Math.sin(a) * d }, f = landF(p.x, p.z);
+    if (f < 13 || f > 23) continue;
+    made++;
+    const r = rnd();
+    if (r < 0.68) put('rock', p, 0.9 + rnd() * 1.9, { sy: 0.55 + rnd() * 0.7, color: pick(PAL.rock), rx: (rnd() - 0.5) * 0.7, rz: (rnd() - 0.5) * 0.7 });
+    else if (r < 0.84) put('sponge', p, 0.6 + rnd() * 0.6, { sy: 0.6 + rnd() * 0.6, color: pick(PAL.sponge), lift: 0.1 });
+    else put('fan', p, 0.7 + rnd() * 0.7, { color: pick(PAL.fan), lift: 0.1 });
+  }
 
   const mats = {
     rock: seaToon('#ffffff'),
@@ -569,7 +579,7 @@ export function buildSeascape(root, o) {
       for (let j = 0; j < (d ? 8 : 1); j++) {
         const a = (j / 8) * Math.PI * 2, cx = c.x + Math.cos(a) * d, cz = c.z + Math.sin(a) * d;
         let ok = true;
-        for (let k = 0; k < 16 && ok; k++) { const b = (k / 16) * Math.PI * 2; ok = landF(cx + Math.cos(b) * R, cz + Math.sin(b) * R * 0.8) > 16; }
+        for (let k = 0; k < 16 && ok; k++) { const b = (k / 16) * Math.PI * 2; ok = landF(cx + Math.cos(b) * R, cz + Math.sin(b) * R * 0.8) > 20; }
         if (ok) return { x: cx, z: cz };
       }
     }
@@ -583,7 +593,7 @@ export function buildSeascape(root, o) {
     const m = new THREE.Mesh(mantaGeo(), mat);
     m.scale.setScalar(1.7);
     root.add(m);
-    mantas.push({ m, c, R, y: -8.5 + i * 1.5, w: 0.07 + i * 0.015, ph: i * 2.5 });
+    mantas.push({ m, c, R, y: -15 + i * 3, w: 0.07 + i * 0.015, ph: i * 2.5 }); // 깊은 바다 가운데쯤
   });
 
   // 물에 뜨는 것들 (카메라가 바닷속에 있을 때만 보인다)
@@ -591,6 +601,7 @@ export function buildSeascape(root, o) {
   dome.visible = rays.visible = snow.visible = bub.visible = false;
   root.add(dome, rays, snow, bub);
   rays.material.uniforms.uTop.value = o.top - 0.05;
+  rays.material.uniforms.uLen.value = Math.min(26, (o.top - o.bed) * 0.85); // 빛줄기는 깊은 바닥 가까이까지
   snow.material.uniforms.uTop.value = o.top - 0.1;
   snow.material.uniforms.uBed.value = o.bed;
   const ceil = makeCeil(o.center, o.top - 0.03);
@@ -680,7 +691,7 @@ export function buildSeascape(root, o) {
     dome.material.uniforms.uBot.value.copy(botC);
     dome.position.copy(info.cam);
     rays.material.uniforms.uCam.value.copy(info.cam);
-    rays.material.uniforms.uK.value = k * Lt * (0.55 + 0.45 * clamp((info.cam.y - o.bed) / 10, 0, 1));
+    rays.material.uniforms.uK.value = k * Lt * (0.55 + 0.45 * clamp((info.cam.y - o.bed) / 10, 0, 1)) * (1 - 0.35 * clamp((o.top - info.cam.y - 12) / 16, 0, 1));
     snow.material.uniforms.uCam.value.copy(info.cam);
     snow.material.uniforms.uK.value = k * (0.5 + 0.5 * Lt);
     snow.material.uniforms.uPx.value = info.px || 600;
@@ -711,7 +722,7 @@ export function buildSeascape(root, o) {
       b.y += b.vy * dt;
       b.x += Math.sin(b.life * 5 + b.ph) * 0.25 * dt;
       b.z += Math.cos(b.life * 4 + b.ph) * 0.25 * dt;
-      if (b.y > o.top - 0.15 || b.life > 14) { b.on = false; continue; }
+      if (b.y > o.top - 0.15 || b.life > 30) { b.on = false; continue; } // 깊은 바닥에서 올라오는 방울도 물 면까지
       B.pos.setXYZ(n, b.x, b.y, b.z);
       B.size.setX(n, b.s * (1 + b.life * 0.04));
       n++;

@@ -1,10 +1,11 @@
 // 진숲 어린이 마을 — 바다거북 타고 바다 헤엄치기: 자리, 바다 친구 도감, 바다 쓰레기 (2026-12-08)
 // 바다 친구 설명은 확인한 내용만 짧게 쓴다 (README '바다거북과 바다 친구' 참고. 출처는 미국 해양대기청(NOAA), 스미스소니언, 우즈홀 해양연구소).
-// 마을 좌표 한 칸을 1m로 본다. 바다 면은 SEA_Y(-1.15), 바닷속 바닥은 SEABED.
+// 마을 좌표 한 칸을 1m로 본다. 바다 면은 SEA_Y(-1.15), 바닷속 바닥은 SEABED (2026-12-14에 14m에서 30m로 깊게 했다. 바닥 모양은 js/turtle.js bedY).
 import { POOL_ISLE } from './isles.js';
 
-export const SEABED = -14; // 바닷속 바닥 높이
-export const SWIM = { cruise: 4.2, fast: 7.6, turn: 1.45, vert: 3.0, surf: -1.55, breath: 40, refill: 4, bound: 205 };
+export const SEABED = -30; // 바닷속 깊은 바닥 높이 (바다 면에서 약 29m)
+// 헤엄: 빠르기, 도는 빠르기, 오르내리는 빠르기(vert, 거북 단추를 누르면 1.35배), 물 위 높이, 숨(바닷속에서 버티는 초), 숨이 다시 차는 초, 바다 끝
+export const SWIM = { cruise: 4.2, fast: 7.6, turn: 1.45, vert: 4.2, surf: -1.55, breath: 60, refill: 4, bound: 205 };
 // 바닷가 마을 동쪽 바닷가(가운데에서 30도, 10.8 떨어진 풀밭 끝): 바다거북 나루. 헤엄은 바다 쪽 21에서 시작한다
 const TA = Math.PI / 6;
 export const TURTLE_SPOT = { x: POOL_ISLE.x + Math.cos(TA) * 10.8, z: POOL_ISLE.z + Math.sin(TA) * 10.8, ux: Math.cos(TA), uz: Math.sin(TA) };

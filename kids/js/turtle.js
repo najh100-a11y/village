@@ -22,8 +22,17 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const narrow = () => (window.innerWidth || 1000) < 700; // 휴대폰: 알림 글을 짧게
-// 바닷가에서 멀어질수록 깊어지는 바닥 (바닷가 비탈, 그다음은 평평한 바닥)
-export function floorAt(x, z) { return Math.max(SEABED, -1.12 - (landF(x, z) - 5) * 1.015); }
+// 바닥 높이 (f: 바닷가에서 떨어진 거리 landF). 2026-12-14에 두 배 넘게 깊게 했다 (전에는 바닷가에서 13m 나가 14m 바닥).
+// 바닷가(f 5)에서 f 12까지는 완만한 모래 턱(약 6m 깊이), f 12~24는 바다 절벽(가운데가 가장 가파르고 아래로 갈수록 완만해진다),
+// 그 너머는 깊은 바닥 SEABED(-30, 바다 면에서 약 29m). 바닷속 마을(산호, 잘피, 문어 ...)은 절벽 아래 깊은 바닥에 있다
+const SHELF_F = 12, SHELF_Y = -7.1, WALL_F = 24, SHELF_K = (SHELF_Y + 1.12) / (SHELF_F - 5);
+export function bedY(f) {
+  if (f <= SHELF_F) return -1.12 + (f - 5) * SHELF_K;
+  const t = Math.min(1, (f - SHELF_F) / (WALL_F - SHELF_F)), t2 = t * t, t3 = t2 * t;
+  // 모래 턱 기울기에서 이어져 바닥에서 평평해지는 3차 곡선 (에르미트)
+  return (2 * t3 - 3 * t2 + 1) * SHELF_Y + (t3 - 2 * t2 + t) * SHELF_K * (WALL_F - SHELF_F) + (3 * t2 - 2 * t3) * SEABED;
+}
+export function floorAt(x, z) { return Math.max(SEABED, bedY(landF(x, z))); }
 // 땅에서 바다 쪽 방향 (landF가 커지는 쪽)
 function outward(x, z) {
   const gx = landF(x + 0.6, z) - landF(x - 0.6, z), gz = landF(x, z + 0.6) - landF(x, z - 0.6), L = Math.hypot(gx, gz) || 1;
@@ -69,12 +78,13 @@ export function buildTurtleSpot(v, { signMesh } = {}) {
 }
 
 // ---------- 바닷속 세상 (처음 헤엄칠 때 짓는다) ----------
+// 바닷속 마을 가운데: 바다 절벽 아래 깊은 바닥이 시작하는 곳 (물가에서 약 20m)
 function reefCenter(R) {
-  if (R.near) { const o = outward(R.near.x, R.near.z); return { x: R.near.x + o.x * 9, z: R.near.z + o.z * 9 }; }
+  if (R.near) { const o = outward(R.near.x, R.near.z); return { x: R.near.x + o.x * 17.5, z: R.near.z + o.z * 17.5 }; }
   const a = (R.deg * Math.PI) / 180;
   for (let d = 20; d < 196; d += 2) {
     const x = WORLD_CENTER.x + Math.cos(a) * d, z = WORLD_CENTER.z + Math.sin(a) * d;
-    if (landF(x, z) > 17) return { x, z };
+    if (landF(x, z) > WALL_F + 1) return { x, z };
   }
   return null;
 }
@@ -88,17 +98,33 @@ function buildSeaWorld(scene) {
   bed.rotation.x = -Math.PI / 2;
   bed.position.set(WORLD_CENTER.x, SEABED, WORLD_CENTER.z);
   root.add(bed);
-  // 바닷가 비탈: 모래 끝(높이선 5)에서 바다 쪽으로 13 나가며 바닥까지 내려간다
+  // 바닷가 비탈: 모래 끝(높이선 5)에서 바다 쪽으로 나가며 모래 턱, 바다 절벽, 깊은 바닥으로 내려간다 (bedY).
+  // 바닷가 점마다 바다 쪽(landF가 커지는 쪽)으로 0.5m씩 걸어가며 줄마다 자리를 정한다. 섬 사이 좁은 바다처럼 더 멀어지지 않는 곳에서는 멈춘다
   {
     const loop = landLoop(5, 2), n = loop.length;
+    const ROWS = [5, 7, 9, 11, 12, 13.5, 15, 16.5, 18, 19.5, 21, 22.5, 24, 25.5], R = ROWS.length;
     const pos = [], col = [], idx = [];
-    const top = new THREE.Color('#E6D4A4'), bot = new THREE.Color('#A6946A');
-    for (const [x, z] of loop) {
-      const o = outward(x, z);
-      pos.push(x, -1.12, z, x + o.x * 13.5, SEABED - 0.2, z + o.z * 13.5);
-      col.push(top.r, top.g, top.b, bot.r, bot.g, bot.b);
+    const C = (c) => new THREE.Color(c);
+    const tint = [[5, C('#E6D4A4')], [11, C('#D8C592')], [13.5, C('#B9A98A')], [17, C('#9C907D')], [21, C('#A39478')], [24, C('#C9B78C')], [26, C('#D3C194')]];
+    const colAt = (f) => { for (let i = 1; i < tint.length; i++) if (f <= tint[i][0]) { const [f0, c0] = tint[i - 1], [f1, c1] = tint[i]; return c0.clone().lerp(c1, (f - f0) / (f1 - f0)); } return tint[tint.length - 1][1]; };
+    for (const [x0, z0] of loop) {
+      let x = x0, z = z0, f = landF(x, z);
+      for (const L of ROWS) {
+        for (let k = 0; k < 80 && f < L; k++) {
+          const o = outward(x, z), nx = x + o.x * 0.5, nz = z + o.z * 0.5, nf = landF(nx, nz);
+          if (nf <= f + 0.02) break;
+          x = nx; z = nz; f = nf;
+        }
+        const y = L === ROWS[R - 1] && f >= WALL_F ? SEABED - 0.15 : Math.max(SEABED, bedY(Math.max(5, f)));
+        const c = colAt(f);
+        pos.push(x, y, z);
+        col.push(c.r, c.g, c.b);
+      }
     }
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = i * 2, b = j * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      for (let r = 0; r < R - 1; r++) { const a = i * R + r, b = j * R + r; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -181,7 +207,7 @@ function buildSeaWorld(scene) {
       const geo = mergeTwo(body, tail);
       const im = new THREE.InstancedMesh(geo, seaToon('#C4D6E4', { caus: false, wig: true }), N), fish = [];
       for (let i = 0; i < N; i++) fish.push({ r: 3 + rnd() * 2.2, y: (rnd() - 0.5) * 2.4, ph: rnd() * Math.PI * 2, w: 0.42 + rnd() * 0.08 });
-      const cy = Math.max(floorAt(c.x, c.z) + 3.5, -7.5);
+      const cy = Math.min(floorAt(c.x, c.z) + 4.5, -6); // 바닷속 마을 산호 위를 돈다
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = V3(1, 1, 1), p = V3();
       const draw = (t) => {
         for (let i = 0; i < N; i++) {
@@ -441,7 +467,7 @@ export function createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet 
     T.yaw = wrap(T.yaw - turnIn * SWIM.turn * dt);
     const want = fast ? SWIM.fast : SWIM.cruise;
     T.speed += (want - T.speed) * Math.min(1, dt * 1.6);
-    const wantVy = vertIn * SWIM.vert;
+    const wantVy = vertIn * SWIM.vert * (fast ? 1.35 : 1);
     T.vy += (wantVy - T.vy) * Math.min(1, dt * 3);
     const fx = Math.sin(T.yaw), fz = Math.cos(T.yaw);
     let nx = T.pos.x + fx * T.speed * dt, nz = T.pos.z + fz * T.speed * dt;
@@ -461,9 +487,17 @@ export function createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet 
       T.yaw = wrap(T.yaw + wrap(back - T.yaw) * Math.min(1, dt * 1.2));
       if (!T.edgeTold) { T.edgeTold = true; ui.say('여기가 바다 끝이에요. 마을 쪽으로 돌아가요'); setTimeout(() => { if (T) T.edgeTold = false; }, 6000); }
     }
+    // 바다 절벽: 앞 바닥이 지금 높이보다 가파르게 높으면(45도 넘게) 절벽 쪽으로는 못 가고 옆으로 미끄러진다 (위로 떠올라 넘는다)
+    let fl = floorAt(nx, nz) + 1.1;
+    const climb = Math.hypot(nx - T.pos.x, nz - T.pos.z) + 0.02;
+    if (fl > T.pos.y + climb) {
+      const o = outward(nx, nz), dx = nx - T.pos.x, dz = nz - T.pos.z, into = dx * o.x + dz * o.z;
+      if (into < 0) { nx -= o.x * into; nz -= o.z * into; fl = floorAt(nx, nz) + 1.1; }
+      if (!T.wallTold && T.under) { T.wallTold = true; ui.say('바다 절벽이에요. 위로 떠올라 넘어가요'); setTimeout(() => { if (T) T.wallTold = false; }, 8000); }
+    }
     T.pos.x = nx; T.pos.z = nz;
-    const fl = floorAt(nx, nz) + 1.1;
-    T.pos.y = clamp(T.pos.y + T.vy * dt, fl, SWIM.surf);
+    T.pos.y = clamp(T.pos.y + T.vy * dt, Math.min(fl, T.pos.y + 6 * dt), SWIM.surf);
+    T.pos.y = Math.max(T.pos.y, fl - 0.9); // 절벽 곁에서 바닥 속으로 깊이 들어가지 않게
     if (T.pos.y <= fl + 0.01 && T.vy < 0) T.vy = 0;
     // 숨
     const under = T.pos.y < SWIM.surf - 0.85;
@@ -539,7 +573,10 @@ export function createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet 
       animFlips(M.pet, T.t, 0.4 + (T.speed / SWIM.fast) * 0.8);
       // 카메라: 거북 뒤 조금 위. 물 위에서는 물 밖에서, 바닷속에서는 바닷속에서 본다
       const fx = Math.sin(T.yaw), fz = Math.cos(T.yaw), back = T.near ? 5.2 : 8.2;
-      camPos.set(T.pos.x - fx * back, T.pos.y + (T.under ? 2.2 : 3.4), T.pos.z - fz * back);
+      // 바닷속에서 거북 뒤가 바다 절벽 속이면 카메라를 거북 쪽으로 당긴다
+      let bk = back;
+      if (T.under) for (let i = 0; i < 8 && bk > 2.4 && floorAt(T.pos.x - fx * bk, T.pos.z - fz * bk) + 0.6 > T.pos.y + 2.2; i++) bk -= (back - 2.4) / 8;
+      camPos.set(T.pos.x - fx * bk, T.pos.y + (T.under ? 2.2 : 3.4), T.pos.z - fz * bk);
       camLook.set(T.pos.x + fx * 5, T.pos.y + 0.6, T.pos.z + fz * 5);
       if (T.under) camPos.y = clamp(camPos.y, floorAt(camPos.x, camPos.z) + 0.6, SEA_TOP - 0.45);
       else camPos.y = Math.max(camPos.y, SEA_TOP + 1.6);

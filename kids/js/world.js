@@ -321,7 +321,7 @@ const SKY = {
   night: { sky: '#2E3E6E', hemiSky: '#9DB2F0', hemiGround: '#3E5A48', hemi: 0.95, sun: '#BFD0FF', sunI: 0.7, glow: 1 },
 };
 // 바닷속 물빛과 빛 (underwater): 얕은 곳, 깊은 곳(바닥 14m), 하늘빛, 땅빛, 햇빛
-const UW = { shallow: new THREE.Color('#38B4D2'), deep: new THREE.Color('#0F5D84'), hemi: new THREE.Color('#C9F4FF'), ground: new THREE.Color('#3E8EA6'), sun: new THREE.Color('#CDEFFF'), tmp: new THREE.Color() };
+const UW = { shallow: new THREE.Color('#38B4D2'), deep: new THREE.Color('#0F5D84'), abyss: new THREE.Color('#0A3F68'), hemi: new THREE.Color('#C9F4FF'), ground: new THREE.Color('#3E8EA6'), sun: new THREE.Color('#CDEFFF'), tmp: new THREE.Color() };
 // 날씨에 따라 하늘과 빛을 바꾼다. k: 하늘이 회색으로 바뀌는 정도, g: 회색의 밝기, sun·hemi: 햇빛·하늘빛 배율, fog: 안개 거리 배율
 const WEATHER_LOOK = {
   clear: { k: 0, g: 1, sun: 1, hemi: 1, near: 1, far: 1, glow: 0 },
@@ -3787,7 +3787,8 @@ export class Village {
   }
 
   // 바닷속 (바다거북 헤엄): 카메라가 바다 면 아래로 내려가면 하늘과 안개를 바닷빛으로 바꾼다.
-  // 얕은 곳은 밝은 옥빛, 깊을수록 짙은 바닷빛이고, 밤에는 바닷속도 어둡다. 빛도 물빛으로 물든다 (2026-12-10 바닷속 풍경)
+  // 얕은 곳은 밝은 옥빛, 깊을수록 짙은 바닷빛이고, 밤에는 바닷속도 어둡다. 빛도 물빛으로 물든다 (2026-12-10 바닷속 풍경).
+  // 2026-12-14 바다를 30m로 깊게 하며: 12m까지 옥빛에서 바닷빛, 그 아래 28m까지 더 짙은 바닷빛으로 바뀌고 빛도 조금 어두워진다
   underwater(dt) {
     const want = this.mode === 'game' && this.game && this.game.sea && this.camPos.y < -1.2 ? 1 : 0;
     this.uwK = (this.uwK || 0) + (want - (this.uwK || 0)) * Math.min(1, (dt || 0.016) * 6);
@@ -3799,8 +3800,8 @@ export class Village {
     const k = this.uwK, fog = this.scene.fog;
     const L = THREE.MathUtils.clamp((SKY[this.phase || 'day'].sunI || 0) / SKY.day.sunI, 0.3, 1);
     this.uwLight = L;
-    const dk = THREE.MathUtils.clamp((-1.2 - this.camPos.y) / 12, 0, 1);
-    const sea = UW.tmp.copy(UW.shallow).lerp(UW.deep, dk).multiplyScalar(0.4 + 0.6 * L);
+    const dm = -1.2 - this.camPos.y, dk = THREE.MathUtils.clamp(dm / 12, 0, 1), ak = THREE.MathUtils.clamp((dm - 12) / 16, 0, 1);
+    const sea = UW.tmp.copy(UW.shallow).lerp(UW.deep, dk).lerp(UW.abyss, ak).multiplyScalar(0.4 + 0.6 * L);
     this.scene.background.copy(this.uwSave.bg).lerp(sea, k);
     fog.color.copy(this.uwSave.fog).lerp(sea, k);
     fog.near += (4 - fog.near) * k;
@@ -3808,6 +3809,7 @@ export class Village {
     this.hemi.color.copy(this.uwSave.hemi).lerp(UW.hemi, k * 0.6);
     this.hemi.groundColor.copy(this.uwSave.ground).lerp(UW.ground, k * 0.7);
     this.sun.color.copy(this.uwSave.sun).lerp(UW.sun, k * 0.5);
+    if (ak > 0) { this.hemi.color.multiplyScalar(1 - 0.25 * ak * k); this.sun.color.multiplyScalar(1 - 0.35 * ak * k); }
   }
   // 멀리서 볼수록 안개, 그림자, 보이는 거리를 넓힌다
   fitFar() {
