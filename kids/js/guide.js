@@ -122,8 +122,9 @@ export function createGuide(o) {
     if (F.shop) {
       const sells = ['잡은 물고기와 곤충', F.beach ? '캔 보물' : null, F.farm ? '밭에서 거둔 것' : null].filter(Boolean);
       add({ id: 'shop', isle: 'main', cat: 'town', icon: '🛒', name: '열매 상점', short: '열매로 사고팔기', x: 16.6, z: 1.6, lbl: 'n',
-        lines: [`모은 열매로 불꽃${F.pets ? ', 애완동물' : ''}, 꾸미기 물건${F.home ? ', 집 꾸미기 물건과 씨앗' : ''}${F.race ? ', 탈것(자전거·오토바이·자동차 열세 가지)과 탈것 부품' : ''}을 사요.`,
+        lines: [`모은 열매로 불꽃${F.pets ? ', 애완동물' : ''}, 꾸미기 물건${F.home ? ', 집 꾸미기 물건과 씨앗' : ''}${F.race ? ', 탈것(자전거·오토바이·자동차 열아홉 가지)과 탈것 부품' : ''}을 사요.`,
           F.race ? "탈것 색은 '탈것 꾸미기'에서 공짜로 바꾸고, 산 부품(바퀴, 무늬, 꾸미개, 부스터 불꽃, 경적)을 달아요." : null,
+          F.race && F.pets ? '탈것을 타면 데리고 다니는 애완동물이 빈자리에 함께 타요. 사자, 기린 같은 커다란 친구는 큰 트럭 짐칸에 타요.' : null,
           F.sell ? `${sells.join(', ')}을 팔아 열매로 바꿔요.` : null, F.gift ? '친구에게 열매를 선물해요.' : null,
           F.pets3 ? `애완동물은 ${F.petsall ? '데려온 친구를 모두' : '세 마리까지'} 데리고 다니고, 반값(열매 15개)에 다시 팔거나 친구에게 선물할 수 있어요.` : null].filter(Boolean),
         go: { t: 'door', id: 'shop' } });

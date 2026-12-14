@@ -39,7 +39,7 @@ import { airRoadPoints } from './air-data.js';
 import { onWorks } from './works-data.js';
 import { onFirms } from './firms-data.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
-import { attachRide, detachRide, spinRide, vehSpeed, isMountId } from './vehicles.js';
+import { attachRide, detachRide, spinRide, vehSpeed, isMountId, planSeats } from './vehicles.js';
 import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
 // 내 집(따로 된 장면) 근처 좌표인지: 마을 친구와 동물은 늘 마을 좌표라서 좌표로 가른다
 const nearHome = (p) => Math.abs(p.x - HOME_O.x) < 200 && Math.abs(p.z - HOME_O.z) < 200;
@@ -4107,7 +4107,7 @@ export class Village {
     scene.add(this.hemi, this.sun, this.sun.target, this.weatherFx.root);
     this.weatherFx.placed = false;
     if (this.player) scene.add(this.player.root);
-    for (const f of this.petsOf('me')) { scene.add(f.root); f.placed = false; }
+    for (const f of this.petsOf('me')) { if (f.seat) continue; scene.add(f.root); f.placed = false; } // 탈것에 탄 동물은 탈것과 함께 간다
     if (this.tapMark) { scene.add(this.tapMark); this.tapMark.visible = false; }
   }
   afterSwitch() {
@@ -4232,11 +4232,13 @@ export class Village {
         if (!this.player) continue;
         // 놀이 중이면(놀이기구, 낚시 등) 그 자리에서 기다린다. 벤치에 앉거나 열매를 먹을 때는 곁에 있는다
         hid = !!this.hsMe;
+        this.seatPets(this.player, list, this.mode === 'play' && !hid && !this.atHome, dt);
         for (const f of list) f.update(dt, this.player.root, this.mode !== 'play' && !hid);
       } else {
         const r = this.remotes.get(owner);
         if (!r) continue;
         hid = this.hsHidden(r);
+        this.seatPets(r.av, list, !hid && !r.inHouse && !(r.pin && r.pin.kind !== 'bench'), dt);
         for (const f of list) f.update(dt, r.av.root, !!(r.pin && r.pin.kind !== 'bench'));
       }
       // 숨바꼭질로 숨은 주인의 애완동물은 같이 숨는다 (곁에서 기다리면 숨은 곳이 들킨다).
@@ -4253,6 +4255,20 @@ export class Village {
       if (hid) continue;
       if (list.length > 1) this.spreadPetTags(list);
     }
+  }
+  // 주인(av)이 자전거·오토바이·자동차를 타면 데리고 다니는 애완동물이 빈자리에 함께 탄다 (2026-12-14).
+  // 자리는 동물 목록과 탈것 모양으로만 정하므로 친구 화면에서도 똑같이 앉는다 (새 소식을 주고받지 않는다).
+  // 돌봄을 받는 동물은 내려 있고, 자리가 없거나 너무 큰 동물은 지금처럼 곁에서 따라 달린다. can: 탈 수 있는 때 (놀이 중, 집 안, 숨바꼭질은 아니다)
+  seatPets(av, list, can, dt) {
+    const rd = can && av && av.ride && av.ride.n >= 1 && av.ride.n <= 4 ? av.ride : null;
+    const veh = rd && rd.obj, seats = veh && veh.userData.petSeats;
+    if (!seats || !seats.length) { for (const f of list) if (f.seat) f.getOff(); return; }
+    const cand = list.filter((f) => !f.care);
+    const key = cand.map((f) => f.item + ':' + f.size).join(',');
+    if (veh.userData.seatKey !== key) { veh.userData.seatKey = key; veh.userData.seatPlan = planSeats(seats, cand.map((f) => f.foot())); }
+    const plan = veh.userData.seatPlan;
+    cand.forEach((f, i) => { const a = plan[i]; if (a) f.board(veh, seats[a.i], a.k, i, dt); else if (f.seat) f.getOff(); });
+    for (const f of list) if (f.care && f.seat) f.getOff(true);
   }
   // 한 주인의 애완동물 이름표가 화면에서 겹치면 뒤쪽(위쪽) 것을 조금 올린다
   spreadPetTags(list) {

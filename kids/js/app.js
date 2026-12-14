@@ -51,7 +51,7 @@ import { createQuick } from './quick.js';
 import { createFood } from './food.js';
 import { createNbrUI } from './nbrui.js';
 import { ROPES, ROPE_IDS, isRope, ropeSvg } from './ropes.js';
-import { VEHICLES, VEH_IDS, vehicleModel, makeVehicle, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS, VEH_COLORS, defaultLook, lookCode, parseLook, lookBonus, lookOwned, lookToSaved, lookFromSaved, hornOf } from './vehicles.js';
+import { VEHICLES, VEH_IDS, vehicleModel, makeVehicle, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS, VEH_COLORS, defaultLook, lookCode, parseLook, lookBonus, lookOwned, lookToSaved, lookFromSaved, hornOf, PET_SEATS } from './vehicles.js';
 
 const $ = (s) => document.querySelector(s);
 const state = { token: store.get('token'), me: null, people: new Map(), today: null, features: {}, dms: new Map(), unread: 0 };
@@ -2231,6 +2231,7 @@ function showNews() {
   if (state.features.works) news.unshift(['work1209', '새 소식! 마을 일은 이제 하루 몇 번 제한이 없어요. 한 일에서는 한 단계만 할 수 있지만, 다른 일은 얼마든지 할 수 있어요.']);
   if (state.features.trade && state.features.bakery) news.unshift(['bread1209', '새 소식! 무역 항구 빵 배가 빵 하나에 빵집에서 사는 값보다 1개 많은 열매를 줘요. 대신 빵 배는 빵을 조금만(4개쯤) 주문해요.']);
   if (state.features.expand && state.features.bakery) news.unshift(['homeeat1209', '새 소식! 우리 집 식탁에 차린 요리를 누르고 ‘먹기’를 하면 길가 나무 열매처럼 배가 아주 살짝 차요. 나무 열매와 합쳐 하루 열 번까지예요.']);
+  if (state.features.race) news.unshift(['ride1214', `새 소식! 탈것 여섯 가지가 새로 나왔어요. 사이드카, 슈퍼카, SUV, 큰 트럭, 몬스터 트럭, 관광버스예요.${state.features.pets ? ' 이제 탈것을 타면 데리고 다니는 애완동물이 빈자리에 함께 타요. 사자, 기린 같은 커다란 친구는 큰 트럭 짐칸에 타요.' : ''}`]);
   if (state.features.field) news.unshift(['farm1214', '새 소식! 마을 들판에서 잘 가꾸면 훨씬 많이 거둬요(당근 48개, 감자 60개, 밀 80단, 쌀 78봉지). 논은 실제 벼농사처럼 중간 물떼기, 다시 물 대기, 거두기 전 물 빼기를 해야 해요. 땅 창에서 언제 하면 되는지 알려 줘요.']);
   if (state.features.turtle) news.unshift(['sea1210', '새 소식! 바다거북을 타고 잠수하면 바닷속이 훨씬 예뻐졌어요. 햇빛 줄기와 일렁이는 물결 빛, 알록달록한 산호 정원과 다시마 숲, 물고기 무리, 말미잘 곁 흰동가리, 커다란 쥐가오리를 만나요.']);
   // 2026-12-09: 엔진 소리 (README '엔진 소리')
@@ -2274,7 +2275,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2451,11 +2452,17 @@ function partIcon(id) {
   const src = objThumb('vp:' + id, () => { const g = makeVehicle(3, L); g.rotation.y = P.slot === 'd' ? -2.3 : -1.15; return g; }, [0.35, 0.42, 1]);
   return src ? h('img', { src, alt: '' }) : P.icon;
 }
+// 함께 타는 애완동물 (js/vehicles-data.js PET_SEATS)
+function vehPetLine(d) {
+  const n = PET_SEATS[d.model] || 0;
+  if (!n) return '🐾 자리가 하나뿐이라 애완동물은 곁에서 따라 달려요';
+  return `🐾 애완동물 ${n}마리까지 함께 타요${d.model === 'cargo' ? ' (사자, 기린 같은 커다란 친구는 짐칸에 한 마리)' : ''}`;
+}
 function vehRow(id, shop) {
   const d = VEHICLES[id], mine = ((shop && shop.items) || {})[id] > 0;
   const ic = h('div', { class: 'fw-ic home', 'aria-hidden': 'true' }, vehIcon(id));
   return h('div', { class: 'shop-item' }, ic,
-    h('div', {}, h('b', {}, `${d.icon} ${d.name}`), h('p', {}, d.desc), h('p', {}, `마을 빠르기 ${d.speed} (걷기 5.2) · 경주 빠르기 ${d.rs}${mine ? ' · 내 것이에요' : ''}`)),
+    h('div', {}, h('b', {}, `${d.icon} ${d.name}`), h('p', {}, d.desc), h('p', {}, `마을 빠르기 ${d.speed} (걷기 5.2) · 경주 빠르기 ${d.rs}${mine ? ' · 내 것이에요' : ''}`), h('p', {}, vehPetLine(d))),
     h('div', { class: 'acts' }, mine ? [h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); rideOn(id); } }, '타기'),
       h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openGarage(id) }, '꾸미기')] : buyBtn(id, shop, '사기', () => buyVehicle(id))));
 }

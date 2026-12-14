@@ -1,16 +1,17 @@
-// 진숲 어린이 마을 — 탈것 모형 (자전거 셋, 오토바이 셋, 자동차 일곱과 빌린 자전거)
+// 진숲 어린이 마을 — 탈것 모형 (자전거 셋, 오토바이 넷, 자동차 열둘과 빌린 자전거)
 // 열매 상점에서 산 탈것을 타고 마을과 섬을 돌아다닌다 (화면 아래 '타기' 단추). 친구 화면에서도 같은 모양으로 보인다.
 // 탈것 모형은 주민 발밑(root)에 붙이고 앞이 +z를 본다. 주민은 자세(pose)로 안장이나 의자에 앉는다.
 // 칸 번호(n)는 움직임 소식(mv, st)의 v로, 모양 글자(look code)는 vl로 오간다 (js/vehicles-data.js).
 // 모양: 몸 색, 바퀴(별·꽃·무지개·불꽃·황금), 옆 무늬, 꾸미개(날개·깃발·안테나 공·짐상자·꽃바구니), 부스터 불꽃 색, 경적.
 // 빠르기는 걷기 5.2, 달리기 8.6과 견준다. 레이싱 섬 경주는 경주 빠르기(rs)와 바퀴·날개 보너스, 부스터를 쓴다 (js/race.js).
+// 데리고 다니는 애완동물은 탈것의 빈자리(petSeats)에 함께 탄다 (2026-12-14). 자리를 고르는 셈은 planSeats, 앉는 모습은 js/critters.js Follower.
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeColored } from './merge.js';
 
 export {
   VEHICLES, VEH_IDS, RENT_BIKE, RACE_BOOST, RACE_BOOST_SEC, vehByN, vehSpeed, vehClass, VEH_COLORS, PARTS, PART_IDS, SLOTS, SLOT_NAME, SLOT_ITEMS,
-  HORNS, hornOf, FLAMES, defaultLook, lookCode, parseLook, lookParts, lookBonus, lookOwned, lookToSaved, lookFromSaved, MOUNT, isMountId,
+  HORNS, hornOf, FLAMES, defaultLook, lookCode, parseLook, lookParts, lookBonus, lookOwned, lookToSaved, lookFromSaved, MOUNT, isMountId, PET_SEATS,
 } from './vehicles-data.js';
 import { isMountId } from './vehicles-data.js';
 import { makeAnyPet, PET_ITEMS, strideOf } from './critters.js';
@@ -101,17 +102,25 @@ function wheel(r, tube, rim, spokes = 6, st = 0, knob = false) {
   mergeColored(w, VC);
   return w;
 }
-// 자동차 바퀴: 굵은 고무와 휠 (모양 번호에 따라 휠 무늬가 바뀐다)
-function carWheel(r, w0, st = 0) {
+// 자동차 바퀴: 굵은 고무와 휠 (모양 번호에 따라 휠 무늬가 바뀐다). lugs: 고무 둘레의 울퉁불퉁 마디 수 (몬스터 트럭)
+function carWheel(r, w0, st = 0, lugs = 0, rim = '#F4F1EA') {
   const w = new THREE.Group();
-  const tire = mk(new THREE.CylinderGeometry(r, r, w0, 18), DARK);
+  const tire = mk(new THREE.CylinderGeometry(r, r, w0, lugs ? 24 : 18), DARK);
   tire.rotation.z = Math.PI / 2;
   w.add(tire);
+  for (let i = 0; i < lugs; i++) {
+    const a = (i / lugs) * Math.PI * 2;
+    for (const s of [-1, 1]) { // 마디를 엇갈리게 (V자 무늬)
+      const k = mk(new THREE.BoxGeometry(w0 * 0.46, r * 0.11, r * 0.2), DARK, s * w0 * 0.25, Math.cos(a + s * 0.09) * r, Math.sin(a + s * 0.09) * r);
+      k.rotation.x = -(a + s * 0.09);
+      w.add(k);
+    }
+  }
   const S = WSTYLE[st];
   for (const s of [-1, 1]) {
     if (S) w.add(wheelCap(S.cap, r * 0.62, s, s * (w0 / 2 + 0.006)));
     else {
-      const cap = mk(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.02, 14), '#F4F1EA', s * (w0 / 2 + 0.005), 0, 0);
+      const cap = mk(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.02, 14), rim, s * (w0 / 2 + 0.005), 0, 0);
       cap.rotation.z = Math.PI / 2;
       w.add(cap);
       const nut = mk(new THREE.CylinderGeometry(r * 0.18, r * 0.18, 0.03, 8), STEEL, s * (w0 / 2 + 0.015), 0, 0);
@@ -138,16 +147,37 @@ export function makeVehicle(n, look) {
   const o = { col, st: L.w };
   const g = d.model === 'bike' ? makeBike(o) : d.model === 'mtb' ? makeBike({ ...o, mtb: true }) : d.model === 'tri' ? makeTri(o)
     : d.model === 'scooter' ? makeScooter(o) : d.model === 'sportbike' ? makeSportbike(o) : d.model === 'dirt' ? makeDirt(o)
-      : d.model === 'sport' ? makeSport(o) : d.model === 'jeep' ? makeJeep(o) : d.model === 'police' ? makeRoadster({ ...o, police: true })
-        : d.model === 'fire' ? makeFire(o) : d.model === 'truck' ? makeTruck(o) : d.model === 'racer' ? makeRacer(o) : makeRoadster(o);
+      : d.model === 'sidecar' ? makeSidecar(o)
+        : d.model === 'sport' ? makeSport(o) : d.model === 'jeep' ? makeJeep(o) : d.model === 'police' ? makeRoadster({ ...o, police: true })
+          : d.model === 'fire' ? makeFire(o) : d.model === 'truck' ? makeTruck(o) : d.model === 'racer' ? makeRacer(o)
+            : d.model === 'super' ? makeSuper({ ...o, wing: DECOS[L.d] !== 'wing' }) : d.model === 'suv' ? makeSUV(o) : d.model === 'cargo' ? makeCargo(o)
+              : d.model === 'monster' ? makeMonster(o) : d.model === 'bus' ? makeBus(o) : makeRoadster(o);
   addSticker(g, L.s);
   addDeco(g, L.d, col);
+  // 꾸미개가 차지한 자리에는 애완동물이 앉지 않는다 (no: 그 자리를 막는 꾸미개 종류)
+  const dk = DECOS[L.d];
+  for (const [i, s] of (g.userData.petSeats || []).entries()) { s.i = i; s.off = !!(dk && s.no && s.no.includes(dk)); }
   g.userData.look = L;
   g.userData.code = lookCode(L);
   g.userData.flame = L.f;
   g.userData.horn = L.h;
   g.traverse((o) => { if (o.isMesh) o.userData.pick = null; });
   return g;
+}
+// 두발자전거·오토바이 뒤 꾸미개(날개, 깃발, 안테나 공, 짐상자)가 있으면 뒤 애완동물 자리는 비워 둔다
+const BACK_DECO = ['wing', 'flag', 'ball', 'box'];
+// 애완동물이 타는 바구니 (자전거 핸들 앞). w 너비, d 깊이, h 높이. 동물이 탈 때만 보인다
+function petBasket(w, d, h) {
+  const b = new THREE.Group();
+  box(b, w, 0.025, d, '#B88752', 0, 0, 0);
+  for (const [bw, bd, x, z] of [[w, 0.025, 0, d / 2], [w, 0.025, 0, -d / 2], [0.025, d, w / 2, 0], [0.025, d, -w / 2, 0]]) {
+    box(b, bw, h, bd, '#C99862', x, h / 2, z);
+    box(b, bw + 0.012, 0.03, bd + 0.012, '#9C6A3C', x, h, z); // 테두리
+    box(b, bw + 0.006, 0.018, bd + 0.006, '#A8714A', x, h * 0.45, z); // 엮은 줄
+  }
+  mergeColored(b, VC);
+  b.visible = false;
+  return b;
 }
 function finish(g, parts) {
   mergeColored(parts.frame, VC);
@@ -209,6 +239,22 @@ function makeBike({ col, st = 0, rent = false, mtb = false }) {
   fw.position.set(0, AY - HEADB.y, ZF - HEADB.z);
   front.add(fw);
   g.add(front);
+  // 애완동물 자리: 핸들 앞 바구니(같이 꺾인다)와 뒷바퀴 위 짐받이. 바구니와 짐받이는 동물이 탈 때만 보인다 (빌린 자전거는 경주용이라 없다)
+  const seats = [];
+  if (!rent) {
+    const basket = petBasket(0.46, 0.42, 0.17);
+    basket.position.set(0, 0.24, 0.2);
+    front.add(basket);
+    const rack = new THREE.Group();
+    box(rack, 0.2, 0.025, 0.36, STEEL, 0, 0, 0);
+    for (const s of [-1, 1]) rod(rack, V(s * 0.09, 0, -0.16), V(s * 0.05, AY + 0.03 - 0.6, 0.02), 0.012, STEEL);
+    mergeColored(rack, VC);
+    rack.position.set(0, 0.6, -0.48);
+    rack.visible = false;
+    g.add(rack);
+    seats.push({ p: [0, 0.25, 0.2], parent: front, len: 0.4, wid: 0.42, show: basket, no: ['flower'] },
+      { p: [0, 0.615, -0.5], len: 0.3, wid: 0.3, show: rack, no: BACK_DECO });
+  }
   // 페달 (굴리는 대로 돈다)
   const crank = new THREE.Group();
   crank.position.copy(BB);
@@ -223,7 +269,7 @@ function makeBike({ col, st = 0, rent = false, mtb = false }) {
     kind: rent ? 'rent' : 'bike', wheels: [[rear, R], [fw, R]], front, crank, lift: 0.26, seatZ: -0.17, steerK: 0.5,
     // 무늬는 세모 틀 안에 다는 작은 가방 옆에, 꾸미개는 뒷바퀴 위 짐받이(back)와 핸들 앞(front)
     bag: [0, 0.41, 0.06], stickers: [[0.024, 0.41, 0.06, 1, 0.13], [-0.024, 0.41, 0.06, -1, 0.13]],
-    anchors: { back: [0, 0.6, -0.44], rack: true, front: [0, 0.3, 0.12], inFront: true, w: 0.5 },
+    anchors: { back: [0, 0.6, -0.44], rack: true, front: [0, 0.3, 0.12], inFront: true, w: 0.5 }, petSeats: seats,
   } });
 }
 
@@ -267,6 +313,7 @@ function makeTri({ col, st = 0 }) {
     kind: 'bike', wheels, front, crank, lift: 0.1, seatZ: -0.12, steerK: 0.6, legX: -1.15,
     stickers: [[0, RR + 0.19, ZR - 0.145, 0, 0.14]],
     anchors: { back: [0, RR + 0.28, ZR - 0.06], front: [0, 0.12, 0.12], inFront: true, w: 0.45 },
+    petSeats: [{ p: [0, RR + 0.275, ZR - 0.07], len: 0.34, wid: 0.4, no: BACK_DECO }], // 뒤 짐통 위
   } });
 }
 
@@ -317,6 +364,7 @@ function makeScooter({ col, st = 0 }) {
     kind: 'moto', wheels: [[rear, R], [fw, R]], front, lift: 0.36, seatZ: -0.2, steerK: 0.4,
     stickers: [[0.29, 0.5, -0.12, 1, 0.22], [-0.29, 0.5, -0.12, -1, 0.22]],
     anchors: { back: [0, 0.7, -0.55], front: [0, 0.12, 0.17], inFront: true, w: 0.55 },
+    petSeats: [{ p: [0, 0.71, -0.6], len: 0.36, wid: 0.36, no: BACK_DECO }], // 긴 안장 뒤쪽
   } });
 }
 
@@ -354,6 +402,7 @@ function makeSportbike({ col, st = 0 }) {
     kind: 'moto', wheels: [[rear, R], [fw, R]], front, lift: 0.42, seatZ: -0.24, steerK: 0.35, tilt: 0.42,
     stickers: [[0.245, 0.55, 0.12, 1, 0.24], [-0.245, 0.55, 0.12, -1, 0.24]],
     anchors: { back: [0, 0.8, -0.66], front: [0, 0.02, 0.16], inFront: true, w: 0.5 },
+    petSeats: [{ p: [0, 0.83, -0.6], len: 0.32, wid: 0.3, no: BACK_DECO }], // 꼬리 위
   } });
 }
 
@@ -392,6 +441,7 @@ function makeDirt({ col, st = 0 }) {
     kind: 'moto', wheels: [[rear, R], [fw, R]], front, lift: 0.5, seatZ: -0.18, steerK: 0.45, tilt: 0.2,
     stickers: [[0.128, 0.7, -0.34, 1, 0.19], [-0.128, 0.7, -0.34, -1, 0.19]],
     anchors: { back: [0, 0.98, -0.78], front: [0, 0.2, 0.2], inFront: true, w: 0.5 },
+    petSeats: [{ p: [0, 0.915, -0.62], len: 0.34, wid: 0.3, no: BACK_DECO }], // 긴 안장 끝
   } });
 }
 
@@ -440,6 +490,7 @@ function makeRoadster({ col, st = 0, police = false }) {
     kind: 'car', wheels, front: null, lift: 0.14, seatZ: -0.12, steerK: 0, blink,
     stickers: [[0.545, 0.37, 0.2, 1, 0.3], [-0.545, 0.37, 0.2, -1, 0.3]],
     anchors: { back: [0, 0.62, -0.74], front: [0, 0.64, 0.74], w: 1.0 },
+    petSeats: [-1, 1].map((s) => ({ p: [s * 0.25, 0.6, police ? -0.72 : -0.68], len: 0.44, wid: 0.46, no: ['box'] })), // 의자 뒤 둥근 덮개 위
   } });
 }
 
@@ -471,6 +522,7 @@ function makeSport({ col, st = 0 }) {
     kind: 'car', wheels, front: null, lift: 0.06, seatZ: -0.12, steerK: 0,
     stickers: [[0.565, 0.31, 0.2, 1, 0.24], [-0.565, 0.31, 0.2, -1, 0.24]],
     anchors: { back: [0, 0.56, -0.86], front: [0, 0.52, 0.78], w: 1.02 },
+    petSeats: [-1, 1].map((s) => ({ p: [s * 0.25, 0.56, -0.7], len: 0.5, wid: 0.46, no: ['box'] })), // 뒤 덮개 위
   } });
 }
 
@@ -511,6 +563,7 @@ function makeJeep({ col, st = 0 }) {
     kind: 'car', wheels, front: null, lift: 0.38, seatZ: -0.12, steerK: 0,
     stickers: [[0.565, 0.56, 0.2, 1, 0.32], [-0.565, 0.56, 0.2, -1, 0.32]],
     anchors: { back: [0, 0.74, -0.78], front: [0, 0.83, 0.66], w: 1.0 },
+    petSeats: [-1, 1].map((s) => ({ p: [s * 0.25, 0.73, -0.67], len: 0.44, wid: 0.46, no: ['box'] })), // 의자 뒤 막대 뒤쪽
   } });
 }
 
@@ -552,6 +605,7 @@ function makeFire({ col, st = 0 }) {
     kind: 'car', wheels, front: null, lift: 0.3, seatZ: 0.36, steerK: 0, blink: [red, red2],
     stickers: [[0.585, 0.4, 0.3, 1, 0.3], [-0.585, 0.4, 0.3, -1, 0.3]],
     anchors: { back: [0, 1.06, -1.12], front: [0, 0.77, 0.98], w: 1.04 },
+    petSeats: [{ p: [0, 1.16, -0.3], len: 0.46, wid: 0.5 }, { p: [0, 1.13, -0.82], len: 0.46, wid: 0.5, no: ['box'] }], // 장비 칸 위 사다리
   } });
 }
 
@@ -586,6 +640,7 @@ function makeTruck({ col, st = 0 }) {
     kind: 'car', wheels, front: null, lift: 0.26, seatZ: 0.18, steerK: 0,
     stickers: [[0.565, 0.44, 0.42, 1, 0.3], [-0.565, 0.44, 0.42, -1, 0.3]],
     anchors: { back: [0, 0.86, -1.08], front: [0, 0.76, 0.86], w: 1.02 },
+    petSeats: [{ p: [0.24, 0.62, -0.36], len: 0.38, wid: 0.46 }, { p: [-0.24, 0.62, -0.82], len: 0.38, wid: 0.46, no: ['box'] }], // 짐칸 과일 상자 옆 빈 곳
   } });
 }
 
@@ -616,8 +671,404 @@ function makeRacer({ col, st = 0 }) {
   return finish(g, { frame, data: {
     kind: 'car', wheels, front: null, lift: -0.02, seatZ: -0.12, steerK: 0,
     stickers: [[0.495, 0.3, -0.2, 1, 0.2], [-0.495, 0.3, -0.2, -1, 0.2]],
-    anchors: { back: [0, 0.62, -0.92], front: [0, 0.42, 0.98], w: 1.0 },
+    anchors: { back: [0, 0.62, -0.92], front: [0, 0.42, 0.98], w: 1.0 }, petSeats: [], // 한 자리뿐이라 애완동물은 곁에서 달린다
   } });
+}
+
+// ---------- 2026-12-14에 더한 탈것: 사이드카, 슈퍼카, SUV, 큰 트럭, 몬스터 트럭, 관광버스 ----------
+// 새 자동차는 운전석이 왼쪽(seatX)이고 오른쪽 옆자리와 뒷자리에 애완동물이 탄다 (우리나라 자동차처럼 운전대가 왼쪽)
+
+// 사이드카: 둥근 기름통과 가죽 안장을 단 옛날 모양 오토바이 오른쪽에, 바퀴 하나 달린 작은 자리(사이드카)를 붙였다
+function makeSidecar({ col, st = 0 }) {
+  const g = new THREE.Group(), frame = new THREE.Group();
+  const R = 0.28, AY = 0.28, ZR = -0.58, ZF = 0.6, SX = 0.74, SR = 0.24;
+  // 오토바이
+  ball(frame, 0.2, col, 0, 0.76, 0.14, 0.85, 0.62, 1.4); // 둥근 기름통
+  box(frame, 0.012, 0.05, 0.3, '#F4F1EA', 0.172, 0.78, 0.14).rotation.x = 0.04; // 기름통 줄
+  box(frame, 0.012, 0.05, 0.3, '#F4F1EA', -0.172, 0.78, 0.14).rotation.x = 0.04;
+  box(frame, 0.26, 0.24, 0.34, '#3A3640', 0, 0.48, 0.02); // 엔진
+  for (const s of [-1, 1]) { const c = cyl(frame, 0.075, 0.075, 0.14, '#C9C6BF', s * 0.2, 0.52, 0.06, 10); c.rotation.z = Math.PI / 2; } // 양옆 실린더
+  ball(frame, 0.13, '#5A3D2B', 0, 0.82, -0.18, 1.15, 0.42, 1.3); // 가죽 안장
+  for (const s of [-1, 1]) cyl(frame, 0.025, 0.025, 0.12, '#C9C6BF', s * 0.07, 0.72, -0.28, 6); // 안장 용수철
+  box(frame, 0.22, 0.05, 0.26, DARK, 0, 0.79, -0.5); // 뒷자리 방석
+  rod(frame, V(0, 0.52, -0.08), V(0, AY, ZR), 0.032, '#5A5656'); // 뒷바퀴 팔
+  rod(frame, V(-0.14, 0.4, -0.1), V(-0.16, 0.44, -0.74), 0.045, '#C9C6BF'); // 배기관 (왼쪽)
+  ball(frame, 0.05, '#F05A5A', 0, 0.66, -0.76); // 뒷불
+  const rf = mk(new THREE.TorusGeometry(R + 0.05, 0.05, 6, 16, Math.PI * 0.65), col); // 뒤 흙받이
+  rf.rotation.y = Math.PI / 2; rf.rotation.x = 0.35; rf.position.set(0, AY, ZR);
+  frame.add(rf);
+  // 사이드카: 어뢰처럼 둥근 통, 안쪽 방석, 작은 바람막이, 손잡이 막대, 오른쪽 바퀴
+  ball(frame, 0.32, col, SX, 0.5, -0.06, 0.92, 0.56, 1.62); // 통
+  ball(frame, 0.1, '#C9C6BF', SX, 0.5, 0.44, 1.2, 1.2, 1); // 앞 코 (반짝이는 쇠)
+  ball(frame, 0.24, '#5A3D2B', SX, 0.6, -0.16, 0.95, 0.22, 1.35); // 안쪽 방석
+  box(frame, 0.012, 0.04, 0.8, '#F4F1EA', SX + 0.292, 0.56, -0.06); // 옆 줄
+  rod(frame, V(SX - 0.2, 0.7, 0.18), V(SX + 0.2, 0.7, 0.18), 0.018, '#C9C6BF'); // 손잡이
+  for (const z of [0.16, -0.32]) rod(frame, V(0.1, 0.38, z), V(SX - 0.22, 0.4, z), 0.026, '#5A5656'); // 잇는 막대
+  rod(frame, V(SX, 0.34, -0.1), V(SX + 0.04, SR, -0.1), 0.03, '#5A5656');
+  const sf = mk(new THREE.TorusGeometry(SR + 0.04, 0.04, 6, 14, Math.PI * 0.7), col); // 사이드카 바퀴 흙받이
+  sf.rotation.y = Math.PI / 2; sf.rotation.x = 0.2; sf.position.set(SX + 0.06, SR, -0.1);
+  frame.add(sf);
+  glass(frame, 0.42, 0.16, SX, 0.74, 0.3, -0.45); // 사이드카 바람막이
+  const rear = wheel(R, 0.07, '#C9C6BF', 8, st);
+  rear.position.set(0, AY, ZR);
+  g.add(rear);
+  const side = wheel(SR, 0.06, '#C9C6BF', 8, st);
+  side.position.set(SX + 0.06, SR, -0.1);
+  g.add(side);
+  // 앞: 쇠 앞 받침, 넓은 핸들, 커다란 둥근 앞불 (같이 꺾인다)
+  const front = new THREE.Group();
+  front.position.set(0, 0.74, 0.42);
+  const fr = new THREE.Group();
+  for (const s of [-1, 1]) rod(fr, V(s * 0.08, 0, 0), V(s * 0.08, AY - 0.74, ZF - 0.42), 0.03, '#C9C6BF');
+  rod(fr, V(0, 0, 0), V(0, 0.24, -0.05), 0.028, '#C9C6BF');
+  rod(fr, V(-0.34, 0.26, -0.1), V(0.34, 0.26, -0.1), 0.022, '#C9C6BF');
+  for (const s of [-1, 1]) { const gr = mk(new THREE.CylinderGeometry(0.034, 0.034, 0.12, 8), DARK, s * 0.32, 0.26, -0.1); gr.rotation.z = Math.PI / 2; fr.add(gr); }
+  ball(fr, 0.1, '#C9C6BF', 0, 0.08, 0.1, 1, 1, 0.85); // 앞불 테
+  ball(fr, 0.085, '#FFF6D6', 0, 0.08, 0.14, 1, 1, 0.6); // 앞불
+  const ff = mk(new THREE.TorusGeometry(R + 0.04, 0.045, 6, 14, Math.PI * 0.5), col); // 앞 흙받이
+  ff.rotation.y = Math.PI / 2; ff.rotation.x = -0.3; ff.position.set(0, AY - 0.74, ZF - 0.42);
+  fr.add(ff);
+  mergeColored(fr, VC);
+  front.add(fr);
+  const fw = wheel(R, 0.07, '#C9C6BF', 8, st);
+  fw.position.set(0, AY - 0.74, ZF - 0.42);
+  front.add(fw);
+  g.add(front);
+  return finish(g, { frame, data: {
+    kind: 'moto', wheels: [[rear, R], [side, SR], [fw, R]], front, lift: 0.48, seatZ: -0.18, steerK: 0.4, tilt: 0.08,
+    stickers: [[SX + 0.296, 0.48, -0.06, 1, 0.24], [-0.175, 0.74, 0.14, -1, 0.15]],
+    anchors: { back: [0, 0.82, -0.62], front: [0, 0.08, 0.2], inFront: true, w: 0.5 },
+    petSeats: [{ p: [SX, 0.645, -0.14], len: 0.62, wid: 0.46 }, { p: [0, 0.82, -0.52], len: 0.3, wid: 0.28, no: BACK_DECO }],
+  } });
+}
+
+// 슈퍼카: 아주 낮고 넓은 쐐기 몸, 앞바퀴 위 불룩한 흙받이와 뒷바퀴 위 넓은 어깨, 검은 옆 문턱과 커다란 옆 바람구멍,
+// 앞 덮개 가운데 줄무늬 둘, 가는 앞불, 유리 엔진 덮개 아래 빨간 엔진, 가로로 긴 뒷불, 배기구 넷, 검은 휠과 커다란 뒷날개.
+// 의자 둘 (왼쪽 운전석, 오른쪽 옆자리에 애완동물). wing: 꾸미개로 날개를 달면 본래 날개는 뺀다
+function makeSuper({ col, st = 0, wing = true }) {
+  const g = new THREE.Group(), frame = new THREE.Group();
+  const RF = 0.25, RR = 0.28, XW = 0.6, ZF = 0.8, ZR = -0.74, SX = 0.25, STRIPE = '#FFFDF7';
+  box(frame, 1.12, 0.1, 2.36, DARK, 0, 0.19, -0.02); // 검은 아래 (문턱, 앞 날개 자리)
+  box(frame, 1.2, 0.16, 2.24, col, 0, 0.31, -0.02); // 몸통
+  const nose = box(frame, 1.12, 0.1, 0.84, col, 0, 0.4, 0.74); // 앞으로 낮아지는 코
+  nose.rotation.x = 0.16;
+  box(frame, 1.22, 0.035, 0.2, DARK, 0, 0.19, 1.13); // 앞 아래 날개
+  for (const s of [-1, 1]) {
+    const fen = box(frame, 0.24, 0.12, 0.66, col, s * 0.49, 0.44, 0.78); // 앞바퀴 위 흙받이
+    fen.rotation.x = 0.1;
+    box(frame, 0.24, 0.2, 1.06, col, s * 0.49, 0.47, -0.44); // 뒷바퀴 위 넓은 어깨
+    const intake = box(frame, 0.04, 0.17, 0.42, DARK, s * 0.6, 0.36, -0.12); // 옆 바람구멍
+    intake.rotation.y = s * 0.12;
+    const hl = box(frame, 0.3, 0.035, 0.05, '#FFFDF7', s * 0.37, 0.4, 1.12); // 가는 앞불
+    hl.rotation.z = s * 0.12;
+    box(frame, 0.05, 0.05, 0.14, DARK, s * 0.6, 0.6, 0.28); // 옆 거울
+    rod(frame, V(s * 0.52, 0.5, 0.3), V(s * 0.6, 0.58, 0.28), 0.012, DARK);
+    box(frame, 0.08, 0.6, 0.012, STRIPE, s * 0.07, 0.462, 0.74).rotation.x = Math.PI / 2 + 0.16; // 앞 줄무늬
+  }
+  box(frame, 0.42, 0.012, 0.42, DARK, 0, 0.46, 0.58).rotation.x = 0.16; // 앞 덮개 바람구멍
+  // 낮게 누운 앞 유리와 틀
+  glass(frame, 1.02, 0.34, 0, 0.58, 0.3, -1.05);
+  for (const s of [-1, 1]) rod(frame, V(s * 0.52, 0.44, 0.42), V(s * 0.5, 0.73, 0.2), 0.018, DARK);
+  rod(frame, V(-0.5, 0.73, 0.2), V(0.5, 0.73, 0.2), 0.018, DARK);
+  // 엔진 덮개: 유리 아래 빨간 엔진, 바람구멍 줄
+  box(frame, 0.74, 0.12, 0.66, '#3A3640', 0, 0.48, -0.8);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(frame, 0.12, 0.06, 0.1, '#E8413A', s * 0.15, 0.56, -0.62 - i * 0.16); // 엔진 머리
+  const eg = mk(new THREE.BoxGeometry(0.72, 0.02, 0.62), GLASS(), 0, 0.6, -0.8);
+  eg.castShadow = false;
+  frame.add(eg);
+  box(frame, 1.12, 0.05, 0.03, '#F05A5A', 0, 0.47, -1.13); // 가로로 긴 뒷불
+  box(frame, 1.12, 0.12, 0.1, '#3A3640', 0, 0.25, -1.12); // 뒤 아래 (디퓨저)
+  for (const x of [-0.3, -0.15, 0.15, 0.3]) box(frame, 0.02, 0.1, 0.14, DARK, x, 0.22, -1.16);
+  for (const x of [-0.07, 0.07]) for (const y of [0.27, 0.36]) { const e = cyl(frame, 0.035, 0.035, 0.08, '#C9C6BF', x, y, -1.18, 10); e.rotation.x = Math.PI / 2; } // 배기구 넷
+  // 의자 둘과 가운데 칸막이, 계기판, 운전대 (왼쪽)
+  for (const s of [-1, 1]) {
+    box(frame, 0.36, 0.06, 0.4, DARK, s * SX, 0.38, -0.1);
+    const bk = box(frame, 0.36, 0.42, 0.07, DARK, s * SX, 0.6, -0.33);
+    bk.rotation.x = -0.15;
+    box(frame, 0.06, 0.38, 0.075, '#E8413A', s * SX, 0.6, -0.325).rotation.x = -0.15; // 의자 가운데 빨간 줄
+    frame.add(mk(new THREE.TorusGeometry(0.15, 0.024, 6, 12, Math.PI), '#3A3640', s * SX, 0.62, -0.44)); // 머리 뒤 활대
+  }
+  box(frame, 0.1, 0.1, 0.62, '#3A3640', 0, 0.42, -0.02);
+  box(frame, 1.0, 0.1, 0.16, DARK, 0, 0.5, 0.36);
+  rod(frame, V(-SX, 0.5, 0.3), V(-SX, 0.58, 0.2), 0.022, '#5A5656');
+  const sw = mk(new THREE.TorusGeometry(0.1, 0.02, 6, 16), DARK, -SX, 0.6, 0.18);
+  sw.rotation.x = -1.0;
+  frame.add(sw);
+  if (wing) { // 커다란 뒷날개
+    for (const s of [-1, 1]) rod(frame, V(s * 0.32, 0.56, -0.98), V(s * 0.34, 0.86, -1.04), 0.024, DARK);
+    const w = box(frame, 1.24, 0.045, 0.3, col, 0, 0.88, -1.05);
+    w.rotation.x = 0.1;
+    for (const s of [-1, 1]) box(frame, 0.025, 0.16, 0.34, DARK, s * 0.62, 0.87, -1.05);
+  }
+  const wheels = [];
+  for (const sx of [-1, 1]) {
+    const f = carWheel(RF, 0.2, st, 0, '#3A3640'); f.position.set(sx * XW, RF, ZF); g.add(f); wheels.push([f, RF]);
+    const r = carWheel(RR, 0.27, st, 0, '#3A3640'); r.position.set(sx * XW, RR, ZR); g.add(r); wheels.push([r, RR]);
+  }
+  return finish(g, { frame, data: {
+    kind: 'car', wheels, front: null, lift: -0.01, seatZ: -0.12, seatX: -SX, steerK: 0,
+    stickers: [[0.605, 0.3, 0.38, 1, 0.2], [-0.605, 0.3, 0.38, -1, 0.2]],
+    anchors: { back: [0, 0.6, -0.86], front: [0, 0.48, 0.86], w: 1.0 },
+    petSeats: [{ p: [SX, 0.41, -0.1], len: 0.42, wid: 0.36 }], // 오른쪽 옆자리
+  } });
+}
+
+// SUV: 높고 네모난 몸, 큰 바퀴와 바퀴 덮개, 옆 발판, 허리까지 올라온 문, 앞 유리 틀과 지붕 없는 활대 둘, 뒤 예비 바퀴.
+// 앞 두 자리, 뒤 긴 의자, 맨 뒤 짐칸 (운전석 말고 네 자리에 애완동물)
+function makeSUV({ col, st = 0 }) {
+  const g = new THREE.Group(), frame = new THREE.Group();
+  const R = 0.34, AY = 0.34, XW = 0.64, ZF = 0.86, ZR = -0.86, SX = 0.27;
+  box(frame, 1.28, 0.46, 2.56, col, 0, 0.64, 0); // 몸통
+  for (const s of [-1, 1]) {
+    box(frame, 0.07, 0.22, 1.94, col, s * 0.605, 0.98, -0.28); // 허리까지 올라온 문
+    box(frame, 0.012, 0.3, 0.012, '#3A3640', s * 0.643, 0.8, 0.16); // 문 틈
+    box(frame, 0.012, 0.3, 0.012, '#3A3640', s * 0.643, 0.8, -0.56);
+    box(frame, 0.08, 0.025, 0.06, '#C9C6BF', s * 0.65, 0.92, 0.02); // 문손잡이
+    box(frame, 0.08, 0.025, 0.06, '#C9C6BF', s * 0.65, 0.92, -0.7);
+    box(frame, 0.16, 0.05, 1.04, DARK, s * 0.72, 0.42, -0.0); // 옆 발판
+    for (const z of [ZF, ZR]) box(frame, 0.16, 0.07, 0.86, DARK, s * 0.7, 0.72, z); // 바퀴 덮개
+    box(frame, 0.08, 0.2, 0.03, '#F05A5A', s * 0.54, 0.8, -1.285); // 세로 뒷불
+    box(frame, 0.05, 0.1, 0.16, DARK, s * 0.66, 1.12, 0.52); // 옆 거울
+  }
+  box(frame, 1.28, 0.22, 0.07, col, 0, 0.98, -1.245); // 뒷문 위
+  box(frame, 1.24, 0.12, 0.62, col, 0, 0.93, 0.98); // 덮개
+  box(frame, 0.92, 0.26, 0.04, DARK, 0, 0.72, 1.29); // 앞 창살
+  for (let i = 0; i < 4; i++) box(frame, 0.88, 0.025, 0.02, '#C9C6BF', 0, 0.62 + i * 0.065, 1.31);
+  for (const s of [-1, 1]) box(frame, 0.2, 0.12, 0.03, '#FFF6D6', s * 0.5, 0.78, 1.29); // 네모난 앞불
+  box(frame, 1.34, 0.14, 0.14, '#3A3640', 0, 0.45, 1.33); // 앞 범퍼
+  box(frame, 0.7, 0.05, 0.2, STEEL, 0, 0.36, 1.3); // 아래 보호판
+  box(frame, 1.34, 0.14, 0.14, '#3A3640', 0, 0.45, -1.33); // 뒤 범퍼
+  const spare = carWheel(0.28, 0.2, st); // 뒷문의 예비 바퀴
+  spare.rotation.y = Math.PI / 2;
+  spare.position.set(0, 0.76, -1.38);
+  frame.add(spare);
+  // 안: 바닥, 계기판, 앞 의자 둘, 뒤 긴 의자, 짐칸 바닥
+  box(frame, 1.14, 0.04, 2.36, '#3A3640', 0, 0.88, -0.24);
+  box(frame, 1.14, 0.16, 0.2, DARK, 0, 1.0, 0.6);
+  for (const s of [-1, 1]) {
+    box(frame, 0.4, 0.08, 0.42, '#5A5656', s * SX, 0.94, 0.12);
+    box(frame, 0.4, 0.46, 0.08, '#5A5656', s * SX, 1.2, -0.12);
+  }
+  box(frame, 1.02, 0.08, 0.42, '#5A5656', 0, 0.94, -0.58);
+  box(frame, 1.02, 0.42, 0.08, '#5A5656', 0, 1.18, -0.82);
+  box(frame, 1.1, 0.03, 0.36, '#5A5656', 0, 0.915, -1.05);
+  rod(frame, V(-SX, 1.0, 0.5), V(-SX, 1.12, 0.4), 0.025, '#5A5656');
+  const sw = mk(new THREE.TorusGeometry(0.12, 0.022, 6, 16), DARK, -SX, 1.14, 0.38);
+  sw.rotation.x = -0.9;
+  frame.add(sw);
+  // 앞 유리 틀과 활대 둘 (지붕은 없다)
+  for (const s of [-1, 1]) rod(frame, V(s * 0.6, 1.08, 0.64), V(s * 0.58, 1.6, 0.5), 0.03, '#3A3640');
+  rod(frame, V(-0.58, 1.6, 0.5), V(0.58, 1.6, 0.5), 0.03, '#3A3640');
+  glass(frame, 1.14, 0.5, 0, 1.34, 0.57, -0.26);
+  for (const z of [-0.32, -1.2]) {
+    for (const s of [-1, 1]) rod(frame, V(s * 0.6, 1.08, z), V(s * 0.58, 1.56, z), 0.032, '#3A3640');
+    rod(frame, V(-0.58, 1.56, z), V(0.58, 1.56, z), 0.032, '#3A3640');
+  }
+  for (const s of [-1, 1]) rod(frame, V(s * 0.58, 1.56, -0.32), V(s * 0.58, 1.56, -1.2), 0.03, '#3A3640');
+  const wheels = [];
+  for (const sx of [-1, 1]) for (const z of [ZR, ZF]) { const w = carWheel(R, 0.26, st); w.position.set(sx * XW, AY, z); g.add(w); wheels.push([w, R]); }
+  return finish(g, { frame, data: {
+    kind: 'car', wheels, front: null, lift: 0.56, seatZ: 0.14, seatX: -SX, steerK: 0,
+    stickers: [[0.645, 0.62, -0.2, 1, 0.34], [-0.645, 0.62, -0.2, -1, 0.34]],
+    anchors: { back: [0, 1.09, -1.25], front: [0, 0.99, 1.2], w: 1.1 },
+    petSeats: [{ p: [SX, 0.98, 0.12], len: 0.42, wid: 0.4 }, { p: [-SX, 0.98, -0.58], len: 0.42, wid: 0.46 }, { p: [SX, 0.98, -0.58], len: 0.42, wid: 0.46 },
+      { p: [0, 0.93, -1.05], yaw: Math.PI / 2, len: 0.9, wid: 0.36, no: ['box'] }], // 짐칸에서는 옆을 보고 앉는다
+  } });
+}
+
+// 큰 트럭: 앞에 지붕 없는 운전 칸(높은 앞 유리, 거울), 뒤에 길고 넓은 나무 짐칸과 말뚝 울타리, 뒷바퀴 둘씩 두 줄(바퀴 여섯).
+// 운전 칸 옆자리 하나와 짐칸 (짐칸은 커다란 특별한 친구 한 마리나 작은 동물 네 마리)
+function makeCargo({ col, st = 0 }) {
+  const g = new THREE.Group(), frame = new THREE.Group();
+  const R = 0.36, AY = 0.36, XW = 0.6, ZF = 1.12, ZR1 = -0.6, ZR2 = -1.24, SX = 0.3, BY = 0.74, BZ = -0.6;
+  box(frame, 0.9, 0.16, 3.3, DARK, 0, 0.5, -0.1); // 차대
+  // 운전 칸
+  box(frame, 1.36, 0.62, 1.0, col, 0, 0.76, 1.12);
+  for (const s of [-1, 1]) {
+    box(frame, 0.07, 0.26, 0.98, col, s * 0.645, 1.2, 1.12); // 문 위
+    box(frame, 0.012, 0.5, 0.012, '#3A3640', s * 0.683, 0.86, 0.68); // 문 틈
+    box(frame, 0.08, 0.03, 0.06, '#C9C6BF', s * 0.69, 1.0, 0.8); // 문손잡이
+    box(frame, 0.22, 0.04, 0.3, DARK, s * 0.72, 0.5, 1.0); // 오르는 발판
+    rod(frame, V(s * 0.66, 1.3, 1.5), V(s * 0.86, 1.4, 1.46), 0.018, '#3A3640'); // 거울 대
+    box(frame, 0.05, 0.24, 0.14, '#3A3640', s * 0.88, 1.36, 1.45); // 거울
+    box(frame, 0.24, 0.14, 0.03, '#FFF6D6', s * 0.5, 0.62, 1.625); // 앞불
+    box(frame, 0.1, 0.08, 0.03, '#F7A23C', s * 0.5, 0.75, 1.625); // 깜빡이
+  }
+  box(frame, 1.36, 0.26, 0.08, col, 0, 1.2, 1.58); // 앞 유리 아래
+  box(frame, 0.86, 0.22, 0.04, DARK, 0, 0.66, 1.63); // 앞 창살
+  for (let i = 0; i < 3; i++) box(frame, 0.82, 0.03, 0.02, '#C9C6BF', 0, 0.6 + i * 0.07, 1.65);
+  box(frame, 1.4, 0.16, 0.14, '#E8E4DA', 0, 0.42, 1.68); // 앞 범퍼
+  glass(frame, 1.26, 0.36, 0, 1.5, 1.6, 0.08);
+  for (const s of [-1, 1]) rod(frame, V(s * 0.65, 1.32, 1.6), V(s * 0.65, 1.7, 1.57), 0.03, '#3A3640');
+  rod(frame, V(-0.65, 1.7, 1.57), V(0.65, 1.7, 1.57), 0.03, '#3A3640');
+  box(frame, 1.24, 0.12, 0.18, DARK, 0, 1.25, 1.45); // 계기판
+  box(frame, 1.18, 0.08, 0.42, '#5A3D2B', 0, 1.0, 0.98); // 긴 의자
+  box(frame, 1.18, 0.4, 0.08, '#5A3D2B', 0, 1.24, 0.74);
+  rod(frame, V(-SX, 1.22, 1.42), V(-SX, 1.32, 1.3), 0.026, '#5A5656');
+  const sw = mk(new THREE.TorusGeometry(0.14, 0.024, 6, 16), DARK, -SX, 1.34, 1.28);
+  sw.rotation.x = -0.7;
+  frame.add(sw);
+  // 짐칸: 나무 바닥, 운전 칸 뒤 보호 틀, 말뚝과 가로대 울타리
+  box(frame, 1.36, 0.08, 2.36, '#C99862', 0, BY - 0.04, BZ);
+  for (let i = 0; i < 6; i++) box(frame, 1.36, 0.006, 0.012, '#A8714A', 0, BY + 0.001, BZ - 1.0 + i * 0.4); // 나무 판 줄
+  box(frame, 1.36, 0.12, 2.36, col, 0, BY - 0.14, BZ);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) box(frame, 0.05, 0.46, 0.05, '#8B5E3C', s * 0.66, BY + 0.21, BZ + 1.12 - i * 0.56); // 말뚝
+  for (const s of [-1, 1]) for (const y of [0.13, 0.36]) box(frame, 0.04, 0.07, 2.32, '#A8714A', s * 0.67, BY + y, BZ); // 옆 가로대
+  for (const y of [0.13, 0.36]) box(frame, 1.36, 0.07, 0.04, '#A8714A', 0, BY + y, BZ - 1.16); // 뒤 가로대
+  for (const x of [-0.22, 0.22]) box(frame, 0.05, 0.46, 0.05, '#8B5E3C', x, BY + 0.21, BZ - 1.16);
+  for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) rod(frame, V(x, BY, 0.6), V(x, 1.5, 0.6), 0.022, STEEL); // 운전 칸 뒤 보호 틀
+  rod(frame, V(-0.64, 1.5, 0.6), V(0.64, 1.5, 0.6), 0.026, STEEL);
+  for (const s of [-1, 1]) { box(frame, 0.2, 0.1, 0.03, '#F05A5A', s * 0.52, 0.56, -1.79); box(frame, 0.3, 0.28, 0.02, DARK, s * 0.6, 0.3, -1.5); } // 뒷불과 흙받이 고무
+  const tank = cyl(frame, 0.16, 0.16, 0.5, STEEL, -0.46, 0.44, 0.28, 14); // 기름통 (왼쪽)
+  tank.rotation.x = Math.PI / 2;
+  const wheels = [];
+  for (const sx of [-1, 1]) for (const z of [ZF, ZR1, ZR2]) { const w = carWheel(R, 0.28, st); w.position.set(sx * XW, AY, z); g.add(w); wheels.push([w, R]); }
+  return finish(g, { frame, data: {
+    kind: 'car', wheels, front: null, lift: 0.62, seatZ: 0.98, seatX: -SX, steerK: 0,
+    stickers: [[0.683, 0.8, 1.14, 1, 0.36], [-0.683, 0.8, 1.14, -1, 0.36]],
+    anchors: { back: [0, BY + 0.4, BZ - 1.16], front: [0, 0.52, 1.7], w: 1.3 },
+    // 0 옆자리, 1 짐칸 통째 (커다란 동물), 2~5 짐칸 네 칸 (짐칸 통째와 네 칸은 함께 쓰지 않는다)
+    petSeats: [{ p: [SX, 1.04, 0.98], len: 0.42, wid: 0.42 }, { p: [0, BY, BZ], len: 2.2, wid: 1.24, blocks: [2, 3, 4, 5] },
+      ...[[-1, 0.52], [1, 0.52], [-1, -0.56], [1, -0.56]].map(([s, z]) => ({ p: [s * 0.31, BY, BZ + z], len: 1.0, wid: 0.56, blocks: [1] }))],
+  } });
+}
+
+// 몬스터 트럭: 울퉁불퉁 커다란 바퀴, 노란 용수철로 높이 들린 몸, 덮개 공기 구멍, 운전 칸 뒤 활대와 등 넷, 굵은 범퍼, 세운 배기관 둘.
+// 옆자리 하나와 짐칸 둘
+function makeMonster({ col, st = 0 }) {
+  const g = new THREE.Group(), frame = new THREE.Group();
+  const R = 0.62, AY = 0.62, XW = 0.84, ZF = 0.94, ZR = -0.94, SX = 0.27, B = 1.03;
+  box(frame, 0.56, 0.14, 2.5, DARK, 0, 0.82, 0); // 차대
+  for (const z of [ZF, ZR]) rod(frame, V(-XW + 0.2, AY, z), V(XW - 0.2, AY, z), 0.06, '#5A5656'); // 바퀴 축
+  for (const sx of [-1, 1]) for (const z of [ZF, ZR]) { // 용수철과 받침 (바퀴마다)
+    const sp = cyl(frame, 0.09, 0.09, 0.4, '#F7C948', sx * 0.5, 0.86, z, 10);
+    for (let i = 0; i < 4; i++) { const ring = mk(new THREE.TorusGeometry(0.095, 0.02, 5, 12), '#E0A820', sx * 0.5, 0.7 + i * 0.1, z); ring.rotation.x = Math.PI / 2; frame.add(ring); }
+    sp.scale.set(0.5, 1, 0.5);
+  }
+  box(frame, 1.3, 0.34, 2.5, col, 0, B + 0.17, 0); // 몸통
+  box(frame, 1.24, 0.12, 0.72, col, 0, B + 0.4, 0.86); // 덮개
+  box(frame, 0.36, 0.12, 0.32, DARK, 0, B + 0.52, 0.8); // 공기 구멍
+  for (const s of [-1, 1]) {
+    box(frame, 0.07, 0.22, 0.95, col, s * 0.615, B + 0.45, 0.04); // 운전 칸 옆
+    box(frame, 0.07, 0.22, 1.0, col, s * 0.615, B + 0.45, -0.84); // 짐칸 옆
+    ball(frame, 0.09, '#FFF6D6', s * 0.42, B + 0.22, 1.26, 1, 1, 0.5); // 둥근 앞불
+    box(frame, 0.12, 0.08, 0.03, '#F05A5A', s * 0.48, B + 0.22, -1.26); // 뒷불
+    for (const z of [ZF, ZR]) box(frame, 0.22, 0.08, 1.0, DARK, s * 0.72, B + 0.06, z); // 바퀴 위 덮개
+    rod(frame, V(s * 0.48, B + 0.34, -0.36), V(s * 0.48, B + 0.98, -0.4), 0.045, '#C9C6BF'); // 세운 배기관
+  }
+  box(frame, 0.84, 0.2, 0.04, DARK, 0, B + 0.2, 1.26); // 앞 창살
+  rod(frame, V(-0.72, B - 0.02, 1.32), V(0.72, B - 0.02, 1.32), 0.07, '#3A3640'); // 굵은 범퍼
+  rod(frame, V(-0.72, B - 0.02, -1.32), V(0.72, B - 0.02, -1.32), 0.07, '#3A3640');
+  // 앞 유리, 의자, 운전대
+  for (const s of [-1, 1]) rod(frame, V(s * 0.6, B + 0.34, 0.52), V(s * 0.58, B + 0.82, 0.4), 0.028, '#3A3640');
+  rod(frame, V(-0.58, B + 0.82, 0.4), V(0.58, B + 0.82, 0.4), 0.028, '#3A3640');
+  glass(frame, 1.14, 0.44, 0, B + 0.58, 0.46, -0.26);
+  box(frame, 1.0, 0.08, 0.42, DARK, 0, B + 0.33, 0.04);
+  box(frame, 1.0, 0.4, 0.08, DARK, 0, B + 0.57, -0.2);
+  box(frame, 1.14, 0.12, 0.16, DARK, 0, B + 0.42, 0.42);
+  rod(frame, V(-SX, B + 0.4, 0.34), V(-SX, B + 0.52, 0.24), 0.025, '#5A5656');
+  const sw = mk(new THREE.TorusGeometry(0.11, 0.022, 6, 16), DARK, -SX, B + 0.54, 0.22);
+  sw.rotation.x = -0.9;
+  frame.add(sw);
+  // 활대와 등 넷
+  for (const s of [-1, 1]) rod(frame, V(s * 0.58, B + 0.34, -0.3), V(s * 0.54, B + 1.0, -0.3), 0.04, '#3A3640');
+  rod(frame, V(-0.56, B + 1.0, -0.3), V(0.56, B + 1.0, -0.3), 0.04, '#3A3640');
+  for (const x of [-0.36, -0.12, 0.12, 0.36]) { cyl(frame, 0.06, 0.06, 0.07, '#3A3640', x, B + 1.06, -0.3, 10).rotation.x = Math.PI / 2; ball(frame, 0.05, '#FFF6D6', x, B + 1.06, -0.26, 1, 1, 0.4); }
+  // 짐칸
+  box(frame, 1.16, 0.04, 0.96, '#5A5656', 0, B + 0.35, -0.82);
+  box(frame, 1.3, 0.22, 0.07, col, 0, B + 0.45, -1.28);
+  const wheels = [];
+  for (const sx of [-1, 1]) for (const z of [ZR, ZF]) { const w = carWheel(R, 0.5, st, 14); w.position.set(sx * XW, AY, z); g.add(w); wheels.push([w, R]); }
+  return finish(g, { frame, data: {
+    kind: 'car', wheels, front: null, lift: B - 0.05, seatZ: 0.04, seatX: -SX, steerK: 0,
+    stickers: [[0.652, B + 0.17, -0.2, 1, 0.3], [-0.652, B + 0.17, -0.2, -1, 0.3]],
+    anchors: { back: [0, B + 0.56, -1.28], front: [0, B + 0.2, 1.3], w: 1.2 },
+    petSeats: [{ p: [SX, B + 0.37, 0.04], len: 0.42, wid: 0.4 }, ...[-1, 1].map((s) => ({ p: [s * 0.27, B + 0.37, -0.82], len: 0.8, wid: 0.5, no: ['box'] }))],
+  } });
+}
+
+// 관광버스: 지붕이 없는 버스. 아래는 몸 색, 허리는 하얀 띠와 노란 줄, 앞 큰 유리와 '진숲 마을' 판, 오른쪽 앞문.
+// 운전석(왼쪽 맨 앞) 옆자리와 두 자리 의자 세 줄 (애완동물 일곱)
+function makeBus({ col, st = 0 }) {
+  const g = new THREE.Group(), frame = new THREE.Group();
+  const R = 0.34, AY = 0.34, XW = 0.6, ZF = 1.16, ZR = -1.08, SX = 0.32, F = 1.08;
+  box(frame, 1.42, 0.64, 3.5, col, 0, 0.76, 0); // 몸통
+  for (const s of [-1, 1]) {
+    box(frame, 0.07, 0.3, 3.1, '#F4F1EA', s * 0.675, F + 0.15, -0.2); // 허리 하얀 띠
+    box(frame, 0.012, 0.07, 3.5, '#F7C948', s * 0.712, 0.96, 0); // 노란 줄
+    box(frame, 0.22, 0.14, 0.03, '#FFF6D6', s * 0.5, 0.66, 1.755); // 앞불
+    box(frame, 0.16, 0.18, 0.03, '#F05A5A', s * 0.54, 0.78, -1.755); // 뒷불
+    for (const z of [ZF, ZR]) box(frame, 0.08, 0.06, 0.84, DARK, s * 0.72, 0.72, z); // 바퀴 덮개
+    box(frame, 0.05, 0.22, 0.14, '#3A3640', s * 0.76, 1.6, 1.6); // 거울
+    rod(frame, V(s * 0.7, 1.4, 1.68), V(s * 0.76, 1.52, 1.62), 0.015, '#3A3640');
+  }
+  // 오른쪽 앞문 (유리)
+  const door = mk(new THREE.BoxGeometry(0.02, 0.5, 0.5), GLASS(), 0.715, 0.82, 1.3);
+  door.castShadow = false;
+  frame.add(door);
+  box(frame, 0.02, 0.56, 0.03, '#3A3640', 0.716, 0.82, 1.04); box(frame, 0.02, 0.56, 0.03, '#3A3640', 0.716, 0.82, 1.56);
+  box(frame, 1.42, 0.3, 0.07, '#F4F1EA', 0, F + 0.15, -1.715); // 뒤 하얀 띠
+  box(frame, 0.9, 0.2, 0.04, DARK, 0, 0.55, -1.76); // 뒤 엔진 창살
+  box(frame, 0.92, 0.16, 0.03, DARK, 0, 0.5, 1.755); // 앞 창살
+  for (const z of [1.78, -1.78]) box(frame, 1.44, 0.14, 0.1, '#E8E4DA', 0, 0.42, z); // 범퍼
+  // 앞 큰 유리와 틀, 글자 판
+  glass(frame, 1.34, 0.42, 0, F + 0.29, 1.72, 0.06);
+  for (const s of [-1, 1]) rod(frame, V(s * 0.69, F, 1.73), V(s * 0.69, F + 0.66, 1.71), 0.032, '#3A3640');
+  box(frame, 1.42, 0.2, 0.08, '#3A3640', 0, F + 0.6, 1.71); // 행선지 판
+  const sign = textPlane('진숲 마을', 1.0, 0.16, '#FFD23F', '#2F2C2C');
+  sign.position.set(0, F + 0.6, 1.755);
+  g.add(sign);
+  // 안: 바닥, 계기판, 운전대, 의자
+  box(frame, 1.3, 0.03, 3.36, '#5A5656', 0, F + 0.01, -0.04);
+  box(frame, 1.3, 0.16, 0.16, DARK, 0, F + 0.22, 1.56);
+  rod(frame, V(-SX, F + 0.24, 1.5), V(-SX, F + 0.32, 1.38), 0.026, '#5A5656');
+  const sw = mk(new THREE.TorusGeometry(0.16, 0.024, 6, 18), DARK, -SX, F + 0.34, 1.36);
+  sw.rotation.x = -0.55;
+  frame.add(sw);
+  const SEAT_C = '#3A62A8';
+  const rows = [1.12, 0.4, -0.34, -1.08];
+  for (const [ri, z] of rows.entries()) for (const s of [-1, 1]) {
+    box(frame, 0.44, 0.08, 0.4, SEAT_C, s * SX, F + 0.08, z);
+    box(frame, 0.44, 0.38, 0.07, SEAT_C, s * SX, F + 0.3, z - 0.22);
+    if (ri) box(frame, 0.44, 0.06, 0.075, '#F4F1EA', s * SX, F + 0.46, z - 0.22); // 머리 덮개
+  }
+  const wheels = [];
+  for (const sx of [-1, 1]) for (const z of [ZR, ZF]) { const w = carWheel(R, 0.26, st); w.position.set(sx * XW, AY, z); g.add(w); wheels.push([w, R]); }
+  return finish(g, { frame, data: {
+    kind: 'car', wheels, front: null, lift: F - 0.3, seatZ: 1.12, seatX: -SX, steerK: 0,
+    stickers: [[0.713, 0.72, 0.3, 1, 0.38], [-0.713, 0.72, 0.3, -1, 0.38]],
+    anchors: { back: [0, F + 0.3, -1.7], front: [0, 0.52, 1.84], w: 1.3 },
+    petSeats: [{ p: [SX, F + 0.12, 1.12], len: 0.5, wid: 0.44 }, ...rows.slice(1).flatMap((z) => [-1, 1].map((s) => ({ p: [s * SX, F + 0.12, z], len: 0.56, wid: 0.44 })))],
+  } });
+}
+
+// ---------- 애완동물 자리 고르기 ----------
+// seats: 탈것 모형의 petSeats ({ p 자리, len 앞뒤 길이, wid 너비(동물이 보는 쪽 기준), blocks 함께 못 쓰는 자리, off 꾸미개로 막힘 })
+// feet: 동물마다 { L 앉은 길이, W 너비 (지금 크기로), wild 커다란 특별한 친구 }. 동물이 자리보다 크면 k배로 작아져서 앉는다 (k는 1 이하).
+// 보통 동물은 0.45배까지, 특별한 친구는 0.7배까지만 작아진다 (더 작아져야 하면 타지 않고 곁에서 달린다).
+// 커다란 특별한 친구가 먼저, 다음은 데리고 다니는 차례대로 자리를 고른다. 줄이지 않고 앉는 자리 가운데 가장 작은 자리를 고르고
+// (큰 트럭에서 작은 동물이 짐칸 통째를 차지하지 않게), 그런 자리가 없으면 가장 덜 줄어드는 자리에 앉는다.
+// 친구 화면에서도 같은 동물 목록과 같은 탈것으로 셈하므로 똑같이 앉는다. 돌려주는 값: feet 차례대로 { i 자리 번호, k } 또는 null
+const FIT = 1.35; // 꼬리와 몸 끝은 자리 밖으로 조금 나와도 된다
+export function planSeats(seats, feet) {
+  const out = feet.map(() => null), taken = new Set();
+  const order = feet.map((_, i) => i).sort((a, b) => (feet[b].wild ? 1 : 0) - (feet[a].wild ? 1 : 0) || a - b);
+  for (const i of order) {
+    const f = feet[i], min = f.wild ? 0.7 : 0.45;
+    let best = null;
+    seats.forEach((s, j) => {
+      if (s.off || taken.has(j)) return;
+      const k = Math.min(1, (s.len * FIT) / f.L, (s.wid * FIT) / f.W);
+      if (k < min) return;
+      const full = k >= 0.88, area = s.len * s.wid;
+      if (!best || (full && (!best.full || area < best.area)) || (!full && !best.full && k > best.k + 1e-6)) best = { j, k, full, area };
+    });
+    if (!best) continue;
+    out[i] = { i: best.j, k: best.k };
+    taken.add(best.j);
+    for (const b of seats[best.j].blocks || []) taken.add(b);
+  }
+  return out;
 }
 
 // ---------- 무늬 (옆에 붙이는 그림) ----------
@@ -654,18 +1105,25 @@ function addSticker(g, si) {
     g.add(p);
   }
 }
-// 글자 판 (경찰차 '경찰')
-function textPlane(text, w, h, color) {
+// 글자 판 (경찰차 '경찰', 관광버스 앞 '진숲 마을'). 재질은 글자마다 하나를 함께 쓴다 (탈것을 버릴 때 모양만 버린다)
+const textMats = new Map();
+function textPlane(text, w, h, color, bg = '') {
+  const key = [text, w, h, color, bg].join('|');
+  if (!textMats.has(key)) textMats.set(key, textMat(text, w, h, color, bg));
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), textMats.get(key));
+  p.userData.noMerge = true;
+  return p;
+}
+function textMat(text, w, h, color, bg) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = Math.round((256 * h) / w);
   const x = c.getContext('2d');
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); }
   x.fillStyle = color; x.font = `bold ${Math.round(c.height * 0.72)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(text, c.width / 2, c.height / 2 + 4);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshToonMaterial({ map: t, gradientMap: toonGradient(), transparent: true, alphaTest: 0.4 }));
-  p.userData.noMerge = true;
-  return p;
+  return new THREE.MeshToonMaterial({ map: t, gradientMap: toonGradient(), transparent: !bg, alphaTest: bg ? 0 : 0.4 });
 }
 
 // ---------- 꾸미개 ----------
@@ -684,7 +1142,7 @@ function addDeco(g, di, col) {
     wing.rotation.x = 0.12;
     for (const s of [-1, 1]) box(d, 0.025, 0.12, big ? 0.28 : 0.18, DARK, s * span / 2, hgt + 0.02, -0.06);
   } else if (kind === 'flag') { // 깃발: 높은 막대와 체크무늬 깃발
-    const x0 = big ? 0.32 : 0.06;
+    const x0 = big ? 0.44 : 0.06; // 자동차는 모서리에 (뒤에 탄 애완동물과 겹치지 않게)
     rod(d, V(x0, 0, 0), V(x0, 0.95, 0), 0.014, '#F4F1EA');
     if (!flagTex) { const c = document.createElement('canvas'); c.width = 64; c.height = 40; const x = c.getContext('2d'); for (let i = 0; i < 8; i++) for (let j = 0; j < 5; j++) { x.fillStyle = (i + j) % 2 ? '#2F2C2C' : '#FFFFFF'; x.fillRect(i * 8, j * 8, 8, 8); } flagTex = new THREE.CanvasTexture(c); flagTex.colorSpace = THREE.SRGBColorSpace; }
     const fl = mk(new THREE.PlaneGeometry(0.34, 0.22), new THREE.MeshToonMaterial({ map: flagTex, gradientMap: toonGradient(), side: THREE.DoubleSide }), x0, 0.83, -0.17);
@@ -692,7 +1150,7 @@ function addDeco(g, di, col) {
     fl.userData.noMerge = true;
     d.add(fl);
   } else if (kind === 'ball') { // 안테나 공
-    const x0 = big ? -0.34 : -0.05;
+    const x0 = big ? -0.44 : -0.05;
     rod(d, V(x0, 0, 0), V(x0, 0.75, -0.04), 0.008, '#5A5656');
     ball(d, 0.075, '#FF5A5A', x0, 0.79, -0.04);
     ball(d, 0.025, '#FFFFFF', x0 - 0.03, 0.82, 0.0);
@@ -733,13 +1191,16 @@ export function attachRide(av, n, look) {
 export function detachRide(av) {
   const cur = av.ride;
   if (!cur) return;
+  // 함께 탄 애완동물은 먼저 내려 곁에 선다 (riders: js/critters.js Follower)
+  const riders = cur.obj.userData.riders;
+  if (riders) for (const f of [...riders]) f.getOff();
   cur.obj.removeFromParent();
   cur.obj.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); // 재질은 함께 쓰는 것이라 그대로 둔다
   if (cur.fxMats) for (const m of cur.fxMats) m.dispose();
   av.ride = null;
   if (av.pose === ridePose) av.pose = null;
   for (const l of av.legs) l.rotation.z = 0;
-  if (av.body) { av.body.position.z = 0; av.body.rotation.z = 0; }
+  if (av.body) { av.body.position.x = 0; av.body.position.z = 0; av.body.rotation.z = 0; }
   av.root.rotation.z = 0;
 }
 // 굴러간 거리 dist만큼 바퀴와 페달을 돌린다. steer: 핸들을 꺾은 정도 (-1~1, +가 왼쪽). 경광등은 번갈아 빛난다
@@ -761,6 +1222,7 @@ function ridePose(av) {
   if (!r) return;
   const u = r.obj.userData, k = u.kind;
   av.body.position.y = u.lift + (r.bob || 0);
+  av.body.position.x = u.seatX || 0; // 새 자동차는 운전석이 왼쪽
   av.body.position.z = u.seatZ + 0.04;
   av.body.rotation.x = k === 'car' ? 0 : u.tilt ?? 0.14;
   if (k === 'mount') {
