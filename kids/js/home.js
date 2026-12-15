@@ -8,6 +8,7 @@ import { makeTree } from './isles.js';
 import {
   HOME_ITEMS, HARVEST, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed, setBeds, bedAt,
   WALLS, FLOORS, BUILD_IDS, PLAN, HALL, HALL_STYLE, hallRect, doorList, setRooms, builtRooms, spaces, styleOf, cookAt,
+  UP, UP_Y, STAIR, STAIR_BOTTOM, STAIR_TOP, LANDING, UP_DOOR, setUp,
 } from './homeitems.js';
 import { buildShell, wallSkin, lookOf, roofColor } from './houses.js';
 import { PET_ITEMS } from './pets-data.js';
@@ -1389,6 +1390,11 @@ export class HomeSpace {
     this.areaDoors = [];
     this.rooms = [];
     this.style = {};
+    this.upLot = false; // 2층 짓기 팻말을 세울지 (내 집이고 2층 짓기가 열렸을 때)
+    this.upOn = false; // 2층이 있는지 (enterHome이 서버 rooms의 'up'으로 정한다)
+    this.upG = null; // 2층 방 (1층에 있을 때 감춘다)
+    this.upObs = []; // 2층 벽과 층계참 난간
+    this.editFloor = null; // 꾸미기 중 보는 층 (0, 1. 꾸미지 않으면 null)
     this.kitchenSpot = null;
     this.fx = null;
     this.look = lookOf(null); // 집 모양 { s: 모양, c: 지붕 색 }
@@ -1529,6 +1535,8 @@ export class HomeSpace {
     // 놓은 물건들
     this.itemRoot = new THREE.Group();
     R.add(this.itemRoot);
+    this.itemRootUp = new THREE.Group(); // 2층에 놓은 물건 (2층 방과 함께 감춘다)
+    R.add(this.itemRootUp);
   }
 
   setOwner(name) {
@@ -1540,6 +1548,7 @@ export class HomeSpace {
 
   // ---------- 집 모양: 지은 방(rooms: 지은 차례)과 방마다 벽지·바닥(style) ----------
   setPlan(rooms, style) {
+    setUp(this.upOn); // 2층 계단 자리를 비워 두려면 방 목록보다 먼저
     setRooms(rooms);
     this.rooms = builtRooms();
     this.style = style && typeof style === 'object' ? JSON.parse(JSON.stringify(style)) : {};
@@ -1560,11 +1569,13 @@ export class HomeSpace {
     for (const f of this.houseFades) for (const mt of f.mats) mt.dispose();
     v.fadeables = v.fadeables.filter((f) => !this.houseFades.includes(f));
     this.pickRoots = this.pickRoots.filter((o) => !this.housePicks.includes(o));
-    for (let i = v.doors.length - 1; i >= 0; i--) if (['home-build', 'home-cook'].includes(v.doors[i].id)) v.doors.splice(i, 1);
+    for (let i = v.doors.length - 1; i >= 0; i--) if (['home-build', 'home-cook', 'home-up', 'home-down'].includes(v.doors[i].id)) v.doors.splice(i, 1);
     this.houseG = null;
     this.houseFades = [];
     this.housePicks = [];
     this.houseObs = [];
+    this.upObs = [];
+    this.upG = null;
     this.areaDoors = [];
     this.kitchenSpot = null;
   }
@@ -1703,9 +1714,104 @@ export class HomeSpace {
     if (ks) this.buildKitchen(G, ks, obs);
     // 공사 터: 아직 짓지 않은 자리 (복도도 아직 없으면 복도 자리까지)
     if (this.lotOn !== false && this.rooms.length < BUILD_IDS.length) this.buildLot(G);
+    if (this.lotOn !== false && this.upLot && !this.upOn) this.buildUpSign(G);
     this.areaDoors = doors.map((d) => ({ a: d.a, b: d.b, pa: d.pa, pb: d.pb }));
+    if (this.upOn) this.buildUp(G);
     this.buildShellFor(G, rects, doors);
     this.root.add(G);
+  }
+  // ---------- 2층 (2026-12-15) ----------
+  // 내 방 위 2층 방(바닥판, 벽, 창, 낮은 앞벽)과 집 동쪽 바깥 나무 계단, 층계참. 2층 방은 upG에 두고 1층 방 안에 있을 때 감춘다.
+  // 계단과 층계참은 늘 보인다. 1층에서는 계단 자리가 막히고, 2층에서는 2층 벽과 층계참 난간에 막힌다
+  buildUp(G) {
+    const v = this.v, st = styleOf(this.style, 'up'), U = UP, Y = UP_Y;
+    const up = new THREE.Group();
+    this.upG = up;
+    // 바닥판: 1층 벽 위에 얹는다 (옆은 집 바깥 면, 위는 바닥재)
+    const sk = wallSkin(this.look.s, U.x1 - U.x0 + 0.44, 0.3);
+    box(up, U.x1 - U.x0 + 0.62, 0.28, U.z1 - U.z0 + 0.62, sk, (U.x0 + U.x1) / 2, Y - 0.14, (U.z0 + U.z1) / 2);
+    const fl = m(new THREE.BoxGeometry(U.x1 - U.x0, 0.06, U.z1 - U.z0), floorMat(st.f), (U.x0 + U.x1) / 2, Y + 0.03, (U.z0 + U.z1) / 2);
+    fl.castShadow = false;
+    fl.userData.noMerge = true;
+    up.add(fl);
+    const uo = (x, z, hw, hd) => this.upObs.push({ x, z, hw, hd });
+    // 벽: 뒤(북), 서, 동(층계참 문) 은 벽 높이, 앞(남)은 낮게 (안이 보이게)
+    const walls = new THREE.Group();
+    const wallSeg = (vert, line, a, b, out, h) => {
+      const len = b - a, mid = (a + b) / 2;
+      if (len < 0.05) return;
+      if (vert) { box(walls, 0.2, h, len, wallMat(st.w, len), line + out * 0.1, Y + h / 2, mid); box(walls, 0.04, h, len, wallSkin(this.look.s, len, h), line + out * 0.22, Y + h / 2, mid); }
+      else { box(walls, len, h, 0.2, wallMat(st.w, len), mid, Y + h / 2, line + out * 0.1); box(walls, len, h, 0.04, wallSkin(this.look.s, len, h), mid, Y + h / 2, line + out * 0.22); }
+      box(walls, vert ? 0.26 : len + 0.2, 0.12, vert ? len + 0.2 : 0.26, TRIM, vert ? line + out * 0.1 : mid, Y + h, vert ? mid : line + out * 0.1);
+    };
+    wallSeg(false, U.z0, U.x0 - 0.2, U.x1 + 0.2, -1, WH); uo((U.x0 + U.x1) / 2, U.z0 - 0.1, (U.x1 - U.x0) / 2 + 0.2, 0.12);
+    wallSeg(true, U.x0, U.z0, U.z1, -1, WH); uo(U.x0 - 0.1, (U.z0 + U.z1) / 2, 0.12, (U.z1 - U.z0) / 2);
+    const dc = UP_DOOR.c;
+    wallSeg(true, U.x1, U.z0, dc - 0.7, 1, WH); uo(U.x1 + 0.1, (U.z0 + dc - 0.7) / 2, 0.12, (dc - 0.7 - U.z0) / 2);
+    wallSeg(true, U.x1, dc + 0.7, U.z1, 1, WH); uo(U.x1 + 0.1, (dc + 0.7 + U.z1) / 2, 0.12, (U.z1 - dc - 0.7) / 2);
+    box(walls, 0.2, WH - 1.9, 1.4, wallMat(st.w, 1.4), U.x1 + 0.1, Y + 1.9 + (WH - 1.9) / 2, dc); // 문 위
+    box(walls, 0.28, 0.12, 1.5, '#8B5E3C', U.x1 + 0.1, Y + 1.88, dc);
+    // 창 (뒤 벽 둘, 서쪽 벽 하나)
+    for (const x of [U.x0 + 2, U.x1 - 2]) { box(walls, 1.2, 0.9, 0.05, '#BFE3F5', x, Y + 1.45, U.z0 + 0.02); box(walls, 1.32, 0.08, 0.1, '#FFFDF7', x, Y + 0.98, U.z0 + 0.03); }
+    box(walls, 0.05, 0.9, 1.2, '#BFE3F5', U.x0 + 0.02, Y + 1.45, (U.z0 + U.z1) / 2);
+    // 앞벽 (낮게): 1층 앞벽처럼 난간 꽃
+    const fc = wallSolid(st.w);
+    box(walls, U.x1 - U.x0 + 0.2, 0.55, 0.2, fc, (U.x0 + U.x1) / 2, Y + 0.275, U.z1 + 0.1);
+    box(walls, U.x1 - U.x0 + 0.2, 0.08, 0.28, TRIM, (U.x0 + U.x1) / 2, Y + 0.58, U.z1 + 0.1);
+    for (let x = U.x0 + 0.6, k = 0; x < U.x1 - 0.3; x += 1.15, k++) ball(walls, 0.12, ['#EF6461', '#F6D55C', '#F6A2C4'][k % 3], x, Y + 0.7, U.z1 + 0.14, 8);
+    uo((U.x0 + U.x1) / 2, U.z1 + 0.1, (U.x1 - U.x0) / 2 + 0.1, 0.12);
+    mergeColored(walls, VC);
+    mergeStatic(walls);
+    up.add(walls);
+    this.houseFades.push(v.makeFadeable(walls, HOME_O.x + (U.x0 + U.x1) / 2, HOME_O.z + U.z0, 4.2));
+    G.add(up);
+    // 바깥 계단: 남쪽(땅)에서 북쪽(층계참)으로 오른다. 디딤판 열둘, 양옆 옆판과 난간
+    const S = STAIR, sg = new THREE.Group();
+    const n = 12, L = S.z1 - S.z0, wood = '#B07F4E', dark = '#7A5233';
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n, z = S.z1 - k * L, y = k * Y;
+      box(sg, S.x1 - S.x0 - 0.1, 0.07, L / n + 0.04, i % 2 ? '#C99862' : wood, (S.x0 + S.x1) / 2, y, z);
+    }
+    const ang = Math.atan2(Y, L), len = Math.hypot(Y, L);
+    for (const x of [S.x0 + 0.04, S.x1 - 0.04]) {
+      const side = box(sg, 0.08, 0.26, len, dark, x, Y / 2 - 0.1, (S.z0 + S.z1) / 2); side.rotation.x = ang;
+      const rail = box(sg, 0.07, 0.07, len, wood, x, Y / 2 + 0.85, (S.z0 + S.z1) / 2); rail.rotation.x = ang;
+      for (let i = 1; i < 4; i++) { const k = i / 4; box(sg, 0.06, 0.9, 0.06, dark, x, k * Y + 0.42, S.z1 - k * L); }
+    }
+    // 층계참: 2층 문 앞 마루, 둘레 난간, 기둥
+    const Lg = LANDING;
+    box(sg, Lg.x1 - Lg.x0, 0.12, Lg.z1 - Lg.z0, '#C99862', (Lg.x0 + Lg.x1) / 2, Y - 0.04, (Lg.z0 + Lg.z1) / 2);
+    for (const [x, z] of [[Lg.x1 - 0.06, Lg.z0 + 0.06], [Lg.x1 - 0.06, Lg.z1 - 0.06], [Lg.x0 + 0.5, Lg.z0 + 0.06]]) box(sg, 0.14, Y, 0.14, dark, x, Y / 2, z);
+    box(sg, 0.07, 0.07, Lg.z1 - Lg.z0, wood, Lg.x1 - 0.04, Y + 0.9, (Lg.z0 + Lg.z1) / 2); // 동쪽 난간 (계단 쪽은 계단 난간이 잇는다)
+    box(sg, Lg.x1 - Lg.x0, 0.07, 0.07, wood, (Lg.x0 + Lg.x1) / 2, Y + 0.9, Lg.z0 + 0.04); // 북쪽 난간
+    for (let i = 0; i < 4; i++) box(sg, 0.06, 0.9, 0.06, dark, Lg.x0 + 0.4 + i * 0.75, Y + 0.45, Lg.z0 + 0.04);
+    mergeColored(sg, VC);
+    mergeStatic(sg);
+    sg.userData.pick = { type: 'stairs' };
+    G.add(sg);
+    this.pickRoots.push(sg);
+    this.housePicks.push(sg);
+    // 계단 앞 알림 (아래에서는 올라가기, 층계참에서는 내려가기). floor: 그 층에 있을 때만
+    v.doors.push({ id: 'home-up', name: '2층 계단', pos: this.toWorld(STAIR_BOTTOM.x, STAIR_BOTTOM.z), group: sg, floor: 0 });
+    v.doors.push({ id: 'home-down', name: '1층으로 가는 계단', pos: this.toWorld(STAIR_TOP.x, STAIR_TOP.z), group: sg, floor: 1 });
+    // 막는 곳: 1층에서는 계단 아래 (층계참 아래 1층 마당은 지나간다), 2층에서는 층계참 난간
+    this.houseObs.push({ x: (S.x0 + S.x1) / 2, z: (S.z0 + S.z1 + 1.2) / 2, hw: (S.x1 - S.x0) / 2 + 0.05, hd: (S.z1 - S.z0 - 1.2) / 2 + 0.05 });
+    uo(Lg.x1 + 0.05, (Lg.z0 + Lg.z1) / 2 - 0.4, 0.08, (Lg.z1 - Lg.z0) / 2 - 0.4);
+    uo((Lg.x0 + Lg.x1) / 2, Lg.z0 - 0.05, (Lg.x1 - Lg.x0) / 2, 0.08);
+  }
+  // 2층 방이나 층계참 위인지 (집 안 좌표)
+  onUp(x, z, m = 0) {
+    const U = UP, L = LANDING;
+    return (x >= U.x0 - m && x <= U.x1 + m && z >= U.z0 - m && z <= U.z1 + m) || (x >= L.x0 - m && x <= L.x1 + m && z >= L.z0 - m && z <= L.z1 + m);
+  }
+  // 2층을 보이게 할지: 2층에 있거나, 2층을 꾸미거나, 마당에서 집을 볼 때(지붕이 덮인다). 1층 방 안이면 감춘다
+  upWant() {
+    if (!this.upOn) return false;
+    if (this.editFloor != null) return this.editFloor === 1;
+    const v = this.v;
+    if (!v.atHome) return true;
+    if ((v.homeFloor || 0) === 1 || v.stairing) return true;
+    return this.shellWant() === 1;
   }
   // 주방 조리대 뒤 벽의 타일과 걸이 (face: 주방 쪽 벽 면의 z)
   kitchenTiles(grp, s, face) {
@@ -1718,8 +1824,14 @@ export class HomeSpace {
   // 지붕과 앞벽 (집 모양). 마당에 있을 때만 덮이고, 방에 들어가거나 꾸미기를 하면 걷힌다
   buildShellFor(G, rects, doors) {
     // 복도는 앞줄과 뒷줄 토막으로 나눠서 (지붕이 방 줄마다 이어지게)
-    const parts = rects.flatMap((r) => (r.id === 'hall' && r.z0 < HALL.mid && r.z1 > HALL.mid ? [{ ...r, z1: HALL.mid }, { ...r, z0: HALL.mid }] : [r]));
+    const parts = rects.flatMap((r) => (r.id === 'hall' && r.z0 < HALL.mid && r.z1 > HALL.mid ? [{ ...r, z1: HALL.mid }, { ...r, z0: HALL.mid }] : [r]))
+      .map((r) => (this.upOn && r.id === 'room' ? { ...r, noRoof: true } : r)); // 2층이 있으면 내 방 지붕은 2층 위에
     const sh = buildShell(this.look.s, roofColor(this.look, this.lookAuto), parts, { wh: WH, doors });
+    if (this.upOn) {
+      const s2 = buildShell(this.look.s, roofColor(this.look, this.lookAuto), [{ id: 'room', x0: UP.x0, x1: UP.x1, z0: UP.z0, z1: UP.z1 }], { wh: WH, doors: [] });
+      s2.position.y = UP_Y;
+      sh.add(s2);
+    }
     sh.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
     mergeColored(sh, VC);
     mergeStatic(sh);
@@ -1748,6 +1860,7 @@ export class HomeSpace {
   roomAt(p) {
     if (!this.rects || !this.rects.length) return null;
     const l = this.toLocal(p);
+    if (this.upOn && p.y > 1.3) return l.x < UP.x1 ? { id: 'up', x0: UP.x0 + HOME_O.x, x1: UP.x1 + HOME_O.x, z0: UP.z0 + HOME_O.z, z1: UP.z1 + HOME_O.z } : null;
     const r = this.rects.find((q) => l.x >= q.x0 - 0.12 && l.x < q.x1 + 0.12 && l.z >= q.z0 - 0.12 && l.z < q.z1 + 0.08);
     return r ? { id: r.id, x0: r.x0 + HOME_O.x, x1: r.x1 + HOME_O.x, z0: r.z0 + HOME_O.z, z1: r.z1 + HOME_O.z } : null;
   }
@@ -1756,6 +1869,7 @@ export class HomeSpace {
     if (this.forceShell) return 1;
     if (!v.atHome || v.mode !== 'play' || this.fx || !v.player) return 0;
     const l = this.toLocal(v.player.root.position);
+    if (this.upOn && ((v.homeFloor || 0) === 1 || v.stairing)) return l.x < UP.x1 && !v.stairing ? 0 : 1; // 2층 방 안이면 걷고, 층계참과 계단이면 덮는다
     return this.areaAt(l.x, l.z) === 'yard' ? 1 : 0;
   }
   fadeShell(dt) {
@@ -1802,6 +1916,26 @@ export class HomeSpace {
     obs(at.x + 1.85, at.z + 0.5, 0.48, 0.48);
     this.kitchenSpot = { x: HOME_O.x + at.x, z: HOME_O.z + at.z, rot: 0, scene: this.scene, group: ks, home: true, onUse: () => this.cookHide(true) };
     v.doors.push({ id: 'home-cook', name: '부엌 조리대', pos: this.toWorld(at.x, at.z + 1.05), group: ks });
+  }
+  // 2층 짓기 팻말: 2층을 아직 짓지 않았으면 계단이 생길 자리 옆 (누르면 집 넓히기)
+  buildUpSign(G) {
+    const v = this.v;
+    const sx = STAIR.x1 + 1.3, sz = STAIR_BOTTOM.z - 0.2;
+    const sign = new THREE.Group();
+    for (const x of [-0.75, 0.75]) box(sign, 0.1, 1.2, 0.1, '#8B5E3C', x, 0.6, 0);
+    mergeColored(sign, VC);
+    const sub = '눌러서 2층 방을 지어요';
+    this.lotMats = this.lotMats || {};
+    if (!this.lotMats[sub]) this.lotMats[sub] = new THREE.MeshToonMaterial({ map: signTex('2층 짓기', sub), gradientMap: toonGradient() });
+    const bd = m(new THREE.BoxGeometry(1.9, 0.54, 0.06), [toon('#6B4429'), toon('#6B4429'), toon('#6B4429'), toon('#6B4429'), this.lotMats[sub], toon('#6B4429')], 0, 1.25, 0.06);
+    bd.userData.noMerge = true;
+    sign.add(bd);
+    sign.position.set(sx, 0, sz);
+    sign.userData.pick = { type: 'building', id: 'home-build' };
+    G.add(sign);
+    this.pickRoots.push(sign);
+    this.housePicks.push(sign);
+    v.doors.push({ id: 'home-build', name: '2층 짓기', pos: this.toWorld(sx, sz + 0.95), group: sign });
   }
   // 공사 터: 아직 짓지 않은 방 자리마다 흙바닥, 말뚝과 줄. 팻말 하나 (누르면 집 넓히기)
   buildLot(G) {
@@ -1865,6 +1999,7 @@ export class HomeSpace {
     net.position.set(cx, 1.4, rect.z1 + 0.38);
     g.add(net);
     g.scale.y = 0.01;
+    g.position.y = rect.y || 0; // 2층 공사는 2층 높이에서
     this.root.add(g);
     const puffMat = new THREE.MeshBasicMaterial({ color: '#F3E9D6', transparent: true, opacity: 0.8, depthWrite: false });
     this.fx = { t: 0, g, rect, puffs: [], puffMat, nextPuff: 0, nextHit: 0.3, mid: false, onHit, onMid, onEnd };
@@ -1889,7 +2024,7 @@ export class HomeSpace {
       if (f.nextPuff <= 0) {
         f.nextPuff = 0.12;
         const p = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), f.puffMat);
-        p.position.set(f.rect.x0 + 0.6 + Math.random() * (f.rect.x1 - f.rect.x0 - 1.2), 0.3 + Math.random() * 0.8, f.rect.z0 + 0.7 + Math.random() * (f.rect.z1 - f.rect.z0 - 1.4));
+        p.position.set(f.rect.x0 + 0.6 + Math.random() * (f.rect.x1 - f.rect.x0 - 1.2), (f.rect.y || 0) + 0.3 + Math.random() * 0.8, f.rect.z0 + 0.7 + Math.random() * (f.rect.z1 - f.rect.z0 - 1.4));
         p.userData.life = 0;
         this.root.add(p);
         f.puffs.push(p);
@@ -1941,7 +2076,7 @@ export class HomeSpace {
     it.anim = made.anim;
     it.stage = stage;
     it.n = e.n || 0;
-    this.itemRoot.add(g);
+    (e.f === 1 ? this.itemRootUp : this.itemRoot).add(g);
     this.pickRoots.push(g);
     this.placeObj(it);
     if (DISH_SLOTS[e.k] && (this.tableDishes || []).some((d) => d.table === e.id)) this.drawTableDishes(); // 탁자를 다시 그리면 차린 요리도 다시 올린다
@@ -1949,7 +2084,9 @@ export class HomeSpace {
   placeObj(it) {
     const c = centerOf(it.e);
     // 밭 식물은 흙 두둑(윗면 높이 0.16) 위에 심는다. 땅 높이에 두면 씨앗과 딸기, 당근 머리가 두둑 속에 묻혀 안 보인다
-    it.obj.position.set(c.x, isSeed(it.e.k) ? PLANT_Y : 0, c.z);
+    const want = it.e.f === 1 ? this.itemRootUp : this.itemRoot; // 2층과 1층 사이를 옮기면 붙는 곳도 바꾼다
+    if (it.obj.parent !== want) want.add(it.obj);
+    it.obj.position.set(c.x, (isSeed(it.e.k) ? PLANT_Y : 0) + (it.e.f === 1 ? UP_Y : 0), c.z);
     it.obj.rotation.y = -(it.e.r || 0) * Math.PI / 2;
   }
   dropObj(it) {
@@ -1968,8 +2105,8 @@ export class HomeSpace {
       const it = HOME_ITEMS[e.k];
       if (!it || it.floor || isSeed(e.k) || it.bed) continue; // 상자 텃밭은 우리 밭처럼 밟고 지나간다 (낮은 테두리)
       const c = centerOf(e), f = footprint(e.k, e.r || 0);
-      if (f.w * f.d === 1) this.itemObs.push({ c: true, x: c.x, z: c.z, r: 0.3 });
-      else this.itemObs.push({ x: c.x, z: c.z, hw: f.w / 2 - 0.12, hd: f.d / 2 - 0.12 });
+      if (f.w * f.d === 1) this.itemObs.push({ c: true, x: c.x, z: c.z, r: 0.3, f: e.f === 1 ? 1 : 0 });
+      else this.itemObs.push({ x: c.x, z: c.z, hw: f.w / 2 - 0.12, hd: f.d / 2 - 0.12, f: e.f === 1 ? 1 : 0 });
     }
   }
   // 놓기, 옮기기, 빼기
@@ -2076,7 +2213,7 @@ export class HomeSpace {
       root.userData.pick = { type: 'restpet', item: w.item };
       root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       const rp = { item: w.item, name: w.name, houseId: w.e.id, root, parts, kind: def.kind, wake: 0, hop: 0, ph: Math.random() * 6, zz: null };
-      this.itemRoot.add(root);
+      (w.e.f === 1 ? this.itemRootUp : this.itemRoot).add(root);
       this.pickRoots.push(root);
       this.placeRest(rp, w.e);
       keep.push(rp);
@@ -2087,7 +2224,7 @@ export class HomeSpace {
     const R = HOME_ITEMS[e.k].rest || [0, 0, 0, 'sit'];
     const c = centerOf(e), a = -(e.r || 0) * Math.PI / 2;
     const [ox, oy, oz, pose] = R;
-    rp.base = { x: c.x + ox * Math.cos(a) + oz * Math.sin(a), y: oy, z: c.z - ox * Math.sin(a) + oz * Math.cos(a) };
+    rp.base = { x: c.x + ox * Math.cos(a) + oz * Math.sin(a), y: oy + (e.f === 1 ? UP_Y : 0), z: c.z - ox * Math.sin(a) + oz * Math.cos(a) };
     rp.root.position.set(rp.base.x, rp.base.y, rp.base.z);
     rp.root.rotation.y = a + (pose === 'lie' && e.k === 'h_petbed' ? 0.7 : 0);
     rp.pose = rp.kind === 'parrot' ? 'perch' : rp.kind === 'chick' ? 'sit' : pose;
@@ -2163,7 +2300,7 @@ export class HomeSpace {
     wrap.add(g);
     const padWrap = new THREE.Group();
     padWrap.add(pad);
-    const c = centerOf(e), y = isSeed(e.k) ? PLANT_Y : 0; // 씨앗은 두둑 위에
+    const c = centerOf(e), y = (isSeed(e.k) ? PLANT_Y : 0) + (e.f === 1 ? UP_Y : 0); // 씨앗은 두둑 위에, 2층은 2층 바닥에
     wrap.position.set(c.x, y, c.z);
     wrap.rotation.y = -(e.r || 0) * Math.PI / 2;
     padWrap.position.set(c.x, y, c.z);
@@ -2189,22 +2326,23 @@ export class HomeSpace {
     shape.holes.push(hole);
     const ring = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: '#FFD23F', depthWrite: false, transparent: true, opacity: 0.95 }));
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(c.x, 0.1, c.z);
+    ring.position.set(c.x, 0.1 + (e.f === 1 ? UP_Y : 0), c.z);
     this.root.add(ring);
     this.sel = ring;
   }
   clearSel() { if (this.sel) { this.sel.removeFromParent(); this.sel.geometry.dispose(); this.sel = null; } }
 
   // 화면을 누른 곳의 칸 (집 안 좌표, 정수)
-  cellAt(ray) {
+  cellAt(ray, up = false) {
     const pt = new THREE.Vector3();
-    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) return null;
+    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), up ? -UP_Y : 0), pt)) return null;
     const l = this.toLocal(pt);
     return { x: l.x, z: l.z, cx: Math.floor(l.x), cz: Math.floor(l.z) };
   }
   // 누른 곳의 놓은 물건
   pickAt(ray) {
-    const hits = ray.intersectObjects(this.itemRoot.children, true);
+    const roots = [...this.itemRoot.children, ...(this.itemRootUp.visible ? this.itemRootUp.children : [])];
+    const hits = ray.intersectObjects(roots, true);
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.pick) o = o.parent;
@@ -2218,7 +2356,9 @@ export class HomeSpace {
   resolve(p) {
     const l = this.toLocal(p);
     let { x, z } = l;
-    for (const o of [...this.baseObs, ...this.houseObs, ...this.itemObs]) {
+    const up = this.upOn && p.y > 1.3; // 2층 (2층 방과 층계참)
+    const list = up ? [...this.upObs, ...this.itemObs.filter((o) => o.f === 1)] : [...this.baseObs, ...this.houseObs, ...this.itemObs.filter((o) => o.f !== 1)];
+    for (const o of list) {
       if (o.c) {
         const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), min = o.r + PR;
         if (d < min && d > 1e-5) { x = o.x + (dx / d) * min; z = o.z + (dz / d) * min; }
@@ -2233,8 +2373,17 @@ export class HomeSpace {
         else z = o.z + Math.sign(lz || 1) * (o.hd + PR);
       }
     }
-    x = Math.max(WALK.x0, Math.min(WALK.x1, x));
-    z = Math.max(WALK.z0, Math.min(WALK.z1, z));
+    if (up) {
+      // 2층 방이나 층계참 안으로 (둘 가운데 가까운 쪽)
+      const U = UP, Lg = LANDING, mg = 0.32;
+      const inU = [Math.max(U.x0 + mg, Math.min(U.x1 - mg, x)), Math.max(U.z0 + mg, Math.min(U.z1 - mg, z))];
+      const inL = [Math.max(Lg.x0 - 0.3, Math.min(Lg.x1 - mg, x)), Math.max(Lg.z0 + mg, Math.min(Lg.z1 - 0.1, z))];
+      const dU = Math.hypot(inU[0] - x, inU[1] - z), dL = Math.hypot(inL[0] - x, inL[1] - z);
+      [x, z] = dU <= dL ? inU : inL;
+    } else {
+      x = Math.max(WALK.x0, Math.min(WALK.x1, x));
+      z = Math.max(WALK.z0, Math.min(WALK.z1, z));
+    }
     p.x = x + HOME_O.x;
     p.z = z + HOME_O.z;
     return p;
@@ -2275,6 +2424,14 @@ export class HomeSpace {
   // 마당에서 걷는 몫은 집을 돌아가는 길로 잰다
   planRoute(from, to) {
     const A = this.toLocal(from), B = this.toLocal(to);
+    if (this.upOn && from.y > 1.3) {
+      // 2층: 2층 방과 층계참 사이는 문으로
+      const inRoom = (q) => q.x < UP.x1;
+      if (inRoom(A) === inRoom(B)) return [];
+      const a = { x: UP.x1 - 0.75, z: UP_DOOR.c }, b = { x: UP.x1 + 0.75, z: UP_DOOR.c };
+      const pts = inRoom(A) ? [a, b] : [b, a];
+      return pts.map((q) => ({ x: q.x + HOME_O.x, z: q.z + HOME_O.z }));
+    }
     const a = this.areaAt(A.x, A.z), b = this.areaAt(B.x, B.z);
     const out = (pts) => pts.map((p) => ({ x: p.x + HOME_O.x, z: p.z + HOME_O.z }));
     const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -2329,6 +2486,7 @@ export class HomeSpace {
     const dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][r];
     const reach = (r % 2 ? f.w : f.d) / 2 + 0.55;
     const p = this.toWorld(c.x + dir[0] * reach, c.z + dir[1] * reach);
+    if (e.f === 1) p.y = UP_Y; // 2층 물건은 2층에서 다가간다
     return { pos: p, face: this.toWorld(c.x, c.z) };
   }
   // 자리 높이가 몇 가지인지 (2층 침대는 아래 칸과 위 칸 둘, 나머지는 하나, 앉을 수 없으면 0)
@@ -2341,7 +2499,7 @@ export class HomeSpace {
     if (!R) return null;
     const c = centerOf(e), rotY = -(e.r || 0) * Math.PI / 2;
     const co = Math.cos(rotY), sn = Math.sin(rotY);
-    const at = (lx, lz) => this.toWorld(c.x + lx * co + lz * sn, c.z - lx * sn + lz * co);
+    const at = (lx, lz) => { const w = this.toWorld(c.x + lx * co + lz * sn, c.z - lx * sn + lz * co); if (e.f === 1) w.y = UP_Y; return w; }; // 2층 가구는 2층 높이에서 막힘을 본다
     const near = (list) => {
       // 벽이나 다른 물건에 막히지 않은 곳 가운데 가까운 곳
       const ok = list.filter((p) => { const q = p.clone(); this.resolve(q); return q.distanceTo(p) < 0.05; });
@@ -2358,7 +2516,9 @@ export class HomeSpace {
       const out = fromSide ? sideOk : at(U.ladder[0] - 0.27, R.front);
       const base = fromSide ? at(U.ladder[0], U.ladder[1]) : at(U.ladder[0] - 0.27, 1.5);
       const yaw = Math.atan2(base.x - out.x, base.z - out.z);
-      return { x: sp.x, y: U.y, z: sp.z, rot: rotY, lie: true, out, level: 1, climb: { base, top: U.top, yaw } };
+      const fy = e.f === 1 ? UP_Y : 0;
+      if (fy) { out.y = fy; base.y = fy; }
+      return { x: sp.x, y: U.y + fy, z: sp.z, rot: rotY, lie: true, out, level: 1, climb: { base, top: U.top + fy, yaw } };
     }
     const seats = R.seats.map(([lx, lz, tn, oz]) => ({ pos: at(lx, lz), lx, lz, tn, oz }));
     if (from) seats.sort((a, q) => Math.hypot(a.pos.x - from.x, a.pos.z - from.z) - Math.hypot(q.pos.x - from.x, q.pos.z - from.z));
@@ -2366,7 +2526,9 @@ export class HomeSpace {
     // 식탁 의자처럼 일어설 곳을 따로 준 자리는 의자 뒤, 막혔으면 식탁 바깥 옆으로
     const outs = R.lie ? [at(R.side, seat.lz), at(-R.side, seat.lz), at(seat.lx, R.front)]
       : seat.oz != null ? [at(seat.lx, seat.oz), at(Math.sign(seat.lx || 1) * 1.4, seat.lz)] : [at(seat.lx, R.front)];
-    return { x: seat.pos.x, y: R.y, z: seat.pos.z, rot: rotY + (seat.tn ?? R.turn ?? 0), lie: !!R.lie, out: near(outs), swing: R.swing ? id : null };
+    const fy = e.f === 1 ? UP_Y : 0, outP = near(outs);
+    if (fy) outP.y = fy;
+    return { x: seat.pos.x, y: R.y + fy, z: seat.pos.z, rot: rotY + (seat.tn ?? R.turn ?? 0), lie: !!R.lie, out: outP, swing: R.swing ? id : null };
   }
   // 그네 타기: want는 흔들리는 크기(라디안, 0.25~1). null을 주면 내려서 다시 살랑살랑 흔들린다.
   // 지금 타는 상태({ amp, want, phase })를 돌려준다. 그네가 아니면 null
@@ -2457,6 +2619,9 @@ export class HomeSpace {
   // ---------- 움직임 ----------
   update(dt) {
     this.t += dt;
+    const uw = this.upWant(); // 2층은 2층에 있거나 2층을 꾸밀 때, 마당에서 볼 때만
+    if (this.upG) this.upG.visible = uw;
+    this.itemRootUp.visible = uw;
     for (const it of this.items.values()) {
       const a = it.anim;
       if (!a) continue;

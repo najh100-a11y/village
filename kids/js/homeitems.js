@@ -119,17 +119,44 @@ export const SPACES = {
   room2: { name: '방 2', icon: '🛏️', price: 15, desc: '침대와 책상을 하나 더 둘 수 있는 방이에요.' },
   room3: { name: '방 3', icon: '🛏️', price: 15, desc: '방이 하나 더 있으면 좋겠다 싶을 때 지어요.' },
   bath: { name: '화장실', icon: '🛁', price: 15, desc: '내 방 뒤에 생기고 내 방에서 문으로 들어가요. 변기, 세면대, 욕조 같은 화장실 물건은 화장실에만 놓아요.' },
+  up: { name: '2층 방', icon: '🪜', price: 25, desc: '내 방 위에 2층 방이 생겨요. 집 동쪽 바깥 나무 계단으로 올라가요. 방 가구를 놓을 수 있어요.' },
 };
+// ---------- 2층 (2026-12-15) ----------
+// 2층 방은 내 방 바로 위(가로 8, 세로 6)이고, 집 동쪽 바깥 나무 계단(남쪽 아래에서 북쪽 위로)과 층계참으로 올라간다.
+// 2층 문은 2층 동쪽 벽(x = -2)의 북쪽 끝에 있고 층계참으로 나간다. 2층에 놓은 물건은 f: 1을 단다 (서버는 그대로 저장한다).
+// 지었는지는 서버 kids_homes.rooms에 'up'이 있는지로 안다 (BUILD_IDS와 따로: 1층 방 줄, 복도, 문은 그대로).
+export const UP = { id: 'up', x0: -10, x1: -2, z0: -10, z1: -4 };
+export const UP_Y = 2.66; // 2층 바닥 높이 (1층 벽 2.4와 바닥 두께)
+export const STAIR = { x0: 0, x1: 1, z0: -8.4, z1: -3.8 }; // 계단 (z1 쪽이 땅, z0 쪽이 층계참)
+export const STAIR_BOTTOM = { x: 0.5, z: -3.15 }; // 계단 아래 서는 곳
+export const STAIR_TOP = { x: 0.5, z: -9.1 }; // 층계참 위 서는 곳
+export const LANDING = { x0: -2, x1: 1, z0: -10, z1: -8.4 }; // 2층 문 앞 층계참 (2층 높이)
+export const UP_DOOR = { w: -2, c: -9.2 }; // 2층 동쪽 벽의 문 (가운데 z)
+let UP_ON = false;
+export const upOn = () => UP_ON;
+const upRes = new Set(['-3,-10', '-3,-9']); // 2층 문 안쪽 두 칸은 비워 둔다
+export function cellZoneUp(x, z) {
+  if (!UP_ON || upRes.has(`${x},${z}`)) return null;
+  return x >= UP.x0 && x < UP.x1 && z >= UP.z0 && z < UP.z1 ? 'up' : null;
+}
 // 지을 수 있는 방 (서버에 화장실이 있으면 setBathOn(true)로 'bath'가 더해진다. 같은 배열을 여러 곳이 함께 본다)
 export const BUILD_IDS = ['living', 'kitchen', 'room2', 'room3'];
 export const INDOOR = ['room', ...BUILD_IDS];
 export function setBathOn(on) {
   for (const list of [BUILD_IDS, INDOOR]) {
     const i = list.indexOf('bath');
-    if (on && i < 0) list.push('bath');
+    if (on && i < 0) list.splice(list.indexOf('up') >= 0 ? list.indexOf('up') : list.length, 0, 'bath');
     if (!on && i >= 0) list.splice(i, 1);
   }
 }
+// 지금 보고 있는 집에 2층이 있는지 (집을 그릴 때 정한다). 2층 방은 집 안 방(INDOOR)이라 방 가구를 놓는다
+export function setUp(on) {
+  UP_ON = !!on;
+  const i = INDOOR.indexOf('up');
+  if (UP_ON && i < 0) INDOOR.push('up');
+  if (!UP_ON && i >= 0) INDOOR.splice(i, 1);
+}
+export const hasUp = (rooms) => Array.isArray(rooms) && rooms.includes('up');
 export const isIndoor = (z) => INDOOR.includes(z);
 export const SLOT_W = 8;
 export const PLAN = {
@@ -159,7 +186,7 @@ export const FLOORS = {
 };
 export const STYLE_DEFAULT = {
   room: { w: 'cream', f: 'wood' }, living: { w: 'cream', f: 'light' }, kitchen: { w: 'mint', f: 'tile' },
-  room2: { w: 'sky', f: 'wood' }, room3: { w: 'pink', f: 'wood' }, bath: { w: 'sky', f: 'tile' },
+  room2: { w: 'sky', f: 'wood' }, room3: { w: 'pink', f: 'wood' }, bath: { w: 'sky', f: 'tile' }, up: { w: 'lemon', f: 'light' },
 };
 export function styleOf(style, id) {
   const s = (style && style[id]) || {};
@@ -230,6 +257,7 @@ const BASE_RES = new Set();
 function reservedFor(rooms) {
   const R = new Set(BASE_RES);
   const res = (x, z) => R.add(`${x},${z}`);
+  if (UP_ON) { for (let z = -10; z < -3; z++) res(0, z); res(-1, -10); res(-1, -9); } // 2층 바깥 계단과 층계참 아래 (기둥 자리)
   for (const d of doorList(rooms)) {
     if (d.a === 'room' && d.b === 'yard') continue; // 내 방 옆문은 BASE_RES
     const k = Math.floor(d.c - 0.5);
@@ -259,7 +287,7 @@ export function setRooms(rooms) {
 }
 export const builtRooms = () => ROOMS.slice();
 export const spaces = () => SPACE_LIST;
-export const spaceById = (id) => SPACE_LIST.find((s) => s.id === id) || null;
+export const spaceById = (id) => (id === 'up' ? (UP_ON ? UP : null) : SPACE_LIST.find((s) => s.id === id) || null);
 export function isReserved(x, z) { return RESERVED.has(`${x},${z}`); }
 
 const inRect = (r, x, z) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
@@ -321,6 +349,18 @@ export function cellsOf(e) {
 export function canPlace(layout, e, ignoreId = null) {
   const it = HOME_ITEMS[e.k];
   if (!it) return false;
+  if (e.f === 1) { // 2층: 2층 방 칸에, 2층 물건하고만 겹치지 않게
+    if (!zoneFits(it.zone, 'up') || cellsOf(e).some(([x, z]) => cellZoneUp(x, z) !== 'up')) return false;
+    const taken = new Set();
+    for (const o of layout) {
+      if (o.id === ignoreId || o.f !== 1) continue;
+      const oi = HOME_ITEMS[o.k];
+      if (!oi || !!oi.floor !== !!it.floor) continue;
+      for (const [x, z] of cellsOf(o)) taken.add(`${x},${z}`);
+    }
+    return cellsOf(e).every(([x, z]) => !taken.has(`${x},${z}`));
+  }
+  layout = layout.filter((o) => o.f !== 1); // 1층은 1층 물건하고만 견준다
   const beds = bedCells(layout, ignoreId);
   const zoneAt = (x, z) => cellZone(x, z, beds);
   const mine = cellsOf(e);
@@ -344,6 +384,7 @@ export function canPlace(layout, e, ignoreId = null) {
 // layout을 주면 상자 텃밭 칸을 거기서 센다 (텃밭 자신은 빼고: 텃밭이 놓인 곳은 마당이어야 한다)
 export function fitsZone(e, layout = null) {
   const it = HOME_ITEMS[e.k];
+  if (e.f === 1) return !!it && zoneFits(it.zone, 'up') && cellsOf(e).every(([x, z]) => cellZoneUp(x, z) === 'up');
   const beds = layout ? bedCells(layout, it && it.bed ? e.id : null) : BEDS;
   return !!it && cellsOf(e).every(([x, z]) => zoneFits(it.zone, cellZone(x, z, it.bed && !layout ? new Set() : beds)));
 }
@@ -352,7 +393,7 @@ export function nudgeSpot(layout, e) {
   const it = HOME_ITEMS[e.k];
   if (!it || isSeed(e.k) || it.zone === 'yard' || it.zone === 'garden') return null;
   const c = centerOf(e);
-  const sp = SPACE_LIST.find((s) => c.x > s.x0 && c.x < s.x1 && c.z > s.z0 && c.z < s.z1);
+  const sp = e.f === 1 ? (UP_ON ? UP : null) : SPACE_LIST.find((s) => c.x > s.x0 && c.x < s.x1 && c.z > s.z0 && c.z < s.z1);
   if (!sp) return null;
   let best = null;
   for (let d = 1; d <= 5 && !best; d++) {
@@ -360,7 +401,7 @@ export function nudgeSpot(layout, e) {
       if (Math.max(Math.abs(dx), Math.abs(dz)) !== d) continue;
       for (let k = 0; k < 4; k++) {
         const cand = { ...e, x: e.x + dx, z: e.z + dz, r: ((e.r || 0) + k) % 4 };
-        if (cellZone(cand.x, cand.z) !== sp.id || !canPlace(layout, cand, e.id)) continue;
+        if ((e.f === 1 ? cellZoneUp(cand.x, cand.z) : cellZone(cand.x, cand.z)) !== sp.id || !canPlace(layout, cand, e.id)) continue;
         const cost = dx * dx + dz * dz + k * 0.5; // 같은 방향을 조금 더 좋아한다
         if (!best || cost < best.cost) best = { cost, cand };
       }

@@ -7,7 +7,7 @@ import {
   HOME_ITEMS, HOME_IDS, ZONE_NAMES, GARDEN, YARD_RECTS, isSeed, footprint, canPlace,
   growStage, growHours, canWater, GROW, CROPS, HARVEST, needHours, leftText, setServerNow, serverNow,
   SPACES, BUILD_IDS, PLAN, spaces, spaceById, isIndoor, YARD_PARTS, WALLS, FLOORS, styleOf, fitsZone, nudgeSpot, cellZone, cleanRooms,
-  isBed, plantsOn, carryPlant, bedAt,
+  isBed, plantsOn, carryPlant, bedAt, hasUp, UP, UP_Y,
 } from './homeitems.js';
 import { h, toast, josa, confetti } from './ui.js';
 import { openPiano } from './piano.js';
@@ -34,6 +34,7 @@ function tabRects(t, layout = [], focus = null) {
 }
 // 놓인 물건이 있는 칸 (꾸미기 중 물건을 누르면 그 칸으로). 상자 텃밭 자체는 마당 물건이다
 function tabOfEntry(e) {
+  if (e.f === 1) return 'up'; // 2층에 놓은 물건
   const z = isBed(e.k) ? 'yard' : cellZone(e.x, e.z);
   if (isIndoor(z) || z === 'garden') return z;
   return e.x < YARD_PARTS.yard.x0 ? 'yard2' : 'yard';
@@ -46,7 +47,7 @@ function itemInTab(id, t) {
   return it.zone === t;
 }
 // 방마다 먼저 보이는 물건 묶음
-const TAB_GRP = { room: 'bed', living: 'living', kitchen: 'kitchen', room2: 'bed', room3: 'bed', bath: 'bath' };
+const TAB_GRP = { room: 'bed', living: 'living', kitchen: 'kitchen', room2: 'bed', room3: 'bed', bath: 'bath', up: 'bed' };
 // 그 방에만 놓는 물건 (주방, 화장실)
 const ONLY = { kitchen: '주방', bath: '화장실' };
 const STAGE_TEXT = ['씨앗을 심었어요. 곧 싹이 나요.', '싹이 났어요!', '쑥쑥 자라는 중이에요.'];
@@ -115,9 +116,10 @@ export function createHomeUI(o) {
   const expandOn = () => !!o.features().expand;
   const lockOn = () => !!o.features().hlock;
   const housesOn = () => !!o.features().houses;
+  const upFeat = () => !!o.features().up2; // 2층 집 (2026-12-15)
   // 서버가 준 집 모양 (집 넓히기가 아직 서버에 없으면 공사 터를 보이지 않는다)
   // look: 집 모양, auto: 지붕 색이 '옷 색깔'일 때 쓸 집 주인의 옷 색
-  const plan = (r, auto) => ({ rooms: cleanRooms(r && r.rooms), style: (r && r.style) || {}, lot: expandOn(), look: r && r.look, auto });
+  const plan = (r, auto) => ({ rooms: cleanRooms(r && r.rooms), up: !!(r && (r.up || hasUp(r.rooms))), style: (r && r.style) || {}, lot: expandOn(), look: r && r.look, auto });
   // 집 모양이 바뀌어 제자리에 맞지 않게 된 물건(새로 난 문 자리 등)은 가방으로 돌려 놓는다
   function tidyLayout() {
     const H = v.homeSpace;
@@ -155,8 +157,9 @@ export function createHomeUI(o) {
     busy = false;
     const me = o.getMe();
     guest = null;
+    st.up = hasUp(st.rooms); // 2층 방은 rooms에 'up'으로 (1층 방 줄과 따로 본다)
     st.rooms = cleanRooms(st.rooms);
-    v.enterHome(st.layout || [], me ? me.village_name : '', me ? me.id : null, false, plan(st, v.homeAutoRoof), back);
+    v.enterHome(st.layout || [], me ? me.village_name : '', me ? me.id : null, false, { ...plan(st, v.homeAutoRoof), upLot: upFeat() }, back);
     // 집에서 쉬는 내 동물 (가진 동물 가운데 데리고 다니지 않는 동물이 애완동물 집에서 쉰다)
     ownedPets = [...new Set([...(Array.isArray(st.rest_pets) ? st.rest_pets.map((p) => p && p.item) : []), ...(o.myPets ? o.myPets() : [])])].filter(Boolean);
     refreshRest();
@@ -384,7 +387,9 @@ export function createHomeUI(o) {
         const auto = r.avatar ? v.autoRoofOf(r.avatar) : H.lookAuto, look = lookOf(r.look);
         const lookNew = look.s !== H.look.s || look.c !== H.look.c || auto !== H.lookAuto;
         if (lookNew) { H.look = look; H.lookAuto = auto; }
-        if (lookNew || JSON.stringify(cleanRooms(r.rooms)) !== JSON.stringify(H.rooms) || JSON.stringify(r.style || {}) !== JSON.stringify(H.style)) H.setPlan(cleanRooms(r.rooms), r.style || {});
+        const upNew = hasUp(r.rooms) !== !!H.upOn;
+        if (upNew) H.upOn = hasUp(r.rooms);
+        if (lookNew || upNew || JSON.stringify(cleanRooms(r.rooms)) !== JSON.stringify(H.rooms) || JSON.stringify(r.style || {}) !== JSON.stringify(H.style)) H.setPlan(cleanRooms(r.rooms), r.style || {});
         H.setLayout(r.layout || []);
       }
     } catch (e) { /* 다음에 */ }
@@ -427,7 +432,7 @@ export function createHomeUI(o) {
     if (!dirty || !v.homeSpace) return;
     saving = true;
     dirty = false;
-    const layout = v.homeSpace.layout.map(({ id, k, x, z, r }) => ({ id, k, x, z, r: r || 0 }));
+    const layout = v.homeSpace.layout.map(({ id, k, x, z, r, f }) => ({ id, k, x, z, r: r || 0, ...(f === 1 ? { f: 1 } : {}) })); // f: 1은 2층에 놓은 것
     try {
       const r = await o.rpc('kids_home_save', { p_token: o.getToken(), p_layout: layout, p_plan: 2 }); // p_plan: 복도 있는 집
       st.items = r.items || st.items;
@@ -471,15 +476,17 @@ export function createHomeUI(o) {
       x = (r.x0 + r.x1) / 2; z = r.z1 + 0.8; far = 0.5;
     }
     else { const sp = spaceById(t) || spaceById('room'); x = (sp.x0 + sp.x1) / 2; z = (sp.z0 + sp.z1) / 2 + 1.6; far = 0.5; }
-    return { look: new THREE.Vector3(HOME_O.x + x, 0, HOME_O.z + z), pos: new THREE.Vector3(HOME_O.x + x, 31 * far, HOME_O.z + z + 17.9 * far) };
+    const y = t === 'up' ? UP_Y : 0; // 2층 방은 2층 바닥을 본다
+    return { look: new THREE.Vector3(HOME_O.x + x, y, HOME_O.z + z), pos: new THREE.Vector3(HOME_O.x + x, y + 31 * far, HOME_O.z + z + 17.9 * far) };
   }
   // 방 칸을 볼 때는 그 방과 카메라 사이 벽(뒷줄 방 앞의 벽)을 흐리게
   function editFocus(t) {
     const sp = SPACES[t] && spaceById(t);
-    v.fadeFocus = sp ? new THREE.Vector3(HOME_O.x + (sp.x0 + sp.x1) / 2, 0, HOME_O.z + (sp.z0 + sp.z1) / 2) : null;
+    v.fadeFocus = sp ? new THREE.Vector3(HOME_O.x + (sp.x0 + sp.x1) / 2, t === 'up' ? UP_Y : 0, HOME_O.z + (sp.z0 + sp.z1) / 2) : null;
   }
   function setTab(t) {
     tab = t;
+    if (editing && v.homeSpace) v.homeSpace.editFloor = t === 'up' ? 1 : 0; // 2층 방 칸이면 2층을, 아니면 1층을 보인다
     if (editCtrl) { Object.assign(editCtrl.cam, tabCam(t)); editFocus(t); }
   }
   function startEdit(first = null) {
@@ -489,6 +496,7 @@ export function createHomeUI(o) {
     editing = true;
     if (first) tab = first;
     if (!tabList().includes(tab)) tab = 'room';
+    if (v.homeSpace) v.homeSpace.editFloor = tab === 'up' ? 1 : 0;
     editCtrl = {
       cam: tabCam(tab),
       camSpeed: 3,
@@ -512,6 +520,7 @@ export function createHomeUI(o) {
     editing = false;
     editCtrl = null;
     v.fadeFocus = null;
+    if (v.homeSpace) v.homeSpace.editFloor = null;
     cancelMode();
     if (!fromGame) v.exitGame();
     document.body.classList.remove('home-editing');
@@ -522,10 +531,10 @@ export function createHomeUI(o) {
   // 칸 목록: 지은 방(내 방, 거실, 주방, 방 2, 방 3 차례), 앞마당, 옆마당(집 넓히기가 있을 때), 밭
   function tabList() {
     const H = v.homeSpace;
-    return ['room', ...BUILD_IDS.filter((id) => H && H.rooms.includes(id)), 'yard', ...(expandOn() ? ['yard2'] : []), 'garden'];
+    return ['room', ...BUILD_IDS.filter((id) => H && H.rooms.includes(id)), ...(H && H.upOn ? ['up'] : []), 'yard', ...(expandOn() ? ['yard2'] : []), 'garden'];
   }
   function tabLabel(t) {
-    if (SPACES[t]) return !v.homeSpace || !v.homeSpace.rooms.length ? '🛏️ 방' : `${SPACES[t].icon} ${SPACES[t].name}`;
+    if (SPACES[t]) return t === 'room' && (!v.homeSpace || (!v.homeSpace.rooms.length && !v.homeSpace.upOn)) ? '🛏️ 방' : `${SPACES[t].icon} ${SPACES[t].name}`;
     return expandOn() ? OUT_TABS[t] : { yard: '🌳 마당', garden: '🥕 밭' }[t];
   }
   function drawTabs() {
@@ -566,7 +575,7 @@ export function createHomeUI(o) {
   // 꾸미기 판 아래 단추: 벽지·바닥 바꾸기(방 칸), 집 넓히기(아직 지을 방이 있으면)
   function drawExtra() {
     const H = v.homeSpace;
-    const can = expandOn() && H && H.rooms.length < BUILD_IDS.length;
+    const can = expandOn() && H && (H.rooms.length < BUILD_IDS.length || (upFeat() && !H.upOn));
     // 밭 칸: 상자 텃밭이 있으면 볼 밭을 고른다 (우리 밭, 텃밭 1, 텃밭 2 ...)
     const beds = tab === 'garden' && H ? H.layout.filter((e) => isBed(e.k)) : [];
     const bedChips = beds.length ? [null, ...beds.map((b) => b.id)].map((id, i) => h('button', {
@@ -633,7 +642,7 @@ export function createHomeUI(o) {
       const kit = R.id === 'kitchen';
       const cx = kit ? R.x0 + 3 : (R.x0 + R.x1) / 2, cz = kit ? R.z0 + 0.5 : (R.z0 + R.z1) / 2;
       for (let x = R.x0; x <= R.x1 - f.w; x++) for (let z = R.z0; z <= R.z1 - f.d; z++) {
-        const e = { id: '_', k, x, z, r };
+        const e = { id: '_', k, x, z, r, ...(R.id === 'up' ? { f: 1 } : {}) }; // 2층 방이면 2층에
         if (it.zone === 'yard' && x <= 5 && x + f.w > 4 && z <= -7 && z + f.d > -7) continue; // 처음 자리는 '우리 밭' 팻말(밭 아래 가운데)을 가리지 않게
         if (!canPlace(v.homeSpace.layout, e)) continue;
         const d = Math.hypot(x + f.w / 2 - cx, z + f.d / 2 - cz);
@@ -694,7 +703,7 @@ export function createHomeUI(o) {
       const it = H.items.get(mode.from.id);
       if (it && it.obj) it.obj.visible = true;
     } else {
-      const n = { id: e.id, k: e.k, x: e.x, z: e.z, r: e.r || 0 };
+      const n = { id: e.id, k: e.k, x: e.x, z: e.z, r: e.r || 0, ...(e.f === 1 ? { f: 1 } : {}) };
       if (isSeed(e.k)) n.t = serverNow();
       H.put(n);
     }
@@ -744,7 +753,7 @@ export function createHomeUI(o) {
     const H = v.homeSpace;
     if (!H) return;
     if (mode && mode.kind === 'place') {
-      const c = H.cellAt(ray);
+      const c = H.cellAt(ray, mode.e.f === 1); // 2층 물건은 2층 바닥에서
       if (!c) return;
       const f = footprint(mode.e.k, mode.e.r || 0);
       mode.e.x = Math.floor(c.x - f.w / 2 + 0.5);
@@ -1047,9 +1056,11 @@ export function createHomeUI(o) {
     if (!expandOn()) { toast('집 넓히기는 곧 열려요!', 2400); return; }
     const H = v.homeSpace;
     const fruits = o.getFruits ? o.getFruits() : null;
-    const left = BUILD_IDS.filter((id) => !H.rooms.includes(id));
-    const rows = BUILD_IDS.map((id) => {
-      const sp = SPACES[id], built = H.rooms.includes(id), price = buildPrice(id), base = buildBase(id);
+    const ids = [...BUILD_IDS, ...(upFeat() ? ['up'] : [])]; // 2층 방은 맨 끝에
+    const isBuilt = (id) => (id === 'up' ? !!H.upOn : H.rooms.includes(id));
+    const left = ids.filter((id) => !isBuilt(id));
+    const rows = ids.map((id) => {
+      const sp = SPACES[id], built = isBuilt(id), price = buildPrice(id), base = buildBase(id);
       return h('div', { class: 'shop-item build-row' + (built ? ' built' : '') },
         h('div', { class: 'build-ic', 'aria-hidden': 'true' }, sp.icon),
         h('div', {}, h('b', {}, sp.name), h('p', {}, sp.desc),
@@ -1062,7 +1073,7 @@ export function createHomeUI(o) {
       fruits != null ? h('p', { class: 'shop-fruit' }, `내 열매 🍎 ${fruits}개`) : null,
       h('p', {}, left.length ? (BUILD_IDS.includes('bath') ? '거실, 주방, 방, 화장실을 하나씩 지어서 집을 넓혀요. 화장실 말고 다른 방을 처음 지으면 복도와 현관이 함께 생겨요.' : '거실, 주방, 방을 하나씩 지어서 집을 넓혀요. 처음 방을 지으면 복도와 현관이 함께 생겨요.') : '집을 다 넓혔어요! 방마다 꾸미기를 즐겨 봐요.'),
       h('div', { class: 'shop-list' }, rows),
-      h('p', { class: 'note' }, `방마다 자리가 정해져 있어요. 거실은 내 방 옆, 주방은 복도 건너편, 방 2와 방 3은 뒤쪽이에요. 방마다 복도로 나가는 문이 있어요.${BUILD_IDS.includes('bath') ? ' 화장실은 내 방 뒤에 생기고 내 방에서 들어가요.' : ''} 공사비는 열매로 내고, 한 번 지은 방은 그대로 남아요.`)), 'talk-sheet');
+      h('p', { class: 'note' }, `방마다 자리가 정해져 있어요. 거실은 내 방 옆, 주방은 복도 건너편, 방 2와 방 3은 뒤쪽이에요. 방마다 복도로 나가는 문이 있어요.${BUILD_IDS.includes('bath') ? ' 화장실은 내 방 뒤에 생기고 내 방에서 들어가요.' : ''}${ids.includes('up') ? ' 2층 방은 내 방 위에 생기고, 집 동쪽 바깥 나무 계단으로 올라가요.' : ''} 공사비는 열매로 내고, 한 번 지은 방은 그대로 남아요.`)), 'talk-sheet');
   }
   function askBuild(id, fromEdit) {
     const sp = SPACES[id], price = buildPrice(id);
@@ -1090,30 +1101,33 @@ export function createHomeUI(o) {
     }
     o.modal.close();
     if (Number.isFinite(r.fruits)) o.setFruits(r.fruits);
+    st.up = hasUp(r.rooms);
     st.rooms = cleanRooms(r.rooms);
     if (editing) stopEdit();
     if (v.sitting) v.standUp();
     const H = v.homeSpace;
-    const rect = { ...PLAN[id] };
+    const rect = id === 'up' ? { ...UP, y: UP_Y } : { ...PLAN[id] };
+    const cy = rect.y || 0;
     const cx = (rect.x0 + rect.x1) / 2, cz = (rect.z0 + rect.z1) / 2;
     let applied = false, off = [];
     const apply = () => {
       if (applied) return;
       applied = true;
+      H.upOn = !!st.up;
       H.setPlan(st.rooms, st.style || {});
       off = tidyLayout();
       v.sendHouse({ u: 1 }); // 우리 집에 놀러 온 친구 화면에도 새 방이
     };
     const far = innerWidth < innerHeight ? 1.9 : 1; // 세로 화면은 멀리서 방 전체가 들어오게
     const ctrl = {
-      cam: { look: new THREE.Vector3(HOME_O.x + cx, 0.6, HOME_O.z + cz + 0.2), pos: new THREE.Vector3(HOME_O.x + cx, 0.6 + 9.9 * far, HOME_O.z + cz + 0.2 + 13.3 * far) },
+      cam: { look: new THREE.Vector3(HOME_O.x + cx, cy + 0.6, HOME_O.z + cz + 0.2), pos: new THREE.Vector3(HOME_O.x + cx, cy + 0.6 + 9.9 * far, HOME_O.z + cz + 0.2 + 13.3 * far) },
       camSpeed: 2.4,
       onTap: () => {},
       update: () => {},
       stop: () => { H.endFx(); apply(); building = false; v.fadeFocus = null; document.body.classList.remove('home-building'); }, // 공사 장면 중에 다른 놀이로 바뀌어도 방은 지어 둔다
     };
     v.enterGame(ctrl);
-    v.fadeFocus = new THREE.Vector3(HOME_O.x + cx, 0, HOME_O.z + cz); // 뒷줄 방이면 앞방 벽을 흐리게
+    v.fadeFocus = new THREE.Vector3(HOME_O.x + cx, cy, HOME_O.z + cz); // 뒷줄 방이면 앞방 벽을 흐리게
     document.body.classList.add('home-building');
     o.sfx.pop();
     H.buildFx(rect, {
@@ -1125,8 +1139,8 @@ export function createHomeUI(o) {
         document.body.classList.remove('home-building');
         if (v.game === ctrl) v.exitGame();
         const sp = SPACES[id];
-        const more = id === 'kitchen' ? ' 주방 조리대를 누르면 요리할 수 있어요.' : id === 'bath' ? ' 내 방 뒤쪽 문으로 들어가요. 열매 상점에서 변기, 세면대, 욕조를 사서 놓아 봐요.' : '';
-        const moved = off.length ? ` 새로 난 문 자리에 있던 물건 ${off.length}개는 가방에 넣어 두었어요.` : '';
+        const more = id === 'kitchen' ? ' 주방 조리대를 누르면 요리할 수 있어요.' : id === 'bath' ? ' 내 방 뒤쪽 문으로 들어가요. 열매 상점에서 변기, 세면대, 욕조를 사서 놓아 봐요.' : id === 'up' ? ' 집 동쪽 바깥 나무 계단을 누르면 2층으로 올라가요.' : '';
+        const moved = off.length ? ` 새로 난 ${id === 'up' ? '계단' : '문'} 자리에 있던 물건 ${off.length}개는 가방에 넣어 두었어요.` : '';
         toast(fromEdit ? `${josa(sp.name, '이', '가')} 생겼어요! 새 가구를 놓아 봐요.${more}${moved}` : `${josa(sp.name, '이', '가')} 생겼어요! '집 꾸미기'에서 ${josa(sp.name, '을', '를')} 꾸며 봐요.${more}${moved}`, 4600);
         if (fromEdit) startEdit(id);
       },
@@ -1398,6 +1412,7 @@ export function createHomeUI(o) {
     onDoor(id) {
       if (id === 'home-exit') { exit(); return true; }
       if (id === 'home-build') { openBuild(false); return true; }
+      if (id === 'home-up' || id === 'home-down') { v.walkStairs(); return true; } // 2층 집 계단
       if (id === 'home-cook') {
         if (guest) { toast(`${guest.name}네 주방이에요. 요리는 우리 집 주방이나 마을 숲속 부엌에서 해요.`, 2800); return true; }
         if (o.openCook) o.openCook();

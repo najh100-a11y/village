@@ -326,8 +326,9 @@ export function buildShell(style, roofC, rects, { wh = 2.4, doors = [] } = {}) {
         box(g, w + 0.1, 0.18, 0.2, '#8B5E3C', cx, wh - 0.09, fz + 0.05);
       }
     }
-    // 지붕: 다른 방과 맞닿은 쪽은 처마를 내밀지 않는다 (앞뒤로 붙은 방은 지붕이 이어진다)
+    // 지붕: 다른 방과 맞닿은 쪽은 처마를 내밀지 않는다 (앞뒤로 붙은 방은 지붕이 이어진다). noRoof: 위에 2층이 있는 방 (2026-12-15)
     const za = r.z0 - (o.n ? 0.2 : 0), zb = r.z1 + (o.s ? 0.2 : 0), dep = zb - za, cz = (za + zb) / 2;
+    if (r.noRoof) continue;
     if (S === 'mushroom') mushroomCap(g, roofC, w / 2 + 0.55, dep / 2 + 0.55, hall ? 1.2 : 1.9, wh - 0.05, cx, cz);
     else if (S === 'castle') {
       box(g, w + 0.05, 0.2, dep + 0.05, '#B7AFA3', cx, wh + 0.1, cz);
@@ -346,7 +347,7 @@ export function buildShell(style, roofC, rects, { wh = 2.4, doors = [] } = {}) {
   // 한옥: 줄마다 이어진 방들을 한 지붕으로
   if (S === 'hanok') {
     const rows = new Map();
-    for (const r of rects) { const k = `${r.z0}|${r.z1}`; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(r); }
+    for (const r of rects) { if (r.noRoof) continue; const k = `${r.z0}|${r.z1}`; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(r); }
     for (const row of rows.values()) {
       row.sort((a, b) => a.x0 - b.x0);
       const spans = [];
@@ -366,7 +367,7 @@ export function buildShell(style, roofC, rects, { wh = 2.4, doors = [] } = {}) {
     tower(g, er.x1 + 0.3, er.z0 - 0.1, 0.75, wh + 1.5, roofC, st);
   }
   const room = rects.find((r) => r.id === 'room') || rects[0];
-  if (S === 'cabin' || S === 'brick') { // 내 방 지붕 위 굴뚝
+  if ((S === 'cabin' || S === 'brick') && !room.noRoof) { // 내 방 지붕 위 굴뚝
     const ch = S === 'brick' ? patMat('brick', '#B25F42', '#EBDCCB', 1, 2) : '#9C8F86';
     box(g, 0.55, 1.6, 0.55, ch, room.x1 - 2.2, wh + 1.0, room.z0 + 1.4);
     box(g, 0.68, 0.12, 0.68, '#6B6F7A', room.x1 - 2.2, wh + 1.82, room.z0 + 1.4);

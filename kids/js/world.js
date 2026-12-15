@@ -16,7 +16,7 @@ import { Bugs, makeBug } from './bugs.js';
 import { Fireworks } from './fireworks.js';
 import { HomeSpace, HOME_O, buildCrop } from './home.js';
 import { buildCottage, HOUSE_STYLES, lookOf, roofColor } from './houses.js';
-import { centerOf } from './homeitems.js';
+import { centerOf, UP_Y, STAIR, STAIR_BOTTOM, STAIR_TOP } from './homeitems.js';
 import { Villagers } from './villagers.js';
 import { Sea } from './sea.js';
 import { Beach, makeShovel, digPoseAt, remoteDigPose, DIG_SPOTS } from './beach.js';
@@ -2153,7 +2153,7 @@ export class Village {
       pl.root.rotation.set(0, sw.yaw, 0);
       if (Math.abs(this.view.play.yaw - sw.setYaw) < 0.01) { this.view.play.yaw = sw.prevYaw; this.viewChanged(); }
     }
-    pl.root.position.set(out.x, 0, out.z);
+    pl.root.position.set(out.x, this.floorY(), out.z);
     this.resolve(pl.root.position);
     if (!quiet && this.on.onSit) this.on.onSit(null);
     if (this.atHome) this.sendHouse();
@@ -3345,6 +3345,8 @@ export class Village {
   // 같이 하는 친구는 놀이 소식(setHsHidden)으로, 같이 하지 않는 친구는 그 아이가 알린 하는 일('hsh')로 안다
   setHsHidden(id, on) { const r = this.remotes.get(id); if (r) r.hsHid = !!on; }
   hsHidden(r) { return !!(r && (r.hsHid || r.actName === 'hsh')); }
+  // 같은 집 2층에 있는 친구: 내 화면에서 2층을 걷어 두었으면(1층 방 안) 친구와 동물도 감춘다
+  upHidden(r) { const H = this.homeSpace; return !!(r && r.inHouse && r.hf === 1 && H && H.upG && !H.upG.visible); }
   // 내가 숨었을 때: 내 몸과 애완동물을 감춘다 (내 화면에서도 숨은 곳이 보이도록)
   setMeHidden(on) {
     this.hsMe = !!on;
@@ -3468,14 +3470,14 @@ export class Village {
     this.net = { moving: true, sent: this.time, tx, tz };
     if (!this.on.onHouseMove || !this.houseCompany()) return;
     const H = this.homeSpace, p = H.toLocal(this.player.root.position), t = H.toLocal({ x: tx, z: tz });
-    this.on.onHouseMove({ h: this.house, x: +p.x.toFixed(2), z: +p.z.toFixed(2), tx: +t.x.toFixed(2), tz: +t.z.toFixed(2) });
+    this.on.onHouseMove({ h: this.house, x: +p.x.toFixed(2), z: +p.z.toFixed(2), tx: +t.x.toFixed(2), tz: +t.z.toFixed(2), ...(this.homeFloor === 1 ? { f: 1 } : {}) });
   }
   // 지금 자리(서 있거나 앉은 곳)를 같은 집 친구들에게. extra.a: 막 들어옴, extra.u: 집을 새로 꾸몄음
   sendHouse(extra = {}) {
     if (!this.atHome || !this.house || !this.on.onHouseMove || !this.player) return;
     if (!extra.a && !extra.u && !this.houseCompany()) return;
     const H = this.homeSpace, pr = this.player.root, p = H.toLocal(pr.position);
-    const m = { h: this.house, x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...extra };
+    const m = { h: this.house, x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(this.homeFloor === 1 ? { f: 1 } : {}), ...extra };
     if (this.sitting && this.sitting.home) {
       m.y = +pr.position.y.toFixed(2); m.ro = +pr.rotation.y.toFixed(2); if (this.sitting.lie) m.l = 1;
       if (this.sitting.swing) { // 그네: 앉은 자리 대신 그네 가운데와 흔들리는 크기를 알린다
@@ -3495,6 +3497,14 @@ export class Village {
     const was = r.house || null;
     r.house = p.h || null;
     r.houseP = r.house ? p : null;
+    const f0 = r.hf || 0;
+    r.hf = r.house && p.f === 1 ? 1 : 0; // 친구가 있는 층 (2층 집)
+    if (r.inHouse && f0 !== r.hf && this.inMyHouse(r) && Number.isFinite(p.x)) { // 계단을 오르내렸으면 그 층 자리로 바로
+      const at = this.homeSpace.toWorld(p.x, p.z);
+      r.av.root.position.set(at.x, r.hf ? UP_Y : 0, at.z);
+      r.target = null;
+      r.via = [];
+    }
     this.syncHouse(r);
     // 내가 있는 집에 친구가 막 들어오면 내 자리를 알려 준다
     if (p.a && r.house && this.inMyHouse(r) && was !== r.house) this.sendHouse();
@@ -3635,7 +3645,7 @@ export class Village {
           if (moving && what === 'hug' && f && f.care && f.care.what === 'hug') f.endCare();
         } else (r.care.what === 'hug' ? hugPose : feedPose(r.care))(r.av);
       }
-      const hid = this.hsHidden(r);
+      const hid = this.hsHidden(r) || this.upHidden(r);
       if (r.av.root.visible === hid) r.av.root.visible = !hid;
       if (hid) {
         r.tag.style.display = 'none';
@@ -3943,7 +3953,8 @@ export class Village {
     if (ray.ray.intersectPlane(plane, pt)) {
       // 갯벌 펄은 땅보다 낮다: 누른 곳의 펄 높이로 두 번 고쳐 맞춘다
       for (let k = 0; k < 2; k++) { const gy = groundY(pt.x, pt.z); if (gy > -0.01) break; plane.constant = -gy; if (!ray.ray.intersectPlane(plane, pt)) break; }
-      this.target = { pos: pt.setY(0), action: null };
+      if (this.atHome && this.homeFloor === 1) { plane.constant = -UP_Y; ray.ray.intersectPlane(plane, pt); } // 내 집 2층: 2층 바닥에서
+      this.target = { pos: pt.setY(this.floorY()), action: null };
       this.showTapMark(pt);
       this.reportMove(pt.x, pt.z);
     }
@@ -3954,12 +3965,21 @@ export class Village {
     const H = this.homeSpace;
     const roots = [...H.pickRoots];
     for (const f of this.petsOf('me')) roots.push(f.root);
+    const fl = this.homeFloor === 1 ? 1 : 0; // 2층 집: 지금 있는 층의 것만 누른다
     for (const h of ray.intersectObjects(roots, true)) {
+      let hidden = false;
+      for (let q = h.object; q; q = q.parent) if (!q.visible) { hidden = true; break; } // 감춘 것(1층에 있을 때의 2층 물건)은 지나친다
+      if (hidden) continue;
       let o = h.object;
       while (o && !o.userData.pick) o = o.parent;
       if (!o) continue;
       const p = o.userData.pick;
+      if (fl === 1 && h.point.y < UP_Y - 0.15 && p.type !== 'stairs' && p.type !== 'mypet') continue; // 2층에서는 2층 바닥 아래(1층, 마당)를 누르지 않는다
+      const eid = p.type === 'tabledish' ? p.table : p.type === 'homeitem' || p.type === 'plant' ? p.id : null;
+      const ent = eid ? H.entry(eid) : null;
+      if (ent && (ent.f === 1 ? 1 : 0) !== fl) continue; // 다른 층 물건
       if (p.type === 'building') { this.walkTo(p.id); return true; }
+      if (p.type === 'stairs') { this.walkStairs(); return true; } // 2층 바깥 계단
       if (p.type === 'mypet') { this.petFollower(p.owner, p.item); return true; }
       if (p.type === 'tabledish') { if (this.on.onTableDish) this.on.onTableDish(p.table, p.slot); return true; } // 식탁에 차린 요리 (2026-12-09)
       // 애완동물 집에서 쉬는 동물: 누르면 깨어나 깡충 (걸어가지 않는다)
@@ -3976,7 +3996,7 @@ export class Village {
         const from = this.player && this.player.root.position;
         // 2층 침대: 위 칸(높이 1.22 위)을 누르면 위 칸, 아래를 누르면 아래 칸. 그 칸에 친구가 누워 있으면 다른 칸으로
         const two = H.restLevels && H.restLevels(p.id) > 1;
-        let rest = H.restSpot(p.id, from, two && h.point.y > 1.22 ? 1 : 0);
+        let rest = H.restSpot(p.id, from, two && h.point.y - (ent && ent.f === 1 ? UP_Y : 0) > 1.22 ? 1 : 0);
         if (rest && two && this.homeSeatTaken(rest)) { const o = H.restSpot(p.id, from, rest.level ? 0 : 1); if (o && !this.homeSeatTaken(o)) rest = o; }
         if (rest) {
           const s0 = this.sitting;
@@ -3998,20 +4018,57 @@ export class Village {
     }
     return false;
   }
+  // ---------- 2층 집 계단 (2026-12-15) ----------
+  // 내 집 바깥 계단: 1층이면 계단 아래로 걸어가서 오르고, 2층이면 층계참으로 가서 내려온다
+  floorY() { return this.atHome && this.homeFloor === 1 ? UP_Y : 0; }
+  walkStairs() {
+    const H = this.homeSpace;
+    if (!H || !H.upOn || !this.player || this.stairing || this.mode !== 'play') return;
+    const up = this.homeFloor !== 1;
+    const at = up ? STAIR_BOTTOM : STAIR_TOP;
+    const pos = H.toWorld(at.x, at.z);
+    pos.y = this.floorY();
+    this.target = { pos, action: () => this.startStairs(up) };
+    this.showTapMark(pos);
+    this.reportMove(pos.x, pos.z);
+  }
+  startStairs(up) {
+    const H = this.homeSpace;
+    if (!H || !this.player || this.stairing) return;
+    if (this.sitting) this.standUp(true);
+    this.target = null;
+    this.stairing = { u: up ? 0 : 1, up };
+  }
+  // 계단 길: u 0 계단 아래(땅) → 0.15 첫 디딤판 → 0.85 마지막 디딤판(2층 높이) → 1 층계참. 오를 때 2.4초, 내려올 때 2초
+  stairStep(st, dt) {
+    const H = this.homeSpace, pl = this.player, pos = pl.root.position;
+    st.u = Math.max(0, Math.min(1, st.u + (st.up ? dt / 2.4 : -dt / 2.0)));
+    const u = st.u, S = STAIR;
+    let z, y;
+    if (u < 0.15) { const k = u / 0.15; z = STAIR_BOTTOM.z + (S.z1 - STAIR_BOTTOM.z) * k; y = 0; }
+    else if (u < 0.85) { const k = (u - 0.15) / 0.7; z = S.z1 - (S.z1 - S.z0) * k; y = UP_Y * k; }
+    else { const k = (u - 0.85) / 0.15; z = S.z0 + (STAIR_TOP.z - S.z0) * k; y = UP_Y; }
+    const w = H.toWorld(STAIR_BOTTOM.x, z);
+    pos.set(w.x, y, w.z);
+    pl.root.rotation.set(0, st.up ? Math.PI : 0, 0); // 오를 때는 북쪽(-z)을, 내려올 때는 남쪽을 본다
+    pl.update(dt, true, 0.8);
+    return st.up ? u >= 1 : u <= 0;
+  }
   // ---------- 2층 침대 위 칸 (내 집) ----------
   // 사다리 길: u 0~0.15 사다리 옆에서 사다리 앞으로, 0.15~0.8 사다리를 오른다, 0.8~1 위 칸에 눕는다. 오를 때 1.5초, 내려올 때 1.1초
   climbStep(c, av, dt) {
     const sp = c.spot, C = sp.climb, root = av.root, pos = root.position;
     c.u = Math.max(0, Math.min(1, c.u + (c.up ? dt / 1.5 : -dt / 1.1)));
     const u = c.u;
+    const by = C.base.y || 0; // 2층에 놓은 2층 침대는 2층 바닥에서 오른다
     if (u < 0.15) {
       const k = u / 0.15;
-      pos.set(c.out.x + (C.base.x - c.out.x) * k, 0, c.out.z + (C.base.z - c.out.z) * k);
+      pos.set(c.out.x + (C.base.x - c.out.x) * k, by, c.out.z + (C.base.z - c.out.z) * k);
       root.rotation.set(0, C.yaw, 0);
       if (av.pose !== climbPose) { resetLimbs(av); av.pose = climbPose; }
     } else if (u < 0.8) {
       const k = (u - 0.15) / 0.65;
-      pos.set(C.base.x, C.top * k, C.base.z);
+      pos.set(C.base.x, by + (C.top - by) * k, C.base.z);
       root.rotation.set(0, C.yaw, 0);
       if (av.pose !== climbPose) { resetLimbs(av); av.pose = climbPose; }
     } else {
@@ -4124,6 +4181,10 @@ export class Village {
     if (this.digging) this.endDig();
     H.setOwner(ownerName);
     H.endFx();
+    this.homeFloor = 0; // 2층 집 (2026-12-15): 들어올 때는 1층
+    this.stairing = null;
+    H.upOn = !!(plan && plan.up);
+    H.upLot = !!(plan && plan.upLot);
     H.lotOn = !plan || plan.lot !== false; // 집 넓히기 공사 터 (서버에 집 넓히기가 있을 때)
     H.forceShell = false;
     H.look = lookOf(plan && plan.look); // 집 모양과 지붕 색 (setPlan이 이 모양으로 짓는다)
@@ -4148,6 +4209,9 @@ export class Village {
   exitHome() {
     if (!this.atHome) return;
     if (this.sitting) this.standUp(true);
+    this.homeFloor = 0; // 2층에서 나가도 마을에서는 땅 위에
+    this.stairing = null;
+    if (this.player) this.player.root.position.y = 0;
     if (this.climbing && this.player) { const c = this.climbing; this.climbing = null; this.player.pose = null; resetLimbs(this.player); this.player.root.position.set(c.out.x, 0, c.out.z); }
     if (this.sliding && this.player) {
       if (Math.abs(this.view.play.yaw - this.sliding.setYaw) < 0.01) this.view.play.yaw = this.sliding.prevYaw;
@@ -4308,7 +4372,7 @@ export class Village {
       } else {
         const r = this.remotes.get(owner);
         if (!r) continue;
-        hid = this.hsHidden(r);
+        hid = this.hsHidden(r) || this.upHidden(r);
         this.seatPets(r.av, list, !hid && !r.inHouse && !(r.pin && r.pin.kind !== 'bench'), dt);
         for (const f of list) f.update(dt, r.av.root, !!(r.pin && r.pin.kind !== 'bench'));
       }
@@ -4745,7 +4809,7 @@ export class Village {
       this.player.drop();
       resetLimbs(this.player);
       this.player.root.rotation.set(0, this.player.root.rotation.y, 0);
-      this.player.root.position.y = 0;
+      this.player.root.position.y = this.floorY();
       this.resolve(this.player.root.position);
       this.reportStop();
     }
@@ -4911,7 +4975,10 @@ export class Village {
       const rk = this.roomK, rf = this.roomFocus;
       const ahead = 3.2 * near * (1 - rk);
       const fx = rf ? p.x + (rf.x - p.x) * 0.5 * rk : p.x, fz = rf ? p.z + (rf.z - p.z) * 0.5 * rk : p.z;
-      this.wantLook.set(fx - Math.sin(v.yaw) * ahead, 0.6 + (1 - near) * 0.9 + sky * 4.5 - 0.2 * rk, fz - Math.cos(v.yaw) * ahead);
+      // 내 집 2층(2026-12-15): 2층에 있거나 계단을 오르내리면 그 높이만큼 올려 본다
+      const liftWant = this.atHome ? Math.max(0, Math.min(UP_Y, this.player.root.position.y > 1 || this.stairing ? this.player.root.position.y : 0)) : 0;
+      this.homeLift = (this.homeLift || 0) + (liftWant - (this.homeLift || 0)) * Math.min(1, dt * 5);
+      this.wantLook.set(fx - Math.sin(v.yaw) * ahead, 0.6 + (1 - near) * 0.9 + sky * 4.5 - 0.2 * rk + this.homeLift, fz - Math.cos(v.yaw) * ahead);
       // 방 크기에 맞춘 거리: 작은 방(8×6)은 처음 거리의 0.5배쯤, 넓은 방은 조금 더 멀리
       const fit = rf ? Math.min(0.72, Math.max(0.46, Math.max(rf.w / 16, rf.d / 11))) : 1;
       const dist = 23.83 * (this.camera.aspect < 1 ? 1.25 : 1) * (1 + (fit - 1) * rk);
@@ -5014,6 +5081,17 @@ export class Village {
         this.sendHouse(); // 내려선 자리
       } else { pl.update(dt, false); return; }
     }
+    // 2층 집 바깥 계단을 오르내리는 중
+    if (this.stairing) {
+      const st = this.stairing;
+      if (this.stairStep(st, dt)) {
+        this.stairing = null;
+        this.homeFloor = st.up ? 1 : 0;
+        this.resolve(pl.root.position);
+        this.sendHouse();
+        if (this.on.onFloor) this.on.onFloor(this.homeFloor);
+      } else return;
+    }
     // 2층 침대 사다리를 오르거나 내려오는 중 (오르다가 움직이려고 하면 되돌아 내려온다)
     if (this.climbing) {
       const c = this.climbing;
@@ -5023,7 +5101,7 @@ export class Village {
         if (c.up) { this.restNow(c.spot, c.out); if (c.done) c.done(); }
         else {
           pl.pose = null; resetLimbs(pl);
-          pl.root.position.set(c.out.x, 0, c.out.z);
+          pl.root.position.set(c.out.x, this.floorY(), c.out.z);
           pl.root.rotation.set(0, c.spot.climb.yaw + Math.PI, 0);
           this.resolve(pl.root.position);
           this.sendHouse();
@@ -5145,7 +5223,9 @@ export class Village {
 
     // 가까운 문
     let best = null, bd = 2.6;
+    const fl = this.atHome && this.homeFloor === 1 ? 1 : 0; // 내 집 2층에서는 2층 것(계단 내려가기)만
     for (const d of this.doors) {
+      if ((d.floor || 0) !== fl) continue;
       const dist = Math.hypot(d.pos.x - p.x, d.pos.z - p.z);
       if (dist < bd) { bd = dist; best = d; }
     }
@@ -5155,7 +5235,7 @@ export class Village {
     }
     if (best && this.on.placePrompt) {
       const v = best.pos.clone();
-      v.y = 3.0;
+      v.y = 3.0 + (best.floor === 1 ? UP_Y : 0); // 2층 계단 알림은 2층 높이에
       v.project(this.camera);
       this.on.placePrompt((v.x * 0.5 + 0.5) * this.w, (-v.y * 0.5 + 0.5) * this.h);
     }
@@ -5207,7 +5287,8 @@ export class Village {
       const want = tube ? tubePose : swimPose;
       if (av.pose !== want) { av.pose = want; resetLimbs(av); }
     }
-    const wy = sw ? (tube ? TUBE_Y + Math.sin(this.time * 2.1 + (st === this ? 0 : 1.7)) * 0.03 : SWIM_Y) : (this.atHome && st === this) || (st !== this && st.inHouse) ? 0 : groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에 선다
+    const wy = sw ? (tube ? TUBE_Y + Math.sin(this.time * 2.1 + (st === this ? 0 : 1.7)) * 0.03 : SWIM_Y)
+      : st === this && this.atHome ? this.floorY() : st !== this && st.inHouse ? (st.hf === 1 ? UP_Y : 0) : groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에, 내 집 2층에서는 2층 높이에
     pos.y += (wy - pos.y) * Math.min(1, dt * 6);
     if (Math.abs(pos.y) < 0.002) pos.y = 0;
     if (tube && st === this) this.tubeBump(pos, dt);

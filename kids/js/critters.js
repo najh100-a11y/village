@@ -6,6 +6,7 @@ import { mergeStatic, mergeGeos, mergeColored } from './merge.js';
 import { inPool } from './pool.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { groundY } from './isles.js';
+import { UP_Y } from './homeitems.js';
 
 const TAU = Math.PI * 2;
 // 부품 색을 꼭짓점 색으로 합쳐 한 번에 그리는 재질 (그림·빛나는 재질은 따로 합친다)
@@ -1411,7 +1412,7 @@ export class Follower {
     this.care = null;
     if (c.bowl) disposeTree(c.bowl);
     const r = this.root;
-    if (c.what === 'hug') { r.position.y = 0; this.v.resolve(r.position); r.position.y = 0; } // 주인 앞에 내려온다
+    if (c.what === 'hug') { const fy = this.v.floorY ? this.v.floorY() : 0; r.position.y = fy; this.v.resolve(r.position); r.position.y = fy; } // 주인 앞에 내려온다
     this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
     this.head.rotation.x = 0;
     this.head.rotation.y = 0;
@@ -1468,7 +1469,7 @@ export class Follower {
     } else {
       // 먹이: 주인이 그릇을 놓으면(0.6초) 그릇 옆으로 가서 먹는다
       if (c.t > 0.6 && c.bowl && !c.bowl.visible) c.bowl.visible = true;
-      pos.y = 0;
+      pos.y = this.v.floorY ? this.v.floorY() : 0; // 내 집 2층에서 먹이를 주면 2층에서
       this.body.position.y = 0;
       if (k === 'parrot') { this.fly = 0; this.wings[0].rotation.z = -0.1; this.wings[1].rotation.z = 0.1; }
       const dx = c.eatAt.x - pos.x, dz = c.eatAt.z - pos.z, d = Math.hypot(dx, dz);
@@ -1511,11 +1512,12 @@ export class Follower {
     const bx = -Math.sin(yaw) * this.back + Math.cos(yaw) * this.lat;
     const bz = -Math.cos(yaw) * this.back - Math.sin(yaw) * this.lat;
     let tx = o.x + bx, tz = o.z + bz;
+    const fy = v.atHome ? (o.y > 1.3 ? UP_Y : 0) : null; // 내 집 2층에서는 주인을 따라 2층에
     if (!this.placed || (!wait && Math.hypot(tx - pos.x, tz - pos.z) > 14)) {
       // 처음이거나 너무 멀어지면(다른 섬, 놀이기구에서 내림) 주인 곁으로 바로 온다
-      pos.set(tx, 0, tz);
+      pos.set(tx, fy ?? 0, tz);
       v.resolve(pos);
-      pos.y = v.atHome ? 0 : groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에
+      pos.y = fy ?? groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에
       this.placed = true;
       this.trail = [];
     }
@@ -1542,8 +1544,9 @@ export class Follower {
       if (!inPool(nx, nz)) {
         const before = pos.clone();
         pos.x = nx; pos.z = nz;
+        if (fy != null) pos.y = fy;
         v.resolve(pos);
-        pos.y = v.atHome ? 0 : groundY(pos.x, pos.z);
+        pos.y = fy ?? groundY(pos.x, pos.z);
         moving = before.distanceTo(pos) > step * 0.3;
         if (moving) r.rotation.y = turn(r.rotation.y, Math.atan2(tx - before.x, tz - before.z), dt * 10);
       }

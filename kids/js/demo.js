@@ -51,9 +51,16 @@ const DEMO_NBR = [['n1', '별이', 'hanok', 'auto'], ['n2', '솔이', 'brick', '
   ['n9', '이든', 'cabin', 'auto'], ['n10', '가온', 'mushroom', 'pink'], ['n11', '아라', 'log', 'auto'], ['n12', '시온', 'castle', 'red']].map(([id, name, s, c], i) => {
   let k = 97 + i * 131;
   const rand = () => (k = (k * 16807) % 2147483647) / 2147483647;
-  return { id, village_name: name, avatar: randomAvatar(rand), look: { s, c } };
+  return { id, village_name: name, avatar: randomAvatar(rand), look: { s, c }, up: i % 3 === 0 }; // 세 집에 한 집은 2층이 있다
 });
+// 체험판 이웃 집 2층에 놓인 물건 (f: 1)
+const SAMPLE_UP = [
+  { id: 'u1', k: 'h_bunk', x: -10, z: -10, r: 0, f: 1 }, { id: 'u2', k: 'h_bigrug', x: -8, z: -8, r: 0, f: 1 }, { id: 'u3', k: 'h_beanbag', x: -5, z: -6, r: 0, f: 1 },
+  { id: 'u4', k: 'h_shelf', x: -6, z: -10, r: 0, f: 1 }, { id: 'u5', k: 'h_lamp', x: -10, z: -6, r: 0, f: 1 },
+];
 const NOTE_IDS = ['hi', 'pretty', 'fun', 'miss', 'play', 'thanks', 'bless', 'star'];
+// 서버 kids_homes.rooms처럼: 지은 방 차례 끝에 2층 방 'up' (체험판은 pl.up으로 따로 적는다)
+const roomsOut = (pl) => [...pl.rooms, ...(pl.up ? ['up'] : [])];
 function sampleHome() {
   const h = 3600000, now = Date.now();
   const layout = [
@@ -432,7 +439,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -2581,30 +2588,31 @@ export class DemoBackend {
     this.db.homes = this.db.homes || {};
     const pl = this.homePlan(me), sale = this.saleNow();
     return { layout: JSON.parse(JSON.stringify(this.db.homes[me] || [])), items: this.homeItems(me), fruits: this.child(me).fruits, crops: this.cropsOf(me), now: Date.now(),
-      rooms: pl.rooms.slice(), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, houses: this.housesOf(me), sale, locked: !!(this.db.homeLock || {})[me],
-      build: Object.fromEntries(BUILD_IDS.map((k) => [k, salePrice(SPACES[k].price, sale)])), build_base: Object.fromEntries(BUILD_IDS.map((k) => [k, SPACES[k].price])),
+      rooms: roomsOut(pl), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, houses: this.housesOf(me), sale, locked: !!(this.db.homeLock || {})[me],
+      build: Object.fromEntries([...BUILD_IDS, 'up'].map((k) => [k, salePrice(SPACES[k].price, sale)])), build_base: Object.fromEntries([...BUILD_IDS, 'up'].map((k) => [k, SPACES[k].price])),
       rest_pets: restPets(this.db, me) };
   }
   // 집 넓히기 공사 (서버 kids_home_build와 같다)
   kids_home_build({ p_token, p_space }) {
     const me = this.session(p_token, 'child');
-    if (!BUILD_IDS.includes(p_space)) fail('BAD_SPACE');
+    if (!BUILD_IDS.includes(p_space) && p_space !== 'up') fail('BAD_SPACE');
     const pl = this.homePlan(me);
-    if (pl.rooms.includes(p_space) || pl.rooms.length >= 5) fail('BUILT');
+    if ((p_space === 'up' ? pl.up : pl.rooms.includes(p_space)) || roomsOut(pl).length >= 6) fail('BUILT');
     const price = salePrice(SPACES[p_space].price, this.saleNow());
     const c = this.child(me);
     if (c.fruits < price) fail('NO_FRUIT');
     c.fruits -= price;
-    pl.rooms = cleanRooms([...pl.rooms, p_space]);
+    if (p_space === 'up') pl.up = true; // 2층 방 (서버는 rooms 끝에 'up'을 더한다)
+    else pl.rooms = cleanRooms([...pl.rooms, p_space]);
     this.db.shopLog = this.db.shopLog || [];
     this.db.shopLog.push({ id: Date.now(), child: me, item: `home_${p_space}`, n: 1, price, at: nowIso() });
-    return { rooms: pl.rooms.slice(), fruits: c.fruits, price };
+    return { rooms: roomsOut(pl), fruits: c.fruits, price };
   }
   // 벽지와 바닥 (서버 kids_home_style과 같다)
   kids_home_style({ p_token, p_space, p_wall, p_floor }) {
     const me = this.session(p_token, 'child');
     const pl = this.homePlan(me);
-    if (!INDOOR.includes(p_space) || (p_space !== 'room' && !pl.rooms.includes(p_space))) fail('BAD_SPACE');
+    if (!(p_space === 'room' || (p_space === 'up' ? pl.up : INDOOR.includes(p_space) && pl.rooms.includes(p_space)))) fail('BAD_SPACE');
     if (!WALLS[p_wall] || !FLOORS[p_floor]) fail('BAD_STYLE');
     pl.style = { ...pl.style, [p_space]: { w: p_wall, f: p_floor } };
     return { style: JSON.parse(JSON.stringify(pl.style)) };
@@ -2755,9 +2763,9 @@ export class DemoBackend {
     if (!n && !c) fail('NOT_FOUND');
     if (p_child !== me && !this.homeOpen(p_child)) fail('HOME_LOCKED');
     const locked = !!(this.db.homeLock || {})[p_child];
-    if (n) return { name: n.village_name, avatar: n.avatar, layout: sampleHome().layout, now: Date.now(), rooms: [], style: {}, look: { ...n.look }, locked };
+    if (n) return { name: n.village_name, avatar: n.avatar, layout: [...sampleHome().layout, ...(n.up ? SAMPLE_UP : [])], now: Date.now(), rooms: n.up ? ['up'] : [], style: {}, look: { ...n.look }, locked };
     const pl = this.homePlan(p_child);
-    return { name: c.village_name, avatar: c.avatar, layout: JSON.parse(JSON.stringify((this.db.homes || {})[p_child] || [])), now: Date.now(), rooms: pl.rooms.slice(), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, locked, rest_pets: restPets(this.db, p_child) };
+    return { name: c.village_name, avatar: c.avatar, layout: JSON.parse(JSON.stringify((this.db.homes || {})[p_child] || [])), now: Date.now(), rooms: roomsOut(pl), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, locked, rest_pets: restPets(this.db, p_child) };
   }
   // ---------- 집 잠그기 (서버 kids_home_lock, kids_here, kids__home_open과 같다) ----------
   // 체험판의 예시 이웃 '솔이'(n2)는 집을 잠가 두고 마을에 없다
@@ -2795,7 +2803,7 @@ export class DemoBackend {
     for (const e of p_layout) {
       if (!e || typeof e !== 'object' || typeof e.id !== 'string' || e.id.length > 24 || !HOME_ITEMS[e.k]
         || typeof e.x !== 'number' || typeof e.z !== 'number' || e.x < -44 || e.x > 12 || e.z < -17 || e.z > 12
-        || (e.r != null && ![0, 1, 2, 3].includes(e.r)) || ids.has(e.id)) fail('BAD_HOME');
+        || (e.r != null && ![0, 1, 2, 3].includes(e.r)) || (e.f != null && ![0, 1].includes(e.f)) || ids.has(e.id)) fail('BAD_HOME');
       ids.add(e.id);
     }
     this.db.homes = this.db.homes || {};
