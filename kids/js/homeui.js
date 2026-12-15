@@ -9,7 +9,8 @@ import {
   SPACES, BUILD_IDS, PLAN, spaces, spaceById, isIndoor, YARD_PARTS, WALLS, FLOORS, styleOf, fitsZone, nudgeSpot, cellZone, cleanRooms,
   isBed, plantsOn, carryPlant, bedAt, hasUp, UP, UP_Y,
 } from './homeitems.js';
-import { h, toast, josa, confetti } from './ui.js';
+import { h, toast, josa, confetti, icon } from './ui.js';
+import { passageBlock, isStory } from './social.js';
 import { openPiano } from './piano.js';
 import { RECIPES, COOK_KIND, ingInfo } from './play-data.js';
 import { PET_ITEMS } from './pets-data.js';
@@ -1007,6 +1008,48 @@ export function createHomeUI(o) {
     else if (k === 'done') o.sfx.jump();
   }
 
+  // 책장: 하나님 나라 이야기 다시 읽기 (2026-12-16 아이 건의 "책장에서 책을 꺼내 읽고 싶어요", 목사님이 이것만 넣자고 정함).
+  // 필사 도서관과 같은 kids_copy_week로 지금까지 올라온 이야기를 읽기만 한다 (열매, 필사, 친구 글은 없다)
+  async function openBookshelf() {
+    o.sfx.tap();
+    o.openSheet('📚 우리 집 책장', h('div', { class: 'mem copy' }, h('p', { class: 'empty-big' }, '책을 꺼내고 있어요…')));
+    const open = () => !document.getElementById('modal').hidden;
+    const dateText = (ws) => { const d = new Date(ws + 'T00:00:00'); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+    async function show(week) {
+      let d;
+      try { d = await o.rpc('kids_copy_week', { p_token: o.getToken(), p_week: week || null }); } catch (e) {
+        if (e.code === 'SESSION') { o.modal.close(); o.onSessionLost(); return; }
+        if (open()) o.modal.setBody(h('div', { class: 'mem' }, h('p', { class: 'empty-big' }, o.message(e))));
+        return;
+      }
+      if (!open()) return;
+      const w = d.week;
+      if (!w) {
+        o.modal.setBody(h('div', { class: 'mem' }, h('p', { class: 'empty-big' }, '아직 책장에 꽂힌 이야기가 없어요.'),
+          h('p', {}, '필사 도서관에 하나님 나라 이야기가 올라오면 여기서도 다시 읽을 수 있어요.')));
+        return;
+      }
+      const story = isStory(w.passage);
+      o.modal.setBody(h('div', { class: 'mem copy' },
+        h('p', { class: 'copy-intro' }, '필사 도서관에서 읽은 하나님 나라 이야기를 책장에서 다시 꺼내 읽어요.'),
+        h('div', { class: 'day-nav' },
+          h('button', { class: 'btn btn-plain', type: 'button', disabled: !d.prev, onclick: () => show(d.prev) }, icon('back'), '이전'),
+          h('span', { class: 'day-now' }, w.is_current ? '이번 주' : `${dateText(w.week_start)} 주`),
+          h('button', { class: 'btn btn-plain next', type: 'button', disabled: !d.next, onclick: () => show(d.next) }, '다음', icon('back'))),
+        story
+          ? h('article', { class: 'verse-card story-card' },
+            h('div', { class: 'verse-tags' }, h('span', { class: 'tag' }, '하나님 나라 이야기')),
+            h('h3', { class: 'story-title' }, w.theme),
+            h('p', { class: 'qt-ref' }, `성경 ${w.ref}`),
+            w.intro ? h('p', { class: 'copy-intro' }, w.intro) : null,
+            passageBlock(w.passage),
+            h('p', { class: 'verse-ver' }, '진숲 어린이 마을 · 하나님 나라 이야기'))
+          : h('div', { class: 'empty' }, h('p', { class: 'empty-big' }, '이 주에는 이야기 대신 성경 말씀을 따라 썼어요.'),
+            h('p', {}, "'이전'이나 '다음'을 눌러 다른 이야기를 꺼내 봐요."))));
+    }
+    show(null);
+  }
+
   // 꾸미기 아닐 때 물건을 누르면 (작은 재미)
   function onHomeItem(id) {
     const e = v.homeSpace && v.homeSpace.entry(id);
@@ -1017,6 +1060,7 @@ export function createHomeUI(o) {
     else if (e.k === 'y_slide') { if (!v.sliding) { o.sfx.jump(); v.jump(); v.say('me', '야호!'); } } // 탈 때는 world가 사다리부터 태운다
     else if (e.k === 'y_swing') { o.sfx.jump(); v.jump(); v.say('me', '야호!'); }
     else if (e.k === 'h_bed' || e.k === 'h_bunk') v.say('me', '포근해~');
+    else if (e.k === 'h_shelf') openBookshelf();
     else if (['h_fridge', 'h_sink', 'h_tv', 'h_lamp', 'y_lamp', 'h_globe', 'h_washbasin', 'h_toilet', 'h_bathtub', 'h_shower', 'h_laundry'].includes(e.k)) {
       const r = v.homeSpace.poke(id);
       if (r === 'fridge') { o.sfx.open(); v.say('me', '시원해!'); setTimeout(() => o.sfx.close(), 2500); }

@@ -11,7 +11,7 @@ export const HOME_ITEMS = {
   h_desk: { zone: 'room', grp: 'bed', name: '책상', desc: '공책을 펴고 말씀을 따라 쓰기 좋은 책상이에요.', price: 5, w: 2, d: 1 },
   h_chair: { zone: 'room', grp: 'bed', name: '의자', desc: '책상이나 탁자 옆에 두는 나무 의자예요.', price: 2, w: 1, d: 1 },
   h_sofa: { zone: 'room', grp: 'living', name: '소파', desc: '친구와 나란히 앉을 수 있는 폭신한 소파예요.', price: 7, w: 2, d: 1 },
-  h_shelf: { zone: 'room', grp: 'bed', name: '책장', desc: '좋아하는 책을 가득 꽂아 둔 책장이에요.', price: 6, w: 2, d: 1 },
+  h_shelf: { zone: 'room', grp: 'bed', name: '책장', desc: '좋아하는 책을 가득 꽂아 둔 책장이에요. 누르면 하나님 나라 이야기를 다시 꺼내 읽어요.', price: 6, w: 2, d: 1 },
   h_table: { zone: 'room', grp: 'living', name: '동그란 탁자', desc: '찻잔을 올려 둔 작은 탁자예요.', price: 3, w: 1, d: 1 },
   h_rug: { zone: 'room', grp: 'bed', name: '동그란 러그', desc: '바닥에 까는 알록달록한 깔개예요. 위에 가구를 놓을 수 있어요.', price: 4, w: 2, d: 2, floor: true },
   h_lamp: { zone: 'room', grp: 'bed', name: '스탠드', desc: '밤이 되면 따뜻하게 빛나요.', price: 3, w: 1, d: 1, glow: true },
