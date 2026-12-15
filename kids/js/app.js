@@ -16,7 +16,7 @@ import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY,
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
-import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET } from './homeitems.js';
+import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET, BED_MAX } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
 import { COVER_HATS } from './avatar.js';
@@ -2232,6 +2232,7 @@ function showNews() {
   if (state.features.trade && state.features.bakery) news.unshift(['bread1209', '새 소식! 무역 항구 빵 배가 빵 하나에 빵집에서 사는 값보다 1개 많은 열매를 줘요. 대신 빵 배는 빵을 조금만(4개쯤) 주문해요.']);
   if (state.features.expand && state.features.bakery) news.unshift(['homeeat1209', '새 소식! 우리 집 식탁에 차린 요리를 누르고 ‘먹기’를 하면 길가 나무 열매처럼 배가 아주 살짝 차요. 나무 열매와 합쳐 하루 열 번까지예요.']);
   if (state.features.race) news.unshift(['ride1214', `새 소식! 탈것 여섯 가지가 새로 나왔어요. 사이드카, 슈퍼카, SUV, 큰 트럭, 몬스터 트럭, 관광버스예요.${state.features.pets ? ' 이제 탈것을 타면 데리고 다니는 애완동물이 빈자리에 함께 타요. 사자, 기린 같은 커다란 친구는 큰 트럭 짐칸에 타요.' : ''}`]);
+  if (state.features.home) news.unshift(['gbed1215', "새 소식! 열매 상점 '밭' 칸에서 상자 텃밭(열매 10개)을 사서 우리 집 마당에 놓을 수 있어요. 텃밭 하나에 씨앗을 여섯 칸씩 심어 우리 밭처럼 가꿔요. 여섯 개까지 가질 수 있어요."]);
   if (state.features.field) news.unshift(['farm1214', '새 소식! 마을 들판에서 잘 가꾸면 훨씬 많이 거둬요(당근 48개, 감자 60개, 밀 80단, 쌀 78봉지). 논은 실제 벼농사처럼 중간 물떼기, 다시 물 대기, 거두기 전 물 빼기를 해야 해요. 땅 창에서 언제 하면 되는지 알려 줘요.']);
   if (state.features.turtle) news.unshift(['sea1210', '새 소식! 바다거북을 타고 잠수하면 바닷속이 훨씬 예뻐졌어요. 햇빛 줄기와 일렁이는 물결 빛, 알록달록한 산호 정원과 다시마 숲, 물고기 무리, 말미잘 곁 흰동가리, 커다란 쥐가오리를 만나요.']);
   // 2026-12-09: 엔진 소리 (README '엔진 소리')
@@ -2275,7 +2276,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2292,6 +2293,7 @@ const NEWS_GO = {
   turtle: { go: () => goPlace('turtle_beach'), goText: '🐢 바다거북 나루로 가기' },
   market: { go: () => goPlace('harbor_market'), goText: '📈 시세판으로 가기' },
   farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
+  gbed1215: { go: () => openShop('garden'), goText: '📦 상자 텃밭 보러 가기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
   firms: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
   quick: { go: () => quick && quick.open(), goText: '🎯 오늘 미션 열기' },
@@ -2634,7 +2636,8 @@ function drawShop(body, shop) {
   else if (shopTab === 'rope') rows = ROPE_IDS.map((id) => ropeRow(id, shop, 'shop'));
   else if (shopTab === 'veh') rows = vehShopRows(shop, body);
   else if (shopTab === 'xmas') rows = xmasShopRows(shop, items);
-  else rows = HOME_IDS.filter((id) => HOME_ITEMS[id].zone === shopTab && !HOME_ITEMS[id].xmas && (f.pethouse || !HOME_ITEMS[id].pethouse)).map((id) => homeRow(id, items[id] || 0, shop));
+  else rows = HOME_IDS.filter((id) => (HOME_ITEMS[id].shop || HOME_ITEMS[id].zone) === shopTab && !HOME_ITEMS[id].xmas && (f.pethouse || !HOME_ITEMS[id].pethouse) && (!HOME_ITEMS[id].shop || (shop.prices && shop.prices[id])))
+    .map((id) => homeRow(id, items[id] || 0, shop)); // 상자 텃밭(shop: 'garden')은 서버가 팔 때만 밭 칸 맨 앞에
   // 할인 이벤트(서버 kids__sale_event, 2026-12-10 크리스마스)가 걸려 있으면 이벤트 이름과 끝나는 때를 보인다
   const ev = shop.sale_event && shop.sale_event.pct >= shop.sale ? shop.sale_event : null;
   const sale = shop.sale > 0 && !['sell', 'gift'].includes(shopTab) ? h('p', { class: 'shop-sale' + (ev ? ' event' : '') }, ev
@@ -3002,9 +3005,12 @@ function homeIcon(id) {
 }
 function homeRow(id, count, shop) {
   const it = HOME_ITEMS[id];
-  return h('div', { class: 'shop-item' }, homeIcon(id),
-    h('div', {}, h('b', {}, it.name), h('p', {}, it.desc), h('p', {}, count ? `가진 것 ${count}개` : '')),
-    h('div', { class: 'acts' }, buyBtn(id, shop, '사기', () => buyHome(id))));
+  const full = it.bed && count >= BED_MAX; // 상자 텃밭은 여섯 개까지
+  return h('div', { class: 'shop-item' + (it.bed ? ' gbed' : '') }, homeIcon(id),
+    h('div', {}, h('b', {}, it.name), h('p', {}, it.desc),
+      it.bed ? h('p', {}, `마당 어디에나 놓고 '집 꾸미기'의 밭 칸에서 심어요. ${BED_MAX}개까지 가질 수 있어요.`) : null,
+      h('p', {}, count ? `가진 것 ${count}개${it.bed ? ` / ${BED_MAX}` : ''}` : '')),
+    h('div', { class: 'acts' }, full ? h('span', { class: 'build-done' }, '다 샀어요') : buyBtn(id, shop, '사기', () => buyHome(id))));
 }
 async function buyHome(id) {
   if (buying) return;
@@ -3015,7 +3021,7 @@ async function buyHome(id) {
     setFruits(r.fruits);
     sfx.success();
     const it = HOME_ITEMS[id];
-    const where = it.zone === 'kitchen' ? ' 주방에만 놓을 수 있어요.' : it.zone === 'bath' ? ' 화장실에만 놓을 수 있어요.' : '';
+    const where = it.zone === 'kitchen' ? ' 주방에만 놓을 수 있어요.' : it.zone === 'bath' ? ' 화장실에만 놓을 수 있어요.' : it.bed ? ' 마당에 놓고 밭 칸에서 씨앗을 심어요.' : '';
     toast(village.atHome ? `${josa(it.name, '을', '를')} 샀어요! '집 꾸미기'에서 놓아 봐요.${where}` : `${josa(it.name, '을', '를')} 샀어요! 내 집에 들어가서 '집 꾸미기'를 누르면 놓을 수 있어요.${where}`, 3200);
     if (homeUI) homeUI.onShopChanged(r.items);
     const body = document.querySelector('#modalBody .talk.shop');

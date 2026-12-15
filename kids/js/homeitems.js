@@ -62,6 +62,8 @@ export const HOME_ITEMS = {
   y_tree: { zone: 'yard', name: '작은 나무', desc: '마당에 심는 동그란 나무예요.', price: 6, w: 1, d: 1 },
   y_slide: { zone: 'yard', name: '미끄럼틀', desc: '누르면 사다리를 올라가서 쭉 미끄러져 내려와요.', price: 8, w: 1, d: 3 },
   y_mailbox: { zone: 'yard', name: '우체통', desc: '빨간 우체통이에요.', price: 2, w: 1, d: 1 },
+  // 상자 텃밭 (2026-12-15): 마당에 놓는 밭. 놓은 여섯 칸에 씨앗을 심는다 (bed). 상점에서는 '밭' 칸에서 판다 (shop). 한 아이가 BED_MAX개까지
+  y_gbed: { zone: 'yard', bed: true, shop: 'garden', name: '상자 텃밭', desc: '마당에 놓는 나무 상자 밭이에요. 여섯 칸에 씨앗을 심어 우리 밭처럼 가꿔요.', price: 10, w: 3, d: 2 },
   y_doghouse: { zone: 'yard', name: '강아지 집', desc: '빨간 지붕 나무 강아지 집이에요. 데리고 다니지 않는 강아지가 집 앞에서 낮잠을 자요.', price: 8, w: 2, d: 2, pet: ['dog'], rest: [0, 0, 0.55, 'lie'], pethouse: true },
   y_hutch: { zone: 'yard', name: '토끼장', desc: '지붕 있는 나무 토끼장이에요. 데리고 다니지 않는 토끼가 당근 옆에서 쉬어요.', price: 6, w: 2, d: 1, pet: ['rabbit'], rest: [-0.25, 0.42, 0.02, 'sit'], pethouse: true },
   y_nest: { zone: 'yard', name: '병아리 둥지', desc: '보송보송한 지푸라기 둥지예요. 데리고 다니지 않는 병아리가 쏙 들어가 쉬어요.', price: 4, w: 1, d: 1, pet: ['chick'], rest: [0, 0.1, 0, 'sit'], pethouse: true },
@@ -100,6 +102,8 @@ export const XMAS_SET = { id: 'hx_set', name: '성탄 꾸미기 세트', price: 
 export const ZONE_NAMES = { room: '방', yard: '마당', garden: '밭', kitchen: '주방', bath: '화장실' };
 export const GROUP_NAMES = { bed: '🛏️ 방', living: '🛋️ 거실', kitchen: '🍳 주방', bath: '🛁 화장실', pet: '🐾 동물 집' };
 export const isSeed = (id) => String(id).startsWith('s_');
+export const isBed = (id) => !!(HOME_ITEMS[id] && HOME_ITEMS[id].bed);
+export const BED_MAX = 6; // 상자 텃밭은 한 아이가 여섯 개까지 (서버 kids_shop_buy의 BED_MAX와 같다)
 
 // ---------- 집 넓히기: 복도 있는 집 (방은 모두 가로 8, 세로 6) ----------
 // 앞줄(z -10~-4)은 동쪽부터 내 방, 거실, 복도, 주방이고, 뒷줄(z -16~-10)은 화장실(내 방 뒤), 방 2(거실 뒤), 복도, 방 3(주방 뒤)이다.
@@ -259,13 +263,40 @@ export const spaceById = (id) => SPACE_LIST.find((s) => s.id === id) || null;
 export function isReserved(x, z) { return RESERVED.has(`${x},${z}`); }
 
 const inRect = (r, x, z) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
+// 상자 텃밭이 차지한 칸 ('x,z' 모음). ignoreId: 옮기는 중인 텃밭은 빼고 센다
+export function bedCells(layout, ignoreId = null) {
+  const out = new Set();
+  for (const o of layout || []) if (o.id !== ignoreId && isBed(o.k)) for (const [x, z] of cellsOf(o)) out.add(`${x},${z}`);
+  return out;
+}
+// 지금 보고 있는 집의 상자 텃밭 칸 (HomeSpace가 물건을 놓고 뺄 때마다 고친다)
+let BEDS = new Set();
+export function setBeds(layout) { BEDS = bedCells(layout); }
 // 칸 (x, z)가 어느 구역인지: 방 이름(room, living, kitchen, room2, room3), yard, garden, 아무 데도 아니면 null
-export function cellZone(x, z) {
+// 상자 텃밭이 놓인 마당 칸은 밭(garden)이다
+export function cellZone(x, z, beds = BEDS) {
   if (isReserved(x, z)) return null;
   for (const s of SPACE_LIST) if (inRect(s, x, z)) return s.id;
   if (inRect(GARDEN, x, z)) return 'garden';
-  if (YARD_RECTS.some((r) => inRect(r, x, z))) return 'yard';
+  if (YARD_RECTS.some((r) => inRect(r, x, z))) return beds.has(`${x},${z}`) ? 'garden' : 'yard';
   return null;
+}
+// 칸 (x, z)에 놓인 상자 텃밭 (없으면 null)
+export function bedAt(layout, x, z) {
+  return (layout || []).find((o) => isBed(o.k) && cellsOf(o).some(([cx, cz]) => cx === x && cz === z)) || null;
+}
+// 상자 텃밭 위에 심은 식물들
+export function plantsOn(layout, bed) {
+  const cells = new Set(cellsOf(bed).map(([x, z]) => `${x},${z}`));
+  return (layout || []).filter((o) => isSeed(o.k) && cells.has(`${o.x},${o.z}`));
+}
+// 상자 텃밭을 from에서 to(자리와 방향)로 옮길 때 그 위 식물이 갈 칸: 텃밭 안 자리를 그대로, 돌린 만큼 함께 돌린다
+export function carryPlant(from, to, p) {
+  const f0 = footprint(from.k, from.r || 0);
+  let i = p.x - from.x, j = p.z - from.z, w = f0.w, d = f0.d;
+  const turns = (((to.r || 0) - (from.r || 0)) % 4 + 4) % 4;
+  for (let k = 0; k < turns; k++) { const ni = d - 1 - j, nj = i; i = ni; j = nj; const t = w; w = d; d = t; } // 위에서 보아 시계 방향 90도
+  return { ...p, x: to.x + i, z: to.z + j };
 }
 // 물건이 그 구역에 놓일 수 있는지 (집 안 물건은 어느 방에나, 주방 물건은 주방에만)
 export function zoneFits(itemZone, cz) {
@@ -286,26 +317,35 @@ export function cellsOf(e) {
   return out;
 }
 // 놓을 수 있는지: 모든 칸이 그 물건의 구역이고, 다른 물건과 겹치지 않아야 한다 (깔개는 깔개끼리만 겹치지 않는다)
+// 씨앗은 밭(우리 밭과 상자 텃밭) 빈칸에만. 상자 텃밭은 다른 텃밭과 마당 물건이 없는 마당 칸에 (옮기는 텃밭 위 식물은 함께 옮기므로 걸리지 않는다)
 export function canPlace(layout, e, ignoreId = null) {
   const it = HOME_ITEMS[e.k];
   if (!it) return false;
+  const beds = bedCells(layout, ignoreId);
+  const zoneAt = (x, z) => cellZone(x, z, beds);
   const mine = cellsOf(e);
-  if (mine.some(([x, z]) => !zoneFits(it.zone, cellZone(x, z)))) return false;
+  if (mine.some(([x, z]) => !zoneFits(it.zone, zoneAt(x, z)))) return false;
   // 한 물건은 한 방 안에만 (방과 방 사이 벽에 걸치지 않게)
-  if (isIndoor(cellZone(mine[0][0], mine[0][1])) && mine.some(([x, z]) => cellZone(x, z) !== cellZone(mine[0][0], mine[0][1]))) return false;
+  if (isIndoor(zoneAt(mine[0][0], mine[0][1])) && mine.some(([x, z]) => zoneAt(x, z) !== zoneAt(mine[0][0], mine[0][1]))) return false;
+  const seed = isSeed(e.k);
+  const moving = isBed(e.k) && ignoreId ? layout.find((o) => o.id === ignoreId) : null;
+  const carried = moving ? new Set(plantsOn(layout, moving).map((p) => p.id)) : null;
   const taken = new Set();
   for (const o of layout) {
-    if (o.id === ignoreId) continue;
+    if (o.id === ignoreId || (carried && carried.has(o.id))) continue;
     const oi = HOME_ITEMS[o.k];
     if (!oi || !!oi.floor !== !!it.floor) continue;
+    if (seed && oi.bed) continue; // 텃밭 위에 심는다
     for (const [x, z] of cellsOf(o)) taken.add(`${x},${z}`);
   }
   return mine.every(([x, z]) => !taken.has(`${x},${z}`));
 }
 // 놓인 물건이 지금 집 모양에서도 제자리에 맞는지 (집을 넓혀 문이 새로 난 자리에 있던 물건은 가방으로)
-export function fitsZone(e) {
+// layout을 주면 상자 텃밭 칸을 거기서 센다 (텃밭 자신은 빼고: 텃밭이 놓인 곳은 마당이어야 한다)
+export function fitsZone(e, layout = null) {
   const it = HOME_ITEMS[e.k];
-  return !!it && cellsOf(e).every(([x, z]) => zoneFits(it.zone, cellZone(x, z)));
+  const beds = layout ? bedCells(layout, it && it.bed ? e.id : null) : BEDS;
+  return !!it && cellsOf(e).every(([x, z]) => zoneFits(it.zone, cellZone(x, z, it.bed && !layout ? new Set() : beds)));
 }
 // 제자리에 맞지 않게 된 방 안 물건(새로 난 문 자리 같은 곳)을 같은 방 가까운 빈자리로. 없으면 null (가방으로)
 export function nudgeSpot(layout, e) {

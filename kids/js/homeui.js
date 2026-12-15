@@ -7,6 +7,7 @@ import {
   HOME_ITEMS, HOME_IDS, ZONE_NAMES, GARDEN, YARD_RECTS, isSeed, footprint, canPlace,
   growStage, growHours, canWater, GROW, CROPS, HARVEST, needHours, leftText, setServerNow, serverNow,
   SPACES, BUILD_IDS, PLAN, spaces, spaceById, isIndoor, YARD_PARTS, WALLS, FLOORS, styleOf, fitsZone, nudgeSpot, cellZone, cleanRooms,
+  isBed, plantsOn, carryPlant, bedAt,
 } from './homeitems.js';
 import { h, toast, josa, confetti } from './ui.js';
 import { openPiano } from './piano.js';
@@ -18,16 +19,22 @@ import { pianoKey, setScene, sceneNow } from './sound.js';
 const OUT_TABS = { yard: '🌳 앞마당', yard2: '🌲 옆마당', garden: '🥕 밭' };
 const tabName = (t) => (SPACES[t] ? SPACES[t].name : { yard: '앞마당', yard2: '옆마당', garden: '밭' }[t] || '');
 const clip = (r, part) => ({ x0: Math.max(r.x0, part.x0), x1: Math.min(r.x1, part.x1), z0: r.z0, z1: r.z1 });
-// 그 칸에서 물건을 찾아 놓을 땅
-function tabRects(t) {
-  if (t === 'garden') return [GARDEN];
+// 놓인 상자 텃밭의 땅 (네모)
+const bedRect = (b) => { const f = footprint(b.k, b.r || 0); return { id: b.id, x0: b.x, x1: b.x + f.w, z0: b.z, z1: b.z + f.d }; };
+// 그 칸에서 물건을 찾아 놓을 땅. 밭 칸은 우리 밭과 상자 텃밭들 (focus: 먼저 볼 텃밭 id, 없으면 우리 밭부터)
+function tabRects(t, layout = [], focus = null) {
+  if (t === 'garden') {
+    const beds = layout.filter((e) => isBed(e.k)).map(bedRect);
+    const f = beds.find((b) => b.id === focus);
+    return f ? [f, GARDEN, ...beds.filter((b) => b !== f)] : [GARDEN, ...beds];
+  }
   if (YARD_PARTS[t]) return YARD_RECTS.map((r) => clip(r, YARD_PARTS[t])).filter((r) => r.x1 > r.x0);
   const s = spaceById(t);
   return s ? [s] : [];
 }
-// 놓인 물건이 있는 칸 (꾸미기 중 물건을 누르면 그 칸으로)
+// 놓인 물건이 있는 칸 (꾸미기 중 물건을 누르면 그 칸으로). 상자 텃밭 자체는 마당 물건이다
 function tabOfEntry(e) {
-  const z = cellZone(e.x, e.z);
+  const z = isBed(e.k) ? 'yard' : cellZone(e.x, e.z);
   if (isIndoor(z) || z === 'garden') return z;
   return e.x < YARD_PARTS.yard.x0 ? 'yard2' : 'yard';
 }
@@ -69,6 +76,7 @@ export function createHomeUI(o) {
   const invited = new Map(); // 친구 id → 마지막으로 부른 때 (같은 친구를 너무 자주 부르지 않게)
   let busy = false, editing = false, tab = 'room', editCtrl = null, building = false;
   let mode = null; // { kind: 'place', e, from } | { kind: 'sel', id }
+  let gardenFocus = null; // 밭 칸에서 보고 있는 상자 텃밭 id (null이면 우리 밭)
   let saveTimer = null, saving = false, dirty = false, farmBusy = false;
 
   // ---------- 화면 조각 ----------
@@ -114,7 +122,7 @@ export function createHomeUI(o) {
   function tidyLayout() {
     const H = v.homeSpace;
     if (!H || guest) return [];
-    const off = H.layout.filter((e) => !fitsZone(e));
+    const off = H.layout.filter((e) => !fitsZone(e, H.layout));
     if (!off.length) return [];
     const bagged = [];
     for (const e of off) {
@@ -456,7 +464,12 @@ export function createHomeUI(o) {
   function tabCam(t) {
     let x, z, far;
     if (YARD_PARTS[t]) { x = (YARD_PARTS[t].x0 + YARD_PARTS[t].x1) / 2; z = 2.6; far = 1; }
-    else if (t === 'garden') { x = (GARDEN.x0 + GARDEN.x1) / 2; z = -6.2; far = 0.5; }
+    else if (t === 'garden') {
+      // 상자 텃밭을 골라 보고 있으면 그 텃밭을, 아니면 우리 밭을 가까이
+      const b = gardenFocus && v.homeSpace && v.homeSpace.entry(gardenFocus);
+      const r = b && isBed(b.k) ? bedRect(b) : GARDEN;
+      x = (r.x0 + r.x1) / 2; z = r.z1 + 0.8; far = 0.5;
+    }
     else { const sp = spaceById(t) || spaceById('room'); x = (sp.x0 + sp.x1) / 2; z = (sp.z0 + sp.z1) / 2 + 1.6; far = 0.5; }
     return { look: new THREE.Vector3(HOME_O.x + x, 0, HOME_O.z + z), pos: new THREE.Vector3(HOME_O.x + x, 31 * far, HOME_O.z + z + 17.9 * far) };
   }
@@ -518,7 +531,7 @@ export function createHomeUI(o) {
   function drawTabs() {
     tabs.replaceChildren(...tabList().map((z) => h('button', {
       class: 'he-tab', role: 'tab', type: 'button', 'aria-selected': String(tab === z),
-      onclick: () => { setTab(z); cancelMode(); drawTabs(); drawList(); drawAct(); },
+      onclick: () => { if (z === 'garden') gardenFocus = null; setTab(z); cancelMode(); drawTabs(); drawList(); drawAct(); },
     }, tabLabel(z))));
     const on = tabs.querySelector('[aria-selected="true"]');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -547,14 +560,21 @@ export function createHomeUI(o) {
       return n ? ` ${name} 물건 ${n}가지는 ${josa(name, '을', '를')} 지으면 놓을 수 있어요.` : '';
     }).join('') : '';
     if (!ids.length) hint.textContent = tab === 'garden' ? '아직 씨앗이 없어요. 열매 상점에서 씨앗을 사면 밭에 심을 수 있어요.' : `아직 ${tabName(tab)}에 놓을 물건이 없어요. 열매 상점에서 사 올 수 있어요.${kitchenNote}`;
-    else if (!mode) hint.textContent = tab === 'garden' ? '씨앗을 고르고 밭의 빈칸을 눌러 심어요. 심은 것을 누르면 옮기거나 뽑을 수 있어요.' : `물건을 고르고 놓을 곳을 눌러요. 놓은 물건을 누르면 옮기거나 돌릴 수 있어요.${kitchenNote}`;
+    else if (!mode) hint.textContent = tab === 'garden' ? `씨앗을 고르고 밭의 빈칸을 눌러 심어요. 심은 것을 누르면 옮기거나 뽑을 수 있어요.${v.homeSpace && v.homeSpace.layout.some((e) => isBed(e.k)) ? ' 아래 텃밭 단추로 상자 텃밭을 볼 수 있어요.' : ''}` : `물건을 고르고 놓을 곳을 눌러요. 놓은 물건을 누르면 옮기거나 돌릴 수 있어요.${kitchenNote}`;
     drawExtra();
   }
   // 꾸미기 판 아래 단추: 벽지·바닥 바꾸기(방 칸), 집 넓히기(아직 지을 방이 있으면)
   function drawExtra() {
     const H = v.homeSpace;
     const can = expandOn() && H && H.rooms.length < BUILD_IDS.length;
+    // 밭 칸: 상자 텃밭이 있으면 볼 밭을 고른다 (우리 밭, 텃밭 1, 텃밭 2 ...)
+    const beds = tab === 'garden' && H ? H.layout.filter((e) => isBed(e.k)) : [];
+    const bedChips = beds.length ? [null, ...beds.map((b) => b.id)].map((id, i) => h('button', {
+      class: 'he-chip' + (gardenFocus === id ? ' on' : ''), type: 'button', 'aria-pressed': String(gardenFocus === id),
+      onclick: () => { focusGarden(id); if (mode && mode.kind === 'place' && !mode.from && isSeed(mode.e.k)) pick(mode.e.k); },
+    }, i ? `📦 텃밭 ${i}` : '🥕 우리 밭')) : [];
     extra.replaceChildren(...[
+      ...bedChips,
       expandOn() && isIndoor(tab) ? h('button', { class: 'he-chip', type: 'button', onclick: () => openStyle(tab) }, `🎨 ${tabName(tab)} 벽지·바닥`) : null,
       can ? h('button', { class: 'he-chip', type: 'button', onclick: () => openBuild(true) }, '🏗️ 집 넓히기') : null,
       housesOn() ? h('button', { class: 'he-chip', type: 'button', onclick: () => openLook() }, '🏡 집 모양') : null].filter(Boolean));
@@ -580,11 +600,13 @@ export function createHomeUI(o) {
       const seed = isSeed(e.k);
       act.replaceChildren(
         h('span', { class: 'he-what' }, seed ? HOME_ITEMS[e.k].grown : HOME_ITEMS[e.k].name),
+        isBed(e.k) ? btn('🌱 심기', () => plantIn(e.id), 'btn-go') : null,
         btn('옮기기', () => startMove(e)),
         seed ? null : btn('↻ 돌리기', () => rotateSel(e)),
         btn(seed ? '뽑기' : '가방에 넣기', () => putBack(e)),
         btn('닫기', () => { cancelMode(); drawAct(); }, 'btn-plain'));
-      hint.textContent = seed ? '뽑으면 씨앗이 다시 가방으로 돌아가요. 자라던 것은 처음부터 다시 자라요.' : '옮기거나 돌리거나, 가방에 다시 넣을 수 있어요.';
+      hint.textContent = seed ? '뽑으면 씨앗이 다시 가방으로 돌아가요. 자라던 것은 처음부터 다시 자라요.'
+        : isBed(e.k) ? `'심기'를 누르면 이 텃밭에 씨앗을 심어요. 옮기거나 돌리면 심은 것도 함께 가요.` : '옮기거나 돌리거나, 가방에 다시 넣을 수 있어요.';
     }
   }
   function cancelMode() {
@@ -602,14 +624,17 @@ export function createHomeUI(o) {
   function firstFree(k, r = 0) {
     const it = HOME_ITEMS[k];
     const f = footprint(k, r);
-    const rects = itemInTab(k, tab) ? tabRects(tab) : ONLY[it.zone] ? tabRects(it.zone) : [];
+    const L = v.homeSpace.layout;
+    const rects = itemInTab(k, tab) ? tabRects(tab, L, gardenFocus) : ONLY[it.zone] ? tabRects(it.zone, L) : [];
     let best = null, bd = Infinity;
     for (const R of rects) {
+      if (best && tab === 'garden') break; // 밭 칸: 보고 있는 밭(우리 밭이나 고른 상자 텃밭)부터 채운다
       // 주방은 조리대 앞을 비워 두도록 조리대 뒤 벽 앞 줄부터 채운다
       const kit = R.id === 'kitchen';
       const cx = kit ? R.x0 + 3 : (R.x0 + R.x1) / 2, cz = kit ? R.z0 + 0.5 : (R.z0 + R.z1) / 2;
       for (let x = R.x0; x <= R.x1 - f.w; x++) for (let z = R.z0; z <= R.z1 - f.d; z++) {
         const e = { id: '_', k, x, z, r };
+        if (it.zone === 'yard' && x <= 5 && x + f.w > 4 && z <= -7 && z + f.d > -7) continue; // 처음 자리는 '우리 밭' 팻말(밭 아래 가운데)을 가리지 않게
         if (!canPlace(v.homeSpace.layout, e)) continue;
         const d = Math.hypot(x + f.w / 2 - cx, z + f.d / 2 - cz);
         if (d < bd) { bd = d; best = e; }
@@ -625,9 +650,17 @@ export function createHomeUI(o) {
     const spot = firstFree(k) || (footprint(k, 0).w !== footprint(k, 0).d ? firstFree(k, 1) : null); // 안 들어가면 돌려서
     if (!spot) { toast(`${only || tabName(tab)}에 빈자리가 없어요. 다른 물건을 옮기거나 가방에 넣어 봐요.`, 3200); return; }
     mode = { kind: 'place', e: { ...spot, id: newId() }, from: null };
+    if (tab === 'garden') { const b = bedAt(v.homeSpace.layout, spot.x, spot.z); focusGarden(b ? b.id : null); }
     o.sfx.pop();
     showGhost();
     drawList();
+  }
+  // 밭 칸에서 볼 밭: 우리 밭(null)이나 상자 텃밭 id. 카메라가 그리로 간다
+  function focusGarden(id) {
+    if (gardenFocus === id) return;
+    gardenFocus = id;
+    if (editCtrl && tab === 'garden') Object.assign(editCtrl.cam, tabCam('garden'));
+    drawExtra();
   }
   function startMove(e) {
     cancelMode();
@@ -654,7 +687,10 @@ export function createHomeUI(o) {
     const e = mode.e;
     if (!canPlace(H.layout, e, mode.from ? mode.from.id : null)) return;
     if (mode.from) {
-      H.put({ ...mode.from, x: e.x, z: e.z, r: e.r || 0 });
+      const from = { ...mode.from }, to = { ...from, x: e.x, z: e.z, r: e.r || 0 }; // from: 옮기기 전 자리 (put이 같은 물건을 고치므로 먼저 떠 둔다)
+      const carry = isBed(e.k) ? plantsOn(H.layout, from).map((p) => ({ ...p })) : [];
+      H.put(to);
+      for (const p of carry) H.put(carryPlant(from, to, p)); // 텃밭에 심은 것도 함께 옮긴다 (자람 기록은 그대로)
       const it = H.items.get(mode.from.id);
       if (it && it.obj) it.obj.visible = true;
     } else {
@@ -675,13 +711,28 @@ export function createHomeUI(o) {
     const H = v.homeSpace;
     const n = { ...e, r: ((e.r || 0) + 1) % 4 };
     if (!canPlace(H.layout, n, e.id)) { toast('여기서는 돌릴 자리가 없어요. 조금 옮긴 다음 돌려 봐요.', 2600); return; }
+    const from = { ...e };
+    const carry = isBed(e.k) ? plantsOn(H.layout, from).map((p) => ({ ...p })) : [];
     H.put(n);
+    for (const p of carry) H.put(carryPlant(from, n, p));
     o.sfx.tick();
     H.showSel(e.id);
     scheduleSave();
   }
+  // 상자 텃밭에 심기: 밭 칸으로 가서 그 텃밭을 본다 (씨앗을 고르면 그 텃밭 빈칸부터)
+  function plantIn(id) {
+    cancelMode();
+    gardenFocus = id;
+    setTab('garden');
+    drawTabs();
+    drawList();
+    drawAct();
+    hint.textContent = '씨앗을 고르면 이 상자 텃밭의 빈칸에 먼저 심어요. 다른 칸을 누르면 그리로 옮겨요.';
+  }
   function putBack(e) {
     const H = v.homeSpace;
+    if (isBed(e.k) && plantsOn(H.layout, e).length) { toast('심은 것이 있는 상자 텃밭은 가방에 넣을 수 없어요. 먼저 거두거나 뽑아요. 옮기거나 돌리면 심은 것도 함께 가요.', 3600); return; }
+    if (isBed(e.k) && gardenFocus === e.id) gardenFocus = null;
     cancelMode();
     H.take(e.id);
     o.sfx.close();
@@ -707,6 +758,7 @@ export function createHomeUI(o) {
       const e = H.entry(p.id);
       if (!e) return;
       cancelMode();
+      if (isSeed(e.k)) { const b = bedAt(H.layout, e.x, e.z); gardenFocus = b ? b.id : null; }
       setTab(tabOfEntry(e));
       drawTabs();
       drawList();
@@ -717,6 +769,18 @@ export function createHomeUI(o) {
       return;
     }
     if (mode) { cancelMode(); drawAct(); drawList(); }
+  }
+
+  // 상자 텃밭을 누르면: 심은 수와 빈칸, '씨앗 심기'로 집 꾸미기의 밭 칸에서 이 텃밭을 본다
+  function openBedInfo(e) {
+    const H = v.homeSpace, n = plantsOn(H.layout, e).length, f = footprint(e.k, e.r || 0), all = f.w * f.d;
+    if (guest) { v.say('me', n ? '쑥쑥 자라라!' : '텃밭이 비어 있네!'); return; }
+    o.openSheet('상자 텃밭', h('div', { class: 'talk' },
+      h('p', {}, n ? `이 텃밭에 ${n}포기를 심었어요. 심은 것을 누르면 물을 주거나 거둘 수 있어요.` : '아직 아무것도 심지 않은 텃밭이에요.'),
+      n < all ? h('p', { class: 'note' }, `빈칸이 ${all - n}칸 있어요. '씨앗 심기'를 누르면 집 꾸미기에서 이 텃밭에 심어요.`) : null,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn btn-plain', type: 'button', onclick: () => o.modal.close() }, '닫기'),
+        n < all ? h('button', { class: 'btn btn-go', type: 'button', onclick: () => { o.modal.close(); startEdit('garden'); if (editing) plantIn(e.id); } }, '🌱 씨앗 심기') : null)), 'talk-sheet');
   }
 
   // ---------- 밭 돌보기 (꾸미기 아닐 때 식물을 누르면) ----------
@@ -765,7 +829,7 @@ export function createHomeUI(o) {
         h('button', { class: 'btn btn-plain', type: 'button', onclick: () => o.modal.close() }, '닫기'),
         water ? h('button', { class: 'btn btn-go', type: 'button', onclick: () => { o.modal.close(); waterPlant(e); } }, '💧 물 주기') : null,
         stage === 3 && veg ? h('button', { class: 'btn btn-go', type: 'button', onclick: () => { o.modal.close(); harvestPlant(e); } }, flower ? '✂️ 꽃 따기' : '🧺 거두기') : null));
-    o.openSheet('우리 밭', body, 'talk-sheet');
+    o.openSheet(bedAt(H.layout, e.x, e.z) ? '상자 텃밭' : '우리 밭', body, 'talk-sheet');
   }
   async function waterPlant(e) {
     const H = v.homeSpace;
@@ -967,6 +1031,7 @@ export function createHomeUI(o) {
     else if (e.k === 'h_towel') v.say('me', '보송보송!');
     else if (e.k === 'h_oven') v.say('me', '따끈따끈!');
     else if (e.k === 'y_birdhouse') o.sfx.tweet();
+    else if (e.k === 'y_gbed') openBedInfo(e);
     else if (e.k === 'y_mailbox') {
       v.say('me', '편지 왔나?');
       if (!guest && o.openMail) setTimeout(() => o.openMail(), 600); // 우리 집 우체통은 쪽지함

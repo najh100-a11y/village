@@ -4,7 +4,7 @@ import PLAN from './plan-data.js';
 import { FISH, FRIDGE as FRIDGE_IDS, RECIPES } from './play-data.js';
 import { toJpeg } from './images.js';
 import { cleanChat } from './chatfilter.js';
-import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, VEG_IDS, FLOWER_IDS, CROP_IDS, SPACES, BUILD_IDS, WALLS, FLOORS, INDOOR, cleanRooms, migrateLayout, XMAS_SET } from './homeitems.js';
+import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, VEG_IDS, FLOWER_IDS, CROP_IDS, SPACES, BUILD_IDS, WALLS, FLOORS, INDOOR, cleanRooms, migrateLayout, XMAS_SET, BED_MAX } from './homeitems.js';
 import { WARDROBE, WARDROBE_IDS, wearItem } from './wardrobe.js';
 import { SELL_BUNDLE, SELL_DAY_DEFAULT, GIFT, GIFT_MSGS, SALES, salePrice } from './economy.js';
 import { TREASURES } from './beach-data.js';
@@ -1396,6 +1396,7 @@ export class DemoBackend {
     if ((wear || veh) && (bag[p_item] || 0) >= 1) fail('HAVE_ITEM');
     if (house && (bag[p_item] || 0) >= 1) fail('HAVE_HOUSE');
     if (rope && (bag[p_item] || 0) >= 1) fail('HAVE_ROPE');
+    if (HOME_ITEMS[p_item] && HOME_ITEMS[p_item].bed && (bag[p_item] || 0) + n > BED_MAX) fail('BED_MAX'); // 상자 텃밭은 여섯 개까지
     if ((bag[p_item] || 0) + n > 99) fail('BAG_FULL');
     const c = this.child(me);
     if (c.fruits < price * n) fail('NO_FRUIT');

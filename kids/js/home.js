@@ -6,7 +6,7 @@ import { toon, toonGradient, Avatar } from './avatar.js';
 import { mergeStatic, mergeColored } from './merge.js';
 import { makeTree } from './isles.js';
 import {
-  HOME_ITEMS, HARVEST, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed,
+  HOME_ITEMS, HARVEST, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed, setBeds, bedAt,
   WALLS, FLOORS, BUILD_IDS, PLAN, HALL, HALL_STYLE, hallRect, doorList, setRooms, builtRooms, spaces, styleOf, cookAt,
 } from './homeitems.js';
 import { buildShell, wallSkin, lookOf, roofColor } from './houses.js';
@@ -786,6 +786,17 @@ export function buildItem(id, glow) {
       const ch = box(g, 0.56, 0.06, 2.3, '#EF6461', 0, 0.8, 0.25);
       ch.rotation.x = SLIDE_TILT; // 사다리 쪽(뒤)이 높고 앞이 낮다
       for (const x of [-0.3, 0.3]) { const rl = box(g, 0.06, 0.16, 2.3, '#F49A4C', x, 0.88, 0.25); rl.rotation.x = ch.rotation.x; }
+      break;
+    }
+    case 'y_gbed': {
+      // 상자 텃밭 (가로 3칸, 세로 2칸): 나무 판자 테두리 안에 흙 두둑 두 줄. 두둑 윗면은 0.16 (우리 밭과 같아서 식물을 PLANT_Y에 심는다)
+      box(g, 2.86, 0.08, 1.86, '#8A6440', 0, 0.04, 0);
+      for (const z of [-0.5, 0.5]) box(g, 2.74, 0.12, 0.7, '#7A5233', 0, 0.1, z);
+      for (const [x, z, w, d] of [[0, -0.95, 3.0, 0.1], [0, 0.95, 3.0, 0.1], [-1.45, 0, 0.1, 2.0], [1.45, 0, 0.1, 2.0]]) {
+        box(g, w, 0.26, d, W, x, 0.13, z);
+        box(g, w + 0.01, 0.025, d + 0.01, WD, x, 0.135, z); // 판자 두 장 사이 줄
+      }
+      for (const x of [-1.45, 1.45]) for (const z of [-0.95, 0.95]) box(g, 0.14, 0.32, 0.14, WD, x, 0.16, z);
       break;
     }
     case 'y_mailbox':
@@ -1951,10 +1962,11 @@ export class HomeSpace {
   }
   // 걸을 때 부딪히는 물건 (깔개와 식물은 지나갈 수 있다)
   rebuildObs() {
+    setBeds(this.layout); // 상자 텃밭 칸은 밭 (씨앗을 심는 곳)
     this.itemObs = [];
     for (const e of this.layout) {
       const it = HOME_ITEMS[e.k];
-      if (!it || it.floor || isSeed(e.k)) continue;
+      if (!it || it.floor || isSeed(e.k) || it.bed) continue; // 상자 텃밭은 우리 밭처럼 밟고 지나간다 (낮은 테두리)
       const c = centerOf(e), f = footprint(e.k, e.r || 0);
       if (f.w * f.d === 1) this.itemObs.push({ c: true, x: c.x, z: c.z, r: 0.3 });
       else this.itemObs.push({ x: c.x, z: c.z, hw: f.w / 2 - 0.12, hd: f.d / 2 - 0.12 });
@@ -2436,8 +2448,10 @@ export class HomeSpace {
     const e = this.entry(id);
     if (!e) return null;
     const c = centerOf(e);
-    // 밭 아래쪽(남쪽) 길에서 본다
-    return { pos: this.toWorld(c.x, GARDEN.z1 + 0.45), face: this.toWorld(c.x, c.z) };
+    // 밭 아래쪽(남쪽) 길에서 본다. 상자 텃밭에 심은 것은 그 텃밭 아래쪽에서
+    const bed = bedAt(this.layout, e.x, e.z);
+    const z1 = bed ? bed.z + footprint(bed.k, bed.r || 0).d : GARDEN.z1;
+    return { pos: this.toWorld(c.x, z1 + 0.45), face: this.toWorld(c.x, c.z) };
   }
 
   // ---------- 움직임 ----------
