@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -33,6 +33,8 @@ import { loadPacks, hasPack, put as putModel } from './models.js';
 import { townHouse, palette } from './townkit.js';
 import { buildFoodIsle } from './foodisle.js';
 import { Getbol, makeHomi } from './getbol.js';
+import { buildCafe, makeCup } from './cafeisle.js';
+import { CUP_SEC } from './cafe-data.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
 import { buildTurtleSpot } from './turtle.js';
@@ -60,6 +62,13 @@ const benchPose = (av) => {
   av.legs[0].rotation.x = av.legs[1].rotation.x = -1.45;
   av.arms[0].rotation.x = av.arms[1].rotation.x = -0.4;
 };
+// 진숲 쉼터: 잔을 들고 앉아 있으면 7초에 한 번 홀짝 마신다
+const sipPose = (av, dt, t) => {
+  benchPose(av);
+  const k = t % 7;
+  if (k < 1.3) av.arms[1].rotation.x = -0.4 - Math.sin((k / 1.3) * Math.PI) * 1.75;
+};
+sipPose.sip = true;
 // 미끄럼틀: 사다리를 오르고(climb) 꼭대기에 앉았다가(sit) 미끄러져 내려와(slide) 앞에 폴짝 내려선다(hop). 초 단위
 const SLIDE_T = { climb: 1.15, sit: 0.4, slide: 1.05, hop: 0.35 };
 const climbPose = (av) => {
@@ -454,6 +463,7 @@ export class Village {
     this.foodIsle = buildFoodIsle(this, { signMesh }); // 진숲 방앗간(들판 북동쪽 풍차)과 진숲 빵집(광장 남동쪽)
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
+    this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
     this.bigLabels = buildLabels(this); // 특수 건물 지붕 위 큰 이름표 (2026-12-09)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
@@ -871,7 +881,8 @@ export class Village {
     const OLD_D = DISTRICTS.filter((d) => !NEW_DISTRICTS.includes(d.id)), OLD_A = AVENUES.filter((a) => !NEW_DISTRICTS.includes(a.id));
     const ND = DISTRICTS.filter((d) => NEW_DISTRICTS.includes(d.id)), NA = AVENUES.filter((a) => NEW_DISTRICTS.includes(a.id));
     // 마을 일터(2026-12-08)와 새 회사 셋(자동차 공장, 건설 사무실과 공사 마당) 자리도 같은 방법으로 비운다
-    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad);
+    // 진숲 쉼터(2026-12-15) 데크와 둘레도 같은 방법으로 비운다
+    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
@@ -1997,12 +2008,15 @@ export class Village {
   }
 
   // ---------- 벤치: 눌러서 앉는다 (한 벤치에 둘) ----------
-  addBench(x, z, ry) {
-    const b = new THREE.Group();
-    b.add(box(1.8, 0.14, 0.55, toon('#A06E45'), 0, 0.55, 0));
-    b.add(box(1.8, 0.5, 0.1, toon('#A06E45'), 0, 0.9, -0.25));
-    b.add(box(0.12, 0.5, 0.5, toon('#6B4429'), -0.75, 0.28, 0));
-    b.add(box(0.12, 0.5, 0.5, toon('#6B4429'), 0.75, 0.28, 0));
+  // look(): 모양만 바꾼 벤치 (진숲 쉼터 의자). 앉는 자리와 높이는 벤치와 같다
+  addBench(x, z, ry, look = null) {
+    const b = look ? look() : new THREE.Group();
+    if (!look) {
+      b.add(box(1.8, 0.14, 0.55, toon('#A06E45'), 0, 0.55, 0));
+      b.add(box(1.8, 0.5, 0.1, toon('#A06E45'), 0, 0.9, -0.25));
+      b.add(box(0.12, 0.5, 0.5, toon('#6B4429'), -0.75, 0.28, 0));
+      b.add(box(0.12, 0.5, 0.5, toon('#6B4429'), 0.75, 0.28, 0));
+    }
     b.position.set(x, 0, z);
     b.rotation.y = ry;
     mergeStatic(b);
@@ -2339,6 +2353,34 @@ export class Village {
     this.target = { pos, action: () => this.on.onDig && this.on.onDig(i) };
     this.showTapMark(pos);
     this.reportMove(pos.x, pos.z);
+  }
+  // ---------- 진숲 쉼터: 손에 든 잔 (2026-12-15, 내 화면에서만) ----------
+  holdCup(id) {
+    if (!this.player) return false;
+    this.dropCup();
+    this.cancelEat();
+    const obj = makeCup(id);
+    this.player.hold(obj, 1);
+    this.cup = { id, obj, left: CUP_SEC };
+    return true;
+  }
+  dropCup() {
+    const c = this.cup, pl = this.player;
+    if (!c) return;
+    this.cup = null;
+    if (pl && pl.held && pl.held.obj === c.obj) pl.drop();
+    if (pl && pl.pose && pl.pose.sip) { pl.pose = this.sitting ? benchPose : null; if (!this.sitting) resetLimbs(pl); }
+    disposeObj(c.obj);
+  }
+  tickCup(dt) {
+    const c = this.cup, pl = this.player;
+    if (!c) return;
+    if (!pl || !pl.held || pl.held.obj !== c.obj) { this.cup = null; disposeObj(c.obj); if (pl && pl.pose && pl.pose.sip) pl.pose = this.sitting ? benchPose : null; return; } // 다른 것을 들면 잔은 내려놓는다
+    c.left -= dt;
+    if (c.left <= 0) { this.dropCup(); if (this.on.onCupDone) this.on.onCupDone(c.id); return; }
+    const st = c.obj.userData.steam;
+    if (st) st.children.forEach((o, i) => { const k = ((this.time * 0.6 + i / 3) % 1); o.position.y = 0.02 + k * 0.22; o.material.opacity = 0.5 * (1 - k); });
+    if (this.sitting && !this.sitting.lie && pl.pose === benchPose) pl.pose = sipPose; // 앉으면 홀짝홀짝
   }
   // 진숲 갯벌 거품 구멍으로 걸어간다 (도착하면 onGbDig)
   walkToGb(i) {
@@ -4795,6 +4837,7 @@ export class Village {
     if (this.sea) this.sea.update(dt, t); // 배가 먼저 움직여야 배에 탄 친구가 제자리에 붙는다
     if (this.beach) this.beach.update(dt);
     if (this.getbol) this.getbol.update(dt);
+    this.tickCup(dt);
     if (this.hideIsle) this.hideIsle.update(dt, this.time);
     if (this.tickers) for (const f of this.tickers) f(dt); // 숨바꼭질처럼 장면마다 움직이는 놀이
     this.updateRemotes(dt);

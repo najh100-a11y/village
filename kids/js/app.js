@@ -14,6 +14,7 @@ import { ACT_ICON, ACT_TEXT, fishById, recipeById, RECIPES, FISH } from './play-
 import { BUGS, bugById, bugIcon, catchChance, RARITY_TEXT } from './bugs.js';
 import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY, BOTTLE_NOTES } from './beach-data.js';
 import { GB_KINDS, gbKind, gbIcon, GB_RARITY, inSeason, tideAt, GB_SAFETY, TIDE_P } from './getbol-data.js';
+import { DRINKS, drinkById, REST_VERSE, BREATH } from './cafe-data.js';
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
@@ -105,7 +106,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -158,6 +159,7 @@ async function boot() {
     onNet: (on) => setActivity(on ? 'bug' : ''),
     onDig: (i) => onDig(i),
     onGbDig: (i) => onGbDig(i), // 진숲 갯벌 거품 구멍
+    onCupDone: (id) => { const d = drinkById(id); if (d) toast(`${josa(d.name, '을', '를')} 다 마셨어요. 맛있었어요!`, 2400); }, // 진숲 쉼터 잔
     onDigging: (on) => setActivity(on ? 'dig' : ''),
     onDish: (i, d) => openDish(d),
     onVillager: (i) => openVillager(i),
@@ -1614,6 +1616,59 @@ function openGetbolBoard() {
   openSheet('진숲 갯벌 물때판', body, 'talk-sheet');
 }
 
+// ---------- 진숲 쉼터 (2026-12-15) ----------
+// 주문 창에서 마실 것을 고르면 잔을 들고(열매는 들지 않는다), 바다가 보이는 의자에 앉아 쉰다. 숨 고르기와 쉼 말씀
+function openCafe() {
+  const pick = (d) => {
+    modal.close();
+    if (village.holdCup(d.id)) { sfx.pop(); toast(`${josa(d.name, '을', '를')} 받았어요! ${d.hot ? '따뜻할 때 ' : ''}바다가 보이는 의자에 앉아 천천히 마셔요.`, 3400); }
+  };
+  const body = h('div', { class: 'talk cafe' },
+    h('p', {}, '바다와 갯벌이 보이는 쉼터예요. 마실 것을 고르면 잔을 받아요. 열매는 들지 않아요.'),
+    h('div', { class: 'cafe-menu' }, DRINKS.map((d) => h('button', { class: 'cafe-drink', type: 'button', onclick: () => pick(d) },
+      h('span', { class: 'cafe-ic', 'aria-hidden': 'true' }, d.icon), h('b', {}, d.name), h('small', {}, d.hot ? '따뜻해요' : '시원해요')))),
+    h('p', { class: 'note' }, '탁자 의자나 서쪽 난간 앞 긴 의자를 누르면 앉아요. 잔을 들고 앉으면 홀짝홀짝 마셔요.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn btn-soft', type: 'button', onclick: () => openBreath() }, '🌬️ 숨 고르기'),
+      h('button', { class: 'btn btn-soft', type: 'button', onclick: () => openRestVerse() }, '📖 쉼 말씀'),
+      h('button', { class: 'btn btn-plain', type: 'button', onclick: () => modal.close() }, '닫기')));
+  openSheet('☕ 진숲 쉼터', body, 'talk-sheet');
+}
+function openRestVerse() {
+  openSheet('📖 쉼 말씀', h('div', { class: 'talk' },
+    h('blockquote', { class: 'xg-verse' }, ...REST_VERSE.text.map((t) => h('p', {}, t)), h('cite', {}, `${REST_VERSE.ref} (개역한글)`)),
+    h('p', {}, '예수님은 지치고 힘든 사람을 부르시고 쉬게 하신다고 말씀하셨어요. 오늘 마음이 무거운 일이 있으면 예수님께 이야기해 봐요.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => modal.close() }, '아멘'))), 'talk-sheet');
+}
+// 숨 고르기: 동그라미가 커질 때 들이쉬고(4초), 작아질 때 내쉰다(6초). 세 번
+function openBreath() {
+  const ball = h('div', { class: 'breath-ball' });
+  const say = h('p', { class: 'result-big' }, '준비해요');
+  const left = h('p', { class: 'note' }, '');
+  const body = h('div', { class: 'talk breath' }, h('div', { class: 'breath-wrap' }, ball), say, left,
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => modal.close() }, '그만하기')));
+  openSheet('🌬️ 숨 고르기', body, 'talk-sheet');
+  let round = 0, alive = true;
+  const step = (phase) => {
+    if (!alive || !document.body.contains(ball)) { alive = false; return; }
+    if (phase === 'in') {
+      if (round >= BREATH.rounds) { say.textContent = '잘했어요!'; left.textContent = '천천히 숨을 쉬며 잠깐 쉬어 갔어요.'; ball.style.transitionDuration = '1.2s'; ball.classList.remove('in'); return; }
+      round++;
+      say.textContent = '코로 천천히 들이쉬어요';
+      left.textContent = `${round} / ${BREATH.rounds}`;
+      ball.style.transitionDuration = `${BREATH.inSec}s`;
+      ball.classList.add('in');
+      setTimeout(() => step('out'), BREATH.inSec * 1000);
+    } else {
+      say.textContent = '입으로 길게 내쉬어요';
+      ball.style.transitionDuration = `${BREATH.outSec}s`;
+      ball.classList.remove('in');
+      setTimeout(() => step('in'), BREATH.outSec * 1000);
+    }
+  };
+  setTimeout(() => step('in'), 900);
+}
+
 // ---------- 가방: 곤충 도감과 내 불꽃 ----------
 let shopData = null;
 async function loadShop() {
@@ -2342,6 +2397,7 @@ function showNews() {
   if (state.features.trade && state.features.bakery) news.unshift(['bread1209', '새 소식! 무역 항구 빵 배가 빵 하나에 빵집에서 사는 값보다 1개 많은 열매를 줘요. 대신 빵 배는 빵을 조금만(4개쯤) 주문해요.']);
   if (state.features.expand && state.features.bakery) news.unshift(['homeeat1209', '새 소식! 우리 집 식탁에 차린 요리를 누르고 ‘먹기’를 하면 길가 나무 열매처럼 배가 아주 살짝 차요. 나무 열매와 합쳐 하루 열 번까지예요.']);
   if (state.features.race) news.unshift(['ride1214', `새 소식! 탈것 여섯 가지가 새로 나왔어요. 사이드카, 슈퍼카, SUV, 큰 트럭, 몬스터 트럭, 관광버스예요.${state.features.pets ? ' 이제 탈것을 타면 데리고 다니는 애완동물이 빈자리에 함께 타요. 사자, 기린 같은 커다란 친구는 큰 트럭 짐칸에 타요.' : ''}`]);
+  news.unshift(['cafe1215', '새 소식! 갯벌 북쪽 바닷가에 진숲 쉼터가 생겼어요. 주문 창에서 코코아, 유자차, 딸기 우유 같은 마실 것을 받아(열매는 들지 않아요) 바다가 보이는 의자에 앉아 쉬어 가요. 숨 고르기와 쉼 말씀도 있어요.']);
   if (state.features.getbol) news.unshift(['getbol1215', '새 소식! 보드게임 공원 서쪽 바닷가에 진숲 갯벌이 생겼어요. 10분마다 물이 빠지고 들어와요. 물이 빠지면 펄 위를 걸으며 거품이 오르는 구멍을 호미로 파서 칠게, 농게, 바지락, 개불, 낙지 같은 갯벌 친구를 만나요. 밀물이 오기 전에 꼭 나와요!']);
   if (state.features.home) news.unshift(['gbed1215', "새 소식! 열매 상점 '밭' 칸에서 상자 텃밭(열매 10개)을 사서 우리 집 마당에 놓을 수 있어요. 텃밭 하나에 씨앗을 여섯 칸씩 심어 우리 밭처럼 가꿔요. 여섯 개까지 가질 수 있어요."]);
   if (state.features.field) news.unshift(['farm1214', '새 소식! 마을 들판에서 잘 가꾸면 훨씬 많이 거둬요(당근 48개, 감자 60개, 밀 80단, 쌀 78봉지). 논은 실제 벼농사처럼 중간 물떼기, 다시 물 대기, 거두기 전 물 빼기를 해야 해요. 땅 창에서 언제 하면 되는지 알려 줘요.']);
@@ -2387,7 +2443,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2406,6 +2462,7 @@ const NEWS_GO = {
   farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
   gbed1215: { go: () => openShop('garden'), goText: '📦 상자 텃밭 보러 가기' },
   getbol1215: { go: () => goPlace('getbol'), goText: '🦀 진숲 갯벌로 가기' },
+  cafe1215: { go: () => goPlace('cafe'), goText: '☕ 진숲 쉼터로 가기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
   firms: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
   quick: { go: () => quick && quick.open(), goText: '🎯 오늘 미션 열기' },
@@ -3861,6 +3918,7 @@ function onEnter(id) {
   if (/^(co_|job_)/.test(String(id))) { toast('마을 일터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (state.features.air && air && air.onDoor(id)) return; // 진숲 비행장: 격납고, 관제탑, 빌려주는 비행기
   if (id === 'getbol') { openGetbolBoard(); return; } // 진숲 갯벌 물때판
+  if (id === 'cafe') { openCafe(); return; } // 진숲 쉼터 주문 창
   if (id === 'turtle_beach') { if (!state.features.turtle) { toast('바다거북 나루는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } loadShop().then(() => turtleUI.open()); return; } // 바다거북 나루 (가진 동물을 새로 받아 본다)
   if (String(id).startsWith('air_')) { toast('비행장은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (String(id).startsWith('fp_')) { toast('들판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }

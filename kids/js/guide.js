@@ -230,6 +230,10 @@ export function createGuide(o) {
     if (F.getbol) add({ id: 'getbol', isle: 'board', cat: 'play', icon: '🦀', name: '진숲 갯벌', label: '갯벌', short: '물 빠진 갯벌에서 갯벌 친구 만나기', x: -64.6, z: 9.3, lbl: 'w', lock: true, need: 'getbol',
       lines: ['보드게임 공원 서쪽 바닷가에 갯벌이 있어요. 10분마다 물이 빠지고 들어와요. 물때판 바늘이 지금 물때를 가리켜요.', '물이 빠지면 펄 위를 걸어 다니며 거품이 오르는 구멍을 호미로 파요. 칠게, 농게, 바지락, 개불, 낙지 같은 갯벌 친구를 만나 살펴보고 돌려보내요. 만난 친구는 가방의 갯벌 도감에 모여요.'],
       go: { t: 'door', id: 'getbol' } });
+    // 진숲 쉼터 (2026-12-15): 갯벌 북쪽 바닷가 데크 카페
+    add({ id: 'cafe', isle: 'board', cat: 'town', icon: '☕', name: '진숲 쉼터', label: '쉼터', short: '바다를 보며 쉬어 가기', x: -72.8, z: -6.7, lbl: 'n',
+      lines: ['갯벌 북쪽 바닷가 나무 데크에 있는 작은 카페예요. 주문 창에서 코코아, 보리차, 유자차, 딸기 우유, 바나나 우유, 레몬에이드 가운데 골라 잔을 받아요(열매는 들지 않아요).', '탁자 의자나 바다를 보는 긴 의자에 앉아 쉬어요. 숨 고르기와 쉼 말씀(마태복음 11:28~29)도 있어요.'],
+      go: { t: 'door', id: 'cafe' } });
     // 숨바꼭질 섬: 술래 나무
     add({ id: 'hs_tree', isle: 'hide', cat: 'play', icon: '🙈', name: '술래 나무', label: '숨바꼭질', short: '숨바꼭질 하기', x: HS_TREE.x, z: HS_TREE.z + 1.4, lbl: 's', lock: true, need: 'hide',
       lines: ['술래가 나무에 눈을 가리고 30초를 세는 동안 숨을 곳 47군데(헛간, 뒤집힌 배, 나무 구멍, 옥수수밭, 놀이 터널, 흙 동굴…) 가운데 한 곳에 숨어요.',

@@ -226,9 +226,12 @@ export function onFlat(x, z, m = 0) {
   const F = landF(x, z);
   return F > -WALK_IN && F <= FLAT.walkOut + m && x < -55;
 }
+// 진숲 쉼터 (2026-12-15): 갯벌 북쪽 끝 바닷가에 걸쳐 놓은 나무 데크 카페. 데크 위는 땅처럼 걷는다 (높이 0)
+export const CAFE = { x0: -81, x1: -70.5, z0: -9.5, z1: -3.5 };
+export const onCafe = (x, z, m = 0) => x >= CAFE.x0 - m && x <= CAFE.x1 + m && z >= CAFE.z0 - m && z <= CAFE.z1 + m;
 // 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 그 밖은 0)
 export function groundY(x, z) {
-  if (z < FLAT.z0 || z > FLAT.z1 || x > -55) return 0;
+  if (z < FLAT.z0 || z > FLAT.z1 || x > -55 || onCafe(x, z)) return 0;
   const F = landF(x, z);
   if (F <= 0) return 0;
   return Math.min(0, flatMudY(F, z));
@@ -248,7 +251,7 @@ export function regionOf(x, z) {
 // 예전에는 섬 사이를 다리 끝을 거쳐 갔다. 지금은 한 땅이라 거쳐 갈 곳이 없다
 export function route() { return []; }
 // 걸을 수 있는 곳인지 (땅 안쪽, 나루터 둘)
-export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z) || (TIDE.open && onFlat(x, z));
+export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z) || onCafe(x, z, -0.25) || (TIDE.open && onFlat(x, z));
 // p(x, z)를 걸을 수 있는 가장 가까운 곳으로 옮긴다
 export function clampWalk(p) {
   if (walkable(p.x, p.z)) return p;
@@ -288,7 +291,8 @@ export function clampWalk(p) {
   }
   {
     const H = HARBOR, pr = { x0: H.pier.x0, x1: H.pier.x1, z0: H.pier.z - H.pier.hw, z1: H.pier.z + H.pier.hw };
-    for (const r of [H.quay, H.head, H.yard, pr]) {
+    const cf = { x0: CAFE.x0 + 0.25, x1: CAFE.x1 - 0.25, z0: CAFE.z0 + 0.25, z1: CAFE.z1 - 0.25 };
+    for (const r of [H.quay, H.head, H.yard, pr, cf]) {
       const [qx, qz] = clampRect(r, p);
       const e = Math.hypot(p.x - qx, p.z - qz);
       if (e < bd) { bd = e; bx = qx; bz = qz; }
