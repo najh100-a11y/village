@@ -198,6 +198,47 @@ export function harborBlock(x, z, m = 0) {
 }
 function clampRect(r, p) { return [Math.max(r.x0, Math.min(r.x1, p.x)), Math.max(r.z0, Math.min(r.z1, p.z))]; }
 
+// ---------- 진숲 갯벌 (2026-12-15) ----------
+// 보드게임 공원 서쪽 만(z -6~26)의 모래밭과 얕은 물에 펼쳐진 펄갯벌. 바닷가 풀밭 끝(landF 0)에서 바다 쪽으로 낮아진다.
+// 바다 쪽 거리는 landF로, 옆 방향은 z로 잰다. 물이 빠졌을 때(TIDE.open)만 걸어 들어간다 (js/getbol-data.js의 tideAt).
+export const FLAT = { z0: -6, z1: 26, out: 15, walkZ0: -2, walkZ1: 22, walkOut: 12.5, sea: -1.15 };
+export const TIDE = { open: true }; // 갯벌에 들어갈 수 있는지 (js/getbol.js가 물때에 맞춰 바꾼다)
+const sstep = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+// 옆쪽 가장자리에서 펄이 모래밭 높이로 이어지도록 (0: 가장자리 바깥, 1: 펄 한가운데)
+export const flatSide = (z) => sstep(FLAT.z0, FLAT.z0 + 5, z) * (1 - sstep(FLAT.z1 - 5, FLAT.z1, z));
+// 갯골 (물이 드나드는 펄 속 물길) 두 줄: 가운데 z와 깊이 (0~1)
+function creek(F, z) {
+  if (F < 1.5) return 0;
+  const k = sstep(1.5, 4, F);
+  const a = Math.abs(z - (4 + 2.2 * Math.sin(F * 0.33))), b = Math.abs(z - (15.5 + 2.6 * Math.sin(F * 0.27 + 1.3)));
+  return k * Math.max(Math.max(0, 1 - a / 1.1), Math.max(0, 1 - b / 1.3));
+}
+// 펄 높이 (바다 쪽 거리 F, 옆 z). 풀밭 끝 -0.08에서 F 12.5까지 -0.9로 완만히 내려가고, 그 바깥은 바닷물 아래로 잠긴다
+export function flatMudY(F, z) {
+  const main = F <= 12.5 ? -0.08 - 0.82 * Math.max(0, F) / 12.5 : -0.9 - 0.5 * Math.min(1, (F - 12.5) / 2.5);
+  const edge = F < 5 ? -0.95 : -0.95 - Math.min(0.55, (F - 5) * 0.08); // 옆쪽 가장자리: 모래밭(-0.95)과 얕은 물 높이
+  return edge + (main - 0.12 * creek(F, z) - edge) * flatSide(z);
+}
+export const flatCreek = creek;
+// 갯벌에서 걷는 곳인지 (물때와 상관없이)
+export function onFlat(x, z, m = 0) {
+  if (z < FLAT.walkZ0 - m || z > FLAT.walkZ1 + m) return false;
+  const F = landF(x, z);
+  return F > -WALK_IN && F <= FLAT.walkOut + m && x < -55;
+}
+// 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 그 밖은 0)
+export function groundY(x, z) {
+  if (z < FLAT.z0 || z > FLAT.z1 || x > -55) return 0;
+  const F = landF(x, z);
+  if (F <= 0) return 0;
+  return Math.min(0, flatMudY(F, z));
+}
+// 배가 지나가지 못하는 갯벌 넓이 (펄 전체와 둘레 m)
+export function flatBlock(x, z, m = 0) {
+  if (z < FLAT.z0 - m || z > FLAT.z1 + m || x > -55) return false;
+  return landF(x, z) < FLAT.out + m;
+}
+
 // 어느 구역에 있는지 ('main'은 시내와 그 밖의 땅)
 export function regionOf(x, z) {
   for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
@@ -207,7 +248,7 @@ export function regionOf(x, z) {
 // 예전에는 섬 사이를 다리 끝을 거쳐 갔다. 지금은 한 땅이라 거쳐 갈 곳이 없다
 export function route() { return []; }
 // 걸을 수 있는 곳인지 (땅 안쪽, 나루터 둘)
-export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z);
+export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z) || (TIDE.open && onFlat(x, z));
 // p(x, z)를 걸을 수 있는 가장 가까운 곳으로 옮긴다
 export function clampWalk(p) {
   if (walkable(p.x, p.z)) return p;
@@ -222,6 +263,17 @@ export function clampWalk(p) {
       x -= (gx / gl) * (f + 0.01); z -= (gz / gl) * (f + 0.01);
     }
     if (landF(x, z) <= -WALK_IN + 0.02) { bd = Math.hypot(p.x - x, p.z - z); bx = x; bz = z; }
+  }
+  // 물이 빠진 갯벌: 바다 쪽 끝(walkOut)까지 거슬러 들어온다
+  if (TIDE.open && p.z >= FLAT.walkZ0 && p.z <= FLAT.walkZ1 && p.x < -55) {
+    let x = p.x, z = p.z;
+    for (let it = 0; it < 6; it++) {
+      const f = landF(x, z) - (FLAT.walkOut - 0.05);
+      if (f <= 0) break;
+      const gx = (landF(x + 0.25, z) - landF(x - 0.25, z)) / 0.5, gz = (landF(x, z + 0.25) - landF(x, z - 0.25)) / 0.5, gl = Math.hypot(gx, gz) || 1;
+      x -= (gx / gl) * (f + 0.01); z -= (gz / gl) * (f + 0.01);
+    }
+    if (onFlat(x, z)) { const e = Math.hypot(p.x - x, p.z - z); if (e < bd) { bd = e; bx = x; bz = z; } }
   }
   const { u, w } = pierLocal(p.x, p.z);
   for (const [u0, u1, hw] of PIER_RECTS) {

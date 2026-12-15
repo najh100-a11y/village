@@ -5,7 +5,7 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic, mergeColored, mergeGeos } from './merge.js';
-import { PIER, pierPoint, onPier, onJetty, landF, WORLD_CENTER, harborBlock } from './isles.js';
+import { PIER, pierPoint, onPier, onJetty, landF, WORLD_CENTER, harborBlock, flatBlock } from './isles.js';
 
 export const SEA_Y = -1.15; // 바다 물 높이 (마을 둘레 바다 면)
 const BOAT_Y = SEA_Y - 0.13; // 배 바닥 높이 (물에 0.13만큼 잠긴다)
@@ -33,7 +33,7 @@ export function shoreGap(x, z) { return landF(x, z) - 5; }
 // 배 가운데가 (x, z)에 있어도 되는지. 왜 안 되는지도 알려 준다 ('land', 'far', 'pier')
 export function seaBlock(x, z, m = 1.0) {
   const g = shoreGap(x, z);
-  if (g < m) return 'land';
+  if (g < m || flatBlock(x, z, m)) return 'land'; // 진숲 갯벌(2026-12-15)도 땅처럼 비켜 간다
   if (g > SEA_FAR) return 'far';
   if (onPier(x, z, 0.75) || onJetty(x, z, 0.75) || harborBlock(x, z, 0.75)) return 'pier';
   return null;
@@ -47,13 +47,13 @@ function clearLine(a, b, m = 1.0) {
 // 섬 일곱 바깥을 한 바퀴 도는 바닷길 고리 (가운데에서 바깥으로 그은 줄마다, 마지막 땅에서 조금 더 나간 곳)
 const RING = (() => {
   const C = { x: WORLD_CENTER.x, z: WORLD_CENTER.z }, N = 96, out = [];
-  const land = (x, z) => shoreGap(x, z) < 0 || onPier(x, z, 0.75) || onJetty(x, z, 0.75) || harborBlock(x, z, 0.75);
+  const land = (x, z) => shoreGap(x, z) < 0 || onPier(x, z, 0.75) || onJetty(x, z, 0.75) || harborBlock(x, z, 0.75) || flatBlock(x, z, 0.5);
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
     let last = 0;
     for (let r = 0; r < 160; r += 0.5) if (land(C.x + dx * r, C.z + dz * r)) last = r;
     let r = last;
-    while (r < 190 && (shoreGap(C.x + dx * r, C.z + dz * r) < 4.5 || onPier(C.x + dx * r, C.z + dz * r, 2.5) || onJetty(C.x + dx * r, C.z + dz * r, 2.5) || harborBlock(C.x + dx * r, C.z + dz * r, 2.5))) r += 0.5;
+    while (r < 190 && (shoreGap(C.x + dx * r, C.z + dz * r) < 4.5 || onPier(C.x + dx * r, C.z + dz * r, 2.5) || onJetty(C.x + dx * r, C.z + dz * r, 2.5) || harborBlock(C.x + dx * r, C.z + dz * r, 2.5) || flatBlock(C.x + dx * r, C.z + dz * r, 3))) r += 0.5;
     out.push({ x: C.x + dx * r, z: C.z + dz * r, dx, dz });
   }
   // 이웃한 점 사이 길이 땅을 스치면 두 점을 조금씩 바깥으로 민다
@@ -114,7 +114,7 @@ export const SEA_RING = RING;
 // (잡히는 물고기 종류와 확률은 서버가 정하고 어디서나 같다).
 export const SCHOOLS = [
   { x: 60, z: 53, r: 4, T: 260, ph: 0.4 }, // 나루터 앞바다 (2026-12 새 지도: 나루터가 바닷가 마을 남동쪽으로 옮겨 왔다)
-  { x: -82, z: 14, r: 5, T: 300, ph: 2.1 }, // 보드게임 공원 서쪽 바다
+  { x: -100, z: 12, r: 4, T: 300, ph: 2.1 }, // 보드게임 공원 서쪽 바다 (2026-12-15 갯벌이 생겨서 바다 쪽으로 옮겼다. 예전 (-82, 14) 반지름 5)
   { x: -52, z: -44, r: 5, T: 280, ph: 4.0 }, // 새벽 언덕 북서쪽 바다
   { x: -30, z: 86, r: 4, T: 240, ph: 1.2 }, // 이웃 마을과 놀이동산 남쪽 바다
   { x: 77, z: 11, r: 4, T: 320, ph: 5.3 }, // 레이싱 경기장과 바닷가 마을 사이 만

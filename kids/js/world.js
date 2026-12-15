@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -32,6 +32,7 @@ import { applyLook } from './look.js';
 import { loadPacks, hasPack, put as putModel } from './models.js';
 import { townHouse, palette } from './townkit.js';
 import { buildFoodIsle } from './foodisle.js';
+import { Getbol, makeHomi } from './getbol.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
 import { buildTurtleSpot } from './turtle.js';
@@ -442,6 +443,7 @@ export class Village {
     this.buildOffering(); // 감사 헌금함과 하나님 나라 게시판 (광장)
     this.sea = new Sea(this, { signMesh }); // 나무를 심은 뒤에 짓는다 (나무 자리가 바뀌지 않게)
     this.beach = new Beach(this); // 바닷가 마을 보물 캐기 자리와 물수제비 터
+    this.getbol = new Getbol(this, { signMesh }); // 진숲 갯벌 (보드게임 공원 서쪽 만, 2026-12-15)
     buildBoardIsle(this, { signMesh }); // 보드게임 공원 (서쪽 큰길)
     this.hideIsle = buildHideIsle(this, { signMesh }); // 숨바꼭질 숲 (북쪽 큰길, 내 집 뒤)
     this.nbrIsle = buildNbrIsle(this, { signMesh }); // 이웃 마을 (남서쪽 큰길, 아이들 집이 모두 모여 있다)
@@ -2338,16 +2340,37 @@ export class Village {
     this.showTapMark(pos);
     this.reportMove(pos.x, pos.z);
   }
+  // 진숲 갯벌 거품 구멍으로 걸어간다 (도착하면 onGbDig)
+  walkToGb(i) {
+    const G = this.getbol, sp = G && G.spot(i);
+    if (!sp || !this.player || this.mode !== 'play' || !G.isActive(i)) return;
+    const p = this.player.root.position;
+    const dx = p.x - sp.x, dz = p.z - sp.z, d = Math.hypot(dx, dz) || 1;
+    const pos = new THREE.Vector3(sp.x + (dx / d) * 0.7, 0, sp.z + (dz / d) * 0.7);
+    this.resolve(pos);
+    this.target = { pos, action: () => this.on.onGbDig && this.on.onGbDig(i) };
+    this.showTapMark(pos);
+    this.reportMove(pos.x, pos.z);
+  }
+  // 그 자리로 걸어간다 (밀물에 갯벌에서 나올 때)
+  walkToPoint(x, z) {
+    if (!this.player || this.mode !== 'play') return;
+    const pos = new THREE.Vector3(x, 0, z);
+    this.resolve(pos);
+    this.target = { pos, action: null };
+    this.reportMove(pos.x, pos.z);
+  }
   // cb(): 삽을 처음 넣는 순간 부른다 (서버에 물어본다). 1.5초 동안 세 번 퍼낸 뒤 끝난다. done(item)으로 캔 것을 띄운다
-  startDig(i, cb) {
-    const sp = DIG_SPOTS[i];
+  // src: 모래사장이 아닌 곳(진숲 갯벌)에서 팔 때 { spot(i), sand(i), markDug(i), popItem(i, item) }. 갯벌에서는 호미로 판다
+  startDig(i, cb, src = null) {
+    const sp = src ? src.spot(i) : DIG_SPOTS[i];
     if (this.mode !== 'play' || this.digging || this.netting || !this.player || !sp) return false;
     this.cancelEat();
     const p = this.player.root.position;
     this.player.root.rotation.y = Math.atan2(sp.x - p.x, sp.z - p.z);
-    const shovel = makeShovel();
+    const shovel = src ? makeHomi() : makeShovel();
     this.player.hold(shovel, 1);
-    const dig = { t: 0, i, cb, shovel, asked: false, item: null, failed: false, shown: false };
+    const dig = { t: 0, i, cb, shovel, asked: false, item: null, failed: false, shown: false, src };
     this.digging = dig;
     const f = (av) => digPoseAt(av, dig.t);
     f.dig = true;
@@ -2367,11 +2390,12 @@ export class Village {
     if (!d.asked && d.t >= 0.2) { d.asked = true; try { d.cb(); } catch (e) { console.error(e); } }
     // 퍼낼 때마다 모래가 튄다
     const ph = Math.floor(d.t / 0.5);
-    if (ph !== d.ph && d.t < 1.5) { d.ph = ph; if (this.beach) this.beach.sand(d.i); }
+    const B = d.src || this.beach;
+    if (ph !== d.ph && d.t < 1.5) { d.ph = ph; if (B) B.sand(d.i); }
     if (d.failed) { this.endDig(); return; }
     if (d.t >= 1.5 && d.item && !d.shown) {
       d.shown = true;
-      if (this.beach) { this.beach.markDug(d.i); this.beach.popItem(d.i, d.item); }
+      if (B) { B.markDug(d.i); B.popItem(d.i, d.item); }
       this.player.celebrate();
     }
     if (d.shown && d.t >= 2.3) this.endDig();
@@ -3867,6 +3891,7 @@ export class Village {
       if (p.type === 'mypet') { let q = o; while (q && q.visible) q = q.parent; if (q) continue; this.petFollower(p.owner, p.item); return; }
       if (p.type === 'bug') { this.walkToBug(p.i); return; }
       if (p.type === 'dig') { this.walkToDig(p.i); return; }
+      if (p.type === 'gbdig') { this.walkToGb(p.i); return; }
       if (p.type === 'dish') { this.walkToDish(p.i); return; }
       if (p.type === 'share') { this.walkToShare(p.i); return; }
       if (p.type === 'xmas') { if (this.xmas) this.xmas.tap(p.what); if (this.on.onXmas) this.on.onXmas(p.what); return; }
@@ -3874,6 +3899,8 @@ export class Village {
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const pt = new THREE.Vector3();
     if (ray.ray.intersectPlane(plane, pt)) {
+      // 갯벌 펄은 땅보다 낮다: 누른 곳의 펄 높이로 두 번 고쳐 맞춘다
+      for (let k = 0; k < 2; k++) { const gy = groundY(pt.x, pt.z); if (gy > -0.01) break; plane.constant = -gy; if (!ray.ray.intersectPlane(plane, pt)) break; }
       this.target = { pos: pt.setY(0), action: null };
       this.showTapMark(pt);
       this.reportMove(pt.x, pt.z);
@@ -4135,7 +4162,7 @@ export class Village {
       this.tapMark.rotation.x = -Math.PI / 2;
       this.activeScene().add(this.tapMark);
     }
-    this.tapMark.position.set(pt.x, 0.05, pt.z);
+    this.tapMark.position.set(pt.x, (this.atHome ? 0 : Math.min(0, groundY(pt.x, pt.z))) + 0.05, pt.z); // 갯벌 펄 위에서는 펄 높이에
     this.tapMark.userData.life = 0.6;
     this.tapMark.visible = true;
   }
@@ -4767,6 +4794,7 @@ export class Village {
 
     if (this.sea) this.sea.update(dt, t); // 배가 먼저 움직여야 배에 탄 친구가 제자리에 붙는다
     if (this.beach) this.beach.update(dt);
+    if (this.getbol) this.getbol.update(dt);
     if (this.hideIsle) this.hideIsle.update(dt, this.time);
     if (this.tickers) for (const f of this.tickers) f(dt); // 숨바꼭질처럼 장면마다 움직이는 놀이
     this.updateRemotes(dt);
@@ -5094,6 +5122,7 @@ export class Village {
   surfaceAt(x, z) {
     if (this.atHome) return '';
     if (onHarbor(x, z)) return 'wood';
+    if (groundY(x, z) < -0.05) return 'sand'; // 갯벌 펄 (발소리는 모래밭과 같은 사각사각)
     const I = POOL_ISLE;
     if (Math.hypot(x - I.x, z - I.z) < I.r && !(Math.abs(x - POOL.x) < POOL.hw + POOL.deck + 0.3 && Math.abs(z - POOL.z) < POOL.hd + POOL.deck + 0.3)) return 'sand';
     return '';
@@ -5135,7 +5164,7 @@ export class Village {
       const want = tube ? tubePose : swimPose;
       if (av.pose !== want) { av.pose = want; resetLimbs(av); }
     }
-    const wy = sw ? (tube ? TUBE_Y + Math.sin(this.time * 2.1 + (st === this ? 0 : 1.7)) * 0.03 : SWIM_Y) : 0;
+    const wy = sw ? (tube ? TUBE_Y + Math.sin(this.time * 2.1 + (st === this ? 0 : 1.7)) * 0.03 : SWIM_Y) : (this.atHome && st === this) || (st !== this && st.inHouse) ? 0 : groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에 선다
     pos.y += (wy - pos.y) * Math.min(1, dt * 6);
     if (Math.abs(pos.y) < 0.002) pos.y = 0;
     if (tube && st === this) this.tubeBump(pos, dt);

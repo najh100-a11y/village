@@ -13,6 +13,7 @@ import { createPlay3D } from './play3d.js';
 import { ACT_ICON, ACT_TEXT, fishById, recipeById, RECIPES, FISH } from './play-data.js';
 import { BUGS, bugById, bugIcon, catchChance, RARITY_TEXT } from './bugs.js';
 import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY, BOTTLE_NOTES } from './beach-data.js';
+import { GB_KINDS, gbKind, gbIcon, GB_RARITY, inSeason, tideAt, GB_SAFETY, TIDE_P } from './getbol-data.js';
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
@@ -104,7 +105,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -156,6 +157,7 @@ async function boot() {
     onBug: (i, kind) => onBug(i, kind),
     onNet: (on) => setActivity(on ? 'bug' : ''),
     onDig: (i) => onDig(i),
+    onGbDig: (i) => onGbDig(i), // 진숲 갯벌 거품 구멍
     onDigging: (on) => setActivity(on ? 'dig' : ''),
     onDish: (i, d) => openDish(d),
     onVillager: (i) => openVillager(i),
@@ -181,6 +183,7 @@ async function boot() {
   }
   $('#loading').hidden = true;
   window.kvInfo = () => ({ ...village.renderer.info.render, programs: village.renderer.info.programs.length });
+  if (village.getbol) village.getbol.onTide = (k) => { if (state.features.getbol) onGbTide(k); }; // 진숲 갯벌 물때 알림
   if (DEMO) { window.kvEnter = (id) => village.enter(id); window.kvVillage = village; window.kvGames = () => ({ play3d, homeUI, openShop, modal, hide }); }
   maker = new Maker();
   const common = {
@@ -1534,6 +1537,83 @@ function showTreasureCard(r) {
   setTimeout(close, note ? 9000 : 6500);
 }
 
+// ---------- 진숲 갯벌 (2026-12-15) ----------
+// 물이 빠졌을 때 거품이 오르는 구멍을 호미로 살살 파서 갯벌 친구를 만나고, 살펴본 뒤 갯벌에 돌려보낸다 (서버 kids_getbol_find)
+let gbBook = null;
+async function loadGbBook() {
+  try { gbBook = await rpc('kids_getbol_book', { p_token: token() }); } catch (e) { if (e.code === 'SESSION') sessionLost(); gbBook = gbBook || { mine: {} }; }
+  return gbBook;
+}
+async function onGbDig(i) {
+  if (!state.features.getbol) { toast('진숲 갯벌은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
+  if (!playOpen()) await refreshToday();
+  if (!playOpen()) { toast(`${unlockHint()} 갯벌 친구를 만날 수 있어요!`, 3000); return; }
+  if (!tideAt().open) { toast('물이 들어와서 지금은 갯벌에 들어갈 수 없어요. 물때판에서 물이 빠지는 때를 봐요.', 3200); return; }
+  village.startDig(i, async () => {
+    try {
+      const r = await rpc('kids_getbol_find', { p_token: token() });
+      village.digResult(r.item);
+      if (gbBook) gbBook.mine[r.item] = r.count;
+      setTimeout(() => showGbCard(r), 1500);
+    } catch (e) {
+      village.digResult(null);
+      if (e.code === 'SESSION') { sessionLost(); return; }
+      toast(message(e), 2800);
+    }
+  }, village.getbol);
+}
+let gbCard = null;
+function showGbCard(r) {
+  const k = gbKind(r.item) || { name: r.name, rarity: r.rarity, say: '' };
+  if (gbCard) gbCard.remove();
+  const close = () => { if (gbCard === card) { card.remove(); gbCard = null; } };
+  const ic = h('div', { class: 'bug-ic', 'aria-hidden': 'true' });
+  ic.innerHTML = gbIcon(r.item, 56);
+  const line = r.first ? `처음 만났어요. 갯벌 도감에 올랐어요! (${r.kinds}/${GB_KINDS.length}가지)` : `지금까지 ${r.count}번 만났어요.`;
+  const card = h('div', { class: 'invite-card catch-card', role: 'status' }, ic,
+    h('div', { class: 'inv-main' },
+      h('p', {}, h('b', {}, `${josa(k.name, '을', '를')} 만났어요!`), ' ', k.say || '', ' ', line),
+      h('p', { class: 'note' }, '살펴보고 살던 갯벌에 살며시 돌려보냈어요.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: close }, '닫기'),
+        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => { close(); openBag(null, null, r.item); } }, '도감 보기'))));
+  gbCard = card;
+  document.body.append(card);
+  if (k.rarity >= 2) { confetti(); sfx.success(); } else sfx.fruit();
+  setTimeout(close, 7000);
+}
+// 물때 알림 (js/getbol.js가 부른다)
+function onGbTide(kind) {
+  if (kind === 'warn') toast('곧 밀물이 들어와요! 바닷가 풀밭 쪽으로 나갈 준비를 해요.', 3600);
+  else if (kind === 'flood') toast('밀물이 들어와요! 바닷가 풀밭으로 걸어 나가요. 진짜 갯벌에서도 물때를 꼭 지켜요.', 4200);
+  else if (kind === 'open') toast('물이 빠졌어요! 진숲 갯벌에 들어갈 수 있어요.', 2800);
+}
+// 남은 초를 '3분 20초'처럼
+const minSec = (sec) => { const t = Math.max(0, Math.round(sec)), m = Math.floor(t / 60), s2 = t % 60; return m ? (s2 ? `${m}분 ${s2}초` : `${m}분`) : `${s2}초`; };
+// 물때판: 지금 물때, 다음 물때까지, 갯벌 안전 수칙, 도감
+function openGetbolBoard() {
+  if (!state.features.getbol) { toast('진숲 갯벌은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
+  const now = h('p', { class: 'result-big' }), when = h('p', {});
+  const draw = () => {
+    const t = tideAt();
+    now.textContent = t.open ? (t.warn ? '🌊 곧 밀물이 들어와요' : '🦀 물이 빠졌어요 (간조)') : t.name === '썰물' ? '⬇️ 물이 빠지는 중 (썰물)' : t.name === '밀물' ? '⬆️ 물이 들어오는 중 (밀물)' : '🌊 물이 가득 찼어요 (만조)';
+    when.textContent = t.open ? `갯벌에 들어갈 수 있어요. 밀물까지 ${minSec(t.left)} 남았어요.` : `갯벌에 들어갈 수 없어요. ${minSec(t.left)} 뒤에 물이 빠져요.`;
+  };
+  draw();
+  const timer = setInterval(() => { if (!document.body.contains(now)) { clearInterval(timer); return; } draw(); }, 1000);
+  const body = h('div', { class: 'talk' }, now, when,
+    h('p', {}, '물이 빠지면 펄 위를 걸어 다닐 수 있어요. 거품이 보글보글 오르는 구멍을 누르면 호미로 살살 파서 갯벌 친구를 만나요. 만난 친구는 살펴보고 갯벌에 돌려보내요.'),
+    h('p', { class: 'note' }, `진짜 바다는 밀물과 썰물이 하루에 두 번씩 바뀌어요(높은 물과 다음 높은 물 사이가 약 12시간 25분). 진숲 갯벌은 놀이라서 ${TIDE_P / 60}분마다 한 바퀴 돌아요.`),
+    h('p', { class: 'note' }, "우리나라 서해안과 남해안의 갯벌 네 곳(서천, 고창, 신안, 보성-순천)이 2021년에 유네스코 세계유산 '한국의 갯벌'이 되었어요. 갯벌은 수많은 생물이 사는 집이에요."),
+    h('h3', {}, '갯벌에 갈 때 지켜요'),
+    h('ul', { class: 'gb-safe' }, GB_SAFETY.map((x) => h('li', {}, x))),
+    h('p', { class: 'note' }, '해양경찰청 갯벌 안전 수칙에서 골랐어요.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn btn-plain', type: 'button', onclick: () => modal.close() }, '닫기'),
+      h('button', { class: 'btn btn-go', type: 'button', onclick: () => { modal.close(); openBag(null, null, 'getbol'); } }, '🦀 갯벌 도감')));
+  openSheet('진숲 갯벌 물때판', body, 'talk-sheet');
+}
+
 // ---------- 가방: 곤충 도감과 내 불꽃 ----------
 let shopData = null;
 async function loadShop() {
@@ -1541,11 +1621,11 @@ async function loadShop() {
   if (rideBtn) drawRideBtn();
   return shopData;
 }
-async function openBag(focusBug, focusTreasure) {
+async function openBag(focusBug, focusTreasure, focusGb) {
   const body = h('div', { class: 'talk bag' }, h('p', { class: 'fb-empty' }, '가방을 여는 중…'));
   openSheet('내 가방', body, 'bag-sheet');
-  const [book, shop, tbook] = await Promise.all([state.features.bugs ? loadBugBook() : null, state.features.shop ? loadShop() : null,
-    state.features.beach ? loadTreasureBook() : null]);
+  const [book, shop, tbook, gb] = await Promise.all([state.features.bugs ? loadBugBook() : null, state.features.shop ? loadShop() : null,
+    state.features.beach ? loadTreasureBook() : null, state.features.getbol ? loadGbBook() : null]);
   if (!modal.isOpen) return;
   const secs = [];
   // 불꽃
@@ -1702,6 +1782,36 @@ async function openBag(focusBug, focusTreasure) {
       h('p', { class: 'note' }, `바닷가 마을 모래밭에서 반짝이는 곳을 눌러 삽으로 파요. 반짝이는 곳은 40초마다 바뀌어요. 오늘 ${(tbook && tbook.today) || 0}번 팠어요 (하루 60번까지).`), grid, detail);
     if (focusTreasure) { const t = treasureById(focusTreasure); if (t && t.rarity >= 0) show(t); }
     if (focusTreasure) secs.unshift(tr); else secs.push(tr);
+  }
+  // 갯벌 도감 (2026-12-15)
+  if (state.features.getbol) {
+    const mine = (gb && gb.mine) || {};
+    const got = GB_KINDS.filter((k) => mine[k.id]).length;
+    const detail = h('div', { class: 'bug-detail', hidden: true });
+    const shade = (id, size) => `<span style="filter:brightness(0) opacity(.28);display:inline-block">${gbIcon(id, size)}</span>`;
+    const show = (k) => {
+      const n = mine[k.id];
+      detail.hidden = false;
+      const ic = h('div', {});
+      ic.innerHTML = n ? gbIcon(k.id, 56) : shade(k.id, 56);
+      detail.replaceChildren(ic, h('div', {},
+        h('b', {}, n ? k.name : '아직 못 만난 친구'),
+        h('p', { class: 'note' }, `${GB_RARITY[k.rarity]}${n ? ` · ${n}번 만남` : ''}`),
+        h('p', {}, n ? k.desc : '물이 빠진 진숲 갯벌에서 거품이 오르는 구멍을 파 봐요.'),
+        !inSeason(k) && k.off ? h('p', { class: 'note' }, k.off) : null));
+    };
+    const grid = h('div', { class: 'bug-grid' }, GB_KINDS.map((k) => {
+      const n = mine[k.id];
+      const cell = h('button', { class: 'bug-cell' + (k.id === focusGb ? ' new' : ''), type: 'button', onclick: () => show(k) });
+      cell.innerHTML = n ? gbIcon(k.id, 48) : shade(k.id, 48);
+      cell.append(h('b', {}, n ? k.name : '???'), h('small', {}, n ? `${n}번` : GB_RARITY[k.rarity]));
+      return cell;
+    }));
+    const sec = h('section', { class: 'bag-sec' }, h('h3', {}, `🦀 갯벌 도감 (${got}/${GB_KINDS.length})`),
+      h('p', { class: 'note' }, `보드게임 공원 서쪽 바닷가의 진숲 갯벌에서 물이 빠졌을 때 거품이 오르는 구멍을 호미로 파요. 오늘 ${(gb && gb.today) || 0}번 팠어요 (하루 60번까지). 만난 친구는 살펴보고 갯벌에 돌려보내요.`), grid, detail);
+    const fk = gbKind(focusGb);
+    if (fk) show(fk);
+    if (focusGb) secs.unshift(sec); else secs.push(sec);
   }
   body.replaceChildren(...secs);
 }
@@ -2232,6 +2342,7 @@ function showNews() {
   if (state.features.trade && state.features.bakery) news.unshift(['bread1209', '새 소식! 무역 항구 빵 배가 빵 하나에 빵집에서 사는 값보다 1개 많은 열매를 줘요. 대신 빵 배는 빵을 조금만(4개쯤) 주문해요.']);
   if (state.features.expand && state.features.bakery) news.unshift(['homeeat1209', '새 소식! 우리 집 식탁에 차린 요리를 누르고 ‘먹기’를 하면 길가 나무 열매처럼 배가 아주 살짝 차요. 나무 열매와 합쳐 하루 열 번까지예요.']);
   if (state.features.race) news.unshift(['ride1214', `새 소식! 탈것 여섯 가지가 새로 나왔어요. 사이드카, 슈퍼카, SUV, 큰 트럭, 몬스터 트럭, 관광버스예요.${state.features.pets ? ' 이제 탈것을 타면 데리고 다니는 애완동물이 빈자리에 함께 타요. 사자, 기린 같은 커다란 친구는 큰 트럭 짐칸에 타요.' : ''}`]);
+  if (state.features.getbol) news.unshift(['getbol1215', '새 소식! 보드게임 공원 서쪽 바닷가에 진숲 갯벌이 생겼어요. 10분마다 물이 빠지고 들어와요. 물이 빠지면 펄 위를 걸으며 거품이 오르는 구멍을 호미로 파서 칠게, 농게, 바지락, 개불, 낙지 같은 갯벌 친구를 만나요. 밀물이 오기 전에 꼭 나와요!']);
   if (state.features.home) news.unshift(['gbed1215', "새 소식! 열매 상점 '밭' 칸에서 상자 텃밭(열매 10개)을 사서 우리 집 마당에 놓을 수 있어요. 텃밭 하나에 씨앗을 여섯 칸씩 심어 우리 밭처럼 가꿔요. 여섯 개까지 가질 수 있어요."]);
   if (state.features.field) news.unshift(['farm1214', '새 소식! 마을 들판에서 잘 가꾸면 훨씬 많이 거둬요(당근 48개, 감자 60개, 밀 80단, 쌀 78봉지). 논은 실제 벼농사처럼 중간 물떼기, 다시 물 대기, 거두기 전 물 빼기를 해야 해요. 땅 창에서 언제 하면 되는지 알려 줘요.']);
   if (state.features.turtle) news.unshift(['sea1210', '새 소식! 바다거북을 타고 잠수하면 바닷속이 훨씬 예뻐졌어요. 햇빛 줄기와 일렁이는 물결 빛, 알록달록한 산호 정원과 다시마 숲, 물고기 무리, 말미잘 곁 흰동가리, 커다란 쥐가오리를 만나요.']);
@@ -2276,7 +2387,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2294,6 +2405,7 @@ const NEWS_GO = {
   market: { go: () => goPlace('harbor_market'), goText: '📈 시세판으로 가기' },
   farm3: { go: () => openShop('garden'), goText: '🌱 열매 상점 밭 칸 보기' },
   gbed1215: { go: () => openShop('garden'), goText: '📦 상자 텃밭 보러 가기' },
+  getbol1215: { go: () => goPlace('getbol'), goText: '🦀 진숲 갯벌로 가기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
   firms: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
   quick: { go: () => quick && quick.open(), goText: '🎯 오늘 미션 열기' },
@@ -3748,6 +3860,7 @@ function onEnter(id) {
   if (state.features.works && works && works.onDoor(id)) return; // 마을 일터: 목공소, 전력 관리소, 자동차 공장, 건설 사무실, 조선소, 고칠 곳
   if (/^(co_|job_)/.test(String(id))) { toast('마을 일터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (state.features.air && air && air.onDoor(id)) return; // 진숲 비행장: 격납고, 관제탑, 빌려주는 비행기
+  if (id === 'getbol') { openGetbolBoard(); return; } // 진숲 갯벌 물때판
   if (id === 'turtle_beach') { if (!state.features.turtle) { toast('바다거북 나루는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } loadShop().then(() => turtleUI.open()); return; } // 바다거북 나루 (가진 동물을 새로 받아 본다)
   if (String(id).startsWith('air_')) { toast('비행장은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (String(id).startsWith('fp_')) { toast('들판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }

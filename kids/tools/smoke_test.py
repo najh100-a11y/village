@@ -5,7 +5,7 @@ import asyncio, sys
 from playwright.async_api import async_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8766'
-PLACES = ['job_sb_new', 'job_cf2', 'co_wood', 'mill', 'bakery', 'co_car', 'co_build', 'co_ship', 'econ_board', 'job_rd4', 'job_cf1', 'job_sb_boat', 'co_wood', 'sea', 'skip', 'ark', 'race', 'hs_tree', 'dungeon', 'carousel', 'nb_board', 'bank', 'pool', 'harbor', 'harbor_market', 'harbor_orders', 'shop', 'nanum', 'offering', 'field_office', 'field_tools', 'fp_3', 'fp_20', 'home']
+PLACES = ['job_sb_new', 'job_cf2', 'co_wood', 'mill', 'bakery', 'co_car', 'co_build', 'co_ship', 'econ_board', 'job_rd4', 'job_cf1', 'job_sb_boat', 'co_wood', 'sea', 'skip', 'ark', 'race', 'hs_tree', 'dungeon', 'carousel', 'nb_board', 'bank', 'pool', 'harbor', 'harbor_market', 'harbor_orders', 'shop', 'nanum', 'offering', 'field_office', 'field_tools', 'fp_3', 'fp_20', 'getbol', 'home']
 
 
 async def main():

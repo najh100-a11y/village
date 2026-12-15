@@ -5,6 +5,7 @@ import { toon, toonGradient } from './avatar.js';
 import { mergeStatic, mergeGeos, mergeColored } from './merge.js';
 import { inPool } from './pool.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
+import { groundY } from './isles.js';
 
 const TAU = Math.PI * 2;
 // 부품 색을 꼭짓점 색으로 합쳐 한 번에 그리는 재질 (그림·빛나는 재질은 따로 합친다)
@@ -1514,7 +1515,7 @@ export class Follower {
       // 처음이거나 너무 멀어지면(다른 섬, 놀이기구에서 내림) 주인 곁으로 바로 온다
       pos.set(tx, 0, tz);
       v.resolve(pos);
-      pos.y = 0;
+      pos.y = v.atHome ? 0 : groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에
       this.placed = true;
       this.trail = [];
     }
@@ -1542,7 +1543,7 @@ export class Follower {
         const before = pos.clone();
         pos.x = nx; pos.z = nz;
         v.resolve(pos);
-        pos.y = 0;
+        pos.y = v.atHome ? 0 : groundY(pos.x, pos.z);
         moving = before.distanceTo(pos) > step * 0.3;
         if (moving) r.rotation.y = turn(r.rotation.y, Math.atan2(tx - before.x, tz - before.z), dt * 10);
       }

@@ -8,6 +8,7 @@ import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, VEG_IDS, FLOWER_IDS, CROP
 import { WARDROBE, WARDROBE_IDS, wearItem } from './wardrobe.js';
 import { SELL_BUNDLE, SELL_DAY_DEFAULT, GIFT, GIFT_MSGS, SALES, salePrice } from './economy.js';
 import { TREASURES } from './beach-data.js';
+import { GB_KINDS, inSeason } from './getbol-data.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
@@ -431,7 +432,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -943,6 +944,35 @@ export class DemoBackend {
     this.db.bugs.push({ child: me, bug: p_bug, at: nowIso() });
     const all = this.db.bugs.filter((x) => x.child === me);
     return { bug: p_bug, count: all.filter((x) => x.bug === p_bug).length, kinds: new Set(all.map((x) => x.bug)).size };
+  }
+
+  // ---------- 진숲 갯벌 (서버 kids_getbol_find, kids_getbol_book과 같다) ----------
+  kids_getbol_find({ p_token }) {
+    const me = this.session(p_token, 'child');
+    this.gate(me);
+    const u = ((Date.now() / 1000) % 600) / 600;
+    if (!(u >= 0.10 && u < 0.755)) fail('TIDE_HIGH');
+    this.db.getbol = this.db.getbol || [];
+    const mine = this.db.getbol.filter((x) => x.child === me);
+    const last = mine.map((x) => x.at).sort().pop();
+    if (last && Date.now() - new Date(last).getTime() < 2000) fail('TOO_FAST');
+    const today = mine.filter((x) => x.at >= startOfToday()).length;
+    if (today >= 60) fail('GB_DAY');
+    const W = { chilge: 26, worm: 22, clam: 22, snail: 16, nongge: 10, razor: 9, mudskip: 6, gaebul: 5, nakji: 2 };
+    const list = GB_KINDS.filter((k) => inSeason(k));
+    const total = list.reduce((a, k) => a + W[k.id], 0);
+    let r = Math.floor(Math.random() * total), k = list[0];
+    for (const t of list) { if (r < W[t.id]) { k = t; break; } r -= W[t.id]; }
+    const first = !mine.some((x) => x.item === k.id);
+    this.db.getbol.push({ child: me, item: k.id, at: nowIso() });
+    const all = this.db.getbol.filter((x) => x.child === me);
+    return { item: k.id, name: k.name, rarity: k.rarity, first, count: all.filter((x) => x.item === k.id).length, kinds: new Set(all.map((x) => x.item)).size, today: today + 1 };
+  }
+  kids_getbol_book({ p_token }) {
+    const me = this.session(p_token, 'child');
+    const mine = {};
+    for (const t of (this.db.getbol || []).filter((x) => x.child === me)) mine[t.item] = (mine[t.item] || 0) + 1;
+    return { mine, today: (this.db.getbol || []).filter((x) => x.child === me && x.at >= startOfToday()).length };
   }
 
   // ---------- 모래사장 보물 캐기 (서버 kids_dig와 같다) ----------

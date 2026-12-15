@@ -226,6 +226,10 @@ export function createGuide(o) {
       add({ id: 'bg_' + t.id, isle: 'board', cat: 'play', icon, name: t.name, short, x: t.x + t.dx * 0.6, z: t.z + t.dz * 0.6, lbl: t.dz < -0.3 ? 'n' : t.dz > 0.3 ? 's' : t.dx > 0 ? 'e' : 'w', lock: true,
         lines: [...lines, t.id === 'mancala' ? '컴퓨터 친구(쉬움·보통·어려움)나 마을 친구와 둘이서 해요.' : '컴퓨터 친구(쉬움·보통·어려움)나 마을 친구들과 넷까지 함께해요. 방을 만들어 친구를 부르고, 빈자리에는 컴퓨터 친구를 앉혀요.'], go: { t: 'door', id: 'bg_' + t.id } });
     }
+    // 진숲 갯벌 (2026-12-15): 보드게임 공원 서쪽 바닷가 물때판
+    if (F.getbol) add({ id: 'getbol', isle: 'board', cat: 'play', icon: '🦀', name: '진숲 갯벌', label: '갯벌', short: '물 빠진 갯벌에서 갯벌 친구 만나기', x: -64.6, z: 9.3, lbl: 'w', lock: true, need: 'getbol',
+      lines: ['보드게임 공원 서쪽 바닷가에 갯벌이 있어요. 10분마다 물이 빠지고 들어와요. 물때판 바늘이 지금 물때를 가리켜요.', '물이 빠지면 펄 위를 걸어 다니며 거품이 오르는 구멍을 호미로 파요. 칠게, 농게, 바지락, 개불, 낙지 같은 갯벌 친구를 만나 살펴보고 돌려보내요. 만난 친구는 가방의 갯벌 도감에 모여요.'],
+      go: { t: 'door', id: 'getbol' } });
     // 숨바꼭질 섬: 술래 나무
     add({ id: 'hs_tree', isle: 'hide', cat: 'play', icon: '🙈', name: '술래 나무', label: '숨바꼭질', short: '숨바꼭질 하기', x: HS_TREE.x, z: HS_TREE.z + 1.4, lbl: 's', lock: true, need: 'hide',
       lines: ['술래가 나무에 눈을 가리고 30초를 세는 동안 숨을 곳 47군데(헛간, 뒤집힌 배, 나무 구멍, 옥수수밭, 놀이 터널, 흙 동굴…) 가운데 한 곳에 숨어요.',
