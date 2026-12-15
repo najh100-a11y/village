@@ -2,7 +2,7 @@
 # 진숲 노래방 곡 자료 만들기 (2026-12-15): Open Hymnal Project의 ABC 악보(퍼블릭 도메인) -> js/karaoke-data.js
 # 쓰는 법: git clone https://github.com/mzealey/openhymnal (openhymnal.org 자료를 옮겨 둔 저장소) 한 뒤
 #   python3 tools/make_karaoke.py <openhymnal 폴더> js/karaoke-data.js
-# 우리말 가사(아래 SONGS의 lines)는 영어 원문 1절의 뜻을 살려 새로 지은 것이다. 음표 하나에 한 글자, '~'는 앞 글자를 끄는 음.
+# 우리말 가사(아래 SONGS의 lines)는 새찬송가(21세기 찬송가) 1절이다. 음표 하나에 한 글자, '~'는 앞 글자를 끄는 음.
 # 줄마다 글자 수가 음표 수와 맞지 않거나 붙임줄 음에 글자를 넣으면 멈춘다.
 # 아래 ABC 해석기는 이 찬송 파일들에 쓰인 것만 읽는다 (음, 화음, 길이, 붙임줄, 임시표, 쉼표, 가사, 전주 표시 !sintro! !eintro!).
 import json, re, sys
@@ -175,36 +175,57 @@ def parse(path):
     return res
 
 
+# 기뻐하며 경배하세: 우리 찬송가책 악보는 셋째 줄 끝 '변'이 한 박 먼저 나오고(붙임줄로 넷째 줄 첫 박까지), 넷째 줄 '주'가 도-라 두 음이다.
+# 1905년 악보(아래 ABC)의 그 자리를 그렇게 고친다: 레(2박) -> 레(1박), 시(변)를 한 박 앞당겨 2박, 넷째 줄 여덟째 음 라를 도·라(반 박씩)로.
+# 반주도 '변' 박에서 G 화음이 되게 테너와 베이스를 나눈다 (알토 레는 G 화음에도 맞아 그대로)
+def tweak_joyful(sop, en, alto, ten, bas):
+    D, B = sop[46], sop[47]
+    assert D[2] == 62 and B[2] == 71 and D[1] == 2, (D, B)
+    t4 = D[0] + 1
+    D[1] = F(1)
+    B[0] = t4; B[1] = F(2)
+    A = sop[54]
+    assert A[2] == 69 and A[1] == 1, A
+    A[1] = F(1, 2); A[2] = 72
+    sop.insert(55, [A[0] + F(1, 2), F(1, 2), 69, False])
+    en.insert(55, '~')
+    for ev, m in ((ten, 55), (bas, 43)):
+        i = next(k for k, e in enumerate(ev) if e[0] == D[0] and e[2] is not None)
+        assert ev[i][1] == 2, ev[i]
+        ev[i][1] = F(1)
+        ev.insert(i + 1, [t4, F(1), m, False])
+
+# 우리말 가사: 새찬송가(21세기 찬송가, 한국찬송가공회) 1절. 목사님이 정하셨다(2026-12-15). 음표 하나에 한 글자, '~'는 앞 글자를 끄는 음
 SONGS = [
-  dict(id='jesus', file='Jesus_Loves_Me/Jesus_Loves_Me-untitled', ko='예수 나를 사랑해', en='Jesus Loves Me', known='예수 사랑하심은', tempo=104, beats=4,
+  dict(id='jesus', file='Jesus_Loves_Me/Jesus_Loves_Me-untitled', ko='예수 사랑하심을', num=563, en='Jesus Loves Me', tempo=104, beats=4,
        words='Anna B. Warner, 1860', music='William B. Bradbury, 1862',
-       lines=['예수 나를 사랑해', '성경 말씀 알려 줘', '어린 우리 주의 것', '약해도 주님 강해',
-              '주 날 사랑해', '주 날 사랑해', '주 날 사랑해', '말씀이 알려 줘'],
+       lines=['예수 사랑하심을', '성경에서 배웠네', '우리들은 약하나', '예수 권세 많도다',
+              '날 사랑하심', '날 사랑하심', '날 사랑하심', '성경에 쓰였네'],
        show=[(0, 1), (2, 3), (4, 5), (6, 7)]),
-  dict(id='manger', file='Away_In_A_Manger/Away_In_A_Manger-Mueller', ko='구유 안에 누워', en='Away in a Manger', known=None, tempo=96, beats=3,
+  dict(id='manger', file='Away_In_A_Manger/Away_In_A_Manger-Mueller', ko='그 어린 주 예수', num=114, en='Away in a Manger', tempo=96, beats=3,
        words='작자 모름, 1885', music='James R. Murray, 1887',
-       lines=['구유 안에 누워 침대도 없이', '작은 아기 예수 머리 뉘셨네', '하늘 별들이 내려다보았네', '아기 예수 건초 위에 잠들어'],
+       lines=['그 어린 주 예수 눌 자리 없어', '그 귀하신 몸이 구유에 있네', '저 하늘의 별들 반짝이는데', '그 어린 주 예수 꼴 위에 자네'],
        show=[(0,), (1,), (2,), (3,)]),
-  dict(id='silent', file='Silent_Night/Silent_Night-Stille_Nacht', ko='잠잠한 밤 거룩한 밤', en='Silent Night', known='고요한 밤 거룩한 밤', tempo=66, beats=3,
+  dict(id='silent', file='Silent_Night/Silent_Night-Stille_Nacht', ko='고요한 밤 거룩한 밤', num=109, en='Silent Night', tempo=66, beats=3,
        words='Joseph Mohr, 1818 (영어 John F. Young, 1859)', music='Franz X. Gruber, 1818',
-       lines=['잠잠한 밤', '거룩한 밤', '평안해', '환하네', '엄마 마리아', '아기 곁에', '거룩한 아기', '곱고 순해', '평안히 잠드소서', '하늘 평화 속에서'],
+       lines=['고요한 밤', '거룩한 밤', '어둠에', '묻힌 밤', '주의 부~모', '앉~아서', '감사기~도', '드~릴 때', '아기 잘도 잔다', '아기 잘도 잔~~다'],
        show=[(0, 1), (2, 3), (4, 5), (6, 7), (8,), (9,)]),
-  dict(id='joy', file='Joy_To_The_World/Joy_To_The_World-Antioch', ko='기뻐하라 주 오셨다', en='Joy to the World', known='기쁘다 구주 오셨네', tempo=84, beats=2,
+  dict(id='joy', file='Joy_To_The_World/Joy_To_The_World-Antioch', ko='기쁘다 구주 오셨네', num=115, en='Joy to the World', tempo=84, beats=2,
        words='Isaac Watts, 1719', music='Lowell Mason 편곡 (헨델의 곡에서)',
-       lines=['기뻐하라', '주 오셨다', '모두 왕을 맞자', '우리 마음 문을 열고', '주님 계실 방 드리자', '하늘 땅 다 노래해', '온 하늘 땅 다 노래해', '노래해 노래해 하늘 땅 노래해'],
-       show=[(0, 1), (2,), (3,), (4,), (5,), (6,), (7,)]),
-  dict(id='joyful', file='Joyful_Joyful_We_Adore_Thee/Joyful_Joyful_We_Adore_Thee-Ode_To_Joy', ko='기쁨으로 주를 높여', en='Joyful, Joyful, We Adore Thee', known='기뻐하며 경배하세', tempo=104, beats=4,
-       words='Henry van Dyke, 1907', music='Ludwig van Beethoven, 1824 (Edward Hodges 편곡, 1864)',
-       lines=['기쁨으로 주를 높여', '영광과 사랑의 주', '꽃이 해를 바라보듯', '마음 활짝 열어요',
-              '슬픔과 죄 구름~ 녹여', '어둔 의심 몰아내요', '영원 기쁨 주시는 주', '햇빛처럼 채워 줘'],
+       lines=['기쁘다 구주 오셨네', '만백성 맞으라', '온 교~회~여~~', '다 일~어~나~~', '다 찬양하여~라', '다~ 찬양하여~라', '다~ 찬~양 찬~양~ 하여라'],
+       show=[(0, 1), (2, 3), (4,), (5,), (6,)]),
+  dict(id='joyful', file='Joyful_Joyful_We_Adore_Thee/Joyful_Joyful_We_Adore_Thee-Ode_To_Joy', ko='기뻐하며 경배하세', num=64, en='Joyful, Joyful, We Adore Thee', tempo=104, beats=4,
+       words='Henry van Dyke, 1907', music='Ludwig van Beethoven, 1824 (Edward Hodges 편곡, 1864)', tweak=tweak_joyful, intro=(55.0, 64.0),  # 전주는 한 박 먼저 나오는 '변'부터
+       lines=['기뻐하며 경배하세', '영광의 주 하나님', '주 앞에서 우리 마음', '피어나는 꽃 같아',
+              '죄와 슬픔 사라~지고', '의심~ 구름 걷히니', '변함없는 기쁨의 주~', '밝은 빛을 주시네'],
        show=[(0, 1), (2, 3), (4, 5), (6, 7)]),
-  dict(id='grace', file='Amazing_Grace/Amazing_Grace-New_Britain', ko='놀라운 은혜', en='Amazing Grace', known='나 같은 죄인 살리신', tempo=88, beats=3,
+  dict(id='grace', file='Amazing_Grace/Amazing_Grace-New_Britain', ko='나 같은 죄인 살리신', num=305, en='Amazing Grace', tempo=88, beats=3,
        words='John Newton, 1779', music='James P. Carrell, David L. Clayton, 1831',
-       lines=['놀라운~ 은혜 그 소리', '부족한 날 살렸네~', '헤매던 나를 주님 찾으셨~네', '눈먼 나 이제 보네~'],
+       lines=['나 같은~ 죄인 살리신', '주 은혜~ 놀라워~', '잃었~던~ 생명 찾~았~고', '광명을~ 얻었네~'],
        show=[(0,), (1,), (2,), (3,)]),
-  dict(id='doxology', file='Praise_God_From_Whom_All_Blessings_Flow/Praise_God_From_Whom_All_Blessings_Flow-Old_100th', ko='모든 복 주신 하나님', en='Doxology', known='만복의 근원 하나님', tempo=100, beats=4,
+  dict(id='doxology', file='Praise_God_From_Whom_All_Blessings_Flow/Praise_God_From_Whom_All_Blessings_Flow-Old_100th', ko='만복의 근원 하나님', num=1, en='Doxology', tempo=100, beats=4,
        words='Thomas Ken, 1674', music='Louis Bourgeois로 알려짐, 1551년 무렵 (Old 100th)',
-       lines=['모든 복 주신 하나님', '온 땅의 생명 찬양해', '하늘 천사도 찬양해', '성부 성자 성령 찬양'],
+       lines=['만복의 근원 하나님', '온 백성 찬송 드리고', '저 천사여 찬송하세', '찬송 성부 성자 성령'],
        show=[(0,), (1,), (2,), (3,)]),
 ]
 
@@ -231,6 +252,18 @@ def main():
             alto, ten, bas = pick(V['S1V2'], True), pick(V['S2V1'], True), pick(V['S2V2'], False)
         else:
             alto, ten, bas = pick(V['S1'], False), pick(V['S2'], True), pick(V['S2'], False)
+        # 영어 원문 1절 (ABC 가사 그대로, 끄는 음은 '~')
+        en = []
+        for Lr in r['lines']:
+            if Lr['voice'] != ('S1V1' if two else 'S1'):
+                continue
+            for tk in Lr['tokens']:
+                en.append('~' if tk is None else tk['s'] + ('-' if tk['h'] else ''))
+        if len(en) != len(sop):
+            raise SystemExit(f"{S['id']}: 영어 가사 {len(en)} != 음표 {len(sop)}")
+        # 우리 찬송가책 악보와 다른 곳 맞추기 (노래마다)
+        if S.get('tweak'):
+            S['tweak'](sop, en, alto, ten, bas)
         # 소프라노 줄 (가사): 붙임줄로 이어진 음은 앞 음을 끈다
         n = len(sop)
         tied = [False] * n
@@ -256,15 +289,6 @@ def main():
                     k += 1
         if k != n:
             raise SystemExit(f"{S['id']}: 가사 칸 {k} != 음표 {n}")
-        # 영어 원문 1절 (ABC 가사 그대로, 끄는 음은 '~')
-        en = []
-        for Lr in r['lines']:
-            if Lr['voice'] != ('S1V1' if two else 'S1'):
-                continue
-            for tk in Lr['tokens']:
-                en.append('~' if tk is None else tk['s'] + ('-' if tk['h'] else ''))
-        if len(en) != n:
-            raise SystemExit(f"{S['id']}: 영어 가사 {len(en)} != 음표 {n}")
         for i in range(n):
             if tied[i] and en[i] != '~':
                 raise SystemExit(f"{S['id']}: 영어 붙임줄 {i}")
@@ -291,7 +315,9 @@ def main():
         acc.sort()
         total = float(sum(e[1] for e in sop_v))
         intro = r.get('intro', {}).get('S1V1' if two else 'S1')
-        if intro:
+        if S.get('intro'):  # 전주 자리를 노래마다 정한 것
+            i0, i1 = S['intro']
+        elif intro:
             i0, i1 = float(intro['sintro']), float(intro['eintro'])
         else:  # 전주 표시가 없으면 마지막 줄
             i0, i1 = float(sop[line_ranges[-1][0]][0]), total
@@ -300,7 +326,7 @@ def main():
         show = [[line_ranges[g[0]][0], line_ranges[g[-1]][1]] for g in S['show']]
         ko_line = [' '.join(''.join(w) for w in slots(S['lines'][i]) ) for i in range(len(S['lines']))]
         data.append({
-            'id': S['id'], 'ko': S['ko'], 'en': S['en'], 'known': S['known'], 'tempo': S['tempo'], 'beats': S['beats'],
+            'id': S['id'], 'ko': S['ko'], 'num': S['num'], 'en': S['en'], 'tempo': S['tempo'], 'beats': S['beats'],
             'words': S['words'], 'music': S['music'], 'setting': next((c.split('Setting:')[-1].strip() for c in r['credits'] if 'Setting:' in c), ''),
             'source': r['source'][0].replace('Music source:', '').strip() if r['source'] else '',
             'len': total, 'intro': [i0, i1],
@@ -311,7 +337,7 @@ def main():
         })
         print(S['id'], 'notes', n, 'acc', len(acc), 'len', total, 'intro', i0, i1, 'lines', [b - a for a, b in line_ranges])
     js = ['// 진숲 어린이 마을 — 진숲 노래방 곡 자료 (2026-12-15). tools/make_karaoke.py가 만든 파일: 손으로 고치지 않는다',
-          '// 곡조와 영어 가사: Open Hymnal Project(퍼블릭 도메인) ABC 악보에서 옮겼다. 우리말 가사: 영어 1절의 뜻을 살려 진숲 마을이 새로 지었다',
+          '// 곡조와 화음, 영어 가사: Open Hymnal Project(퍼블릭 도메인) ABC 악보에서 옮겼다. 우리말 가사: 새찬송가(21세기 찬송가) 1절',
           '// mel: 멜로디 [시작 박, 길이 박, MIDI, (1이면 앞 음에서 이어 끄는 음)]. acc: 반주 [시작, 길이, MIDI, 성부(1 알토, 2 테너, 3 베이스)]',
           '// koLines: [첫 음, 끝 음(다음 줄 첫 음), 우리말 가사] — 음표 하나에 한 글자, 띄어쓰기는 낱말 사이, ~는 앞 글자를 끈다',
           '// en_s: 음표마다 영어 원문 한 마디(끝 -는 다음 마디와 한 낱말, ~는 끄는 음). show: 화면에 한 번에 보이는 줄 [첫 음, 끝 음]',

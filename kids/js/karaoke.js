@@ -1,7 +1,7 @@
 // 진숲 어린이 마을 — 진숲 노래방 (2026-12-15)
 // 아이 건의 '노래방을 만들어 주세요'. 목사님: "노래방은 찬송가 등 저작권 없는 걸로"
-// 곡: 저작권이 끝난(퍼블릭 도메인) 찬송가 일곱. 곡조와 4성부 화음, 영어 1절 가사는 Open Hymnal Project의 ABC 악보에서 옮겼다(js/karaoke-data.js).
-// 우리말 가사는 교회 찬송가책의 번역 가사가 아니라, 영어 원문의 뜻을 살려 진숲 마을이 새로 지은 것이다.
+// 곡: 찬송가 일곱. 곡조와 4성부 화음, 영어 1절 가사는 Open Hymnal Project(퍼블릭 도메인)의 ABC 악보에서 옮겼다(js/karaoke-data.js).
+// 우리말 가사는 새찬송가(21세기 찬송가) 1절이다. 목사님이 '찬송가는 한국 버전으로' 하자고 정했다(2026-12-15).
 // 반주: 작은 피아노 소리(sound.js pianoKey)로 소프라노(멜로디)와 알토·테너·베이스를 친다. 전주는 악보에 표시된 마지막 줄.
 // 가사는 부르는 글자가 차오르듯 칠해진다. 멈추면 그 줄 처음부터 한 마디 세고 이어 부른다.
 import { h } from './ui.js';
@@ -13,13 +13,6 @@ const AHEAD = 0.3; // 미리 예약하는 소리 (초)
 const VEL = { 0: 0.8, 1: 0.3, 2: 0.3, 3: 0.42 }; // 멜로디, 알토, 테너, 베이스 세기
 const NUM = ['', '하나', '둘', '셋', '넷'];
 
-// '으로/로': 받침이 없거나 ㄹ 받침이면 '로'
-function ro(word) {
-  const c = word.charCodeAt(word.length - 1) - 0xAC00;
-  if (c < 0 || c > 11171) return '(으)로';
-  const j = c % 28;
-  return j === 0 || j === 8 ? '로' : '으로';
-}
 // 음표마다 가사 칸: { t: 보이는 글, w: 낱말 첫 칸인지 } 또는 null(앞 글자를 끄는 음)
 function koSlots(s) {
   const out = new Array(s.mel.length).fill(null);
@@ -55,11 +48,11 @@ export function makeKaraoke(o = {}) {
     stop();
     song = null;
     root.replaceChildren(
-      h('p', { class: 'sing-intro' }, '찬송을 골라 노래해요. 모두 오래되어 누구나 부를 수 있는(저작권이 끝난) 찬송가예요. 피아노 반주에 맞춰 칠해지는 가사를 따라 불러요.'),
+      h('p', { class: 'sing-intro' }, '찬송을 골라 노래해요. 피아노 반주에 맞춰 칠해지는 가사를 따라 불러요.'),
       h('div', { class: 'sing-list' }, SING_SONGS.map((s) => h('button', { class: 'sing-song', type: 'button', onclick: () => openSong(s) },
         h('span', { class: 'sing-ic', 'aria-hidden': 'true' }, '🎵'),
-        h('span', { class: 'sing-name' }, h('b', {}, s.ko), h('small', {}, s.en))))),
-      h('p', { class: 'note' }, '우리말 가사는 영어 원래 가사의 뜻을 살려 진숲 마을이 새로 지은 것이라, 교회 찬송가책 가사와 조금 달라요. 노래마다 영어 원래 가사로도 부를 수 있어요.'));
+        h('span', { class: 'sing-name' }, h('b', {}, s.ko), h('small', {}, `${s.num}장 · ${s.en}`))))),
+      h('p', { class: 'note' }, '가사는 새찬송가 1절이에요. 노래마다 영어 원래 가사로도 부를 수 있어요. 반주는 옛 영어 찬송가책 악보로 쳐서 몇 군데는 우리 찬송가책과 조금 다를 수 있어요.'));
   }
 
   function openSong(s) {
@@ -85,16 +78,15 @@ export function makeKaraoke(o = {}) {
         h('button', { class: 'btn btn-soft', type: 'button', onclick: () => drawList() }, '다른 노래'),
         h('button', { class: 'btn btn-go', type: 'button', onclick: () => { resumeAt = 0; start(0); } }, '한 번 더')));
     const credit = h('p', { class: 'sing-credit' },
-      `곡: ${s.music} · 영어 가사: ${s.words} · 우리말 가사: 진숲 마을이 새로 지음 · 악보와 화음: Open Hymnal Project (퍼블릭 도메인)`);
+      `우리말 가사: 새찬송가 ${s.num}장 1절 · 곡: ${s.music} · 영어 가사: ${s.words} · 악보와 화음: Open Hymnal Project (퍼블릭 도메인)`);
     ui = { mainBtn, slowBtn, melBtn, langBtn, stage, cur, next, bar, done, quiet, shown: -1, lang: null };
     root.replaceChildren(...[
       h('div', { class: 'sing-top' },
         h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => drawList() }, '← 노래 고르기'),
-        h('div', { class: 'sing-title' }, h('b', {}, s.ko), h('small', {}, s.en))),
+        h('div', { class: 'sing-title' }, h('b', {}, s.ko), h('small', {}, `새찬송가 ${s.num}장 · ${s.en}`))),
       h('div', { class: 'sing-screen' }, h('div', { class: 'sing-lights', 'aria-hidden': 'true' }), stage, cur, next, bar, done),
       h('div', { class: 'sing-ctl' }, mainBtn, againBtn, slowBtn, melBtn, langBtn),
       quiet,
-      s.known ? h('p', { class: 'note' }, `교회에서 '${s.known}'${ro(s.known)} 부르는 찬송의 영어 원래 노래예요.`) : null,
       credit].filter(Boolean));
     drawCtl();
     drawLines(0, true);
