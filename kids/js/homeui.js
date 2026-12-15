@@ -1017,7 +1017,7 @@ export function createHomeUI(o) {
     else if (e.k === 'y_slide') { if (!v.sliding) { o.sfx.jump(); v.jump(); v.say('me', '야호!'); } } // 탈 때는 world가 사다리부터 태운다
     else if (e.k === 'y_swing') { o.sfx.jump(); v.jump(); v.say('me', '야호!'); }
     else if (e.k === 'h_bed' || e.k === 'h_bunk') v.say('me', '포근해~');
-    else if (['h_fridge', 'h_sink', 'h_tv', 'h_globe', 'h_washbasin', 'h_toilet', 'h_bathtub', 'h_shower', 'h_laundry'].includes(e.k)) {
+    else if (['h_fridge', 'h_sink', 'h_tv', 'h_lamp', 'y_lamp', 'h_globe', 'h_washbasin', 'h_toilet', 'h_bathtub', 'h_shower', 'h_laundry'].includes(e.k)) {
       const r = v.homeSpace.poke(id);
       if (r === 'fridge') { o.sfx.open(); v.say('me', '시원해!'); setTimeout(() => o.sfx.close(), 2500); }
       else if (r === 'sink') { o.sfx.splash(); v.say('me', '손을 깨끗이 씻어요!'); }
@@ -1028,6 +1028,8 @@ export function createHomeUI(o) {
       else if (r === 'laundry') { o.sfx.whoosh(); v.say('me', '빨래가 빙글빙글!'); }
       else if (r === 'tv-on') { o.sfx.tap(); v.say('me', '구름이 흘러가요~'); }
       else if (r === 'tv-off') o.sfx.tap();
+      else if (r === 'lamp-on') { o.sfx.tap(); v.say('me', '불이 환하게 켜졌어요!'); }
+      else if (r === 'lamp-off') { o.sfx.tap(); v.say('me', '딸깍, 불을 껐어요.'); }
       else if (r === 'globe') { o.sfx.whoosh(); v.say('me', '빙글빙글!'); }
     }
     else if (e.k === 'h_clock') {

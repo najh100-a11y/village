@@ -128,6 +128,15 @@ function prismGeo(width, height, depth) {
 // 텔레비전 화면: 구름이 흘러가는 들판 그림 (모든 텔레비전이 같은 그림을 옆으로 흘려 보낸다)
 let tvTex = null, tvOn = null;
 const tvOff = new THREE.MeshBasicMaterial({ color: '#1E1E24' });
+// 스탠드와 정원등 켜고 끄기 (2026-12-16 아이 건의 "집에 전등을 켤 수 있으면"): 켠 등은 낮에도 환하고, 끈 등은 밤에도 빛나지 않는다
+let lampOnMat = null, lampOffMat = null;
+function lampMat(on) {
+  if (!lampOnMat) {
+    lampOnMat = new THREE.MeshToonMaterial({ color: '#FFF4CF', gradientMap: toonGradient(), emissive: new THREE.Color('#FFD27A'), emissiveIntensity: 1 });
+    lampOffMat = toon('#E4DDC8');
+  }
+  return on ? lampOnMat : lampOffMat;
+}
 function tvMat(on) {
   if (!on) return tvOff;
   if (!tvTex) {
@@ -236,7 +245,9 @@ export function buildItem(id, glow) {
       cyl(g, 0.03, 0.03, 1.25, '#6B6B78', 0, 0.66, 0, 6);
       const shade = cyl(g, 0.16, 0.3, 0.34, '#FFE08A', 0, 1.36, 0, 16);
       shade.castShadow = false;
-      ball(g, 0.11, glow('#FFF2B3'), 0, 1.24, 0, 10);
+      const bulb = ball(g, 0.11, glow('#FFF2B3'), 0, 1.24, 0, 10);
+      bulb.userData.noMerge = true; // 누르면 켜고 끈다 (poke)
+      anim.lamp = bulb;
       break;
     }
     case 'h_pot':
@@ -716,7 +727,7 @@ export function buildItem(id, glow) {
     case 'y_lamp':
       cyl(g, 0.16, 0.2, 0.12, '#4A4A55', 0, 0.06, 0, 10);
       cyl(g, 0.05, 0.06, 1.55, '#4A4A55', 0, 0.85, 0, 8);
-      ball(g, 0.22, glow('#FFF4CF'), 0, 1.78, 0, 14);
+      { const bulb = ball(g, 0.22, glow('#FFF4CF'), 0, 1.78, 0, 14); bulb.userData.noMerge = true; anim.lamp = bulb; } // 누르면 켜고 끈다 (poke)
       cyl(g, 0.02, 0.2, 0.12, '#4A4A55', 0, 2.02, 0, 10);
       break;
     case 'y_swing': {
@@ -2074,6 +2085,7 @@ export class HomeSpace {
     g.userData.pick = { type: isSeed(e.k) ? 'plant' : 'homeitem', id: e.id };
     it.obj = g;
     it.anim = made.anim;
+    if (it.anim && it.anim.lamp && it.lampOn != null) it.anim.lamp.material = lampMat(it.lampOn); // 다시 그려도 켜고 끈 것을 잇는다
     it.stage = stage;
     it.n = e.n || 0;
     (e.f === 1 ? this.itemRootUp : this.itemRoot).add(g);
@@ -2557,6 +2569,14 @@ export class HomeSpace {
     if (a.shower) { it.showerT = 3.5; return 'shower'; }
     if (a.drum) { it.drumT = 3.5; return 'laundry'; }
     if (a.tv) { it.tvOff = !it.tvOff; a.tv.material = tvMat(!it.tvOff); return it.tvOff ? 'tv-off' : 'tv-on'; }
+    if (a.lamp) {
+      // 처음에는 밤에만 저절로 빛난다. 지금 빛나 보이면 끄고, 아니면 켠다
+      if (!a.lampAuto) a.lampAuto = a.lamp.material;
+      const lit = it.lampOn != null ? it.lampOn : (a.lampAuto.emissiveIntensity || 0) > 0.3;
+      it.lampOn = !lit;
+      a.lamp.material = lampMat(it.lampOn);
+      return it.lampOn ? 'lamp-on' : 'lamp-off';
+    }
     if (a.spin) { it.spinT = 2.5; return 'globe'; }
     return null;
   }

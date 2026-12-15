@@ -298,6 +298,56 @@ function santaHat(r = 0.5) {
   return p;
 }
 
+// 산타 할아버지 인형 (마당 꾸미기, 2026-12-16 아이 건의): 빨간 옷과 모자, 하얀 수염, 등에 멘 선물 자루 (앞이 +z, 바닥 가운데가 0)
+function santa() {
+  const p = part();
+  const skin = '#F2CFA8', black = '#2B2B33', sack = '#A0703F';
+  // 장화와 다리
+  for (const sx of [-1, 1]) {
+    ball(p, 0.13, black, sx * 0.16, 0.1, 0.05, 1, 0.75, 1.3);
+    cylm(p, 0.1, 0.11, 0.36, RED, sx * 0.16, 0.32, 0, 10);
+  }
+  // 몸통: 빨간 윗옷, 아랫단 흰 털, 가운데 흰 띠, 검은 허리띠와 금빛 버클
+  ball(p, 0.42, RED, 0, 0.82, 0, 1, 1.08, 0.95);
+  const hem = mk(new THREE.TorusGeometry(0.33, 0.075, 6, 20), WHITE, 0, 0.5, 0);
+  hem.rotation.x = Math.PI / 2;
+  p.add(hem);
+  boxm(p, 0.1, 0.62, 0.06, WHITE, 0, 0.86, 0.38);
+  cylm(p, 0.415, 0.415, 0.1, black, 0, 0.8, 0, 20);
+  boxm(p, 0.16, 0.13, 0.05, GOLD, 0, 0.8, 0.41);
+  boxm(p, 0.08, 0.06, 0.06, black, 0, 0.8, 0.42);
+  // 팔: 한 팔은 손을 흔들고, 한 팔은 자루 끈을 잡는다
+  const armR = cylm(p, 0.085, 0.095, 0.48, RED, 0.5, 1.15, 0, 8);
+  armR.rotation.z = -0.6;
+  const cuff = ball(p, 0.08, WHITE, 0.635, 1.35, 0, 1.2, 0.6, 1.2);
+  cuff.rotation.z = -0.6;
+  ball(p, 0.085, GREEN, 0.67, 1.43, 0);
+  const armL = cylm(p, 0.085, 0.095, 0.48, RED, -0.45, 0.88, 0.05, 8);
+  armL.rotation.z = -0.25;
+  ball(p, 0.08, WHITE, -0.5, 0.67, 0.06, 1.2, 0.6, 1.2);
+  ball(p, 0.085, GREEN, -0.51, 0.6, 0.07);
+  // 얼굴: 살빛 머리, 하얀 수염과 콧수염, 둥근 코, 눈, 발그레한 볼
+  ball(p, 0.25, skin, 0, 1.42, 0);
+  ball(p, 0.25, WHITE, 0, 1.27, 0.08, 1.05, 1.15, 0.75);
+  for (const sx of [-1, 1]) ball(p, 0.075, WHITE, sx * 0.07, 1.36, 0.22, 1.3, 0.7, 0.8);
+  ball(p, 0.05, '#E8977E', 0, 1.42, 0.25);
+  for (const sx of [-1, 1]) {
+    ball(p, 0.028, black, sx * 0.09, 1.5, 0.215);
+    ball(p, 0.045, '#F0A0A0', sx * 0.15, 1.42, 0.18, 1, 0.7, 0.5);
+  }
+  // 모자
+  const hat = santaHat(0.235);
+  hat.position.set(0, 1.6, 0);
+  p.add(hat);
+  // 등에 멘 선물 자루와 끈
+  ball(p, 0.34, sack, -0.05, 1.0, -0.42, 1, 1.1, 0.85);
+  cylm(p, 0.09, 0.12, 0.12, sack, -0.05, 1.38, -0.42, 8);
+  ball(p, 0.06, GOLD, -0.05, 1.33, -0.42, 1.6, 0.5, 1.6);
+  const strap = boxm(p, 0.05, 0.75, 0.04, '#7A4B2E', -0.2, 1.0, 0.1);
+  strap.rotation.z = -0.55;
+  return p;
+}
+
 // 성탄 구유: 마구간과 구유에 누운 아기 예수, 마리아, 요셉, 목자, 양 둘, 지붕 위 별 (앞이 +z, 바닥 가운데가 0)
 function nativity() {
   const p = part();
@@ -548,6 +598,7 @@ export function homeDeco(id, glow) {
       g.add(s);
       break;
     }
+    case 'y_xsanta': g.add(santa()); break; // 산타 할아버지 인형
     case 'y_xtree': {
       const t = xmasTree(0.42, 4, 11);
       star(t, 0.24, 0, t.userData.top + 0.18, 0);

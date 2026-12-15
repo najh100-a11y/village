@@ -1339,7 +1339,9 @@ export class Avatar {
       this.ownMaterials.push(coat.material);
       this.body.add(coat);
     }
-    if (av.outfit === 'hoodie' || av.outfit === 'raincoat') {
+    // 비옷 모자: 다른 모자를 쓰지 않았으면 머리에 쓴다 (2026-12-16 아이 건의 "우비인데 모자도 있어야죠"). 그때는 등 뒤 모자를 두지 않는다
+    const rainHood = av.outfit === 'raincoat' && (!av.hat || av.hat === 'none');
+    if (av.outfit === 'hoodie' || (av.outfit === 'raincoat' && !rainHood)) {
       const hood = mesh(new THREE.TorusGeometry(0.2, 0.09, 10, 24), plain, 0, 0.9, -0.2);
       hood.rotation.x = 1.15;
       this.body.add(hood);
@@ -1433,6 +1435,20 @@ export class Avatar {
     hat.group.traverse((o) => { if (o.userData.ownMaterial) { this.ownMaterials.push(o.material); this.ownTextures.push(o.material.map); } });
     if (hat.covers) for (const o of hair.top) o.visible = false;
     else if (hair.lift) hat.group.position.y += hair.lift; // 높이 솟은 머리 위에 머리띠·왕관을 얹는다
+    if (rainHood) {
+      // 얼굴 쪽만 열린 둥근 모자 (비옷 천 그대로)와 얼굴 둘레 테두리
+      const hoodMat = clayMat({ map: clothTex, side: THREE.DoubleSide });
+      this.ownMaterials.push(hoodMat);
+      const open = 1.0;
+      const cover = mesh(sph(R * 1.13, 36, 20, FRONT + open, Math.PI * 2 - open * 2, 0, 2.0), hoodMat, 0, 0.03, -0.04);
+      cover.scale.copy(HS);
+      head.add(cover);
+      const rim = mesh(new THREE.TorusGeometry(R * 1.1, 0.05, 8, 30, Math.PI * 1.25), ctoon(shade(clothC, 0.15)), 0, 0.02, 0.36);
+      rim.rotation.z = -Math.PI * 0.125;
+      rim.scale.set(0.88, 0.86, 1);
+      head.add(rim);
+      for (const o of hair.top) o.visible = false;
+    }
     this.halo = null;
     hat.group.traverse((o) => { if (o.userData.bob) { o.userData.noMerge = true; this.halo = o; } });
     this.body.add(head);

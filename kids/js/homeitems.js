@@ -76,6 +76,7 @@ export const HOME_ITEMS = {
   y_xsnowman: { zone: 'yard', xmas: true, name: '눈사람', desc: '목도리를 두르고 털모자를 쓴 눈사람이에요. 녹지 않아요.', price: 2, w: 1, d: 1 },
   y_xtree: { zone: 'yard', xmas: true, name: '마당 트리', desc: '마당에 세우는 커다란 크리스마스 트리예요. 나무 밑에 선물 상자가 있어요.', price: 3, w: 2, d: 2 },
   y_xarch: { zone: 'yard', xmas: true, name: '전구 아치', desc: '사탕 줄무늬 기둥에 알록달록 전구가 반짝이는 초록 아치예요.', price: 2, w: 2, d: 1 },
+  y_xsanta: { zone: 'yard', xmas: true, noSet: true, name: '산타 할아버지', desc: '빨간 옷에 하얀 수염, 등에 선물 자루를 멘 산타 할아버지 인형이에요. 한 손을 흔들어요.', price: 2, w: 1, d: 1 },
   // 밭 (씨앗과 모종)
   s_carrot: { zone: 'garden', name: '당근 씨앗', grown: '당근', kind: 'veg', desc: '심고 이틀이 지나면 당근 3개를 거둬요.', price: 1, w: 1, d: 1 },
   s_tomato: { zone: 'garden', name: '토마토 씨앗', grown: '토마토', kind: 'veg', desc: '사흘이 지나면 토마토가 열려요. 따고 나면 하루 반 뒤에 또 열려서 세 번 거둬요.', price: 1, w: 1, d: 1 },
@@ -98,7 +99,9 @@ export const HOME_ITEMS = {
 };
 export const HOME_IDS = Object.keys(HOME_ITEMS);
 // 성탄 꾸미기 세트: 한 번 사면 여덟 가지를 하나씩 받는다 (서버 kids_shop_buy의 hx_set과 같다). 따로 사면 열매 17개
-export const XMAS_SET = { id: 'hx_set', name: '성탄 꾸미기 세트', price: 10, items: HOME_IDS.filter((id) => HOME_ITEMS[id].xmas) };
+// 산타 할아버지(noSet, 2026-12-16에 더함)는 세트에 들지 않고 따로 산다
+export const XMAS_IDS = HOME_IDS.filter((id) => HOME_ITEMS[id].xmas);
+export const XMAS_SET = { id: 'hx_set', name: '성탄 꾸미기 세트', price: 10, items: XMAS_IDS.filter((id) => !HOME_ITEMS[id].noSet) };
 export const ZONE_NAMES = { room: '방', yard: '마당', garden: '밭', kitchen: '주방', bath: '화장실' };
 export const GROUP_NAMES = { bed: '🛏️ 방', living: '🛋️ 거실', kitchen: '🍳 주방', bath: '🛁 화장실', pet: '🐾 동물 집' };
 export const isSeed = (id) => String(id).startsWith('s_');

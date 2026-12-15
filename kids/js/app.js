@@ -19,7 +19,7 @@ import { makeKaraoke } from './karaoke.js';
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
-import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET, BED_MAX } from './homeitems.js';
+import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET, XMAS_IDS, BED_MAX } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
 import { COVER_HATS } from './avatar.js';
@@ -2413,6 +2413,9 @@ function showNews() {
   if (state.features.home) news.unshift(['gbed1215', "새 소식! 열매 상점 '밭' 칸에서 상자 텃밭(열매 10개)을 사서 우리 집 마당에 놓을 수 있어요. 텃밭 하나에 씨앗을 여섯 칸씩 심어 우리 밭처럼 가꿔요. 여섯 개까지 가질 수 있어요."]);
   if (state.features.up2 && state.features.expand) news.unshift(['up1215', "새 소식! '집 넓히기'에서 2층 방(열매 25개)을 지을 수 있어요. 내 방 위에 2층 방이 생기고, 집 동쪽 바깥 나무 계단으로 올라가요. 2층에도 침대, 책상 같은 방 가구를 놓아 꾸미고, 놀러 온 친구도 함께 올라갈 수 있어요."]);
   news.unshift(['sing1215', "새 소식! 진숲 쉼터 북동쪽에 진숲 노래방이 생겼어요. '예수 사랑하심을', '나 같은 죄인 살리신', '고요한 밤 거룩한 밤' 같은 찬송가 일곱 곡을 피아노 반주에 맞춰 불러요. 영어 원래 가사로도 부를 수 있어요."]);
+  if (XMAS_ON && state.features.home && state.features.xmashome) news.unshift(['santa1216', "새 소식! 열매 상점 '🎄 성탄' 칸에 산타 할아버지(열매 2개)가 생겼어요. 선물 자루를 메고 손을 흔드는 인형이에요. 우리 집 마당에 놓아 봐요."]);
+  if (state.features.home) news.unshift(['lamp1216', '새 소식! 우리 집 스탠드와 마당 정원등을 누르면 불을 켜고 끌 수 있어요. 켠 등은 낮에도 환하게 빛나요.']);
+  if (state.features.wardrobe) news.unshift(['hood1216', '새 소식! 비옷을 입으면 이제 비옷 모자를 머리에 써요. 다른 모자를 쓰면 비옷 모자는 등 뒤로 넘어가요.']);
   if (state.features.field) news.unshift(['farm1214', '새 소식! 마을 들판에서 잘 가꾸면 훨씬 많이 거둬요(당근 48개, 감자 60개, 밀 80단, 쌀 78봉지). 논은 실제 벼농사처럼 중간 물떼기, 다시 물 대기, 거두기 전 물 빼기를 해야 해요. 땅 창에서 언제 하면 되는지 알려 줘요.']);
   if (state.features.turtle) news.unshift(['sea1210', '새 소식! 바다거북을 타고 잠수하면 바닷속이 훨씬 예뻐졌어요. 햇빛 줄기와 일렁이는 물결 빛, 알록달록한 산호 정원과 다시마 숲, 물고기 무리, 말미잘 곁 흰동가리, 커다란 쥐가오리를 만나요.']);
   // 2026-12-09: 엔진 소리 (README '엔진 소리')
@@ -2456,7 +2459,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2582,7 +2585,7 @@ function homeShopRows(shop, items, body) {
 }
 // 성탄 칸 (크리스마스 기간): 맨 위에 세트, 그 아래 집 안 물건과 마당 물건
 function xmasShopRows(shop, items) {
-  const inside = XMAS_SET.items.filter((id) => HOME_ITEMS[id].zone !== 'yard'), yard = XMAS_SET.items.filter((id) => HOME_ITEMS[id].zone === 'yard');
+  const inside = XMAS_IDS.filter((id) => HOME_ITEMS[id].zone !== 'yard'), yard = XMAS_IDS.filter((id) => HOME_ITEMS[id].zone === 'yard' && (!HOME_ITEMS[id].noSet || (shop.prices && shop.prices[id] != null)));
   const sum = XMAS_SET.items.reduce((s, id) => s + HOME_ITEMS[id].price, 0);
   const names = XMAS_SET.items.map((id) => HOME_ITEMS[id].name).join(', ');
   const set = h('div', { class: 'shop-item xmas-set' }, homeIcon('y_xtree'),
