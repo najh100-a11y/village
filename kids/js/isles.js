@@ -229,6 +229,9 @@ export function onFlat(x, z, m = 0) {
 // 진숲 쉼터 (2026-12-15): 갯벌 북쪽 끝 바닷가에 걸쳐 놓은 나무 데크 카페. 데크 위는 땅처럼 걷는다 (높이 0)
 export const CAFE = { x0: -81, x1: -70.5, z0: -9.5, z1: -3.5 };
 export const onCafe = (x, z, m = 0) => x >= CAFE.x0 - m && x <= CAFE.x1 + m && z >= CAFE.z0 - m && z <= CAFE.z1 + m;
+// 진숲 노래방 (2026-12-15): 쉼터 북동쪽 풀밭, 남쪽(쉼터와 보드게임 공원 쪽)을 보는 작은 건물. x, z는 가운데, w는 동서 너비, d는 남북 깊이
+export const SING = { x: -66, z: -14.2, w: 6.2, d: 4.4 };
+export const onSing = (x, z, m = 0) => Math.abs(x - SING.x) <= SING.w / 2 + m && Math.abs(z - SING.z) <= SING.d / 2 + m;
 // 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 그 밖은 0)
 export function groundY(x, z) {
   if (z < FLAT.z0 || z > FLAT.z1 || x > -55 || onCafe(x, z)) return 0;

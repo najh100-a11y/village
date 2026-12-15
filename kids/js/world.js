@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -34,6 +34,7 @@ import { townHouse, palette } from './townkit.js';
 import { buildFoodIsle } from './foodisle.js';
 import { Getbol, makeHomi } from './getbol.js';
 import { buildCafe, makeCup } from './cafeisle.js';
+import { buildSingRoom } from './singroom.js';
 import { CUP_SEC } from './cafe-data.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
@@ -463,6 +464,7 @@ export class Village {
     this.foodIsle = buildFoodIsle(this, { signMesh }); // 진숲 방앗간(들판 북동쪽 풍차)과 진숲 빵집(광장 남동쪽)
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
+    buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
     this.bigLabels = buildLabels(this); // 특수 건물 지붕 위 큰 이름표 (2026-12-09)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
@@ -881,8 +883,8 @@ export class Village {
     const OLD_D = DISTRICTS.filter((d) => !NEW_DISTRICTS.includes(d.id)), OLD_A = AVENUES.filter((a) => !NEW_DISTRICTS.includes(a.id));
     const ND = DISTRICTS.filter((d) => NEW_DISTRICTS.includes(d.id)), NA = AVENUES.filter((a) => NEW_DISTRICTS.includes(a.id));
     // 마을 일터(2026-12-08)와 새 회사 셋(자동차 공장, 건설 사무실과 공사 마당) 자리도 같은 방법으로 비운다
-    // 진숲 쉼터(2026-12-15) 데크와 둘레도 같은 방법으로 비운다
-    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad);
+    // 진숲 쉼터(2026-12-15) 데크와 둘레, 진숲 노래방 자리도 같은 방법으로 비운다
+    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad) || onSing(x, z, 1.4 + pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;

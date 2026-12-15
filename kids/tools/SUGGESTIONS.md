@@ -51,7 +51,7 @@
 - 이 폴더(`kids/`)가 원본이다. 고친 뒤 `python3 tools/stamp_versions.py`를 돌리고 배포한다.
 - 서버를 바꿀 때: `sql/날짜-이름.sql`로 남기고, 먼저 같은 내용 끝에 `raise exception 'RESULT %'`로 끝나는 검사 블록을 붙여 되돌리는 시험을 한 뒤 넣는다. 지우는 문장(DELETE)을 쓰지 않는다. 다른 앱의 예약 작업(planner-로 시작하는 것들)은 건드리지 않는다. 함수를 고칠 때는 지금 서버 정의를 읽어 바꿀 자리가 꼭 한 번 나오는지 확인하고 바꾼다.
 - 체험판(`js/demo.js`)도 같은 규칙으로 맞춘다.
-- 시험: 체험판을 띄워(`python3 -m http.server`) 바뀐 곳을 Playwright로 직접 해 보고, 컴퓨터와 휴대폰(390×844) 화면을 찍어 본다. `python3 tools/smoke_test.py`(서른다섯 곳 들어가기)에서 오류가 없어야 한다.
+- 시험: 체험판을 띄워(`python3 -m http.server`) 바뀐 곳을 Playwright로 직접 해 보고, 컴퓨터와 휴대폰(390×844) 화면을 찍어 본다. `python3 tools/smoke_test.py`(서른여섯 곳 들어가기)에서 오류가 없어야 한다.
 - README에 무엇을 왜 바꿨는지 ~다체로 남기고, 아이들 눈에 보이는 기능이면 새 소식(`js/app.js`의 news)에 한 줄 넣는다.
 - 배포: 커밋 전에 바뀐 내용에 선생님 설정 코드, 전자우편 주소가 들어가지 않았는지 살핀다. 커밋 메시지는 `kids: ...`로 쓰고 끝에 정해진 두 줄(Co-Authored-By, Claude-Session)을 붙인다. 깃허브 페이지 배포가 끝날 때까지 기다리고 실제 주소에서 바뀐 파일을 확인한다.
 - 체험판 아티팩트: `python3 tools/build_demo.py <출력 폴더> <gltf-transform 설치 폴더>`로 만들고, 바뀐 파일만 다시 게시한다(게시 전에 게시된 파일을 읽어 다른 사람이 고친 것이 없는지 본다).
