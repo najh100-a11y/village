@@ -159,6 +159,8 @@ export function setUp(on) {
   if (UP_ON && i < 0) INDOOR.push('up');
   if (!UP_ON && i >= 0) INDOOR.splice(i, 1);
 }
+// 불을 켜고 끄는 곳 (2026-12-16). 차례가 친구와 주고받는 비트 차례다: 뒤에만 더한다
+export const LIGHT_IDS = ['room', 'living', 'kitchen', 'room2', 'room3', 'bath', 'up', 'hall'];
 export const hasUp = (rooms) => Array.isArray(rooms) && rooms.includes('up');
 export const isIndoor = (z) => INDOOR.includes(z);
 export const SLOT_W = 8;

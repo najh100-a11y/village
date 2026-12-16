@@ -332,6 +332,14 @@ const SKY = {
   night: { sky: '#2E3E6E', hemiSky: '#9DB2F0', hemiGround: '#3E5A48', hemi: 0.95, sun: '#BFD0FF', sunI: 0.7, glow: 1 },
 };
 // 바닷속 물빛과 빛 (underwater): 얕은 곳, 깊은 곳(바닥 14m), 하늘빛, 땅빛, 햇빛
+// 내 집 방 불 기억 (이 기기에만. 집 주인 id마다)
+function loadLights(house) {
+  try { const v = JSON.parse(localStorage.getItem(`kv-lights-${house}`) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; }
+}
+function saveLights(house, st) {
+  try { if (house) localStorage.setItem(`kv-lights-${house}`, JSON.stringify(st)); } catch (e) { /* 기억하지 못해도 된다 */ }
+}
+const HOME_WARM = new THREE.Color('#FFE2B8'); // 밤에 방 불을 켜면 이 빛깔 쪽으로
 const UW = { shallow: new THREE.Color('#38B4D2'), deep: new THREE.Color('#0F5D84'), abyss: new THREE.Color('#0A3F68'), hemi: new THREE.Color('#C9F4FF'), ground: new THREE.Color('#3E8EA6'), sun: new THREE.Color('#CDEFFF'), tmp: new THREE.Color() };
 // 날씨에 따라 하늘과 빛을 바꾼다. k: 하늘이 회색으로 바뀌는 정도, g: 회색의 밝기, sun·hemi: 햇빛·하늘빛 배율, fog: 안개 거리 배율
 const WEATHER_LOOK = {
@@ -3479,7 +3487,7 @@ export class Village {
     if (!this.atHome || !this.house || !this.on.onHouseMove || !this.player) return;
     if (!extra.a && !extra.u && !this.houseCompany()) return;
     const H = this.homeSpace, pr = this.player.root, p = H.toLocal(pr.position);
-    const m = { h: this.house, x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(this.homeFloor === 1 ? { f: 1 } : {}), ...extra };
+    const m = { h: this.house, x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(this.homeFloor === 1 ? { f: 1 } : {}), ...H.lightState(), ...extra }; // 방 불 상태도 함께 (lo, lp, lv)
     if (this.sitting && this.sitting.home) {
       m.y = +pr.position.y.toFixed(2); m.ro = +pr.rotation.y.toFixed(2); if (this.sitting.lie) m.l = 1;
       if (this.sitting.swing) { // 그네: 앉은 자리 대신 그네 가운데와 흔들리는 크기를 알린다
@@ -3508,6 +3516,7 @@ export class Village {
       r.via = [];
     }
     this.syncHouse(r);
+    if (this.inMyHouse(r) && Number.isFinite(p.lv)) this.homeSpace.mergeLights(p); // 친구가 켜고 끈 방 불
     // 내가 있는 집에 친구가 막 들어오면 내 자리를 알려 준다
     if (p.a && r.house && this.inMyHouse(r) && was !== r.house) this.sendHouse();
     return { was, now: r.house };
@@ -3969,6 +3978,7 @@ export class Village {
     for (const f of this.petsOf('me')) roots.push(f.root);
     const fl = this.homeFloor === 1 ? 1 : 0; // 2층 집: 지금 있는 층의 것만 누른다
     for (const h of ray.intersectObjects(roots, true)) {
+      if (h.object.userData.noPick) continue; // 스탠드 빛, 방 바닥 빛
       let hidden = false;
       for (let q = h.object; q; q = q.parent) if (!q.visible) { hidden = true; break; } // 감춘 것(1층에 있을 때의 2층 물건)은 지나친다
       if (hidden) continue;
@@ -3984,6 +3994,7 @@ export class Village {
       if (p.type === 'stairs') { this.walkStairs(); return true; } // 2층 바깥 계단
       if (p.type === 'mypet') { this.petFollower(p.owner, p.item); return true; }
       if (p.type === 'tabledish') { if (this.on.onTableDish) this.on.onTableDish(p.table, p.slot); return true; } // 식탁에 차린 요리 (2026-12-09)
+      if (p.type === 'lightsw') { this.pressLight(p.sp); return true; } // 방 불 스위치 (2026-12-16)
       // 애완동물 집에서 쉬는 동물: 누르면 깨어나 깡충 (걸어가지 않는다)
       if (p.type === 'restpet') { const info = H.pokeRest(p.item); if (info && this.on.onRestPet) this.on.onRestPet(info); return true; }
       if (p.type === 'homeitem' && H.slidePath && H.slidePath(p.id)) {
@@ -4019,6 +4030,47 @@ export class Village {
       }
     }
     return false;
+  }
+  // ---------- 방 불 (2026-12-16) ----------
+  // 내가 선 방의 불에 따라 하늘빛(hemi)과 햇빛(sun)을 줄이거나 따뜻하게 한다. 낮에는 조금, 밤에는 크게.
+  // 켬: 밤일수록 따뜻하고 조금 밝게 / 끔: 어둡게 (켠 스탠드가 있으면 덜 어둡고 따뜻하게) / 꾸미는 중이나 마당은 그대로
+  homeLightTarget() {
+    const H = this.homeSpace;
+    const night = { night: 1, dusk: 0.55, dawn: 0.45 }[this.phase] || 0;
+    if (!this.atHome || !H || this.mode !== 'play' || !this.player) return { k: 1, ks: 1, warm: 0, night };
+    const L = H.lightAt(this.player.root.position);
+    if (!L) return { k: 1, ks: 1, warm: 0, night };
+    if (L.on) return { k: 1 + 0.15 * night, ks: 1, warm: 0.5 * night, night };
+    const dk = 0.25 + 0.42 * night; // 끈 방이 어두워지는 정도 (낮 0.25, 밤 0.67)
+    if (L.lamps) return { k: 1 - dk * 0.5, ks: 1 - dk * 0.6, warm: 0.38 * night, night };
+    return { k: 1 - dk, ks: 1 - dk * 0.8, warm: 0, night };
+  }
+  homeLightTick(dt) {
+    const hl = this.hl || (this.hl = { k: 1, ks: 1, warm: 0, dirty: true });
+    const t = this.homeLightTarget();
+    if (this.atHome && this.homeSpace) this.homeSpace.tickLights(this.glowLevel || 0, t.night);
+    const near = Math.abs(hl.k - t.k) < 0.002 && Math.abs(hl.ks - t.ks) < 0.002 && Math.abs(hl.warm - t.warm) < 0.002;
+    if (near && !hl.dirty) return;
+    const a = near ? 1 : Math.min(1, dt * 5); // 0.2초쯤에 거의 다 바뀐다
+    hl.k += (t.k - hl.k) * a; hl.ks += (t.ks - hl.ks) * a; hl.warm += (t.warm - hl.warm) * a;
+    hl.dirty = false;
+    if (this.hemiBase == null || !this.hemiColBase || this.uwSave) return; // 바닷속에서는 바닷속 빛이 정한다
+    if (!this.flashOn) this.hemi.intensity = this.hemiBase * hl.k;
+    this.sun.intensity = this.sunBase * hl.ks;
+    this.hemi.color.copy(this.hemiColBase).lerp(HOME_WARM, hl.warm);
+  }
+  // 벽 스위치를 누르면: 스위치 앞으로 걸어가서 켜고 끈다 (같은 집 친구에게도 알린다)
+  pressLight(id) {
+    const H = this.homeSpace;
+    const st = H && H.switchStand(id);
+    if (!st) return;
+    this.target = { pos: st.pos, reach: 6, action: () => {
+      this.faceTo(st.face);
+      const on = H.toggleLight(id);
+      this.sendHouse();
+      if (this.on.onLightSwitch) this.on.onLightSwitch(id, on);
+    } };
+    this.showTapMark(st.pos);
   }
   // ---------- 2층 집 계단 (2026-12-15) ----------
   // 내 집 바깥 계단: 1층이면 계단 아래로 걸어가서 오르고, 2층이면 층계참으로 가서 내려온다
@@ -4191,6 +4243,8 @@ export class Village {
     H.forceShell = false;
     H.look = lookOf(plan && plan.look); // 집 모양과 지붕 색 (setPlan이 이 모양으로 짓는다)
     H.lookAuto = (plan && plan.auto) || null;
+    H.setLightState(visiting ? null : loadLights(house)); // 방 불: 내 집은 지난번 그대로, 친구 집은 모두 켠 채로 시작해 친구들 것을 따른다
+    H.onLights = visiting ? null : (st) => saveLights(house, st);
     H.setPlan((plan && plan.rooms) || [], (plan && plan.style) || {});
     H.setLayout(layout || []);
     const door = this.doors.find((d) => d.id === 'home');
@@ -4724,6 +4778,9 @@ export class Village {
     this.hemi.intensity = this.hemiBase;
     this.sun.color.set(s.sun);
     this.sun.intensity = s.sunI * w.sun;
+    this.sunBase = this.sun.intensity;
+    this.hemiColBase = this.hemi.color.clone();
+    if (this.hl) this.hl.dirty = true; // 방 불 밝기를 새 바탕 위에 다시 얹는다
     this.fogNear = w.near;
     this.fogFar = w.far;
     // 비·눈이 오면 나비는 쉰다
@@ -4892,7 +4949,7 @@ export class Village {
     const bolt = wf.flash;
     if (fwF > 0 || bolt > 0 || this.flashOn) {
       const base = this.hemiBase != null ? this.hemiBase : SKY[this.phase || 'day'].hemi;
-      this.hemi.intensity = base + fwF * (this.phase === 'night' || this.phase === 'dusk' ? 0.8 : 0.25) + bolt * 1.6;
+      this.hemi.intensity = base * (this.hl ? this.hl.k : 1) + fwF * (this.phase === 'night' || this.phase === 'dusk' ? 0.8 : 0.25) + bolt * 1.6;
       if (this.skyBase) {
         this.scene.background.copy(this.skyBase).lerp(new THREE.Color('#F4F6FF'), bolt * 0.45);
         this.scene.fog.color.copy(this.scene.background);
@@ -4913,6 +4970,7 @@ export class Village {
       H.scene.fog.color.copy(this.scene.fog.color);
       H.update(dt);
     }
+    this.homeLightTick(dt);
 
     // 숲지기
     const g = this.guide;
@@ -5188,7 +5246,7 @@ export class Village {
         this.stuck = moving ? 0 : (this.stuck || 0) + dt;
         if (this.stuck > 0.5) {
           const act = this.target.action;
-          const close = this.target.pos.distanceTo(p) < 2.2;
+          const close = this.target.pos.distanceTo(p) < (this.target.reach || 2.2); // 방 스위치는 가구에 막혀도 같은 방이면 누른다
           this.target = null;
           this.stuck = 0;
           if (act && close) act();

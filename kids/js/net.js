@@ -111,7 +111,13 @@ export function clean(type, p) {
     if (typeof p.h !== 'string' || !ID_RE.test(p.h) || !num(p.x) || !num(p.z)) return null;
     const out = { h: p.h, x: p.x, z: p.z };
     if (num(p.tx) && num(p.tz)) { out.tx = p.tx; out.tz = p.tz; }
-    if (num(p.y) && p.y >= 0 && p.y < 3 && num(p.ro)) { out.y = p.y; out.ro = p.ro; if (p.l === 1) out.l = 1; }
+    if (num(p.y) && p.y >= 0 && p.y < 6 && num(p.ro)) { out.y = p.y; out.ro = p.ro; if (p.l === 1) out.l = 1; } // 2층(바닥 2.66) 침대·의자까지
+    if (p.f === 1) out.f = 1; // 2층에 있다 (2026-12-15)
+    // 방 불 (2026-12-16): lo 끈 방 비트, lp 끈 등 id, ln 켠 등 id, lv 바꾼 차례
+    if (Number.isInteger(p.lv) && p.lv >= 0 && p.lv < 1e7 && Number.isInteger(p.lo) && p.lo >= 0 && p.lo < 65536) {
+      const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[\w-]{1,24}$/.test(x)).slice(0, 40) : []);
+      out.lv = p.lv; out.lo = p.lo; out.lp = ids(p.lp); out.ln = ids(p.ln);
+    }
     if (num(p.w) && p.w >= 0 && p.w <= 1.2) out.w = p.w; // 그네를 타는 중 (흔들리는 크기)
     if (p.sl === 1) out.sl = 1; // 미끄럼틀을 타기 시작했다 (x·z는 사다리 아래)
     if (p.a === 1) out.a = 1;

@@ -1072,8 +1072,8 @@ export function createHomeUI(o) {
       else if (r === 'laundry') { o.sfx.whoosh(); v.say('me', '빨래가 빙글빙글!'); }
       else if (r === 'tv-on') { o.sfx.tap(); v.say('me', '구름이 흘러가요~'); }
       else if (r === 'tv-off') o.sfx.tap();
-      else if (r === 'lamp-on') { o.sfx.tap(); v.say('me', '불이 환하게 켜졌어요!'); }
-      else if (r === 'lamp-off') { o.sfx.tap(); v.say('me', '딸깍, 불을 껐어요.'); }
+      else if (r === 'lamp-on') { o.sfx.tap(); v.say('me', '불이 환하게 켜졌어요!'); v.sendHouse(); } // 같은 집 친구 화면에서도 (2026-12-16)
+      else if (r === 'lamp-off') { o.sfx.tap(); v.say('me', '딸깍, 불을 껐어요.'); v.sendHouse(); }
       else if (r === 'globe') { o.sfx.whoosh(); v.say('me', '빙글빙글!'); }
     }
     else if (e.k === 'h_clock') {

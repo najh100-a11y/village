@@ -174,6 +174,7 @@ async function boot() {
     onRideMove: (n, k) => { rideEngine(n); if (rideEng) rideEng.set(Math.min(1, k)); },
     onPlant: (id) => homeUI && homeUI.onPlant(id),
     onHomeItem: (id) => homeUI && homeUI.onHomeItem(id),
+    onLightSwitch: (id, on) => { sfx.tap(); village.say('me', on ? '불을 켰어요' : '불을 껐어요'); }, // 방 벽 스위치 (2026-12-16)
     onSlide: (k) => homeUI && homeUI.onSlide(k), // 미끄럼틀: 'go' 미끄러지기 시작, 'done' 다 탔다
     onCritterSound: (kind, soft) => { if (kind === 'bird') sfx.tweet(); else if (kind === 'cat') sfx.meow(soft); else sfx.bark(soft); },
   });
@@ -2412,6 +2413,7 @@ function showNews() {
   if (state.features.getbol) news.unshift(['getbol1215', '새 소식! 보드게임 공원 서쪽 바닷가에 진숲 갯벌이 생겼어요. 10분마다 물이 빠지고 들어와요. 물이 빠지면 펄 위를 걸으며 거품이 오르는 구멍을 호미로 파서 칠게, 농게, 바지락, 개불, 낙지 같은 갯벌 친구를 만나요. 밀물이 오기 전에 꼭 나와요!']);
   if (state.features.home) news.unshift(['gbed1215', "새 소식! 열매 상점 '밭' 칸에서 상자 텃밭(열매 10개)을 사서 우리 집 마당에 놓을 수 있어요. 텃밭 하나에 씨앗을 여섯 칸씩 심어 우리 밭처럼 가꿔요. 여섯 개까지 가질 수 있어요."]);
   if (state.features.up2 && state.features.expand) news.unshift(['up1215', "새 소식! '집 넓히기'에서 2층 방(열매 25개)을 지을 수 있어요. 내 방 위에 2층 방이 생기고, 집 동쪽 바깥 나무 계단으로 올라가요. 2층에도 침대, 책상 같은 방 가구를 놓아 꾸미고, 놀러 온 친구도 함께 올라갈 수 있어요."]);
+  if (state.features.home) news.unshift(['light1216', '새 소식! 우리 집 방마다 벽에 전등 스위치가 생겼어요. 스위치를 누르면 방 불을 켜고 끄고, 밤에 불을 끄면 방이 어두워져요. 스탠드도 누르면 따로 켜고 꺼요.']);
   news.unshift(['sing1215', "새 소식! 진숲 쉼터 북동쪽에 진숲 노래방이 생겼어요. '예수 사랑하심을', '나 같은 죄인 살리신', '고요한 밤 거룩한 밤' 같은 찬송가 일곱 곡을 피아노 반주에 맞춰 불러요. 영어 원래 가사로도 부를 수 있어요."]);
   if (XMAS_ON && state.features.home && state.features.xmashome) news.unshift(['santa1216', "새 소식! 열매 상점 '🎄 성탄' 칸에 산타 할아버지(열매 2개)가 생겼어요. 선물 자루를 메고 손을 흔드는 인형이에요. 우리 집 마당에 놓아 봐요."]);
   if (state.features.home) news.unshift(['lamp1216', '새 소식! 우리 집 스탠드와 마당 정원등을 누르면 불을 켜고 끌 수 있어요. 켠 등은 낮에도 환하게 빛나요.']);
@@ -2460,7 +2462,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2482,6 +2484,7 @@ const NEWS_GO = {
   cafe1215: { go: () => goPlace('cafe'), goText: '☕ 진숲 쉼터로 가기' },
   sing1215: { go: () => goPlace('sing'), goText: '🎤 진숲 노래방으로 가기' },
   up1215: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🏠 우리 집으로 가기' },
+  light1216: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🏠 우리 집으로 가기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
   firms: { go: () => works && works.openJobs(), goText: '🔨 마을 일자리 보기' },
   quick: { go: () => quick && quick.open(), goText: '🎯 오늘 미션 열기' },

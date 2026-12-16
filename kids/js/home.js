@@ -8,7 +8,7 @@ import { makeTree } from './isles.js';
 import {
   HOME_ITEMS, HARVEST, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed, setBeds, bedAt,
   WALLS, FLOORS, BUILD_IDS, PLAN, HALL, HALL_STYLE, hallRect, doorList, setRooms, builtRooms, spaces, styleOf, cookAt,
-  UP, UP_Y, STAIR, STAIR_BOTTOM, STAIR_TOP, LANDING, UP_DOOR, setUp,
+  UP, UP_Y, STAIR, STAIR_BOTTOM, STAIR_TOP, LANDING, UP_DOOR, setUp, LIGHT_IDS,
 } from './homeitems.js';
 import { buildShell, wallSkin, lookOf, roofColor } from './houses.js';
 import { PET_ITEMS } from './pets-data.js';
@@ -116,6 +116,20 @@ function m(geo, mat, x = 0, y = 0, z = 0) {
 const box = (g, w, h, d, c, x, y, z) => { const o = m(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? toon(c) : c, x, y, z); g.add(o); return o; };
 const cyl = (g, rt, rb, h, c, x, y, z, seg = 16) => { const o = m(new THREE.CylinderGeometry(rt, rb, h, seg), typeof c === 'string' ? toon(c) : c, x, y, z); g.add(o); return o; };
 const ball = (g, r, c, x, y, z, seg = 12) => { const o = m(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), typeof c === 'string' ? toon(c) : c, x, y, z); g.add(o); return o; };
+// 방 불 (2026-12-16): 불 켠 방 바닥에 번지는 따뜻한 빛 (가운데가 밝은 둥근 무늬, 한 번만 만든다)
+let poolTex = null;
+function lightPoolTex() {
+  if (poolTex) return poolTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(0.45, 'rgba(255,200,130,0.55)'); gr.addColorStop(1, 'rgba(255,190,120,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  poolTex = new THREE.CanvasTexture(c);
+  poolTex.colorSpace = THREE.SRGBColorSpace;
+  return poolTex;
+}
+const SW_ON = toon('#F6A24C'), SW_OFF = toon('#8E8576');
 function hash(s) { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) | 0; return Math.abs(x); }
 function prismGeo(width, height, depth) {
   const s = new THREE.Shape();
@@ -1404,6 +1418,10 @@ export class HomeSpace {
     this.upLot = false; // 2층 짓기 팻말을 세울지 (내 집이고 2층 짓기가 열렸을 때)
     this.upOn = false; // 2층이 있는지 (enterHome이 서버 rooms의 'up'으로 정한다)
     this.upG = null; // 2층 방 (1층에 있을 때 감춘다)
+    // 방 불 (2026-12-16): off 끈 방, lamp 끈 스탠드(물건 id), lv 바꾼 차례 (같은 집 친구와 맞출 때 더 나중 것을 따른다)
+    this.lights = { off: new Set(), lamp: new Map(), lv: 0 }; // off: 끈 방, lamp: 누른 등(true 켬, false 끔. 없으면 밤에만 저절로), lv: 바꾼 차례
+    this.lightParts = []; // 방마다 { id, nub, mat, pool }
+    this.onLights = null; // 불 상태가 바뀌면 (내 집이면 기억해 둔다)
     this.upObs = []; // 2층 벽과 층계참 난간
     this.editFloor = null; // 꾸미기 중 보는 층 (0, 1. 꾸미지 않으면 null)
     this.kitchenSpot = null;
@@ -1589,6 +1607,8 @@ export class HomeSpace {
     this.upG = null;
     this.areaDoors = [];
     this.kitchenSpot = null;
+    for (const L of this.lightParts) { L.mat.dispose(); L.pool.material.dispose(); }
+    this.lightParts = [];
   }
   buildHouse() {
     const v = this.v;
@@ -1727,6 +1747,7 @@ export class HomeSpace {
     if (this.lotOn !== false && this.rooms.length < BUILD_IDS.length) this.buildLot(G);
     if (this.lotOn !== false && this.upLot && !this.upOn) this.buildUpSign(G);
     this.areaDoors = doors.map((d) => ({ a: d.a, b: d.b, pa: d.pa, pb: d.pb }));
+    for (const r of rects) this.addLight(G, r, 0, doors, rects); // 방마다 벽 스위치와 벽등
     if (this.upOn) this.buildUp(G);
     this.buildShellFor(G, rects, doors);
     this.root.add(G);
@@ -1776,6 +1797,7 @@ export class HomeSpace {
     up.add(walls);
     this.houseFades.push(v.makeFadeable(walls, HOME_O.x + (U.x0 + U.x1) / 2, HOME_O.z + U.z0, 4.2));
     G.add(up);
+    this.addLight(up, { id: 'up', ...UP }, Y, [], []);
     // 바깥 계단: 남쪽(땅)에서 북쪽(층계참)으로 오른다. 디딤판 열둘, 양옆 옆판과 난간
     const S = STAIR, sg = new THREE.Group();
     const n = 12, L = S.z1 - S.z0, wood = '#B07F4E', dark = '#7A5233';
@@ -1825,6 +1847,134 @@ export class HomeSpace {
     return this.shellWant() === 1;
   }
   // 주방 조리대 뒤 벽의 타일과 걸이 (face: 주방 쪽 벽 면의 z)
+  // ---------- 방 불 (2026-12-16) ----------
+  // 방마다 뒤(북쪽) 벽 가운데 위에 벽등, 그 아래 스위치, 바닥에 번지는 빛. 다른 방이 뒤에 붙은 벽은 벽 두께만큼 띄운다.
+  // 밝기는 world가 내가 선 방의 불(켬·끔, 켠 스탠드)과 시간(밤일수록 크게)에 따라 정한다 (homeLightTarget)
+  addLight(parent, r, y0, doors, rects) {
+    const id = r.id, cx = (r.x0 + r.x1) / 2;
+    // 벽등: 문 위를 피해 뒤 벽 가운데 위 (주방은 타일 옆). 스위치는 그 바로 아래 (아이 손 높이)
+    let lx = id === 'kitchen' ? r.x0 + 5.6 : cx;
+    if (doors.some((d) => d.wall === 'z' && Math.abs(d.w - r.z0) < 0.01 && Math.abs(d.c - lx) < 1.1)) lx -= 2.4; // 내 방 뒤 화장실 문
+    const sx = lx;
+    const shared = y0 === 0 && rects.some((q) => q !== r && sx > q.x0 && sx < q.x1 && Math.abs(q.z1 - r.z0) < 0.01);
+    const face = r.z0 + (shared ? 0.1 : 0) + 0.02;
+    const g = new THREE.Group();
+    // 스위치: 흰 판과 손잡이 (켜면 위, 끄면 아래)
+    box(g, 0.36, 0.48, 0.03, '#FFFDF7', sx, y0 + 1.35, face);
+    box(g, 0.42, 0.54, 0.02, '#C9B79A', sx, y0 + 1.35, face - 0.006);
+    const nub = box(g, 0.14, 0.17, 0.06, '#F6A24C', sx, y0 + 1.43, face + 0.035);
+    g.userData.pick = { type: 'lightsw', sp: id };
+    parent.add(g);
+    this.pickRoots.push(g);
+    this.housePicks.push(g);
+    const lamp = new THREE.Group();
+    box(lamp, 0.34, 0.12, 0.08, '#C99862', lx, y0 + 2.12, face + 0.02);
+    const mat = new THREE.MeshToonMaterial({ color: '#FFF4D6', gradientMap: toonGradient(), emissive: new THREE.Color('#FFD27A'), emissiveIntensity: 0 });
+    const bulb = m(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat, lx, y0 + 2.06, face + 0.12);
+    bulb.rotation.x = Math.PI; // 아래로 향한 반구 갓
+    bulb.castShadow = false;
+    lamp.add(bulb);
+    parent.add(lamp);
+    // 바닥 빛: 방 크기만큼 (밤에 불을 켜면 보인다)
+    const w = r.x1 - r.x0, d = r.z1 - r.z0;
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.95, d * 0.95), new THREE.MeshBasicMaterial({ map: lightPoolTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(cx, y0 + 0.075, (r.z0 + r.z1) / 2 - d * 0.05);
+    pool.renderOrder = 2;
+    pool.userData.noPick = true;
+    parent.add(pool);
+    this.lightParts.push({ id, nub, mat, pool, ny: y0 + 1.43 });
+    this.drawSwitch(this.lightParts[this.lightParts.length - 1]);
+  }
+  lightOn(id) { return !this.lights.off.has(id); }
+  // 등이 지금 빛나는지: 누른 적이 없으면 예전처럼 밤에만 저절로 빛난다
+  lampOn(itemId) { const st = this.lights.lamp.get(itemId); return st === undefined ? (this.v.glowLevel || 0) > 0.3 : st; }
+  paintLamp(it) {
+    const a = it.anim, st = this.lights.lamp.get(it.e.id);
+    if (a && a.lamp && a.lampAuto) a.lamp.material = st === undefined ? a.lampAuto : lampMat(st);
+  }
+  drawSwitch(L) { const on = this.lightOn(L.id); L.nub.position.y = L.ny + (on ? 0 : -0.16); L.nub.material = on ? SW_ON : SW_OFF; }
+  // 스위치 누르기: 켜고 끈다. 바꾼 차례(lv)를 하나 올린다
+  toggleLight(id) {
+    const L = this.lights;
+    if (L.off.has(id)) L.off.delete(id); else L.off.add(id);
+    L.lv++;
+    for (const P of this.lightParts) if (P.id === id) this.drawSwitch(P);
+    if (this.onLights) this.onLights(this.lightState());
+    return this.lightOn(id);
+  }
+  // 등 누르기: 지금 빛나 보이면 끄고, 아니면 켠다 (누른 뒤로는 낮밤과 상관없이 그대로)
+  toggleLamp(itemId) {
+    const L = this.lights, on = !this.lampOn(itemId);
+    L.lamp.set(itemId, on);
+    L.lv++;
+    const it = this.items.get(itemId);
+    if (it) this.paintLamp(it);
+    if (this.onLights) this.onLights(this.lightState());
+    return on;
+  }
+  // 주고받는 모양: lo 끈 방 비트(LIGHT_IDS 차례), lp 끈 등 id, ln 켠 등 id (둘 다 없는 등은 밤에만 저절로), lv 바꾼 차례
+  lightState() {
+    let lo = 0;
+    LIGHT_IDS.forEach((id, i) => { if (this.lights.off.has(id)) lo |= 1 << i; });
+    const lp = [], ln = [];
+    for (const [id, on] of this.lights.lamp) (on ? ln : lp).push(id);
+    return { lo, lp: lp.sort(), ln: ln.sort(), lv: this.lights.lv };
+  }
+  lightKey(lo, lp, ln) { return `${lo}|${(lp || []).join(',')}|${(ln || []).join(',')}`; }
+  // 친구가 알려 준 불 상태: 더 나중 차례면 따르고, 같은 차례에 서로 다르면 모두가 같은 쪽을 고르도록 글자 차례로 정한다
+  mergeLights(p) {
+    if (!p || !Number.isFinite(p.lv)) return false;
+    const me = this.lightState(), lp = Array.isArray(p.lp) ? [...p.lp].sort() : [], ln = Array.isArray(p.ln) ? [...p.ln].sort() : [];
+    const theirs = this.lightKey(p.lo | 0, lp, ln), mine = this.lightKey(me.lo, me.lp, me.ln);
+    if (!(p.lv > me.lv || (p.lv === me.lv && theirs !== mine && theirs > mine))) return false;
+    this.setLightState({ lo: p.lo | 0, lp, ln, lv: p.lv });
+    if (this.onLights) this.onLights(this.lightState());
+    return true;
+  }
+  setLightState(st) {
+    const L = this.lights, ok = (a) => (st && Array.isArray(a) ? a : []).filter((x) => typeof x === 'string');
+    L.off = new Set(LIGHT_IDS.filter((id, i) => (st && st.lo) & (1 << i)));
+    L.lamp = new Map([...ok(st && st.lp).map((id) => [id, false]), ...ok(st && st.ln).map((id) => [id, true])]);
+    L.lv = st && Number.isFinite(st.lv) ? st.lv : 0;
+    for (const P of this.lightParts) this.drawSwitch(P);
+    for (const it of this.items.values()) this.paintLamp(it);
+  }
+  // 스위치 앞에 서는 곳 (스위치에서 방 안쪽으로 0.7)
+  switchStand(id) {
+    const P = this.lightParts.find((x) => x.id === id);
+    if (!P) return null;
+    const wp = P.nub.getWorldPosition(new THREE.Vector3());
+    const pos = new THREE.Vector3(wp.x, id === 'up' ? UP_Y : 0, wp.z + 0.75);
+    return { pos, face: new THREE.Vector3(wp.x, pos.y, wp.z) };
+  }
+  // 이 자리(세계 좌표)가 있는 방의 불: { id, on, lamps(켠 스탠드 수) }. 마당이면 null
+  lightAt(p) {
+    const r = this.roomAt(p);
+    if (!r || !LIGHT_IDS.includes(r.id)) return null;
+    let lamps = 0;
+    for (const it of this.items.values()) {
+      if (!it.anim || !it.anim.lamp || !this.lampOn(it.e.id)) continue;
+      const c = centerOf(it.e);
+      if ((it.e.f === 1) !== (r.id === 'up')) continue;
+      if (c.x >= r.x0 - HOME_O.x && c.x <= r.x1 - HOME_O.x && c.z >= r.z0 - HOME_O.z && c.z <= r.z1 - HOME_O.z) lamps++;
+    }
+    return { id: r.id, on: this.lightOn(r.id), lamps };
+  }
+  // 벽등, 바닥 빛, 스탠드·정원등 둘레 빛: 켠 것만 빛난다. glow: 마을 밤빛, night: 밤 정도 (0 낮 ~ 1 밤). 등 전구 재료는 paintLamp가 바꾼다
+  tickLights(glow, night) {
+    for (const P of this.lightParts) {
+      const on = this.lightOn(P.id);
+      P.mat.emissiveIntensity = on ? Math.max(0.35, glow) : 0;
+      P.pool.material.opacity = on ? 0.42 * night : 0;
+      P.pool.visible = P.pool.material.opacity > 0.01;
+    }
+    for (const it of this.items.values()) {
+      if (!it.anim || !it.anim.lamp) continue;
+      const on = this.lampOn(it.e.id);
+      (it.anim.lampFx || []).forEach((q, i) => { q.material.opacity = on ? (i ? 0.75 : 0.55) * Math.max(night, 0.15) : 0; q.visible = q.material.opacity > 0.01; });
+    }
+  }
   kitchenTiles(grp, s, face) {
     const kx = cookAt(s).x + 0.3;
     box(grp, 3.9, 0.95, 0.03, '#FFFDF7', kx, 1.45, face + 0.015);
@@ -2085,7 +2235,23 @@ export class HomeSpace {
     g.userData.pick = { type: isSeed(e.k) ? 'plant' : 'homeitem', id: e.id };
     it.obj = g;
     it.anim = made.anim;
-    if (it.anim && it.anim.lamp && it.lampOn != null) it.anim.lamp.material = lampMat(it.lampOn); // 다시 그려도 켜고 끈 것을 잇는다
+    if (it.anim && it.anim.lamp) { // 스탠드와 정원등: 켜고 끄기 (방 불과 함께 world가 tickLights로 칠한다)
+      it.anim.lampAuto = it.anim.lamp.material; // 처음 모양: 밤에만 저절로 빛나는 전구 (마을 밤빛을 따른다)
+      // 켜면 갓 둘레가 환하고 발밑 바닥에 빛이 번진다 (누르기에서는 빠진다: noPick)
+      const tall = e.k === 'y_lamp';
+      const fx = (size, y) => {
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: lightPoolTex(), color: '#FFE3B0', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+        q.rotation.x = -Math.PI / 2;
+        q.position.y = y;
+        q.renderOrder = 2;
+        q.visible = false;
+        q.userData.noPick = true;
+        g.add(q);
+        return q;
+      };
+      it.anim.lampFx = tall ? [fx(3.4, 0.08), fx(1.5, 1.74)] : [fx(2.8, 0.08), fx(1.25, 1.2)];
+      this.paintLamp(it);
+    }
     it.stage = stage;
     it.n = e.n || 0;
     (e.f === 1 ? this.itemRootUp : this.itemRoot).add(g);
@@ -2356,6 +2522,7 @@ export class HomeSpace {
     const roots = [...this.itemRoot.children, ...(this.itemRootUp.visible ? this.itemRootUp.children : [])];
     const hits = ray.intersectObjects(roots, true);
     for (const h of hits) {
+      if (h.object.userData.noPick) continue; // 스탠드 빛
       let o = h.object;
       while (o && !o.userData.pick) o = o.parent;
       if (o) return o.userData.pick;
@@ -2562,6 +2729,7 @@ export class HomeSpace {
     const it = this.items.get(id);
     if (!it || !it.anim) return null;
     const a = it.anim;
+    if (a.lamp) return this.toggleLamp(id) ? 'lamp-on' : 'lamp-off'; // 스탠드와 정원등 켜고 끄기 (2026-12-16)
     if (a.door) { it.openT = 2.6; return 'fridge'; }
     if (a.water) { it.waterT = 2.2; return it.e.k === 'h_washbasin' ? 'basin' : 'sink'; }
     if (a.flush) { it.flushT = 2.4; return 'flush'; }
@@ -2569,14 +2737,6 @@ export class HomeSpace {
     if (a.shower) { it.showerT = 3.5; return 'shower'; }
     if (a.drum) { it.drumT = 3.5; return 'laundry'; }
     if (a.tv) { it.tvOff = !it.tvOff; a.tv.material = tvMat(!it.tvOff); return it.tvOff ? 'tv-off' : 'tv-on'; }
-    if (a.lamp) {
-      // 처음에는 밤에만 저절로 빛난다. 지금 빛나 보이면 끄고, 아니면 켠다
-      if (!a.lampAuto) a.lampAuto = a.lamp.material;
-      const lit = it.lampOn != null ? it.lampOn : (a.lampAuto.emissiveIntensity || 0) > 0.3;
-      it.lampOn = !lit;
-      a.lamp.material = lampMat(it.lampOn);
-      return it.lampOn ? 'lamp-on' : 'lamp-off';
-    }
     if (a.spin) { it.spinT = 2.5; return 'globe'; }
     return null;
   }
