@@ -6,7 +6,7 @@ import { toon, toonGradient, Avatar } from './avatar.js';
 import { mergeStatic, mergeColored } from './merge.js';
 import { makeTree } from './isles.js';
 import {
-  HOME_ITEMS, HARVEST, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed, setBeds, bedAt,
+  HOME_ITEMS, HARVEST, ROOM, GARDEN, ISLAND, footprint, centerOf, growStage, isSeed, setBeds, bedAt, wetPlant,
   WALLS, FLOORS, BUILD_IDS, PLAN, HALL, HALL_STYLE, hallRect, doorList, setRooms, builtRooms, spaces, styleOf, cookAt,
   UP, UP_Y, STAIR, STAIR_BOTTOM, STAIR_TOP, LANDING, UP_DOOR, setUp, LIGHT_IDS,
 } from './homeitems.js';
@@ -1001,12 +1001,13 @@ function bloom(g, kind, seed, x, y, z, k = 1) {
   }
   return null;
 }
-export function buildPlant(id, stage, seed = '', n = 0) {
+// wet: 물을 준 지 12시간이 안 된 식물은 발밑 흙이 짙고 조금 넓게 젖어 보인다 (2026-12-17 건의함: 물 준 식물만 흙빛이 바뀌게)
+export function buildPlant(id, stage, seed = '', n = 0, wet = false) {
   const g = new THREE.Group();
   const anim = {};
   const kind = id.slice(2);
   const L = '#5DB760', L2 = '#4FA64A';
-  ball(g, 0.3, '#7A5233', 0, 0.02, 0, 10).scale.set(1, 0.32, 1);
+  ball(g, wet ? 0.36 : 0.3, wet ? '#4A2F1C' : '#7A5233', 0, 0.02, 0, 10).scale.set(1, 0.32, 1);
   if (stage === 0) {
     for (const [x, z] of [[-0.08, 0.02], [0.07, -0.05], [0.02, 0.09]]) ball(g, 0.035, '#E9C88F', x, 0.11, z, 6);
     return { g, anim };
@@ -2271,11 +2272,12 @@ export class HomeSpace {
   refreshObj(it) {
     const e = it.e;
     const stage = isSeed(e.k) ? growStage(e) : -1;
-    if (it.obj && it.stage === stage && it.n === (e.n || 0)) { this.placeObj(it); return; }
+    const wet = isSeed(e.k) && wetPlant(e);
+    if (it.obj && it.stage === stage && it.n === (e.n || 0) && !!it.wet === wet) { this.placeObj(it); return; }
     if (it.obj) this.dropObj(it);
     // 밤에 켠 등은 지금 하늘빛에 맞춰 바로 빛나게
     const glow = (c) => { const mt = this.v.glow(c); mt.emissiveIntensity = (this.v.glowMats[0] || {}).emissiveIntensity || 0; return mt; };
-    const made = isSeed(e.k) ? buildPlant(e.k, stage, e.id, e.n || 0) : buildItem(e.k, glow);
+    const made = isSeed(e.k) ? buildPlant(e.k, stage, e.id, e.n || 0, wet) : buildItem(e.k, glow);
     const g = made.g;
     mergeColored(g, VC);
     mergeStatic(g);
@@ -2300,6 +2302,7 @@ export class HomeSpace {
       this.paintLamp(it);
     }
     it.stage = stage;
+    it.wet = wet;
     it.n = e.n || 0;
     (e.f === 1 ? this.itemRootUp : this.itemRoot).add(g);
     this.pickRoots.push(g);
@@ -2507,7 +2510,7 @@ export class HomeSpace {
   entry(id) { return this.layout.find((o) => o.id === id) || null; }
   // 식물이 자랐으면 모양을 바꾼다
   refreshPlants() {
-    for (const it of this.items.values()) if (isSeed(it.e.k) && growStage(it.e) !== it.stage) this.refreshObj(it);
+    for (const it of this.items.values()) if (isSeed(it.e.k) && (growStage(it.e) !== it.stage || wetPlant(it.e) !== !!it.wet)) this.refreshObj(it);
   }
 
   // ---------- 꾸미기: 놓을 자리 미리 보기 ----------

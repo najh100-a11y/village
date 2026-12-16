@@ -20,7 +20,8 @@ export const VILLAGERS = [
     av: { skin: 1, eyes: 'sparkle', eyeColor: 1, brows: 'arch', nose: 'dot', mouth: 'grin', cheek: 'pink', hair: 'pigtails', hairColor: 3,
       outfit: 'dress', outfitColor: 10, bottomColor: 4, shoeColor: 6, hat: 'flower', hatColor: 2 } },
   { id: 'teun', name: '튼튼이', isle: 'park', snack: 'tomato', about: '줄넘기와 공놀이 대장이에요. 놀이동산에 살아요.',
-    av: { skin: 3, eyes: 'big', eyeColor: 1, brows: 'brave', nose: 'button', mouth: 'teeth', cheek: 'freckle', hair: 'spiky', hairColor: 1,
+    // 얼굴을 순하게 (2026-12-17 건의함: 두 아이가 네 번 '튼튼이가 못생겼어요'라고 썼다. 삐죽 머리가 모자를 뚫고 뿔처럼 솟고, 테두리 진한 큰 눈과 이 보이는 입이 사나워 보였다)
+    av: { skin: 3, eyes: 'sparkle', eyeColor: 1, brows: 'soft', nose: 'dot', mouth: 'grin', cheek: 'pink', hair: 'short', hairColor: 1,
       outfit: 'sporty', outfitColor: 0, bottom: 'jogger', bottomColor: 2, shoeColor: 3, hat: 'cap', hatColor: 2 } },
   { id: 'noeul', name: '노을이', isle: 'pool', snack: 'carrot', about: '노래하고 헤엄치는 걸 좋아해요. 바닷가 마을에 살아요.',
     av: { skin: 0, eyes: 'lash', eyeColor: 4, brows: 'soft', nose: 'dot', mouth: 'cat', cheek: 'peach', hair: 'long', hairColor: 5,

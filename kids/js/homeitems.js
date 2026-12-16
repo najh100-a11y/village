@@ -493,6 +493,10 @@ export function growStage(e, now = serverNow()) {
   if ((e.n || 0) > 0) return 2;
   return hrs >= need * 0.5 ? 2 : hrs >= GROW.sprout ? 1 : 0;
 }
+// 물을 준 지 12시간(다시 줄 수 있을 때)이 안 되었고 아직 다 자라지 않았으면 흙이 젖어 보인다
+export function wetPlant(e, now = serverNow()) {
+  return !!(e && e.w) && now - e.w < GROW.waterEvery * 3600000 && growStage(e, now) < 3;
+}
 export function canWater(e, now = serverNow()) {
   return growStage(e, now) < 3 && (!e.w || now - e.w >= GROW.waterEvery * 3600000);
 }

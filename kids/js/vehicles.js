@@ -1249,6 +1249,8 @@ function ridePose(av) {
     av.arms[0].rotation.z = 0.32; av.arms[1].rotation.z = -0.32;
   }
 }
+// 자전거와 오토바이는 탄 채로 우산을 쓴다 (한 손은 핸들, 한 손은 우산 대. 지붕이 있는 자동차와 동물 등에서는 접는다). 2026-12-17 건의함
+ridePose.umb = (av) => { const k = av.ride && av.ride.obj.userData.kind; return k === 'bike' || k === 'rent' || k === 'moto'; };
 export { ridePose as vehiclePose };
 
 // 부스터 불꽃: 탈것 뒤로 불꽃이 일렁인다 (색은 모양의 불꽃 번호, 무지개는 색이 돈다). k는 0~1 (0이면 감춘다), t는 일렁이는 시계(초)

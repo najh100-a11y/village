@@ -1207,8 +1207,10 @@ export class Avatar {
     if (this.umbOn === on) return;
     this.umbOn = on;
     if (on && !this.umbrella) this.buildUmbrella();
-    if (this.umbrella) this.umbrella.visible = on && !this.held && !this.pose;
+    if (this.umbrella) this.umbrella.visible = on && !this.held && this.umbPoseOk();
   }
+  // 자세가 있어도 우산을 쓸 수 있는지 (자전거·오토바이 타기는 pose.umb가 정한다. 2026-12-17 건의함)
+  umbPoseOk() { return !this.pose || (!!this.pose.umb && this.pose.umb(this)); }
   buildUmbrella() {
     const d = this.data;
     // 지붕 가장자리가 머리(모자, 높이 솟은 머리 모양 포함) 꼭대기보다 조금 위에 오게
@@ -1530,9 +1532,10 @@ export class Avatar {
       this.arms[1].rotation.z = 0.2 + 0.25 * jmp;
     }
     if (this.umbrella) { // 우산을 쓰고 있으면 오른팔은 대를 잡고 있다 (뛰어도 그대로)
-      const show = this.umbOn && !this.held && !this.pose;
+      const show = this.umbOn && !this.held && this.umbPoseOk();
       this.umbrella.visible = show;
       if (show) this.arms[1].rotation.copy(UMB_ARM);
+      this.umbShow = show;
     }
     // 천사 고리는 둥실, 날개는 파닥, 망토는 달리면 펄럭
     if (this.halo) this.halo.position.y = this.halo.userData.bob + Math.sin(t * 2.2) * 0.035;
@@ -1545,7 +1548,10 @@ export class Avatar {
       const want = moving ? Math.min(1.1, 0.35 + 0.3 * speed) + Math.sin(t * 11) * 0.06 : 0.1 + Math.sin(t * 1.5) * 0.03;
       ba.cape.rotation.x += (want - ba.cape.rotation.x) * Math.min(1, dt * 6);
     }
-    if (this.pose) this.pose(this, dt, t);
+    if (this.pose) {
+      this.pose(this, dt, t);
+      if (this.umbShow && this.umbrella) this.arms[1].rotation.copy(UMB_ARM); // 탄 채로 우산을 쓰면 오른손은 우산 대를 잡는다
+    }
   }
 
   dispose() {
