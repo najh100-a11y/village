@@ -439,7 +439,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, booth: true }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -3184,6 +3184,68 @@ export class DemoBackend {
     });
   }
 
+  // ---------- 진숲 네컷 사진관 (2026-12-16, 서버 sql/2026-12-16-photo.sql과 같다) ----------
+  // 체험판의 예시 친구(c2, c3)는 이 기기 안의 가짜 친구라 사진관에 들어온 기록 없이도 함께 찍힌다. 다른 탭에서 들어온 친구는 기록을 본다
+  kids_photo_join({ p_token, p_gid }) {
+    const me = this.session(p_token, 'child');
+    if (!/^[a-z0-9]{6,24}$/.test(String(p_gid || ''))) fail('BAD_ROOM');
+    this.db.photoJoin = { ...(this.db.photoJoin || {}), [me]: { g: p_gid, at: Date.now() } };
+    return { ok: true };
+  }
+  kids_photo_take({ p_token, p_gid, p_people, p_data, p_image, p_thumb }) {
+    const me = this.session(p_token, 'child');
+    const ppl = Array.isArray(p_people) ? p_people.map(String) : [];
+    if (!ppl.length || ppl.length > 4 || ppl[0] !== me || new Set(ppl).size !== ppl.length) fail('BAD_PEOPLE');
+    for (const id of ppl.slice(1)) {
+      const c = this.db.children.find((x) => x.id === id);
+      if (!c || !c.village_name) fail('BAD_PEOPLE');
+      const j = (this.db.photoJoin || {})[id];
+      if (!['c2', 'c3'].includes(id) && !(j && j.g === p_gid && Date.now() - j.at < 30 * 60000)) fail('BAD_PEOPLE');
+    }
+    if (!p_data || typeof p_data !== 'object' || JSON.stringify(p_data).length > 2000) fail('BAD_PHOTO');
+    this.db.photos = this.db.photos || [];
+    if (this.db.photos.filter((x) => x.child === me && x.at >= startOfToday()).length >= 20) fail('PHOTO_DAY');
+    if (!isJpeg(p_image) || !isJpeg(p_thumb)) fail('BAD_IMAGE');
+    if (p_image.length * 0.75 > 160000 || p_thumb.length * 0.75 > 30000) fail('IMAGE_TOO_BIG');
+    this.takeFruits(me, 2);
+    const id = 'ph' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+    imgPut(this.db, id, p_image);
+    imgPut(this.db, id + 't', p_thumb);
+    this.db.photos.push({ id, child: me, people: ppl, data: p_data, img: id, thumb: id + 't', hidden: false, at: nowIso() });
+    // 체험판 저장 공간을 아끼려고 최근 12장만 둔다
+    while (this.db.photos.length > 12) { const old = this.db.photos.shift(); imgDel(this.db, old.img); imgDel(this.db, old.thumb); }
+    return { id, fruits: this.child(me).fruits };
+  }
+  photoNames(ppl) { return ppl.map((id) => (this.db.children.find((x) => x.id === id) || {}).village_name || '친구'); }
+  kids_photo_wall({ p_token }) {
+    const me = this.session(p_token, 'child');
+    return (this.db.photos || []).filter((x) => !x.hidden).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 24)
+      .map((x) => ({ id: x.id, at: x.at, names: this.photoNames(x.people), mine: x.people.includes(me), thumb: imgGet(x.thumb) }));
+  }
+  kids_photo_album({ p_token }) {
+    const me = this.session(p_token, 'child');
+    const fr = (this.db.photoFrames || {})[me] || null;
+    return { frame: (this.db.photos || []).some((x) => x.id === fr) ? fr : null, list: (this.db.photos || []).filter((x) => x.people.includes(me)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60)
+      .map((x) => ({ id: x.id, at: x.at, names: this.photoNames(x.people), printed: x.child === me, hidden: x.hidden, thumb: imgGet(x.thumb) })) };
+  }
+  kids_photo_get({ p_token, p_id }) {
+    const me = this.session(p_token, 'child');
+    const x = (this.db.photos || []).find((p) => p.id === p_id && (!p.hidden || p.people.includes(me))) || fail('NOT_FOUND');
+    return { image: imgGet(x.img) || fail('NOT_FOUND') };
+  }
+  kids_photo_frame_set({ p_token, p_id }) {
+    const me = this.session(p_token, 'child');
+    if (p_id != null && !(this.db.photos || []).some((x) => x.id === p_id && x.people.includes(me) && !x.hidden)) fail('NOT_FOUND');
+    this.db.photoFrames = { ...(this.db.photoFrames || {}), [me]: p_id || null };
+    return { frame: p_id || null };
+  }
+  kids_photo_frame({ p_token, p_owner }) {
+    this.session(p_token, 'child');
+    const pid = (this.db.photoFrames || {})[p_owner];
+    const x = pid && (this.db.photos || []).find((p) => p.id === pid && !p.hidden);
+    return x ? { photo: x.id, image: imgGet(x.img) } : { photo: null };
+  }
+
   // ---------- 낚시 ----------
   kids_fish_catch({ p_token }) {
     const me = this.session(p_token, 'child');
@@ -3474,7 +3536,9 @@ export class DemoBackend {
       has_photo: !!e.photo, photo_ok: !!e.photo_ok, thumb: imgGet(e.thumb) }));
     const art = this.db.art.map((a) => ({ kind: 'art', key: a.id, child_id: a.child, name: name(a.child).name, village_name: name(a.child).village_name,
       label: a.title || '제목 없는 그림', text: null, shared: a.shared, hidden: a.hidden, at: a.at, thumb: imgGet(a.thumb) }));
-    return [...qt, ...cp, ...art].sort((a, b) => b.at.localeCompare(a.at));
+    const ph = (this.db.photos || []).map((x) => ({ kind: 'photo', key: x.id, child_id: x.child, name: name(x.child).name, village_name: name(x.child).village_name,
+      label: `네컷 사진 (${x.people.length}명: ${this.photoNames(x.people).join(', ')})`, text: null, shared: true, hidden: x.hidden, at: x.at, thumb: imgGet(x.thumb) }));
+    return [...qt, ...cp, ...art, ...ph].sort((a, b) => b.at.localeCompare(a.at));
   }
   kids_t_village({ p_token }) {
     this.session(p_token, 'teacher');
@@ -3581,6 +3645,7 @@ export class DemoBackend {
     let id = null;
     if (p_kind === 'copy') id = (this.db.copyEntries.find((x) => x.child === p_child && x.week === p_key) || {}).photo;
     if (p_kind === 'art') id = (this.db.art.find((x) => x.child === p_child && x.id === p_key) || {}).img;
+    if (p_kind === 'photo') id = ((this.db.photos || []).find((x) => x.child === p_child && x.id === p_key) || {}).img;
     return { image: imgGet(id) || fail('NOT_FOUND') };
   }
   kids_t_storage({ p_token }) {
@@ -3594,6 +3659,11 @@ export class DemoBackend {
     if (p_kind === 'art') {
       const a = this.db.art.find((x) => x.child === p_child && x.id === p_key);
       if (a) a.hidden = !!p_hidden;
+      return { ok: true };
+    }
+    if (p_kind === 'photo') {
+      const x = (this.db.photos || []).find((q) => q.child === p_child && q.id === p_key);
+      if (x) x.hidden = !!p_hidden;
       return { ok: true };
     }
     const list = p_kind === 'qt' ? this.db.qtEntries : this.db.copyEntries;

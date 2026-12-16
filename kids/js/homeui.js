@@ -167,6 +167,7 @@ export function createHomeUI(o) {
     if (housesOn()) v.setHomeLook(st.look); // 마을의 우리 집도 서버에 있는 모양으로
     tidyLayout();
     loadDishes(null);
+    loadFrame(null);
     o.setActivity('home');
     o.sfx.door();
     document.body.classList.add('at-home');
@@ -225,6 +226,7 @@ export function createHomeUI(o) {
     v.enterHome(r.layout || [], guest.name, id, true, plan(r, r.avatar ? v.autoRoofOf(r.avatar) : null), back);
     if (v.homeSpace) v.homeSpace.setRestPets(Array.isArray(r.rest_pets) ? r.rest_pets : []); // 친구가 집에 두고 다니는 동물
     loadDishes(id);
+    loadFrame(id);
     o.setActivity('visit');
     o.sfx.door();
     document.body.classList.add('at-home');
@@ -232,6 +234,19 @@ export function createHomeUI(o) {
     bar.hidden = false;
     const nb = o.features().nbr && o.nbr;
     toast(`${guest.name}네 집에 놀러 왔어요! 가구에 앉아 보고, 마당과 밭도 구경해요.${nb ? " 나갈 때 '인사 남기기'로 인사 스티커를 남겨 봐요." : ''}`, nb ? 4200 : 3200);
+  }
+  // ---------- 네컷 사진 액자 (2026-12-16) ----------
+  // 내 방 뒤 벽 액자에 건 사진 (내 집이든 친구 집이든). 받는 사이 다른 집으로 옮겼으면 버린다
+  async function loadFrame(child) {
+    const H = v.homeSpace;
+    if (!H || !H.setFramePhoto) return;
+    H.setFramePhoto(null);
+    const me = o.getMe(), owner = child || (me && me.id);
+    if (!owner || !o.features().booth) return;
+    let r;
+    try { r = await o.rpc('kids_photo_frame', { p_token: o.getToken(), p_owner: owner }); } catch (e) { return; }
+    if (!v.atHome || (child ? !(guest && guest.id === child) : !!guest)) return;
+    H.setFramePhoto(r && r.image ? r.image : null);
   }
   // ---------- 식탁에 차린 요리 (2026-12-09) ----------
   // 집에 들어가면 서버에서 받아 탁자 위에 그린다 (못 받으면 빈 식탁). 받는 사이 다른 집으로 옮겼으면 버린다
@@ -1447,7 +1462,7 @@ export function createHomeUI(o) {
   }
 
   return {
-    enter, exit, reset, onPlant, onHomeItem, onSlide, onShopChanged, startEdit, stopEdit, visit, refreshGuest, openInvite, remotePiano, openBuild, openLook, ownerLeft, openLock,
+    enter, exit, reset, onPlant, onHomeItem, reloadFrame: () => { if (v.atHome) loadFrame(guest ? guest.id : null); }, onSlide, onShopChanged, startEdit, stopEdit, visit, refreshGuest, openInvite, remotePiano, openBuild, openLook, ownerLeft, openLock,
     onRestPet, rainWater, onTableDish,
     // 데리고 다니는 동물이 바뀌었을 때 (새로 산 동물도 우리 집 동물에 더한다)
     refreshRest(items) { if (Array.isArray(items)) ownedPets = [...new Set([...ownedPets, ...items])]; refreshRest(); },

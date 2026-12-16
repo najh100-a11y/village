@@ -16,6 +16,7 @@ import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY,
 import { GB_KINDS, gbKind, gbIcon, GB_RARITY, inSeason, tideAt, GB_SAFETY, TIDE_P } from './getbol-data.js';
 import { DRINKS, drinkById, REST_VERSE, BREATH } from './cafe-data.js';
 import { makeKaraoke } from './karaoke.js';
+import { createPhoto } from './photo.js';
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
@@ -67,6 +68,7 @@ let memory = null;
 let qt = null;
 let copy = null;
 let net = null;
+let photo = null; // 진숲 네컷 사진관 (2026-12-16)
 let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, econ = null, quick = null, food = null;
 const online = new Set();
 let hintShown = false;
@@ -107,7 +109,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -210,7 +212,7 @@ async function boot() {
     getPerson: (id) => state.people.get(id),
     getMe: () => state.me && state.me.id,
     // 긴 줄넘기는 혼자 하는 줄넘기처럼 그날 말씀 활동을 하지 않아도 할 수 있다
-    isBusy: (kind) => (!$('#maker').hidden || $('#hud').hidden || (hide && hide.active) ? true : kind !== 'jrteam' && !playOpen() ? 'locked' : false),
+    isBusy: (kind) => (!$('#maker').hidden || $('#hud').hidden || (hide && hide.active) || (photo && photo.active) ? true : kind !== 'jrteam' && kind !== 'photo' && !playOpen() ? 'locked' : false), // 네컷 사진관도 말씀 활동 없이
     onLockedInvite: (from, kind) => {
       const p = state.people.get(from);
       const bid = bgIdOf(kind);
@@ -218,6 +220,14 @@ async function boot() {
       if (p) toast(`${josa(p.name, '이가', '가')} ${josa(what, '을', '를')} 같이 하재요. ${unlockHint()} 놀 수 있어요!`, 3800);
     },
     onAccept: (kind, session) => openGameWith(kind, session),
+  });
+  photo = createPhoto({
+    v: village, hub, rpc, getToken: token, getMe: () => state.me, getPerson: (id) => state.people.get(id), onlineFriends,
+    sendNet: (ev, p) => { if (net) net.send(ev, p); }, setActivity, onSessionLost: sessionLost, setFruits,
+    getFruits: () => (state.me && Number.isFinite(state.me.fruits) ? state.me.fruits : null),
+    onFramed: () => { if (homeUI) homeUI.reloadFrame(); },
+    onPrinted: () => { if (net) net.send('art', { k: 'photo' }); },
+    onWall: (list) => { if (village.photoStudio) village.photoStudio.setWall(list); },
   });
   art = createArt({ ...common, onShared: () => { if (net) net.send('art', {}); refreshWall(); }, onSaved: (b64) => { if (play3d) play3d.artSaved(b64); }, features: () => state.features });
   // 놀이는 창을 띄우지 않고 마을 안 그 자리에서 3D로 한다
@@ -1066,12 +1076,13 @@ async function startNet() {
       if (hide) hide.peerLeft(id);
       if (play3d && play3d.longRope) play3d.longRope.peerLeft(id);
       if (play3d && play3d.race) play3d.race.peerLeft(id);
+      if (photo) photo.peerLeft(id);
       if (homeUI) homeUI.ownerLeft(id); // 놀러 간 잠긴 집의 주인이 나갔으면
     },
     onMsg: async (type, id, raw) => {
       const p = clean(type, raw);
       if (!p) return;
-      if ((type === 'inv' || type === 'invr' || type === 'hinv' || type === 'hj' || type === 'hjr' || type === 'lj' || type === 'ljr' || type === 'rj' || type === 'rjr') && p.to !== (state.me && state.me.id)) return;
+      if ((type === 'inv' || type === 'invr' || type === 'hinv' || type === 'hj' || type === 'hjr' || type === 'lj' || type === 'ljr' || type === 'rj' || type === 'rjr' || type === 'pbj' || type === 'pbjr') && p.to !== (state.me && state.me.id)) return;
       const person = await ensurePerson(id);
       if (!person || net !== n) return;
       if (!online.has(id)) { online.add(id); showCount(); village.addRemote(id, person.avatar, person.name, person.teacher); village.setPets(id, personPets(person)); }
@@ -1098,6 +1109,8 @@ async function startNet() {
         if (play3d && play3d.longRope) play3d.longRope.onNet(type, id, p);
       } else if (type === 'rroom' || type === 'rj' || type === 'rjr') {
         if (play3d && play3d.race) play3d.race.onNet(type, id, p);
+      } else if (type === 'pbo' || type === 'pbj' || type === 'pbjr') {
+        if (photo) photo.onNet(type, id, p);
       } else if (type === 'act') {
         village.setRemoteActivity(id, ACT_ICON[p.a] || '', p.a || '', p.s);
       } else if (type === 'fish') {
@@ -1180,8 +1193,8 @@ async function startNet() {
         shareAt = 0;
         refreshShares();
       } else if (type === 'art') {
-        refreshWall();
-        logLine(person.name, '🎨 전시관에 그림을 걸었어요', false);
+        if (p.k === 'photo') { if (photo) photo.loadWall(true); logLine(person.name, '📸 네컷 사진관에서 사진을 인화했어요', false); }
+        else { refreshWall(); logLine(person.name, '🎨 전시관에 그림을 걸었어요', false); }
       } else if (type === 'av') {
         try { await fetchPeople(true); } catch (e) { return; }
         const np = state.people.get(id);
@@ -1220,6 +1233,7 @@ async function refreshWall() {
   if (Date.now() - wallAt < 3000) return;
   wallAt = Date.now();
   try { village.setArtWall(await rpc('kids_art_wall', { p_token: token() })); } catch (e) { /* 다음에 */ }
+  if (photo && state.features && state.features.booth) photo.loadWall(); // 네컷 사진관 벽 (1분에 한 번까지)
 }
 
 // ---------- 수영: 물에 들어가면 영법(자유형·배영·접영)이나 튜브를 고른다 ----------
@@ -1629,6 +1643,13 @@ function openSing() {
   setActivity('sing');
   setScene('piano');
   modal.open('🎤 진숲 노래방', k.el, { cls: 'sing-sheet', onClose: () => { k.stop(); village.setPaused(false); setActivity(''); setScene('village'); } });
+}
+// 진숲 네컷 사진관 (2026-12-16): 창 안에서 친구들과 네 컷을 찍는다 (js/photo.js)
+function openPhoto() {
+  if (!state.features.booth) { toast('네컷 사진관은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
+  hideHint();
+  $('#sayPanel').hidden = true;
+  photo.open();
 }
 function openCafe() {
   const pick = (d) => {
@@ -2414,6 +2435,7 @@ function showNews() {
   if (state.features.home) news.unshift(['gbed1215', "새 소식! 열매 상점 '밭' 칸에서 상자 텃밭(열매 10개)을 사서 우리 집 마당에 놓을 수 있어요. 텃밭 하나에 씨앗을 여섯 칸씩 심어 우리 밭처럼 가꿔요. 여섯 개까지 가질 수 있어요."]);
   if (state.features.up2 && state.features.expand) news.unshift(['up1215', "새 소식! '집 넓히기'에서 2층 방(열매 25개)을 지을 수 있어요. 내 방 위에 2층 방이 생기고, 집 동쪽 바깥 나무 계단으로 올라가요. 2층에도 침대, 책상 같은 방 가구를 놓아 꾸미고, 놀러 온 친구도 함께 올라갈 수 있어요."]);
   if (state.features.home) news.unshift(['light1216', '새 소식! 우리 집 방마다 벽에 전등 스위치가 생겼어요. 스위치를 누르면 방 불을 켜고 끄고, 밤에 불을 끄면 방이 어두워져요. 스탠드도 누르면 따로 켜고 꺼요.']);
+  if (state.features.booth) news.unshift(['booth1216', '새 소식! 진숲 노래방 동쪽에 진숲 네컷 사진관이 생겼어요. 친구들과 함께 들어가 한 컷마다 자세를 골라 네 컷을 찍고, 테두리와 글, 스티커로 꾸며 인화해요(열매 2개). 사진은 사진관 벽과 내 사진첩에 걸리고, 우리 집 내 방 액자에도 걸 수 있어요.']);
   news.unshift(['sing1215', "새 소식! 진숲 쉼터 북동쪽에 진숲 노래방이 생겼어요. '예수 사랑하심을', '나 같은 죄인 살리신', '고요한 밤 거룩한 밤' 같은 찬송가 일곱 곡을 피아노 반주에 맞춰 불러요. 영어 원래 가사로도 부를 수 있어요."]);
   if (XMAS_ON && state.features.home && state.features.xmashome) news.unshift(['santa1216', "새 소식! 열매 상점 '🎄 성탄' 칸에 산타 할아버지(열매 2개)가 생겼어요. 선물 자루를 메고 손을 흔드는 인형이에요. 우리 집 마당에 놓아 봐요."]);
   if (state.features.home) news.unshift(['lamp1216', '새 소식! 우리 집 스탠드와 마당 정원등을 누르면 불을 켜고 끌 수 있어요. 켠 등은 낮에도 환하게 빛나요.']);
@@ -2462,7 +2484,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2483,6 +2505,7 @@ const NEWS_GO = {
   getbol1215: { go: () => goPlace('getbol'), goText: '🦀 진숲 갯벌로 가기' },
   cafe1215: { go: () => goPlace('cafe'), goText: '☕ 진숲 쉼터로 가기' },
   sing1215: { go: () => goPlace('sing'), goText: '🎤 진숲 노래방으로 가기' },
+  booth1216: { go: () => goPlace('photo'), goText: '📸 네컷 사진관으로 가기' },
   up1215: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🏠 우리 집으로 가기' },
   light1216: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🏠 우리 집으로 가기' },
   bank: { go: () => goPlace('bank'), goText: '🏦 열매 은행으로 가기' },
@@ -3901,6 +3924,7 @@ async function openGameWith(kind, session) {
   if (kind === 'jrteam') { play3d.longRope.join(session); return; } // 긴 줄넘기 방에 들어가 방장이 시작하기를 기다린다
   if (kind === 'dgn') { play3d.dungeon.join(session); return; } // 새벽 동굴 갑주의 방에 들어가 갑주를 입고 방장을 기다린다
   if (kind === 'race') { play3d.race.join(session); return; } // 레이싱 섬 출발선에 서서 방장이 출발하기를 기다린다
+  if (kind === 'photo') { photo.join(session); return; } // 네컷 사진관 방에 들어가 방장이 찍기를 기다린다
   const bid = bgIdOf(kind);
   if (bid) play3d.boardJoin(bid, session); // 친구 방에 들어가 방장이 시작하기를 기다린다
   else if (kind === 'omok') play3d.omok({ session });
@@ -3942,6 +3966,7 @@ function onEnter(id) {
   if (id === 'getbol') { openGetbolBoard(); return; } // 진숲 갯벌 물때판
   if (id === 'cafe') { openCafe(); return; } // 진숲 쉼터 주문 창
   if (id === 'sing') { openSing(); return; } // 진숲 노래방
+  if (id === 'photo') { openPhoto(); return; } // 진숲 네컷 사진관
   if (id === 'turtle_beach') { if (!state.features.turtle) { toast('바다거북 나루는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } loadShop().then(() => turtleUI.open()); return; } // 바다거북 나루 (가진 동물을 새로 받아 본다)
   if (String(id).startsWith('air_')) { toast('비행장은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (String(id).startsWith('fp_')) { toast('들판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }

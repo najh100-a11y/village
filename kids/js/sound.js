@@ -636,6 +636,8 @@ export const sfx = {
   tuck: play(() => { noise({ dur: 0.18, vol: 0.08, freq: 1800, freq2: 600, q: 0.9 }); tone({ f: 520, f2: 260, type: 'triangle', dur: 0.14, vol: 0.07, delay: 0.05 }); }),
   // 지글지글
   sizzle: play(() => { noise({ dur: 0.5, vol: 0.09, freq: 5200, q: 0.6, kind: 'highpass' }); noise({ dur: 0.35, vol: 0.05, freq: 2600, freq2: 4200, q: 1.2, delay: 0.12 }); }),
+  // 찰칵: 네컷 사진관 셔터 (짧은 딸깍 두 번과 높은 띠)
+  shutter: play(() => { noise({ dur: 0.04, vol: 0.26, freq: 3200, q: 1.2, kind: 'bandpass' }); noise({ dur: 0.06, vol: 0.2, freq: 1900, q: 1, kind: 'bandpass', delay: 0.09 }); tone({ f: 2400, dur: 0.04, vol: 0.04 }); }),
   door: play(() => { tone({ f: 330, f2: 410, type: 'triangle', dur: 0.12, vol: 0.08 }); noise({ dur: 0.1, vol: 0.05, freq: 900, q: 1 }); }),
   // 집 넓히기 공사: 망치로 나무를 두드리는 소리 (통 하고 짧게 울린다)
   hammer: play(() => { noise({ dur: 0.04, vol: 0.26, freq: rnd(1500, 2100), q: 1.6, kind: 'bandpass' }); tone({ f: rnd(260, 320), f2: 150, type: 'triangle', dur: 0.09, vol: 0.15 }); tone({ f: rnd(900, 1100), dur: 0.05, vol: 0.04, delay: 0.01 }); }),

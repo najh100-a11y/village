@@ -11,9 +11,10 @@ const KIND_ASK = {
   hide: '숨바꼭질 숲에서 숨바꼭질 하자고 해요!', jrteam: '도서관 옆 잔디밭에서 긴 줄넘기 같이 하자고 해요!',
   dgn: '새벽 동굴에 같이 들어가자고 해요! 하나님의 전신갑주를 입고 가요.',
   race: '레이싱 경기장에서 같이 경주하자고 해요! 출발선으로 가요.',
+  photo: '진숲 네컷 사진관에서 같이 사진 찍자고 해요!',
 };
-// 여럿이 하는 놀이 (보드게임 섬, 숨바꼭질, 긴 줄넘기, 새벽 동굴, 레이싱 섬 경주): 방 하나(gid)에 친구 여럿이 들어온다
-export const isRoomKind = (k) => typeof k === 'string' && (k.startsWith('bg_') || k === 'hide' || k === 'jrteam' || k === 'dgn' || k === 'race');
+// 여럿이 하는 놀이 (보드게임 섬, 숨바꼭질, 긴 줄넘기, 새벽 동굴, 레이싱 섬 경주, 네컷 사진관): 방 하나(gid)에 친구 여럿이 들어온다
+export const isRoomKind = (k) => typeof k === 'string' && (k.startsWith('bg_') || k === 'hide' || k === 'jrteam' || k === 'dgn' || k === 'race' || k === 'photo');
 const newGid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('') + Date.now().toString(36).slice(-4);
 
 // 받는 쪽에서 메시지를 한 번만 처리하고, 보내는 쪽은 받았다는 대답이 올 때까지 다시 보낸다

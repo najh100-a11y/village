@@ -232,6 +232,9 @@ export const onCafe = (x, z, m = 0) => x >= CAFE.x0 - m && x <= CAFE.x1 + m && z
 // 진숲 노래방 (2026-12-15): 쉼터 북동쪽 풀밭, 남쪽(쉼터와 보드게임 공원 쪽)을 보는 작은 건물. x, z는 가운데, w는 동서 너비, d는 남북 깊이
 export const SING = { x: -66, z: -14.2, w: 6.2, d: 4.4 };
 export const onSing = (x, z, m = 0) => Math.abs(x - SING.x) <= SING.w / 2 + m && Math.abs(z - SING.z) <= SING.d / 2 + m;
+// 진숲 네컷 사진관 (2026-12-16): 노래방 동쪽 풀밭, 보드게임 공원 북쪽. 남쪽(공원 쪽)을 본다
+export const PHOTO = { x: -58, z: -17.7, w: 5.6, d: 4.2 };
+export const onPhoto = (x, z, m = 0) => Math.abs(x - PHOTO.x) <= PHOTO.w / 2 + m && Math.abs(z - PHOTO.z) <= PHOTO.d / 2 + m;
 // 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 그 밖은 0)
 export function groundY(x, z) {
   if (z < FLAT.z0 || z > FLAT.z1 || x > -55 || onCafe(x, z)) return 0;

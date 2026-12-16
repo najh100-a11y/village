@@ -1499,7 +1499,7 @@ function renderPosts() {
     return h('article', { class: 'post' + (p.hidden ? ' is-hidden' : '') },
       h('div', { class: 'meta' },
         h('span', { class: 'who' }, p.name), p.village_name ? h('span', {}, `(${p.village_name})`) : null,
-        h('span', { class: 'pill' }, p.kind === 'qt' ? '묵상' : p.kind === 'art' ? '그림' : p.has_photo ? '필사 사진' : '필사'),
+        h('span', { class: 'pill' }, p.kind === 'qt' ? '묵상' : p.kind === 'art' ? '그림' : p.kind === 'photo' ? '네컷 사진' : p.has_photo ? '필사 사진' : '필사'),
         h('span', {}, when),
         p.shared ? null : h('span', { class: 'pill' }, p.kind === 'art' ? '전시관에 걸지 않음' : '아이가 나만 보기로 함'),
         p.kind === 'copy' && p.has_photo && !p.photo_ok ? h('span', { class: 'pill sun' }, '사진 확인 전') : null),

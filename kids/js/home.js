@@ -1748,6 +1748,7 @@ export class HomeSpace {
     if (this.lotOn !== false && this.upLot && !this.upOn) this.buildUpSign(G);
     this.areaDoors = doors.map((d) => ({ a: d.a, b: d.b, pa: d.pa, pb: d.pb }));
     for (const r of rects) this.addLight(G, r, 0, doors, rects); // 방마다 벽 스위치와 벽등
+    { const room = rects.find((r) => r.id === 'room'); if (room) this.addPhotoFrame(G, room, rects); } // 네컷 사진 액자 (2026-12-16)
     if (this.upOn) this.buildUp(G);
     this.buildShellFor(G, rects, doors);
     this.root.add(G);
@@ -1885,6 +1886,52 @@ export class HomeSpace {
     parent.add(pool);
     this.lightParts.push({ id, nub, mat, pool, ny: y0 + 1.43 });
     this.drawSwitch(this.lightParts[this.lightParts.length - 1]);
+  }
+  // ---------- 네컷 사진 액자 (2026-12-16) ----------
+  // 내 방 뒤 벽 동쪽 끝(화장실 문과 벽등 사이를 피해)에 세로로 긴 액자. 사진관 사진첩에서 고른 사진이 걸린다 (setFramePhoto)
+  addPhotoFrame(G, r, rects) {
+    const x = r.x1 - 1.45, shared = rects.some((q) => q !== r && x > q.x0 && x < q.x1 && Math.abs(q.z1 - r.z0) < 0.01);
+    const z = r.z0 + (shared ? 0.1 : 0) + 0.03, y = 1.36, pw = 0.42, ph = pw * (1100 / 355);
+    const g = new THREE.Group();
+    box(g, pw + 0.14, ph + 0.14, 0.04, '#B9875A', x, y, z);
+    box(g, pw + 0.06, ph + 0.06, 0.02, '#FFFDF7', x, y, z + 0.025);
+    if (!this.frameEmpty) {
+      const c = document.createElement('canvas');
+      c.width = 96; c.height = 296;
+      const k = c.getContext('2d');
+      k.fillStyle = '#FFF6EC'; k.fillRect(0, 0, 96, 296);
+      k.fillStyle = '#F2E3D3';
+      for (let i = 0; i < 4; i++) k.fillRect(6, 6 + i * 66, 84, 60);
+      this.frameEmpty = new THREE.CanvasTexture(c);
+      this.frameEmpty.colorSpace = THREE.SRGBColorSpace;
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: this.frameTex || this.frameEmpty });
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat);
+    pic.position.set(x, y, z + 0.04);
+    g.add(pic);
+    G.add(g);
+    this.frameMat = mat;
+  }
+  // b64: 사진 JPEG (없으면 빈 액자)
+  setFramePhoto(b64) {
+    const key = b64 ? b64.length + ':' + b64.slice(-24) : '';
+    if (this.frameKey === key) return;
+    this.frameKey = key;
+    const put = (t) => {
+      if (this.frameTex && this.frameTex !== t) this.frameTex.dispose();
+      this.frameTex = t;
+      if (this.frameMat) { this.frameMat.map = t || this.frameEmpty; this.frameMat.needsUpdate = true; }
+    };
+    if (!b64) { put(null); return; }
+    const img = new Image();
+    img.onload = () => {
+      if (this.frameKey !== key) return;
+      const t = new THREE.Texture(img);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
+      put(t);
+    };
+    img.src = `data:image/jpeg;base64,${b64}`;
   }
   lightOn(id) { return !this.lights.off.has(id); }
   // 등이 지금 빛나는지: 누른 적이 없으면 예전처럼 밤에만 저절로 빛난다

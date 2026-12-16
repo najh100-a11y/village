@@ -12,9 +12,9 @@ export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '�
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
 export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!', ring: '따르릉!', toot: '뿌우~!', siren: '삐뽀삐뽀!', quack: '꽥꽥!', tune: '랄랄라~', roar: '어흥!', growl: '으르렁~', rawr: '크아앙!', snort: '킁킁!' };
 const TRADE_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을']; // 서버 kids__trade_make와 같다
-const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'nanum', 'trade', 'job', 'fl', 'sw'];
+const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'pbo', 'pbj', 'pbjr', 'nanum', 'trade', 'job', 'fl', 'sw'];
 export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn', 'race'];
-export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly', 'turtle', 'sing'];
+export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly', 'turtle', 'sing', 'photo'];
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const GID_RE = /^[a-z0-9]{8,12}$/;
 const WORD_RE = /^[a-z]{2,12}$/;
@@ -53,6 +53,13 @@ export function clean(type, p) {
   if (type === 'lj') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) ? { to: p.to, g: p.g } : null;
   if (type === 'ljr') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) && typeof p.ok === 'boolean'
     ? { to: p.to, g: p.g, ok: p.ok, b: [1, 2, 3].includes(p.b) ? p.b : 0 } : null;
+  // 네컷 사진관 방 알림 (2026-12-16): g 방 번호, n 지금 사람 수, m 최대, s 0 모이는 중 · 1 찍는 중 · 2 닫힘
+  if (type === 'pbo') return GID_RE.test(p.g) && Number.isInteger(p.n) && p.n >= 0 && p.n <= 4 && Number.isInteger(p.m) && p.m >= 2 && p.m <= 4 && [0, 1, 2].includes(p.s)
+    ? { g: p.g, n: p.n, m: p.m, s: p.s } : null;
+  // 사진관 방에 들어가도 되는지 묻기(pbj)와 방장의 대답(pbjr: b 1 꽉 참, 2 닫힌 방, 3 찍는 중)
+  if (type === 'pbj') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) ? { to: p.to, g: p.g } : null;
+  if (type === 'pbjr') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) && typeof p.ok === 'boolean'
+    ? { to: p.to, g: p.g, ok: p.ok, b: [1, 2, 3].includes(p.b) ? p.b : 0 } : null;
   // 레이싱 섬 경주 방 알림: g 방 번호, n 지금 사람 수, m 최대, s 0 모이는 중(또는 한 판 끝) · 1 달리는 중 · 2 닫힘, e 초록불이 켜진 뒤 몇 초 (음수면 곧 켜진다)
   if (type === 'rroom') return GID_RE.test(p.g) && Number.isInteger(p.n) && p.n >= 0 && p.n <= 4 && Number.isInteger(p.m) && p.m >= 2 && p.m <= 4 && [0, 1, 2].includes(p.s)
     && typeof p.e === 'number' && Number.isFinite(p.e) && p.e > -10 && p.e < 3600 ? { g: p.g, n: p.n, m: p.m, s: p.s, e: p.e } : null;
@@ -63,7 +70,7 @@ export function clean(type, p) {
   // s: 앉은 자리 번호 (놀이기구 의자, 벤치)
   if (type === 'act') return ACTS.includes(p.a) ? { a: p.a, s: Number.isInteger(p.s) && p.s >= 0 && p.s < 64 ? p.s : -1 } : null;
   if (type === 'fish') return WORD_RE.test(p.f) ? { f: p.f } : null;
-  if (type === 'art') return {};
+  if (type === 'art') return p.k === 'photo' ? { k: 'photo' } : {}; // k 'photo': 네컷 사진을 인화했다 (2026-12-16)
   if (type === 'dish') return {};
   // 나눔 수레: s 나눔 바구니 번호, e 1이면 먹었다(0이면 새로 올렸다)
   if (type === 'share') return Number.isSafeInteger(p.s) && p.s > 0 ? { s: p.s, e: p.e === 1 ? 1 : 0 } : null;
@@ -168,10 +175,11 @@ export class Outbox {
     return Math.min(MAX_RATE, REALTIME_BUDGET / (n * n));
   }
   push(ev, payload) {
-    if (ev === 'inv' || ev === 'invr' || ev === 'dm' || ev === 'gift' || ev === 'hinv' || ev === 'hj' || ev === 'hjr' || ev === 'lj' || ev === 'ljr' || ev === 'rj' || ev === 'rjr') { if (this.peerCount() > 0) this.post(ev, payload); return; } // 초대·대답·둘이 대화·선물·집에 부르기·방 들어가기는 바로
-    if (ev === 'hroom' || ev === 'lrope' || ev === 'rroom') { // 열린 방 알림은 가장 새 것 하나만 (새로 들어온 친구에게도 다시 알린다)
+    if (ev === 'inv' || ev === 'invr' || ev === 'dm' || ev === 'gift' || ev === 'hinv' || ev === 'hj' || ev === 'hjr' || ev === 'lj' || ev === 'ljr' || ev === 'rj' || ev === 'rjr' || ev === 'pbj' || ev === 'pbjr') { if (this.peerCount() > 0) this.post(ev, payload); return; } // 초대·대답·둘이 대화·선물·집에 부르기·방 들어가기는 바로
+    if (ev === 'hroom' || ev === 'lrope' || ev === 'rroom' || ev === 'pbo') { // 열린 방 알림은 가장 새 것 하나만 (새로 들어온 친구에게도 다시 알린다)
       if (ev === 'hroom') this.lastRoom = payload.s === 2 ? null : payload;
       else if (ev === 'lrope') this.lastLrope = payload.s === 2 ? null : payload;
+      else if (ev === 'pbo') this.lastPhoto = payload.s === 2 ? null : payload;
       else this.lastRace = payload.s === 2 ? null : payload;
       this.queue = this.queue.filter((m) => m[0] !== ev);
       this.queue.push([ev, payload]);
@@ -216,6 +224,7 @@ export class Outbox {
     if (this.lastRoom && !this.queue.some((m) => m[0] === 'hroom')) this.queue.push(['hroom', this.lastRoom]); // 열어 둔 숨바꼭질 방도
     if (this.lastLrope && !this.queue.some((m) => m[0] === 'lrope')) this.queue.push(['lrope', this.lastLrope]); // 열어 둔 긴 줄넘기 방도
     if (this.lastRace && !this.queue.some((m) => m[0] === 'rroom')) this.queue.push(['rroom', this.lastRace]); // 열어 둔 경주 방도
+    if (this.lastPhoto && !this.queue.some((m) => m[0] === 'pbo')) this.queue.push(['pbo', this.lastPhoto]); // 열어 둔 사진관 방도
     this.flush();
   }
   freshMove() {
