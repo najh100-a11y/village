@@ -94,6 +94,13 @@ export function drawFish(ctx, kind, cx, cy, len, { silhouette = false } = {}) {
     if (!silhouette) { ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.ellipse(-len * 0.06, -len * 0.16, len * 0.06, len * 0.04, -0.5, 0, 7); ctx.fill(); }
     eye(-len * 0.07, len * 0.03, len * 0.035);
     eye(len * 0.07, len * 0.03, len * 0.035);
+    if (!silhouette) {
+      // 웃는 입과 분홍 볼 (2026년 12월 18일 건의함 '문어가 무서워요')
+      ctx.strokeStyle = '#7A2E2A'; ctx.lineWidth = Math.max(1, len * 0.014);
+      ctx.beginPath(); ctx.arc(0, len * 0.062, len * 0.03, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.fillStyle = 'rgba(244,160,160,.85)';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * len * 0.125, len * 0.07, len * 0.026, len * 0.016, 0, 0, 7); ctx.fill(); }
+    }
     ctx.restore();
     return;
   }

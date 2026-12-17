@@ -17,6 +17,7 @@ import { friendPicker } from './play.js';
 import { ARMOR, PRAYER, ENTRY_PRAYER, KEY_VERSE, FIGHT_VERSE, STAND_VERSE, WIN_VERSE, TRIALS, DUNGEONS, DG_DAY, DG_MAX_PARTY, CHALLENGE, ARC_PLAYS, ARC_LEVELS, challengeFruit, roomsOf, dungeonById, armorById } from './dungeon-data.js';
 import { buildCave, dressAvatar, armorDisplay, pedestal, makeSparks, makeBibleStand, rngOf, disposeObj } from './dungeon-scene.js';
 import { makeTrial } from './dungeon-trials.js';
+import { HERO_COLS, heroPreview } from './arcade.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
@@ -278,6 +279,14 @@ export function createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, 
   // 도전 모드 난이도: 이 기기에 기억한다 (처음은 보통)
   function savedLevel() { const n = Number(store.get('dgn.arcLevel')); return Number.isInteger(n) && n >= 0 && n <= 2 ? n : 1; }
   function levelOk() { return !!features().arclevel; } // 서버가 난이도를 아는지
+  // 혼자 할 때 오락실 판 주인공 옷 색 (2026년 12월 18일, 건의함): 이 기기에 기억한다 (처음은 노랑)
+  function savedHeroCol() { const n = Number(store.get('dgn.heroCol')); return Number.isInteger(n) && n >= 0 && n < HERO_COLS.length ? n : 0; }
+  function setHeroCol(n) {
+    if (!HERO_COLS[n]) return;
+    store.set('dgn.heroCol', String(n));
+    sfx.pop();
+    drawLobby();
+  }
   function setLevel(n) {
     if (!R || !R.host || !ARC_LEVELS[n]) return;
     R.arcLevel = n;
@@ -519,10 +528,15 @@ export function createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, 
     const lv = levelOk() && (challengeOpen() || !R.host) ? h('div', { class: 'dg-lvls', role: 'group', 'aria-label': '난이도' }, ...ARC_LEVELS.map((L) =>
       h('button', { class: 'dg-lvl' + (R.arcLevel === L.id ? ' on' : ''), type: 'button', disabled: !R.host, 'aria-pressed': R.arcLevel === L.id ? 'true' : 'false', onclick: () => setLevel(L.id) },
         `${L.icon} ${L.name}`, h('small', {}, L.desc)))) : null;
+    // 주인공 옷 색 고르기 (혼자 할 때만. 함께 할 때는 친구끼리 알아보게 자리마다 색이 정해져 있다)
+    const hc = savedHeroCol();
+    const cols = !party && challengeOpen() ? h('div', { class: 'dg-cols', role: 'group', 'aria-label': '주인공 옷 색' }, h('span', { class: 'dg-cols-h' }, '내 주인공'),
+      ...HERO_COLS.map((C, i) => h('button', { class: 'dg-col' + (hc === i ? ' on' : ''), type: 'button', title: `${C.name} 옷`, 'aria-label': `${C.name} 옷`, 'aria-pressed': hc === i ? 'true' : 'false', onclick: () => setHeroCol(i) }, heroPreview(i)))) : null;
     return [
       h('p', { class: 'dg-desc' }, `${CHALLENGE.icon} ${CHALLENGE.name}: 끝없이 오는 그림자 물결을 막아요(친구와 함께 넷까지). 물결 5개를 넘기면 🍎1개, 10개를 넘기면 🍎2개를 받아요(동굴 열매와 함께 하루 ${book.cap}개까지).`),
       lv,
       lv && !R.host ? h('p', { class: 'dg-hint' }, '난이도는 방장이 골라요.') : null,
+      cols,
       !challengeOpen() ? h('p', { class: 'dg-hint' }, '👾 그림자 떼 굴을 깨면 열려요.')
         : party && !coopOk() ? h('p', { class: 'dg-hint' }, '도전 모드는 지금은 혼자 할 때만 할 수 있어요.')
         : party ? h('p', { class: 'dg-hint' }, '함께 하면 사람이 많을수록 그림자와 큰 그림자가 더 세져요. 쓰러진 친구는 ‘친구 기도’를 3초 동안 꾹 눌러 일으켜 줘요(그동안 움직이면 안 돼요). 모두 쓰러지면 끝나요. 하루 도전 횟수는 한 사람이 한 번씩 써요.') : null,
@@ -776,6 +790,7 @@ export function createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, 
       heal: () => heal(),
       endless: !!room.endless, keys,
       level: room.endless && R.run && Number.isInteger(R.run.level) ? R.run.level : 1, // 도전 모드 난이도
+      heroCol: savedHeroCol(), // 혼자 할 때 고른 주인공 옷 색 (함께 할 때는 arcade.js가 자리 색을 쓴다)
       hearts: () => (R ? R.hearts : 0),
       pray: () => onPrayBtn(),
       paused: () => !!modal.isOpen,

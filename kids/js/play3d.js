@@ -294,6 +294,11 @@ function makeFish3D(f, len = 0.5) {
       g.add(mk(new THREE.SphereGeometry(len * 0.022, 6, 5), finM, Math.cos(a) * len * 0.13, -len * 0.12, Math.sin(a) * len * 0.13));
     }
     eyes(-len * 0.12, len * 0.12, len * 0.07, len * 0.035);
+    // 웃는 입과 분홍 볼 (2026년 12월 18일 건의함 '문어가 무서워요')
+    const smile = mk(new THREE.TorusGeometry(len * 0.035, len * 0.009, 6, 12, Math.PI), toon('#7A2E2A'), -len * 0.163, len * 0.097, 0);
+    smile.rotation.set(0, Math.PI / 2, Math.PI);
+    g.add(smile);
+    for (const s of [-1, 1]) { const ck = mk(new THREE.SphereGeometry(len * 0.026, 8, 6), toon('#F4A0A0'), -len * 0.118, len * 0.098, s * len * 0.112); ck.scale.set(0.5, 0.6, 1); g.add(ck); }
     return g;
   }
   if (f.shape === 'ribbon') {

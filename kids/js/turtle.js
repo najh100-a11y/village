@@ -239,21 +239,31 @@ function buildSeaWorld(scene) {
       spots.push({ kind: 'star', p: V3(c.x, floorAt(c.x, c.z) + 1.2, c.z) });
     },
     octopus(c) {
-      const p = at(c, 4), y = floorAt(p.x, p.z), g = new THREE.Group(), mt = toon('#D6735C');
+      // 2026년 12월 18일 건의함('문어가 무서워요')에 따라 순하게: 밝은 살구빛, 큰 반짝 눈, 웃는 입, 분홍 볼, 끝이 둥근 굵은 다리
+      const p = at(c, 4), y = floorAt(p.x, p.z), g = new THREE.Group(), mt = toon('#E48A70');
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3, 0), toon('#7F8A93'));
       rock.position.set(0, 0.5, 0); rock.scale.y = 0.65;
       g.add(rock);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), mt);
       head.position.set(0, 1.75, -0.15); head.scale.set(0.9, 1.15, 1);
       g.add(head);
-      for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), toon('#FFFDF7')); eye.position.set(s * 0.24, 1.55, 0.3); g.add(eye); const pu = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), toon('#2B2523')); pu.position.set(s * 0.24, 1.55, 0.39); g.add(pu); }
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), toon('#FFFDF7')); eye.position.set(s * 0.2, 1.64, 0.3); g.add(eye);
+        const pu = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), toon('#2B2523')); pu.position.set(s * 0.2, 1.62, 0.39); g.add(pu);
+        const hi = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), toon('#FFFFFF')); hi.position.set(s * 0.2 + 0.035, 1.67, 0.47); g.add(hi);
+        const ck = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), toon('#F4A0A0')); ck.position.set(s * 0.33, 1.45, 0.22); ck.scale.set(1, 0.6, 0.5); g.add(ck);
+      }
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 12, Math.PI), toon('#7A2E2A'));
+      smile.rotation.z = Math.PI; smile.position.set(0, 1.47, 0.35); g.add(smile);
       const arms = [];
       for (let j = 0; j < 8; j++) {
         const a = (j / 8) * Math.PI * 2, holder = new THREE.Group();
         holder.position.set(0, 1.25, 0); holder.rotation.y = a;
-        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.11, 1.4, 6), mt);
-        arm.position.set(0, -0.2, 0.62); arm.rotation.x = 1.15;
-        holder.add(arm); g.add(holder); arms.push(holder);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 1.3, 8), mt);
+        arm.position.set(0, -0.32, 0.6); arm.rotation.x = 1.3;
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mt);
+        tip.position.set(0, -0.15, 1.22);
+        holder.add(arm, tip); g.add(holder); arms.push(holder);
       }
       g.position.set(p.x, y, p.z);
       root.add(g);

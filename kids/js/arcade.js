@@ -54,6 +54,11 @@ const BOSS_K = 1.7, BOSS_PICK_K = 0.1, BOSS_ORB = 1.15;
 // 친구와 함께 할 때 판 크기 (모두 같은 판). 주인공 옷 색은 자리마다 다르다 (나, 하늘색, 초록, 분홍)
 const COOP_W = 216, COOP_H = 240; // 휴대폰을 세워 쓰는 아이가 많아 정사각형보다 조금 길게
 const SLOT_COL = [['#E8B04A', '#B8862E'], ['#5BB8F5', '#2E7FB8'], ['#7CC46A', '#4A8E3E'], ['#F08AB8', '#B8507E']];
+// 혼자 할 때 고르는 주인공 옷 색 (2026년 12월 18일, 건의함). 0은 늘 쓰던 노란 옷. 함께 할 때는 친구끼리 알아보게 자리 색(SLOT_COL)을 쓴다
+export const HERO_COLS = [
+  { name: '노랑', c: SLOT_COL[0] }, { name: '하늘', c: SLOT_COL[1] }, { name: '초록', c: SLOT_COL[2] }, { name: '분홍', c: SLOT_COL[3] },
+  { name: '보라', c: ['#A98BEA', '#6E52B8'] }, { name: '빨강', c: ['#EF6461', '#B23A3A'] }, { name: '하양', c: ['#F4F1EA', '#B9B2A6'] },
+];
 // 큰 그림자 다섯 가지. hpK: 힘 배수, tip: 나올 때 알려 주는 말, down: 물리쳤을 때
 export const BOSS_KINDS = {
   shadow: { name: '큰 그림자', r: 16, hpK: 1, tip: '빛을 쏘며 끝까지 피해요!', down: '큰 그림자가 물러갔어요!' },
@@ -189,25 +194,38 @@ function sprites() {
     gem: paint(GEM, { o: '#FFC93A', O: '#FFF8D6' }),
     shield: paint(SHIELD, { k: '#0A0614', b: '#5BB8F5', w: '#FFFFFF' }),
   };
-  SPR.slots = [];
+  SPR.slots = {};
   SPR.heroW = whiteOf(SPR.hero[0]);
   SPR.heroG = whiteOf(SPR.hero[0], '#6A5E8E');
   for (const k of Object.keys(FOE_PAL)) { SPR[k + 'W'] = whiteOf(SPR[k][0]); SPR[k + 'R'] = whiteOf(SPR[k][0], '#FF6A7A'); }
   return SPR;
 }
 
-// 자리마다 옷 색이 다른 주인공 (0은 늘 쓰던 노란 옷)
-function heroSet(slot) {
+// 자리마다 옷 색이 다른 주인공 (0은 늘 쓰던 노란 옷). col을 주면 혼자 할 때 고른 옷 색(HERO_COLS)으로 그린다
+function heroSet(slot, col = null) {
   const SP = sprites();
+  const own = Number.isInteger(col) && col >= 0 && col < HERO_COLS.length;
   slot = clamp(slot | 0, 0, SLOT_COL.length - 1);
-  if (SP.slots[slot]) return SP.slots[slot];
-  const [b1, b2] = SLOT_COL[slot];
+  const key = own ? 'c' + col : slot;
+  if (SP.slots[key]) return SP.slots[key];
+  const [b1, b2] = own ? HERO_COLS[col].c : SLOT_COL[slot];
   const pal = { ...HERO_PAL, b: b1, B: b2 };
   const hero = (head, legs) => paint([...HERO_TOP, ...head, ...HERO_BODY, ...legs], pal);
   const set = { hero: [hero(HERO_FACE, LEGS_A), hero(HERO_FACE, LEGS_B)], back: [hero(HERO_BACK, LEGS_A), hero(HERO_BACK, LEGS_B)] };
   set.G = whiteOf(set.hero[0], '#6A5E8E');
-  SP.slots[slot] = set;
+  SP.slots[key] = set;
   return set;
+}
+// 옷 색 고르기 단추에 넣는 주인공 그림 (점 하나를 scale배로 키운다)
+export function heroPreview(col, scale = 3) {
+  const img = heroSet(0, col).hero[0];
+  const c = document.createElement('canvas');
+  c.width = img.width * scale;
+  c.height = img.height * scale;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
 }
 
 // 동굴 바닥과 벽 (판 크기가 바뀔 때만 다시 그린다)
@@ -259,6 +277,7 @@ export function trialArcade(T) {
   let HOST = !CO || !!CO.host;
   const CL = () => !!CO && !HOST;
   const mySlot = CO ? clamp(CO.slot(CO.me), 0, 3) : 0;
+  const myCol = !CO && Number.isInteger(T.heroCol) ? T.heroCol : null; // 혼자 할 때 고른 옷 색
   let cv = null, ctx = null, buf = null, b = null, floor = null, probe = null, L = null, layoutT = 0;
   let started = false, overlay = false, prevScene = null, t0 = 0;
   const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -2015,7 +2034,7 @@ export function trialArcade(T) {
     if (!(h.inv > 0 && Math.floor(h.inv * 14) % 2)) {
       const moving = Math.hypot(h.vx, h.vy) > 8;
       const fi = moving ? Math.floor(h.walk) % 2 : 0;
-      const set = heroSet(mySlot);
+      const set = heroSet(mySlot, myCol);
       let img = (h.up ? set.back : set.hero)[fi];
       if (down) img = set.G;
       spr(img, h.x, h.y + (moving && fi ? -1 : 0));
