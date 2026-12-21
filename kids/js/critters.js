@@ -1177,6 +1177,7 @@ export class Follower {
     this.fly = 0; // 앵무새가 나는 정도 (0 앉음 ~ 1 날기)
     this.echoQ = null;
     this.tag = null;
+    this.nameT = 0; // 이름표를 잠깐 보여 줄 남은 시간 (이름표 '만질 때만'일 때, 2026-12-21)
   }
   dispose() {
     this.leaveSeat();
@@ -1234,6 +1235,7 @@ export class Follower {
   pet() {
     this.react = 2.2;
     this.hop = 1;
+    this.nameT = 4.5; // 말풍선(1.8초)이 사라진 뒤 이름표가 잠깐 보인다
     this.say(PET_SOUND[this.def.kind]);
     const el = this.v.makeLabel('💕', 'kv-heart' + (this.ownerId === 'me' ? ' home-ok' : ''));
     (this.hearts || (this.hearts = [])).push({ el, pos: this.wpos(), life: 1.3 });
@@ -1411,6 +1413,7 @@ export class Follower {
     if (!c) return;
     this.care = null;
     if (c.bowl) disposeTree(c.bowl);
+    if (c.what === 'hug') this.nameT = Math.max(this.nameT, 3.5); // 안아 주고 나면 이름표가 잠깐 보인다
     const r = this.root;
     if (c.what === 'hug') { const fy = this.v.floorY ? this.v.floorY() : 0; r.position.y = fy; this.v.resolve(r.position); r.position.y = fy; } // 주인 앞에 내려온다
     this.legs[0].rotation.x = this.legs[1].rotation.x = 0;
@@ -1622,11 +1625,17 @@ export class Follower {
       if (this.bubble.life <= 0) { this.bubble.el.remove(); this.bubble = null; }
       else { this.bubble.el.style.opacity = String(Math.min(1, this.bubble.life / 0.4)); v.placeLabel(this.bubble.el, pos, (this.top ? this.top + 0.12 : 1.0) * sz + lift); }
     }
+    if (this.nameT > 0) this.nameT = Math.max(0, this.nameT - dt);
     if (this.tag) {
-      // 이름표 (말풍선이 떠 있을 때와 1인칭으로 볼 때는 감춘다)
-      const show = this.root.visible && !this.bubble && !v.fp && !(this.care && this.care.what === 'hug');
-      if (show) v.placeLabel(this.tag, pos, (this.top || (k === 'parrot' ? 0.8 : k === 'chick' ? 0.62 : k === 'rabbit' ? 0.82 : 0.95)) * sz + lift);
-      else this.tag.style.display = 'none';
+      // 이름표 (말풍선이 떠 있을 때와 1인칭으로 볼 때는 감춘다).
+      // 보는 사람이 고른 이름표 보기(v.petTagMode, 가방의 '우리 집 친구'): 'touch' 누르거나 안아 줄 때만(처음 값), 'always' 늘, 'off' 안 보기
+      const mode = v.petTagMode || 'touch';
+      const want = mode === 'always' || (mode === 'touch' && this.nameT > 0);
+      const show = want && this.root.visible && !this.bubble && !v.fp && !(this.care && this.care.what === 'hug');
+      if (show) {
+        v.placeLabel(this.tag, pos, (this.top || (k === 'parrot' ? 0.8 : k === 'chick' ? 0.62 : k === 'rabbit' ? 0.82 : 0.95)) * sz + lift);
+        this.tag.style.opacity = mode === 'always' ? '' : String(Math.min(1, this.nameT / 0.5));
+      } else this.tag.style.display = 'none';
     }
     if (this.hearts) {
       this.hearts = this.hearts.filter((hh) => {

@@ -3328,6 +3328,7 @@ export class Village {
     r.umb = p.u === 1;
     r.veh = p.v || 0; // 탄 탈것 (없으면 0)
     r.vl = (r.veh && p.vl) || ''; // 탈것 모양 (종류, 색, 부품)
+    this.setRemoteSkip(r, p);
     if (r.inHouse) return; // 내가 있는 집 안에 있는 친구 (마을 자리는 기억만 해 둔다)
     const pos = r.av.root.position;
     const d = Math.hypot(pos.x - p.x, pos.z - p.z);
@@ -3344,6 +3345,7 @@ export class Village {
     r.umb = p.u === 1;
     r.veh = p.v || 0;
     r.vl = (r.veh && p.vl) || '';
+    this.setRemoteSkip(r, p);
     if (r.inHouse) return;
     const pos = r.av.root.position;
     if (Math.hypot(pos.x - p.x, pos.z - p.z) > 0.6) r.target = new THREE.Vector3(p.x, 0, p.z);
@@ -3437,8 +3439,25 @@ export class Village {
   playerPos() {
     const u = this.umbrellaOn ? 1 : 0;
     if (this.atHome && this.homeSpot()) return { x: this.homeSpot().x, z: this.homeSpot().z, u };
-    const v = this.rideNow(), vl = v ? this.rideLookNow() : '';
-    return this.player ? { x: this.player.root.position.x, z: this.player.root.position.z, u, ...(v ? { v } : {}), ...(vl ? { vl } : {}) } : null;
+    const v = this.rideNow(), vl = v ? this.rideLookNow() : '', vx = this.rideSkipNow();
+    return this.player ? { x: this.player.root.position.x, z: this.player.root.position.z, u, ...(v ? { v } : {}), ...(vl ? { vl } : {}), ...(vx ? { vx } : {}) } : null;
+  }
+  // 탈것에 태우지 않을 내 애완동물 (2026-12-21 건의함: 데리고 다니는 동물 가운데 탈것에 태울 동물 고르기).
+  // 이 기기에 아이마다 남기고(js/app.js), 탄 동안에는 움직임 소식에 vx('dog.cat', pet_ 뺀 id)로 실어 친구 화면에서도 똑같이 앉는다
+  setRideSkip(items) {
+    this.rideSkip = new Set((items || []).filter((it) => typeof it === 'string'));
+    if (this.player && this.rideNow() >= 1 && this.rideNow() <= 4 && this.net && !this.net.moving) this.reportStop();
+  }
+  rideSkipNow() {
+    const v = this.rideNow();
+    if (!(v >= 1 && v <= 4) || !this.rideSkip || !this.rideSkip.size) return '';
+    return this.petsOf('me').map((f) => f.item).filter((it) => this.rideSkip.has(it)).sort().map((it) => it.slice(4)).join('.');
+  }
+  setRemoteSkip(r, p) {
+    const vx = (r.veh >= 1 && r.veh <= 4 && p.vx) || '';
+    if (vx === (r.vx || '')) return;
+    r.vx = vx;
+    r.vxSet = vx ? new Set(vx.split('.').map((k) => 'pet_' + k)) : null;
   }
   rideNow() { return this.atHome ? 0 : this.ride || (this.player && this.player.ride ? this.player.ride.n : 0); }
   rideLookNow() { return this.atHome ? '' : this.ride ? this.rideLook || '' : this.player && this.player.ride ? this.player.ride.code || '' : ''; }
@@ -3452,11 +3471,12 @@ export class Village {
     const run = this.isRunning();
     const msg = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), tx: +tx.toFixed(2), tz: +tz.toFixed(2) };
     if (run) msg.r = 1;
-    const v = this.rideNow(), vl = v ? this.rideLookNow() : '';
+    const v = this.rideNow(), vl = v ? this.rideLookNow() : '', vx = this.rideSkipNow();
     if (v) msg.v = v;
     if (vl) msg.vl = vl;
+    if (vx) msg.vx = vx;
     this.on.onLocalMove(msg);
-    this.net = { moving: true, sent: this.time, tx, tz, run, v, vl };
+    this.net = { moving: true, sent: this.time, tx, tz, run, v, vl, vx };
   }
   isRunning() { return !this.hungry && !!(this.running || this.shiftRun); } // 배고프면 달리지 못한다 (2026-12-08)
   setHungry(on) { this.hungry = !!on; }
@@ -3464,8 +3484,8 @@ export class Village {
   reportStop() {
     if (!this.on.onLocalStop || !this.player) return;
     const p = this.atHome && this.homeSpot() ? this.homeSpot() : this.player.root.position;
-    const v = this.rideNow(), vl = v ? this.rideLookNow() : '';
-    this.on.onLocalStop({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(v ? { v } : {}), ...(vl ? { vl } : {}) });
+    const v = this.rideNow(), vl = v ? this.rideLookNow() : '', vx = this.rideSkipNow();
+    this.on.onLocalStop({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(v ? { v } : {}), ...(vl ? { vl } : {}), ...(vx ? { vx } : {}) });
     this.net = { moving: false, sent: this.time };
     if (this.atHome) this.sendHouse();
   }
@@ -4425,13 +4445,13 @@ export class Village {
         if (!this.player) continue;
         // 놀이 중이면(놀이기구, 낚시 등) 그 자리에서 기다린다. 벤치에 앉거나 열매를 먹을 때는 곁에 있는다
         hid = !!this.hsMe;
-        this.seatPets(this.player, list, this.mode === 'play' && !hid && !this.atHome, dt);
+        this.seatPets(this.player, list, this.mode === 'play' && !hid && !this.atHome, dt, this.rideSkip);
         for (const f of list) f.update(dt, this.player.root, this.mode !== 'play' && !hid);
       } else {
         const r = this.remotes.get(owner);
         if (!r) continue;
         hid = this.hsHidden(r) || this.upHidden(r);
-        this.seatPets(r.av, list, !hid && !r.inHouse && !(r.pin && r.pin.kind !== 'bench'), dt);
+        this.seatPets(r.av, list, !hid && !r.inHouse && !(r.pin && r.pin.kind !== 'bench'), dt, r.vxSet);
         for (const f of list) f.update(dt, r.av.root, !!(r.pin && r.pin.kind !== 'bench'));
       }
       // 숨바꼭질로 숨은 주인의 애완동물은 같이 숨는다 (곁에서 기다리면 숨은 곳이 들킨다).
@@ -4452,16 +4472,18 @@ export class Village {
   // 주인(av)이 자전거·오토바이·자동차를 타면 데리고 다니는 애완동물이 빈자리에 함께 탄다 (2026-12-14).
   // 자리는 동물 목록과 탈것 모양으로만 정하므로 친구 화면에서도 똑같이 앉는다 (새 소식을 주고받지 않는다).
   // 돌봄을 받는 동물은 내려 있고, 자리가 없거나 너무 큰 동물은 지금처럼 곁에서 따라 달린다. can: 탈 수 있는 때 (놀이 중, 집 안, 숨바꼭질은 아니다)
-  seatPets(av, list, can, dt) {
+  // skip: 주인이 태우지 않기로 고른 동물 (곁에서 따라 달린다, 2026-12-21)
+  seatPets(av, list, can, dt, skip) {
     const rd = can && av && av.ride && av.ride.n >= 1 && av.ride.n <= 4 ? av.ride : null;
     const veh = rd && rd.obj, seats = veh && veh.userData.petSeats;
     if (!seats || !seats.length) { for (const f of list) if (f.seat) f.getOff(); return; }
-    const cand = list.filter((f) => !f.care);
+    const off = (f) => !!(skip && skip.size && skip.has(f.item));
+    const cand = list.filter((f) => !f.care && !off(f));
     const key = cand.map((f) => f.item + ':' + f.size).join(',');
     if (veh.userData.seatKey !== key) { veh.userData.seatKey = key; veh.userData.seatPlan = planSeats(seats, cand.map((f) => f.foot())); }
     const plan = veh.userData.seatPlan;
     cand.forEach((f, i) => { const a = plan[i]; if (a) f.board(veh, seats[a.i], a.k, i, dt); else if (f.seat) f.getOff(); });
-    for (const f of list) if (f.care && f.seat) f.getOff(true);
+    for (const f of list) if (f.care && f.seat) f.getOff(true); else if (f.seat && off(f)) f.getOff();
   }
   // 한 주인의 애완동물 이름표가 화면에서 겹치면 뒤쪽(위쪽) 것을 조금 올린다
   spreadPetTags(list) {
@@ -5274,7 +5296,7 @@ export class Village {
       if (k !== this.stepK) { this.stepK = k; this.on.onStep(this.swim ? 'water' : this.surfaceAt(p.x, p.z), run); }
     }
     // 달리기를 켜고 끄면 친구들에게 다시 알린다 (친구 화면에서도 같은 빠르기로)
-    if (this.net.moving && (!!this.net.run !== run || (this.net.v || 0) !== this.rideNow() || (this.net.vl || '') !== (this.rideNow() ? this.rideLookNow() : ''))) this.reportMove(this.net.tx, this.net.tz);
+    if (this.net.moving && (!!this.net.run !== run || (this.net.v || 0) !== this.rideNow() || (this.net.vl || '') !== (this.rideNow() ? this.rideLookNow() : '') || (this.net.vx || '') !== this.rideSkipNow())) this.reportMove(this.net.tx, this.net.tz);
     // 친구들에게 알리기: 자판으로 걸을 때는 조금 앞을 목표로 자주, 멈추면 한 번
     if (this.keys.size && len > 0.001) {
       const ahead = this.ride ? vehSpeed(this.ride) * 0.45 : run ? 3.8 : 2.4;

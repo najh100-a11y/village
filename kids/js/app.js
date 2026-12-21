@@ -969,6 +969,8 @@ async function enterVillage(greet) {
   village.homeLookV = null; // 집 모양은 서버에서 받아 온 뒤에 (다른 아이로 다시 들어와도 앞 아이 집 모양이 남지 않게)
   village.setHome(me.village_name, normalizeAvatar(me.avatar));
   village.setMyName(me.village_name, me.teacher);
+  village.petTagMode = petTagMode();
+  village.setRideSkip(rideSkipList());
   showMyPets();
   village.setMode('play');
   village.viewChanged();
@@ -1747,6 +1749,9 @@ async function openBag(focusBug, focusTreasure, focusGb) {
     const items = (shop && shop.items) || {};
     const owned = PET_IDS.filter((id) => items[id] > 0);
     const pets = h('section', { class: 'bag-sec' }, h('h3', {}, '🐾 우리 집 친구'));
+    // 이름표 보기 고르기 (친구 동물 이름표에도 쓰이므로 동물이 없어도 보인다)
+    const tagPick = () => { const el = petTagPicker(() => el.replaceWith(tagPick())); return el; };
+    pets.append(tagPick());
     if (!owned.length) pets.append(h('p', { class: 'note' }, '아직 애완동물이 없어요. 열매 상점에서 열매 30개로 데려올 수 있어요.'));
     else {
       if (state.features.petsall) {
@@ -1758,6 +1763,7 @@ async function openBag(focusBug, focusTreasure, focusGb) {
           n >= 2 ? h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => setAllPets([]) }, '모두 집에서 쉬게 하기') : null);
         if (all.childElementCount) pets.append(all);
       } else if (state.features.pets3) pets.append(h('p', { class: 'note' }, `함께 다니는 친구 ${myPets().length}/3마리 · 세 마리까지 데리고 다닐 수 있어요.`));
+      if (state.features.race && myPets().length >= 2) pets.append(ridePetPicker());
       pets.append(h('div', { class: 'shop-list' }, owned.map((id) => petRow(id, { owned: true, back: 'bag' }))));
     }
     secs.push(pets);
@@ -2000,11 +2006,15 @@ function showPetBar(item) {
     petBar = h('div', { class: 'pet-bar', hidden: true, role: 'group', 'aria-label': '애완동물 돌보기' });
     document.body.append(petBar);
   }
-  petBar.replaceChildren(
+  // 자전거·오토바이·자동차를 타고 있으면 먹이 주기 대신 '태우기'와 '내려서 걷기'를 바꾸는 단추 (2026-12-21)
+  const riding = village.ride >= 1 && village.ride <= 4 && myPets().length >= 2;
+  const skipped = riding && rideSkipped(it);
+  petBar.replaceChildren(...[
     h('span', { class: 'pb-name' }, petCall(it)),
+    riding ? h('button', { type: 'button', onclick: () => { hidePetBar(); setRidePet(it, skipped); } }, h('span', { 'aria-hidden': 'true' }, skipped ? '🚌' : '🚶'), skipped ? ' 태우기' : ' 내려서 걷기') : null,
     h('button', { type: 'button', onclick: () => doPetCare('hug', it) }, h('span', { 'aria-hidden': 'true' }, '🤗'), ' 안아 주기'),
-    h('button', { type: 'button', onclick: () => doPetCare('feed', it) }, h('span', { 'aria-hidden': 'true' }, food.icon), ' 먹이 주기'),
-    h('button', { type: 'button', class: 'pb-x', 'aria-label': '닫기', onclick: hidePetBar }, '×'));
+    riding ? null : h('button', { type: 'button', onclick: () => doPetCare('feed', it) }, h('span', { 'aria-hidden': 'true' }, food.icon), ' 먹이 주기'),
+    h('button', { type: 'button', class: 'pb-x', 'aria-label': '닫기', onclick: hidePetBar }, '×')].filter(Boolean));
   petBar.hidden = false;
   document.body.classList.add('pet-bar-on');
   clearTimeout(petBarTimer);
@@ -2037,6 +2047,60 @@ function onPetCare(e) {
   }
 }
 
+// 애완동물 이름표 보기 (2026-12-21 건의함: '이름표 때문에 동물이 안 보여요'). 이 기기에서 아이마다 따로 남긴다.
+// touch: 누르거나 안아 줄 때만 잠깐(처음 값), always: 늘, off: 안 보기. 친구 동물 이름표에도 똑같이 쓴다 (js/critters.js tickLabels)
+const PET_TAG_MODES = [['touch', '만질 때만'], ['always', '늘 보기'], ['off', '안 보기']];
+function petTagKey() { return `kv.petTags.${(state.me && state.me.id) || ''}`; }
+function petTagMode() {
+  try { const m = localStorage.getItem(petTagKey()); if (PET_TAG_MODES.some(([k]) => k === m)) return m; } catch (e) { /* 처음 값 */ }
+  return 'touch';
+}
+function setPetTagMode(m) {
+  try { localStorage.setItem(petTagKey(), m); } catch (e) { /* 이번만 */ }
+  village.petTagMode = m;
+  toast({ touch: '이제 동물을 누르거나 안아 줄 때만 이름표가 잠깐 보여요.', always: '이제 동물 이름표가 늘 보여요.', off: '이제 동물 이름표가 보이지 않아요.' }[m], 2800);
+}
+function petTagPicker(onPick) {
+  const cur = petTagMode();
+  return h('div', { class: 'pet-tag-pick' }, h('span', { class: 'ptp-label' }, '🏷️ 이름표'),
+    h('div', { class: 'pet-groups', role: 'radiogroup', 'aria-label': '애완동물 이름표 보기' }, PET_TAG_MODES.map(([k, label]) =>
+      h('button', { class: 'pet-group', type: 'button', role: 'radio', 'aria-checked': String(cur === k), 'aria-selected': String(cur === k),
+        onclick: () => { if (k !== petTagMode()) { setPetTagMode(k); if (onPick) onPick(); } } }, label))));
+}
+// 탈것에 함께 탈 애완동물 고르기 (2026-12-21 건의함: 동물을 집에 보내지 않고 관광버스에 태울 동물 고르기).
+// 이 기기에 아이마다 '태우지 않을 동물' 목록을 남긴다. 새로 데려온 동물은 처음에 탄다. 고르지 않은 동물은 탈것 곁에서 따라 달린다
+function rideSkipKey() { return `kv.rideSkip.${(state.me && state.me.id) || ''}`; }
+function rideSkipList() {
+  try { const a = JSON.parse(localStorage.getItem(rideSkipKey()) || '[]'); return Array.isArray(a) ? a.filter((it) => PET_ITEMS[it]) : []; } catch (e) { return []; }
+}
+function rideSkipped(it) { return rideSkipList().includes(it); }
+function setRidePet(it, on, quiet = false) {
+  const now = rideSkipList().filter((x) => x !== it);
+  if (!on) now.push(it);
+  try { localStorage.setItem(rideSkipKey(), JSON.stringify(now)); } catch (e) { /* 이번만 */ }
+  village.setRideSkip(now);
+  if (!quiet) toast(on ? `${josa(petCall(it), '이', '가')} 탈것에 함께 타요.` : `${josa(petCall(it), '은', '는')} 탈것에 타지 않고 곁에서 따라 달려요.`, 2600);
+}
+// 가방 '우리 집 친구'의 '탈것에 함께 탈 친구': 데리고 다니는 동물마다 누르면 태우기와 안 태우기가 바뀐다
+function ridePetPicker() {
+  const list = myPets();
+  const box = h('div', { class: 'ride-pick' });
+  const draw = () => {
+    const skip = rideSkipList();
+    const n = list.filter((it) => !skip.includes(it)).length;
+    box.replaceChildren(h('div', { class: 'rp-head' }, h('span', { class: 'ptp-label' }, '🚌 탈것에 함께 탈 친구'), h('span', { class: 'rp-n' }, `${n}/${list.length}마리`)),
+      h('div', { class: 'pet-groups', role: 'group', 'aria-label': '탈것에 함께 탈 친구' }, list.map((it) => {
+        const on = !skip.includes(it);
+        const ic = h('span', { class: 'rp-ic', 'aria-hidden': 'true' });
+        ic.innerHTML = petIcon(it);
+        return h('button', { class: 'pet-group rp-pet', type: 'button', 'aria-pressed': String(on), 'aria-selected': String(on),
+          onclick: () => { setRidePet(it, !on, true); draw(); } }, ic, h('span', {}, petCall(it)), h('small', {}, on ? ' 타요' : ' 걸어요'));
+      })),
+      h('p', { class: 'pet-group-note' }, '누르면 바뀌어요. 고르지 않은 친구는 탈것 곁에서 따라 달려요. 자리가 모자라면 데리고 다니는 차례대로 타요. 탈것을 타고 있을 때 동물을 눌러서 바꿀 수도 있어요.'));
+  };
+  draw();
+  return box;
+}
 // 아이가 지어 준 애완동물 이름
 function petName(id) { return (id && state.petNames && state.petNames[id]) || ''; }
 function setPetNames(names) {
@@ -2460,6 +2524,11 @@ function showNews() {
   news.unshift(['teun1217', '새 소식! 놀이동산의 마을 친구 튼튼이가 얼굴을 바꿨어요. 반짝이는 눈에 활짝 웃는 얼굴이 됐어요. 놀이동산에 가서 인사해 봐요!']);
   if (state.features.turtle || state.features.sea) news.unshift(['octo1218', '새 소식! 바닷속 문어와 낚시로 잡는 문어가 순한 얼굴이 됐어요. 반짝이는 큰 눈에 웃는 입, 분홍 볼이 생겼어요. 바닷속 문어는 다리도 끝이 동글동글해졌어요.']);
   news.unshift(['arccol1218', '새 소식! 새벽 동굴 도전 모드에서 내 주인공 옷 색을 고를 수 있어요. 갑주의 방에서 도전 모드를 고르면 난이도 아래에서 노랑, 하늘, 초록, 분홍, 보라, 빨강, 하양 가운데 골라요. 친구와 함께 할 때는 서로 알아보게 자리마다 색이 정해져 있어요.']);
+  // 2026-12-21: 암송 도장 저절로 찍기 (README '암송 도장 저절로 찍기')
+  news.unshift(['stamp1221', `새 소식! 같은 말씀을 세 번 연습하거나 90점 이상 받으면 빨간 도장이 저절로 찍혀요. 도장을 받으면 열매 ${REWARD.stamp}개도 들어와요. 선생님 앞에서 외워도 도장을 받아요.`]);
+  // 2026-12-21: 애완동물 이름표 보기 (README '건의함 반영 (2026년 12월 21일)')
+  if (state.features.pets && state.features.race) news.unshift(['ridepet1221', "새 소식! 데리고 다니는 애완동물 가운데 탈것에 함께 탈 친구를 고를 수 있어요. 가방의 '우리 집 친구' 아래 '탈것에 함께 탈 친구'에서 누르거나, 탈것을 탄 채로 동물을 눌러 '내려서 걷기'와 '태우기'를 골라요. 고르지 않은 친구는 곁에서 따라 달려요."]);
+  if (state.features.pets) news.unshift(['pettag1221', "새 소식! 애완동물 이름표가 동물을 가리지 않게, 이제 동물을 누르거나 안아 줄 때만 이름표가 잠깐 보여요. 늘 보고 싶으면 가방의 '우리 집 친구'에서 이름표를 '늘 보기'로 바꿔요. '안 보기'도 있어요."]);
   if (state.features.wardrobe) news.unshift(['hood1216', '새 소식! 비옷을 입으면 이제 비옷 모자를 머리에 써요. 다른 모자를 쓰면 비옷 모자는 등 뒤로 넘어가요.']);
   if (state.features.field) news.unshift(['farm1214', '새 소식! 마을 들판에서 잘 가꾸면 훨씬 많이 거둬요(당근 48개, 감자 60개, 밀 80단, 쌀 78봉지). 논은 실제 벼농사처럼 중간 물떼기, 다시 물 대기, 거두기 전 물 빼기를 해야 해요. 땅 창에서 언제 하면 되는지 알려 줘요.']);
   if (state.features.turtle) news.unshift(['sea1210', '새 소식! 바다거북을 타고 잠수하면 바닷속이 훨씬 예뻐졌어요. 햇빛 줄기와 일렁이는 물결 빛, 알록달록한 산호 정원과 다시마 숲, 물고기 무리, 말미잘 곁 흰동가리, 커다란 쥐가오리를 만나요.']);
@@ -2504,7 +2573,7 @@ const NEWS_DATES = {
   race: '2026-11-29', race2: '2026-11-29', vparts: '2026-11-29', wildride: '2026-11-29', rewards1130: '2026-11-30', xmashome: '2026-11-30',
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
-  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16', wet1217: '2026-12-17', umb1217: '2026-12-17', teun1217: '2026-12-17', octo1218: '2026-12-18', arccol1218: '2026-12-18',
+  look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16', wet1217: '2026-12-17', umb1217: '2026-12-17', teun1217: '2026-12-17', octo1218: '2026-12-18', arccol1218: '2026-12-18', stamp1221: '2026-12-21', pettag1221: '2026-12-21', ridepet1221: '2026-12-21',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {

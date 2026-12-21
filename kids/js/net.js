@@ -20,14 +20,15 @@ const GID_RE = /^[a-z0-9]{8,12}$/;
 const WORD_RE = /^[a-z]{2,12}$/;
 const PET_RE = /^pet_[a-z]{2,10}$/;
 
-const LOOK_RE = /^\d{1,2}(\.\d{1,2}){6}$/; // 탈것 모양 글자 (자세한 검사는 받은 뒤 parseLook이 한다)
+const LOOK_RE = /^\d{1,2}(\.\d{1,2}){6}$/;
+const VX_RE = /^[a-z]{2,10}(\.[a-z]{2,10}){0,39}$/; // 탈것에 태우지 않는 애완동물 (pet_ 뺀 id를 점으로 이음, 2026-12-21) // 탈것 모양 글자 (자세한 검사는 받은 뒤 parseLook이 한다)
 // 받은 메시지를 믿을 수 있는 모양으로만 걸러 낸다
 export function clean(type, p) {
   if (!p || typeof p !== 'object') return null;
   const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 200; // 섬 일곱과 배가 다니는 바다를 다 담는 넓이 (레이싱 섬 동쪽 끝이 128.5쯤, 그 앞바다에서 배가 x 157쯤까지 간다)
   // r: 1이면 달리는 중, u: 1이면 우산을 폈다
   // v: 탄 탈것 칸 (1 자전거, 2 오토바이, 3 자동차, 4 레이싱 섬에서 빌린 자전거, 5 등에 타는 동물), vl: 탈것 모양 글자 ('종류.색.바퀴.무늬.꾸미개.불꽃.경적' 숫자 일곱. 5는 동물 id)
-  const veh = Number.isInteger(p.v) && p.v >= 1 && p.v <= 4 ? { v: p.v, ...(p.v <= 3 && typeof p.vl === 'string' && LOOK_RE.test(p.vl) ? { vl: p.vl } : {}) }
+  const veh = Number.isInteger(p.v) && p.v >= 1 && p.v <= 4 ? { v: p.v, ...(p.v <= 3 && typeof p.vl === 'string' && LOOK_RE.test(p.vl) ? { vl: p.vl } : {}), ...(typeof p.vx === 'string' && VX_RE.test(p.vx) ? { vx: p.vx } : {}) }
     : p.v === 5 && typeof p.vl === 'string' && RIDE_PETS.includes(p.vl) ? { v: 5, vl: p.vl } : {};
   if (type === 'mv') return num(p.x) && num(p.z) && num(p.tx) && num(p.tz) ? { x: p.x, z: p.z, tx: p.tx, tz: p.tz, ...(p.r === 1 ? { r: 1 } : {}), ...(p.u === 1 ? { u: 1 } : {}), ...veh } : null;
   if (type === 'st') return num(p.x) && num(p.z) ? { x: p.x, z: p.z, ...(p.u === 1 ? { u: 1 } : {}), ...veh } : null;
@@ -237,6 +238,7 @@ export class Outbox {
     const u = now.u === 1 ? { u: 1 } : {}; // 우산
     if (now.v) u.v = now.v; // 탈것
     if (now.vl) u.vl = now.vl; // 탈것 모양
+    if (now.vx) u.vx = now.vx; // 탈것에 태우지 않는 애완동물
     if (ev === 'mv' && p) {
       if (Math.hypot(p.tx - x, p.tz - z) < 0.2) return ['st', { x, z, ...u }];
       return ['mv', { x, z, tx: p.tx, tz: p.tz, ...(p.r === 1 ? { r: 1 } : {}), ...u }];
