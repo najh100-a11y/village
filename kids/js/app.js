@@ -203,6 +203,7 @@ async function boot() {
     ...common,
     onBoard: (cur) => { const ref = cur ? cur.ref : ''; if (ref !== boardRef) { boardRef = ref; village.setBoard(ref); } },
     onLoaded: (vs) => checkStamps(vs),
+    onStamped: (id) => markStamped(id), // 연습 결과 화면에서 축하한 도장 (2026-12-21)
   });
   qt = createQt({ ...common, features: () => state.features || {} });
   copy = createCopy({ ...common, features: () => state.features || {} });
@@ -686,6 +687,16 @@ function startStampWatch() {
     memory.load().catch(() => { /* 다음에 */ });
   }, 40000);
 }
+// 연습 결과 화면에서 이미 축하한 도장은 마을 알림에서 뺀다
+function markStamped(id) {
+  const me = state.me && state.me.id;
+  if (!me) return;
+  const key = `kv.stamped.${me}`;
+  try {
+    const before = JSON.parse(localStorage.getItem(key) || 'null');
+    if (Array.isArray(before) && !before.includes(id)) localStorage.setItem(key, JSON.stringify([...before, id]));
+  } catch (e) { /* 이 기기에 남기지 못하면 알림이 한 번 더 뜰 뿐이다 */ }
+}
 function checkStamps(vs) {
   const me = state.me && state.me.id;
   if (!me || !Array.isArray(vs)) return;
@@ -701,9 +712,13 @@ function checkStamps(vs) {
   sfx.success();
   village.celebrate();
   const got = fresh.reduce((a, v) => a + (Number.isInteger(v.stamp_fruits) ? v.stamp_fruits : REWARD.stamp), 0); // 도장마다 그때 받은 열매
+  // 세 번 연습했거나 90점 이상이라 저절로 찍힌 도장(auto, 2026-12-21)과 선생님이 찍어 준 도장은 알림 글이 다르다
+  const auto = fresh.every((v) => v.auto), teacher = fresh.every((v) => !v.auto);
   toast(fresh.length === 1
-    ? `선생님이 ${fresh[0].ref} 말씀에 도장을 찍어 주셨어요! 열매 ${got}개를 받았어요.`
-    : `선생님이 말씀 ${fresh.length}개에 도장을 찍어 주셨어요! 열매 ${got}개를 받았어요.`, 5200);
+    ? (auto ? `열심히 연습해서 ${fresh[0].ref} 말씀에 빨간 도장이 찍혔어요! 열매 ${got}개를 받았어요.` : `선생님이 ${fresh[0].ref} 말씀에 도장을 찍어 주셨어요! 열매 ${got}개를 받았어요.`)
+    : auto ? `열심히 연습해서 말씀 ${fresh.length}개에 빨간 도장이 찍혔어요! 열매 ${got}개를 받았어요.`
+      : teacher ? `선생님이 말씀 ${fresh.length}개에 도장을 찍어 주셨어요! 열매 ${got}개를 받았어요.`
+        : `말씀 ${fresh.length}개에 빨간 도장이 찍혔어요! 열매 ${got}개를 받았어요.`, 5200);
   refreshFruits();
 }
 

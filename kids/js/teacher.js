@@ -335,8 +335,10 @@ function stampRow(c, v, pop = false) {
     : h('button', { class: 'btn btn-stamp', type: 'button', onclick: (e) => act(true, e.currentTarget) }, '도장 찍기');
   row.append(cv,
     h('div', {}, h('div', { class: 'nm' }, c.name, c.village_name && c.village_name !== c.name ? h('span', { class: 'sub' }, ` (${c.village_name})`) : null),
-      h('div', { class: 'sub' }, m.practice_count ? `이 말씀 연습 ${m.practice_count}번 · 최고 ${m.best_score}점` : '이 말씀은 아직 연습 안 했어요')),
-    h('div', { class: 'acts' }, m.passed ? h('span', { class: 'stamped' + (pop ? ' pop' : ''), 'aria-label': '도장 받음' }, '참 잘', h('br'), '했어요') : null, btn));
+      h('div', { class: 'sub' }, m.practice_count ? `이 말씀 연습 ${m.practice_count}번 · 최고 ${m.best_score}점` : '이 말씀은 아직 연습 안 했어요',
+        m.passed && m.auto ? h('span', { class: 'pill', style: 'margin-left:6px', title: '세 번 연습했거나 90점 이상이라 저절로 찍힌 도장' }, '연습 도장') : null)),
+    h('div', { class: 'acts' },
+      m.passed ? h('span', { class: 'stamped' + (pop ? ' pop' : ''), 'aria-label': '도장 받음' }, '참 잘', h('br'), '했어요') : null, btn));
   return row;
 }
 
@@ -533,7 +535,7 @@ function renderRewards(v) {
     row('필사', '한 주에 처음 마치면 받아요. 공책에 손으로 써서 사진을 올리면 그 주 필사 열매가 모두 오른쪽 숫자가 되도록 모자란 만큼 더 받아요.',
       pickSel(opts(REWARD_CHOICES.copy, r.copy).filter((x) => x <= r.photo), r.copy, '필사 열매', (x) => `마치면 ${x}개`, set('p_copy')),
       pickSel(opts(REWARD_CHOICES.photo, r.photo).filter((x) => x >= r.copy), r.photo, '공책 사진 열매', (x) => `사진이면 모두 ${x}개`, set('p_photo'))),
-    row('선생님 도장', "'말씀 도장'에서 도장을 찍으면 받아요. 도장을 지우면 그때 받은 열매만큼 다시 빠져요.",
+    row('선생님 도장', "'말씀 도장'에서 도장을 찍거나, 같은 말씀을 세 번 연습했거나 90점 이상이라 도장이 저절로 찍히면 받아요. 도장을 지우면 그때 받은 열매만큼 다시 빠져요.",
       pickSel(opts(REWARD_CHOICES.stamp, r.stamp), r.stamp, '선생님 도장 열매', (x) => `${x}개`, set('p_stamp'))));
 }
 
@@ -1087,7 +1089,7 @@ function openKid(id) {
   const body = h('div', { class: 'dlg-body' },
     h('section', {},
       h('h4', {}, '말씀 도장'),
-      h('p', { class: 'note', style: 'margin-bottom:10px' }, `아이가 선생님 앞에서 외우면 도장을 켜 주세요. 도장을 받으면 열매 ${stampN()}개가 더해지고, 끄면 그때 받은 열매가 다시 빠집니다.`),
+      h('p', { class: 'note', style: 'margin-bottom:10px' }, `같은 말씀을 세 번 연습했거나 90점 이상이면 도장이 저절로 찍힙니다('연습 도장'). 선생님 앞에서 외운 아이는 도장을 켜 주세요. 도장을 받으면 열매 ${stampN()}개가 더해지고, 끄면 그때 받은 열매가 다시 빠지며 그 말씀은 저절로 다시 찍히지 않습니다.`),
       verses.length ? h('div', { class: 'stamp-list' }, verses.map((v) => {
         const m = memBy[v.id] || { practice_count: 0, best_score: 0, passed: false };
         const sw = h('input', { type: 'checkbox', checked: m.passed, 'aria-label': `${v.ref} 도장` });
@@ -1103,7 +1105,7 @@ function openKid(id) {
         });
         return h('div', { class: 'stamp-row' },
           h('div', {}, h('div', { class: 'r' }, v.ref, v.is_current ? ' ' : '', v.is_current ? h('span', { class: 'pill sun' }, '이번 주') : null)),
-          h('div', { class: 'm' }, m.practice_count ? `연습 ${m.practice_count}번 · 최고 ${m.best_score}점` : '아직 연습 안 함'),
+          h('div', { class: 'm' }, m.practice_count ? `연습 ${m.practice_count}번 · 최고 ${m.best_score}점${m.passed && m.auto ? ' · 연습 도장' : ''}` : '아직 연습 안 함'),
           h('label', { class: 'switch' }, sw, '도장'));
       })) : h('p', { class: 'note' }, '아이들에게 공개한 구절이 아직 없어요.')),
     h('section', {},

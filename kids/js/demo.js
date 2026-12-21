@@ -2934,7 +2934,7 @@ export class DemoBackend {
     return this.db.verses.filter((v) => v.is_published).sort((x, y) => x.sort_order - y.sort_order).map((v) => {
       const m = c.memory[v.id] || {};
       return { id: v.id, ref: v.ref, body: v.body, version: v.version, is_current: v.id === cur, practice_count: m.practice_count || 0,
-        best_score: m.best_score || 0, practiced_today: m.last === today(), passed: !!m.passed, stamp_fruits: m.passed ? (m.pass_fruits || 10) : null };
+        best_score: m.best_score || 0, practiced_today: m.last === today(), passed: !!m.passed, auto: !!(m.passed && m.auto), stamp_fruits: m.passed ? (m.pass_fruits || 10) : null };
     });
   }
   kids_practice({ p_token, p_verse_id, p_score }) {
@@ -2955,8 +2955,11 @@ export class DemoBackend {
     m.last = today();
     if (bonus) m.perfect = today();
     m.first = m.first || nowIso();
-    c.fruits += base + bonus;
-    return { gained: base + bonus, base, bonus, perfect: score === 100, fruits: c.fruits, capped, verses: R.memory_verses };
+    // 도장 저절로 찍기 (2026-12-21, 서버와 같다): 세 번 연습했거나 90점 이상, 선생님이 지운 도장이 아니면
+    let stamp = 0, stamped = false;
+    if (!m.passed && !m.hold && (m.practice_count >= 3 || m.best_score >= 90)) { stamp = R.stamp; stamped = true; m.passed = true; m.auto = true; m.pass_fruits = stamp; }
+    c.fruits += base + bonus + stamp;
+    return { gained: base + bonus, base, bonus, perfect: score === 100, fruits: c.fruits, capped, verses: R.memory_verses, stamped, stamp, count: m.practice_count, best: m.best_score };
   }
   kids_village({ p_token }) {
     this.session(p_token, 'child');
@@ -3380,7 +3383,7 @@ export class DemoBackend {
         joined_self: !!c.joined_self, consent_checked: c.consent_checked !== false,
         qt_count: this.db.qtEntries.filter((e) => e.child === c.id).length,
         copy_count: this.db.copyEntries.filter((e) => e.child === c.id).length,
-        memory: Object.entries(c.memory).map(([verse_id, m]) => ({ verse_id, practice_count: m.practice_count, best_score: m.best_score, passed: !!m.passed, last_practiced_on: m.last })),
+        memory: Object.entries(c.memory).map(([verse_id, m]) => ({ verse_id, practice_count: m.practice_count, best_score: m.best_score, passed: !!m.passed, auto: !!(m.passed && m.auto), last_practiced_on: m.last })),
       })),
       verses: [...this.db.verses].sort((a, b) => a.sort_order - b.sort_order).map((v) => ({ ...v, is_current: v.id === cur })),
       teachers: this.db.teachers.map((t) => ({ id: t.id, login_id: t.login_id, name: t.name })),
@@ -3462,8 +3465,8 @@ export class DemoBackend {
     const c = this.child(p_child_id);
     const m = c.memory[p_verse_id] || (c.memory[p_verse_id] = { practice_count: 0, best_score: 0, passed: false, last: null, first: null });
     let n = 0;
-    if (p_passed && !m.passed) { n = this.rewards().stamp; m.passed = true; m.pass_fruits = n; m.first = m.first || nowIso(); c.fruits += n; }
-    else if (!p_passed && m.passed) { n = m.pass_fruits || 10; m.passed = false; m.pass_fruits = null; c.fruits = Math.max(0, c.fruits - n); }
+    if (p_passed && !m.passed) { n = this.rewards().stamp; m.passed = true; m.auto = false; m.hold = false; m.pass_fruits = n; m.first = m.first || nowIso(); c.fruits += n; }
+    else if (!p_passed && m.passed) { n = m.pass_fruits || 10; m.passed = false; m.auto = false; m.hold = true; m.pass_fruits = null; c.fruits = Math.max(0, c.fruits - n); }
     return { ok: true, fruits: c.fruits, stamp: n };
   }
   kids_t_create_teacher({ p_token, p_login_id, p_password, p_name }) {

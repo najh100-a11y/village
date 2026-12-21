@@ -3,7 +3,7 @@ import { h, icon, modal, toast, confetti } from './ui.js';
 import { sfx } from './sound.js';
 import { message } from './api.js';
 import { guideCard, firstVisit, friendBoard } from './social.js';
-import { REWARD } from './economy.js';
+import { REWARD, STAMP_RULE } from './economy.js';
 
 function shuffle(arr, seed = Math.random()) {
   const a = arr.slice();
@@ -16,7 +16,7 @@ function shuffle(arr, seed = Math.random()) {
   return a;
 }
 
-export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, onSessionLost, onDone = () => {}, onLoaded = null }) {
+export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, onSessionLost, onDone = () => {}, onLoaded = null, onStamped = null }) {
   let verses = [];
   const current = () => verses.find((v) => v.is_current) || null;
   const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
@@ -49,6 +49,7 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
         v.passed ? h('span', { class: 'tag tag-red' }, '도장 받았어요') : null,
         v.practice_count ? h('span', { class: 'tag tag-soft' }, `연습 ${v.practice_count}번`) : null),
       h('h3', { class: 'verse-ref' }, v.ref),
+      v.passed ? null : h('p', { class: 'stamp-goal' }, stampGoal(v)),
       h('p', { class: 'verse-body' }, v.body),
       h('p', { class: 'verse-ver' }, verseVer(v)),
       showActions ? h('div', { class: 'row' },
@@ -57,9 +58,16 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
       v.passed ? h('div', { class: 'stamp-mark', 'aria-hidden': 'true' }, h('span', {}, '참 잘'), h('span', {}, '했어요')) : null);
   }
 
+  // 도장까지 남은 것 (2026-12-21): 세 번 연습하거나 90점 이상이면 저절로 찍힌다
+  function stampGoal(v) {
+    const n = v.practice_count || 0, best = v.best_score || 0;
+    if (!n) return `${STAMP_RULE.practice}번 연습하거나 ${STAMP_RULE.score}점 이상이면 빨간 도장을 받아요.`;
+    return `도장까지: 연습 ${n}/${STAMP_RULE.practice}번 또는 ${STAMP_RULE.score}점 이상 (가장 좋은 점수 ${best}점)`;
+  }
+
   function stampGrid() {
     if (!verses.length) return null;
-    // 빨간 도장: 선생님 앞에서 외워서 받은 말씀, 초록 ✓: 연습한 말씀 (진한 초록은 오늘 연습)
+    // 빨간 도장: 세 번 연습했거나 90점 이상이라 저절로 받았거나, 선생님 앞에서 외워서 받은 말씀. 초록 ✓: 연습한 말씀 (진한 초록은 오늘 연습)
     return h('div', { class: 'stamp-grid' }, verses.map((v) => h('button', {
       class: 'stamp' + (v.passed ? ' passed' : v.practice_count ? ' practiced' : '') + (!v.passed && v.practiced_today ? ' today' : '') + (v.is_current ? ' current' : ''),
       type: 'button',
@@ -67,7 +75,7 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
     },
     h('span', { class: 'stamp-dot', 'aria-hidden': 'true' }, v.passed ? '참 잘' : v.practice_count ? '✓' : ''),
     h('span', { class: 'stamp-ref' }, v.ref),
-    h('span', { class: 'stamp-state' }, v.passed ? '선생님 도장 받음' : v.practiced_today ? `오늘 연습했어요 (${v.practice_count}번)` : v.practice_count ? `연습 ${v.practice_count}번` : '아직이에요'))));
+    h('span', { class: 'stamp-state' }, v.passed ? (v.auto ? '도장 받음' : '선생님 도장 받음') : v.practiced_today ? `오늘 연습했어요 (${v.practice_count}번)` : v.practice_count ? `연습 ${v.practice_count}번` : '아직이에요'))));
   }
 
   // 100점 보너스 안내 (보너스가 있을 때만)
@@ -97,8 +105,8 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
       stampGrid(),
       verses.length ? h('p', { class: 'stamp-legend' },
         h('span', {}, h('i', { style: 'background:#E3F3D6;border:2px solid #8BD46A;color:#2F7A3A' }, '✓'), '연습한 말씀'),
-        h('span', {}, h('i', { style: 'background:#FFE3E1;border:2px solid #EF6461;color:#EF6461' }, '도'), '선생님 앞에서 외워 도장 받은 말씀')) : null,
-      h('p', { class: 'note' }, `외우기 연습을 끝까지 마치면 초록 ✓가 생기고, 하루에 한 구절마다 열매 ${REWARD.memory}개를 받아요${REWARD.verses ? `(하루 ${REWARD.verses}구절까지)` : ''}.${REWARD.perfect > 0 ? ` 한 번도 안 틀리고 마치면(100점) 열매 ${REWARD.perfect}개를 더 받아요.` : ''} 다 외우면 선생님 앞에서 외워 보세요. 선생님이 빨간 도장을 찍어 주고 열매 ${REWARD.stamp}개를 받아요.`)));
+        h('span', {}, h('i', { style: 'background:#FFE3E1;border:2px solid #EF6461;color:#EF6461' }, '도'), '도장 받은 말씀')) : null,
+      h('p', { class: 'note' }, `외우기 연습을 끝까지 마치면 초록 ✓가 생기고, 하루에 한 구절마다 열매 ${REWARD.memory}개를 받아요${REWARD.verses ? `(하루 ${REWARD.verses}구절까지)` : ''}.${REWARD.perfect > 0 ? ` 한 번도 안 틀리고 마치면(100점) 열매 ${REWARD.perfect}개를 더 받아요.` : ''} 같은 말씀을 ${STAMP_RULE.practice}번 연습하거나 ${STAMP_RULE.score}점 이상 받으면 빨간 도장이 찍히고 열매 ${REWARD.stamp}개를 더 받아요. 선생님 앞에서 외워도 도장을 받아요.`)));
     if (cur) {
       rpc('kids_house_memory', { p_token: getToken() }).then((r) => {
         if (!r || !r.verse) return;
@@ -253,6 +261,7 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
       }
       if (res) onFruits(res.fruits);
       if (res && res.gained) onDone('memory');
+      if (res && res.stamped && onStamped) onStamped(v.id); // 여기서 축하하므로 마을 도장 알림은 띄우지 않는다
       try { await load(); } catch (e) { /* 다음에 다시 불러온다 */ }
       const fresh = verses.find((x) => x.id === v.id) || v;
       confetti();
@@ -262,8 +271,13 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
         h('div', { class: 'stars', 'aria-label': `별 ${stars}개` }, [1, 2, 3].map((i) => icon('star', 'ico star' + (i <= stars ? ' on' : '')))),
         h('p', { class: 'result-big' }, run.mistakes === 0 ? '한 번도 안 틀렸어요! 100점!' : `${run.mistakes}번 다시 골랐어요. 잘 해냈어요!`),
         ...fruitLines(res, score),
-        fresh.passed ? h('p', { class: 'note' }, '이 말씀은 벌써 도장을 받았어요. 계속 기억해요!') :
-          h('p', { class: 'note' }, `다 외웠으면 선생님 앞에서 외워 보세요. 도장과 열매 ${REWARD.stamp}개를 받아요.`),
+        res && res.stamped
+          ? h('div', { class: 'stamp-won' },
+            h('div', { class: 'stamp-mark', 'aria-hidden': 'true' }, h('span', {}, '참 잘'), h('span', {}, '했어요')),
+            h('p', { class: 'result-big' }, '빨간 도장을 받았어요!'),
+            h('p', { class: 'fruit-gain' }, icon('apple'), `${(res.best || 0) >= STAMP_RULE.score ? `${STAMP_RULE.score}점 이상 받아서` : `${STAMP_RULE.practice}번 연습해서`} 도장과 열매 ${Number.isInteger(res.stamp) ? res.stamp : REWARD.stamp}개를 받았어요`))
+          : fresh.passed ? h('p', { class: 'note' }, '이 말씀은 벌써 도장을 받았어요. 계속 기억해요!')
+            : h('p', { class: 'note' }, stampGoal(fresh)),
         h('div', { class: 'row' },
           h('button', { class: 'btn btn-soft', type: 'button', onclick: () => practice(fresh) }, '한 번 더'),
           h('button', { class: 'btn btn-go', type: 'button', onclick: showHome }, '도장판으로'))));

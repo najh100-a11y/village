@@ -12,6 +12,8 @@ export const SELL_DAY_CHOICES = [0, 3, 5, 10, 15, 20];
 // 암송 100점(한 번도 안 틀림)이면 2개 더(구절마다 하루 한 번, 하루 3구절까지),
 // 필사 한 주 5개(공책 사진을 올리면 그 주 모두 20개), 선생님 도장 10개. 실제로 주는 열매는 서버가 정한다.
 // perfect 0은 100점 보너스가 없다는 뜻이다(선생님이 끄거나, 보너스가 없는 서버).
+// 암송 도장이 저절로 찍히는 기준 (2026-12-21, 서버 kids_practice와 같다): 같은 말씀을 세 번 연습했거나 90점 이상
+export const STAMP_RULE = { practice: 3, score: 90 };
 export const REWARD = { memory: 2, verses: 3, perfect: 2, qt: 5, copy: 5, photo: 20, stamp: 10 };
 // 이 기능 전의 서버(rewards를 알려 주지 않는다)가 주는 열매. verses 0은 하루 구절 수 제한이 없다는 뜻
 const REWARD_OLD = { memory: 1, verses: 0, perfect: 0, qt: 2, copy: 3, photo: 10, stamp: 10 };
