@@ -11,7 +11,7 @@
 import * as THREE from './three.module.min.js';
 import { h, josa } from './ui.js';
 import { sfx, engine } from './sound.js';
-import { landF } from './isles.js';
+import { landF, hillY } from './isles.js';
 import { buildPlane, spinProp } from './planes.js';
 import { PLANES, PLANE_IDS, RINGS, RING_R, THERMALS, THERMAL_LIFT, THERMAL_TOP, SKY, RUNWAY, airW, airLocal, AIR_VB, BADGES } from './air-data.js';
 
@@ -24,7 +24,7 @@ export const fmtRing = (ms) => `${(ms / 1000).toFixed(1)}초`;
 // 땅 높이: 땅 0, 모래 -0.95, 바다 -1.15 (물 위)
 function surfaceAt(x, z) {
   const f = landF(x, z);
-  if (f <= 0) return { y: 0, kind: 'land' };
+  if (f <= 0) return { y: hillY(x, z), kind: 'land' }; // 진숲 언덕은 언덕 높이
   if (f < 5) return { y: -0.95, kind: 'sand' };
   return { y: -1.15, kind: 'water' };
 }

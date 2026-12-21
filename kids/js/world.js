@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto } from './isles.js';
+import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -36,6 +36,8 @@ import { Getbol, makeHomi } from './getbol.js';
 import { buildCafe, makeCup } from './cafeisle.js';
 import { buildSingRoom } from './singroom.js';
 import { buildPhotoStudio } from './photoisle.js';
+import { buildHillIsle, hillRoadPoints } from './hillisle.js';
+import { buildGym } from './gymisle.js';
 import { CUP_SEC } from './cafe-data.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
@@ -475,6 +477,8 @@ export class Village {
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
+    this.hillIsle = buildHillIsle(this, { signMesh }); // 진숲 언덕, 말씀 계단, 야곱의 사닥다리 (북북동쪽 큰길 끝, 2026-12-22)
+    this.gym = buildGym(this, { signMesh }); // 진숲 체육관 (언덕 서쪽 옆, 2026-12-22)
     this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
     this.bigLabels = buildLabels(this); // 특수 건물 지붕 위 큰 이름표 (2026-12-09)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
@@ -789,7 +793,7 @@ export class Village {
   buildGates() {
     const curb = toon('#E6DCC6');
     curb.polygonOffset = true; curb.polygonOffsetFactor = -3; curb.polygonOffsetUnits = -6;
-    const COL = { pool: '#7FD3EF', park: '#F6B9CF', nbr: '#F7D58A', board: '#C9B6F2', hide: '#7CC46F', race: '#F0A46C', field: '#E2B64A', air: '#8FB8F0' };
+    const COL = { pool: '#7FD3EF', park: '#F6B9CF', nbr: '#F7D58A', board: '#C9B6F2', hide: '#7CC46F', race: '#F0A46C', field: '#E2B64A', air: '#8FB8F0', hill: '#8CCB7A' };
     const flowers = [], fr = rng(515), cols = ['#EF6461', '#F6D55C', '#F6A2C4', '#FFFDF7', '#A07FE3', '#7EC8F2'];
     for (const d of DISTRICTS) {
       const I = d.I, ga = Math.atan2(d.gate.z - I.z, d.gate.x - I.x), gap = 3.4 / I.r;
@@ -803,7 +807,7 @@ export class Village {
       for (let k = 0; k < n; k++) {
         const an = ga + gap + 0.15 + (k / n) * (Math.PI * 2 - gap * 2 - 0.3);
         const x = I.x + Math.cos(an) * (I.r + 0.95), z = I.z + Math.sin(an) * (I.r + 0.95);
-        if (landF(x, z) > -2.6 || onRoad(x, z, 0.6)) continue;
+        if (landF(x, z) > -2.6 || onRoad(x, z, 0.6) || onGym(x, z, 0.6)) continue;
         if (DISTRICTS.some((o) => o !== d && Math.hypot(x - o.I.x, z - o.I.z) < o.I.r + 0.8)) continue;
         const col = cols[Math.floor(fr() * cols.length)];
         for (let j = 0; j < 2; j++) flowers.push([x + (fr() - 0.5) * 0.9, z + (fr() - 0.5) * 0.9, col]);
@@ -894,7 +898,7 @@ export class Village {
     const ND = DISTRICTS.filter((d) => NEW_DISTRICTS.includes(d.id)), NA = AVENUES.filter((a) => NEW_DISTRICTS.includes(a.id));
     // 마을 일터(2026-12-08)와 새 회사 셋(자동차 공장, 건설 사무실과 공사 마당) 자리도 같은 방법으로 비운다
     // 진숲 쉼터(2026-12-15) 데크와 둘레, 진숲 노래방과 네컷 사진관(2026-12-16) 자리도 같은 방법으로 비운다
-    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad) || onSing(x, z, 1.4 + pad) || onPhoto(x, z, 1.4 + pad);
+    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad) || onSing(x, z, 1.4 + pad) || onPhoto(x, z, 1.4 + pad) || onGym(x, z, 1.4 + pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
@@ -3887,12 +3891,23 @@ export class Village {
       m = THREE.MathUtils.smoothstep(v.zoom, from, MAP_ZOOM);
       el += (Math.max(el, 1.2) - el) * m;
       d = len * from + (Math.max(len * from, this.mapFit(yaw, el)) - len * from) * m;
-      lx += (WORLD_CENTER.x - lx) * m;
+      lx += (MAP_CENTER.x - lx) * m;
       ly += (0 - ly) * m;
-      lz += (WORLD_CENTER.z - lz) * m;
+      lz += (MAP_CENTER.z - lz) * m;
     }
     if (lookOut) { lookOut.set(lx, ly, lz); this.mapT = m; }
     return out.set(lx + Math.sin(yaw) * Math.cos(el) * d, ly + Math.sin(el) * d, lz + Math.cos(yaw) * Math.cos(el) * d);
+  }
+
+  // 진숲 언덕 둘레에서 더할 위아래 각도. 카메라가 언덕 앞쪽(주민이 언덕과 카메라 사이)이면 눕히고, 뒤쪽이면 세운다
+  hillView(p, yaw) {
+    if (this.atHome) return 0;
+    const dx = p.x - HILL.x, dz = p.z - HILL.z, d = Math.hypot(dx, dz);
+    if (d > 30) return 0;
+    const near = 1 - THREE.MathUtils.smoothstep(d, 20, 30);
+    const f = d < 0.5 ? 1 : (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(d, 4.5);
+    const k = THREE.MathUtils.smoothstep(f, -0.55, 0.15), up = THREE.MathUtils.clamp(hillY(p.x, p.z) / HILL.H, 0, 1);
+    return near * (-(0.3 + (this.camera.aspect < 1 ? 0.17 : 0.24) * up * up) * k + 0.16 * (1 - k) * (1 - up));
   }
 
   // 바닷속 (바다거북 헤엄): 카메라가 바다 면 아래로 내려가면 하늘과 안개를 바닷빛으로 바꾼다.
@@ -3983,14 +3998,28 @@ export class Village {
     }
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const pt = new THREE.Vector3();
-    if (ray.ray.intersectPlane(plane, pt)) {
+    const onHill = !this.atHome && this.hillHit(ray.ray, pt); // 진숲 언덕을 눌렀으면 그 비탈 자리
+    if (onHill || ray.ray.intersectPlane(plane, pt)) {
       // 갯벌 펄은 땅보다 낮다: 누른 곳의 펄 높이로 두 번 고쳐 맞춘다
-      for (let k = 0; k < 2; k++) { const gy = groundY(pt.x, pt.z); if (gy > -0.01) break; plane.constant = -gy; if (!ray.ray.intersectPlane(plane, pt)) break; }
+      for (let k = 0; k < 2 && !onHill; k++) { const gy = groundY(pt.x, pt.z); if (gy > -0.01) break; plane.constant = -gy; if (!ray.ray.intersectPlane(plane, pt)) break; }
       if (this.atHome && this.homeFloor === 1) { plane.constant = -UP_Y; ray.ray.intersectPlane(plane, pt); } // 내 집 2층: 2층 바닥에서
       this.target = { pos: pt.setY(this.floorY()), action: null };
       this.showTapMark(pt);
       this.reportMove(pt.x, pt.z);
     }
+  }
+
+  // 화면에서 누른 줄이 진숲 언덕 비탈에 닿는 자리를 out에 적는다 (언덕에 닿지 않으면 false)
+  hillHit(r, out) {
+    const o = r.origin, d = r.direction;
+    if (d.y > -0.02 && o.y > HILL.H) return false;
+    // 언덕을 감싼 높이 칸(0~H)에 들어가는 거리부터 나오는 거리까지 조금씩 나아간다
+    const t0 = Math.max(0, d.y < 0 ? (HILL.H - o.y) / d.y : 0), t1 = d.y < 0 ? -o.y / d.y : 90;
+    for (let t = t0; t <= t1; t += 0.12) {
+      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, h = hillY(x, z);
+      if (h > 0.02 && y <= h) { out.set(x, h, z); return true; }
+    }
+    return false;
   }
 
   // 내 집에서 누른 것: 대문·옷장은 걸어가서 들어가고, 식물과 물건은 옆으로 걸어간다
@@ -4096,7 +4125,8 @@ export class Village {
   }
   // ---------- 2층 집 계단 (2026-12-15) ----------
   // 내 집 바깥 계단: 1층이면 계단 아래로 걸어가서 오르고, 2층이면 층계참으로 가서 내려온다
-  floorY() { return this.atHome && this.homeFloor === 1 ? UP_Y : 0; }
+  // 내 주민이 선 바닥 높이: 내 집 2층, 진숲 언덕 (그 밖은 0)
+  floorY() { return this.atHome ? (this.homeFloor === 1 ? UP_Y : 0) : this.player ? hillY(this.player.root.position.x, this.player.root.position.z) : 0; }
   walkStairs() {
     const H = this.homeSpace;
     if (!H || !H.upOn || !this.player || this.stairing || this.mode !== 'play') return;
@@ -4346,7 +4376,7 @@ export class Village {
       this.tapMark.rotation.x = -Math.PI / 2;
       this.activeScene().add(this.tapMark);
     }
-    this.tapMark.position.set(pt.x, (this.atHome ? 0 : Math.min(0, groundY(pt.x, pt.z))) + 0.05, pt.z); // 갯벌 펄 위에서는 펄 높이에
+    this.tapMark.position.set(pt.x, (this.atHome ? 0 : groundY(pt.x, pt.z)) + 0.05, pt.z); // 갯벌 펄 위에서는 펄 높이에
     this.tapMark.userData.life = 0.6;
     this.tapMark.visible = true;
   }
@@ -4641,6 +4671,8 @@ export class Village {
     for (const [x, z] of fieldRoadPoints()) add(x, z);
     // 진숲 비행장: 입구 길, 계류장 둘레, 격납고와 관제탑 앞
     for (const [x, z] of airRoadPoints()) add(x, z);
+    // 진숲 언덕과 체육관: 기슭 둘레, 계단 네 줄, 등산로, 꼭대기, 체육관 앞마당
+    for (const [x, z] of hillRoadPoints()) add(x, z);
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
@@ -4966,7 +4998,7 @@ export class Village {
     // 불꽃놀이: 터질 때 마을이 잠깐 환해진다 (밤에 더)
     // 번개가 치면 하늘과 마을이 번쩍
     const wf = this.weatherFx;
-    wf.cover = this.atHome && this.homeSpace && this.homeSpace.rainCover ? this.homeSpace.rainCover() : null; // 지붕이 걷힌 내 집 방에는 비가 안 보이게
+    wf.cover = this.atHome && this.homeSpace && this.homeSpace.rainCover ? this.homeSpace.rainCover() : !this.atHome && this.gym && this.player && Math.hypot(this.player.root.position.x - this.gym.cover[0].cx, this.player.root.position.z - this.gym.cover[0].cz) < 9 ? this.gym.cover : null; // 진숲 체육관 지붕 아래에서도 // 지붕이 걷힌 내 집 방에는 비가 안 보이게
     wf.update(dt, this.camLook, t, this.camPos.distanceTo(this.camLook) > 58, this.camera);
     let fwF = 0;
     if (this.fireworks) { this.fireworks.update(dt); fwF = this.fireworks.flash; }
@@ -5050,7 +5082,11 @@ export class Village {
       this.lookUpT = Math.max(0, (this.lookUpT || 0) - dt);
       this.skyLook = (this.skyLook || 0) + ((this.lookUpT > 0 ? 1 : 0) - (this.skyLook || 0)) * Math.min(1, dt * 2.5);
       const sky = this.skyLook;
-      const v = sky > 0.001 ? { yaw: v0.yaw, zoom: v0.zoom, elev: v0.elev - sky * 0.45 } : v0;
+      // 진숲 언덕(2026-12-22) 앞에서는 화면을 조금 눕혀 언덕과 사닥다리가 보이게 하고, 언덕 뒤에서는 언덕에 가리지 않게 더 내려다본다
+      const hv = this.hillView(p, v0.yaw);
+      this.hillE = (this.hillE || 0) + (hv - (this.hillE || 0)) * Math.min(1, dt * 1.8);
+      const he = Math.abs(this.hillE) > 0.002 ? this.hillE * Math.max(0, 1 - Math.max(0, v0.zoom - 1.2) / 0.8) : 0;
+      const v = sky > 0.001 || he ? { yaw: v0.yaw, zoom: v0.zoom, elev: v0.elev - sky * 0.45 + he } : v0;
       const near = Math.min(1, v.zoom);
       // 내 집 방 안 (2026-12-06): 방에 들어가면 그 방을 가까이, 조금 더 위에서 본다 (방 가운데 쪽으로 반쯤 옮겨 방 하나가 화면에 차게)
       const room = this.atHome && this.homeSpace && this.mode === 'play' && !this.homeSpace.fx && !this.sitting && !this.sliding ? this.homeSpace.roomAt(p) : null;
@@ -5062,10 +5098,11 @@ export class Village {
       // 내 집 2층(2026-12-15): 2층에 있거나 계단을 오르내리면 그 높이만큼 올려 본다
       const liftWant = this.atHome ? Math.max(0, Math.min(UP_Y, this.player.root.position.y > 1 || this.stairing ? this.player.root.position.y : 0)) : 0;
       this.homeLift = (this.homeLift || 0) + (liftWant - (this.homeLift || 0)) * Math.min(1, dt * 5);
-      this.wantLook.set(fx - Math.sin(v.yaw) * ahead, 0.6 + (1 - near) * 0.9 + sky * 4.5 - 0.2 * rk + this.homeLift, fz - Math.cos(v.yaw) * ahead);
+      const hUp = Math.max(0, Math.min(1, (-this.hillE - 0.36) / 0.11)); // 진숲 언덕 꼭대기: 가로 화면에서는 조금 물러나 사닥다리 위 구름까지 보이게
+      this.wantLook.set(fx - Math.sin(v.yaw) * ahead, 0.6 + (1 - near) * 0.9 + sky * 4.5 - 0.2 * rk + this.homeLift + (this.atHome ? 0 : hillY(p.x, p.z)) + hUp * (this.camera.aspect < 1 ? 4.8 : 5.6), fz - Math.cos(v.yaw) * ahead);
       // 방 크기에 맞춘 거리: 작은 방(8×6)은 처음 거리의 0.5배쯤, 넓은 방은 조금 더 멀리
       const fit = rf ? Math.min(0.72, Math.max(0.46, Math.max(rf.w / 16, rf.d / 11))) : 1;
-      const dist = 23.83 * (this.camera.aspect < 1 ? 1.25 : 1) * (1 + (fit - 1) * rk);
+      const dist = 23.83 * (this.camera.aspect < 1 ? 1.25 : 1 + 0.32 * hUp) * (1 + (fit - 1) * rk);
       const up = 15.4 / 23.83 + 0.16 * rk, back = 18.2 / 23.83 - 0.1 * rk; // 방 안에서는 조금 더 내려다본다 (벽에 덜 가리게)
       const base = this.wantPos.set(this.wantLook.x, this.wantLook.y + up * dist, this.wantLook.z + back * dist);
       this.orbit(this.wantLook.clone(), base.clone(), v, this.wantPos, this.wantLook);
@@ -5104,8 +5141,9 @@ export class Village {
     this.underwater(dt);
     const focus = this.mode === 'game' && this.game && this.game.focus ? this.game.focus : (this.mode === 'play' || this.mode === 'game') && this.player && !(this.mapT > 0.05) ? this.player.root.position : this.camLook;
     const sk = this.shadowK || 1;
-    this.sun.position.set(focus.x + 14 * sk, 28 * sk, focus.z + 12 * sk);
-    this.sun.target.position.set(focus.x, 0, focus.z);
+    const fy = this.atHome ? 0 : hillY(focus.x, focus.z); // 언덕 위에서는 그림자 칸도 함께 올린다
+    this.sun.position.set(focus.x + 14 * sk, 28 * sk + fy, focus.z + 12 * sk);
+    this.sun.target.position.set(focus.x, fy, focus.z);
 
     // 가리는 물체 흐리게
     // 카메라와 내 주민 사이에 있는 나무·집을 흐리게 (카메라를 어느 쪽으로 돌려도)
@@ -5319,7 +5357,7 @@ export class Village {
     }
     if (best && this.on.placePrompt) {
       const v = best.pos.clone();
-      v.y = 3.0 + (best.floor === 1 ? UP_Y : 0); // 2층 계단 알림은 2층 높이에
+      v.y = 3.0 + (best.floor === 1 ? UP_Y : best.pos.y || 0); // 2층 계단 알림은 2층 높이에
       v.project(this.camera);
       this.on.placePrompt((v.x * 0.5 + 0.5) * this.w, (-v.y * 0.5 + 0.5) * this.h);
     }
@@ -5373,7 +5411,9 @@ export class Village {
     }
     const wy = sw ? (tube ? TUBE_Y + Math.sin(this.time * 2.1 + (st === this ? 0 : 1.7)) * 0.03 : SWIM_Y)
       : st === this && this.atHome ? this.floorY() : st !== this && st.inHouse ? (st.hf === 1 ? UP_Y : 0) : groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에, 내 집 2층에서는 2층 높이에
-    pos.y += (wy - pos.y) * Math.min(1, dt * 6);
+    // 진숲 언덕에서는 땅 높이를 바로 따라간다 (비탈을 달려도 발이 땅에 묻히지 않게)
+    if (!sw && !(st === this ? this.atHome : st.inHouse) && hillY(pos.x, pos.z) > 0) pos.y = wy;
+    else pos.y += (wy - pos.y) * Math.min(1, dt * 6);
     if (Math.abs(pos.y) < 0.002) pos.y = 0;
     if (tube && st === this) this.tubeBump(pos, dt);
     if (sw) {

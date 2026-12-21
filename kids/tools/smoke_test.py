@@ -1,11 +1,11 @@
-# 서른세 곳 들어가기 시험: 체험판으로 마을에 들어가 장소마다 열어 보고 오류를 모은다.
+# 마흔다섯 곳 들어가기 시험: 체험판으로 마을에 들어가 장소마다 열어 보고 오류를 모은다.
 # 쓰는 법: (이 kids 폴더에서) python3 -m http.server 8766 & 를 띄운 뒤 python3 tools/smoke_test.py [포트]
 # 마지막 줄 'errors []'이면 통과다. (2026-12-15 tools/SUGGESTIONS.md 예약 작업용으로 옮김)
 import asyncio, sys
 from playwright.async_api import async_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8766'
-PLACES = ['job_sb_new', 'job_cf2', 'co_wood', 'mill', 'bakery', 'co_car', 'co_build', 'co_ship', 'econ_board', 'job_rd4', 'job_cf1', 'job_sb_boat', 'co_wood', 'sea', 'skip', 'ark', 'race', 'hs_tree', 'dungeon', 'carousel', 'nb_board', 'bank', 'pool', 'harbor', 'harbor_market', 'harbor_orders', 'shop', 'nanum', 'offering', 'field_office', 'field_tools', 'fp_3', 'fp_20', 'getbol', 'cafe', 'sing', 'photo', 'home']
+PLACES = ['job_sb_new', 'job_cf2', 'co_wood', 'mill', 'bakery', 'co_car', 'co_build', 'co_ship', 'econ_board', 'job_rd4', 'job_cf1', 'job_sb_boat', 'co_wood', 'sea', 'skip', 'ark', 'race', 'hs_tree', 'dungeon', 'carousel', 'nb_board', 'bank', 'pool', 'harbor', 'harbor_market', 'harbor_orders', 'shop', 'nanum', 'offering', 'field_office', 'field_tools', 'fp_3', 'fp_20', 'getbol', 'cafe', 'sing', 'photo', 'ladder', 'step_beat', 'gym_run', 'gym_bar', 'gym_dumb', 'gym_hang', 'gym_box', 'home']
 
 
 async def main():

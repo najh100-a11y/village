@@ -14,6 +14,8 @@ import { createRides } from './rides.js';
 import { createSkipGame, SKIP_STANDS, SKIP_FACE } from './beach.js';
 import { createArkGame, ARK_SEATS } from './ark.js';
 import { createJumpRope, remoteRope } from './jumprope.js';
+import { createSteps } from './steps.js';
+import { createGym } from './gym.js';
 import { ROPE_IDS } from './ropes.js';
 import { createLongRope } from './longrope.js';
 import { createRace } from './race.js';
@@ -663,6 +665,9 @@ export function createPlay3D(ctx) {
     // 줄넘기하는 친구: 그 자리에서 줄을 돌리며 폴짝폴짝 뛴다
     const jrStyle = ROPE_IDS[r.actSeat] || 'basic'; // 친구가 고른 줄 (자리 번호가 줄 차례)
     if (av.jrope && (act !== 'jrope' || av.jrope.style !== jrStyle)) { av.jrope.dispose(); av.jrope = null; }
+    // 진숲 체육관: 친구가 쓰는 기구 자리에서 운동하는 모습 (2026-12-22)
+    if (act !== 'gym' && v.gym) v.gym.undecorate(r);
+    if (act === 'gym') { if (av.held) { const o = av.held.obj; av.drop(); if (o.userData.isRod) disposeTree(o); } if (v.gym) v.gym.decorate(r); return; }
     // 레이싱 섬 경주: 같은 방 친구는 경주가 자리를 정하고, 아니면 탈것을 타고 마을 움직임 소식대로 달린다
     if (act === 'race') { race.decorate(r); return; }
     // 긴 줄 함께 넘기: 잔디밭 긴 줄 안 자기 자리에서 줄에 맞춰 뛴다
@@ -3392,6 +3397,9 @@ export function createPlay3D(ctx) {
   const flight = createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNet: ctx.sendNet });
   // 바다거북 타고 바다 헤엄치기 (2026-12-08)
   const swim = createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet: ctx.sendNet });
+  // 진숲 언덕 말씀 계단과 진숲 체육관 (2026-12-22)
+  const hillCtx = { v, ui, begin, stopAll, portrait, live, onCelebrate, toast, myId: () => (ctx.myId ? ctx.myId() : null) };
+  const steps = createSteps(hillCtx), gym = createGym(hillCtx);
   // 새벽 동굴 (하나님의 전신갑주): 마을 북서쪽 바위 동굴, 동굴 안은 따로 된 장면
   const dungeon = createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),
     hub, myId: () => (ctx.myId ? ctx.myId() : null), getMe: ctx.getMe, getPerson: ctx.getPerson, onlineFriends, setFruits: ctx.setFruits || null });
@@ -3477,6 +3485,7 @@ export function createPlay3D(ctx) {
     fishing, seaFishing, omokMenu, omok, omokWatch, cookMenu, cook, cookFree, easel, artSaved,
     skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, race, flight, swim, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
     observe(id, st) { if (watchUpdate) watchUpdate(id, st); },
+    steps, gym,
     stop: stopAll, decorateRemote,
     get active() { return cur && cur.id; },
     get game() { return cur && cur.game; },

@@ -37,6 +37,13 @@ export const FIELD_ISLE = { x: Math.cos(FD_A) * 85, z: Math.sin(FD_A) * 85, r: 2
 const AIR_A = (235 * Math.PI) / 180;
 export const AIR_ISLE = { x: Math.cos(AIR_A) * 104, z: Math.sin(AIR_A) * 104, r: 24, walk: 22.5, seed: 29, deg: 235 };
 
+// 진숲 언덕 (2026-12-22): 시내 가운데에서 293도(북북동) 쪽으로 112 떨어진 곳. 숨바꼭질 숲과 레이싱 경기장 사이 바다를 메웠다.
+// 걸어서 오르는 언덕, 말씀 계단 네 곳, 야곱의 사닥다리가 있고 서쪽 옆에 진숲 체육관이 있다 (js/hillisle.js, js/gymisle.js)
+const HL_A = (293 * Math.PI) / 180;
+export const HILL_ISLE = { x: Math.cos(HL_A) * 112, z: Math.sin(HL_A) * 112, r: 17.5, walk: 16, seed: 31, deg: 293 };
+export const GYM = { x: HILL_ISLE.x - 24.7, z: HILL_ISLE.z + 2, w: 15, d: 6 }; // 남쪽을 보는 건물 (가운데, 동서 너비, 남북 깊이)
+export const onGym = (x, z, m = 0) => Math.abs(x - GYM.x) <= GYM.w / 2 + m && z >= GYM.z - GYM.d / 2 - m && z <= GYM.z + GYM.d / 2 + 3.2 + m; // 앞마당까지
+
 // 구역 입구 문 (예전 다리가 섬에 닿던 곳). 큰길이 둘레 길에서 여기까지 간다
 export const DISTRICTS = [
   { id: 'pool', name: '바닷가 마을', I: POOL_ISLE, gate: { x: POOL_ISLE.x - 11.6, z: POOL_ISLE.z } },
@@ -47,6 +54,7 @@ export const DISTRICTS = [
   { id: 'race', name: '레이싱 경기장', I: RACE_ISLE, gate: { x: RACE_ISLE.x - RB_U.x * 42.2, z: RACE_ISLE.z - RB_U.z * 42.2 } },
   { id: 'field', name: '마을 들판', I: FIELD_ISLE, gate: { x: Math.cos(FD_A) * 62.6, z: Math.sin(FD_A) * 62.6 } },
   { id: 'air', name: '진숲 비행장', I: AIR_ISLE, gate: { x: Math.cos(AIR_A) * 81.6, z: Math.sin(AIR_A) * 81.6 } },
+  { id: 'hill', name: '진숲 언덕', I: HILL_ISLE, gate: { x: Math.cos(HL_A) * 95.6, z: Math.sin(HL_A) * 95.6 } },
 ];
 export const districtById = (id) => DISTRICTS.find((d) => d.id === id);
 // 예전 섬 가운데 (예전 좌표로 적힌 꾸미기를 새 자리로 옮길 때: fromOld)
@@ -77,7 +85,7 @@ export function onRoad(x, z, pad = 0) {
 // 시내 원(반지름 38), 구역 원, 시내에서 구역으로 가는 띠를 부드럽게 합친다. 바닷가 마을은 바다에 바짝 붙게 덜 합친다
 function smin(a, b, k) { const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k)); return b * (1 - h) + a * h - k * h * (1 - h); }
 // old: 마을 들판과 비행장(2026-12-08)을 짓기 전 땅 모양 (시내 밖 숲과 꽃 자리를 예전 그대로 두려고 world.js buildCountry가 쓴다)
-export const NEW_DISTRICTS = ['field', 'air'];
+export const NEW_DISTRICTS = ['field', 'air', 'hill'];
 function rawLand(x, z, old = false) {
   let F = Math.hypot(x, z) - 38;
   for (const d of DISTRICTS) {
@@ -88,14 +96,15 @@ function rawLand(x, z, old = false) {
     F = smin(F, smin(c, cap, 8), d.id === 'pool' ? 5 : 22);
   }
   F = smin(F, Math.hypot(x - CAVE_HILL.x, z - CAVE_HILL.z) - 8, 10); // 새벽 언덕
+  if (!old) F = smin(F, Math.hypot(x - GYM.x, z - GYM.z - 1) - 11.5, 8); // 진숲 체육관 (2026-12-22)
   const a = Math.atan2(z, x);
   return F + 1.2 * Math.sin(5 * a + 0.7) + 0.8 * Math.sin(9 * a + 2.1);
 }
 // 1칸 그물에 미리 셈해 두고 사이는 고르게 잇는다
 // LAND_BOX: 시내 밖 숲, 꽃, 풀을 흩어 심는 네모 (예전 그대로 두어야 숲 자리가 바뀌지 않는다)
-// GRID_BOX: 땅 모양을 미리 셈해 두는 네모. 2026-12-08 마을 들판 때문에 서쪽으로 넓혔다
+// GRID_BOX: 땅 모양을 미리 셈해 두는 네모. 2026-12-08 마을 들판 때문에 서쪽으로, 2026-12-22 진숲 언덕 때문에 북쪽으로 넓혔다
 export const LAND_BOX = { x0: -110, z0: -135, x1: 150, z1: 115 };
-const GRID_BOX = { x0: -132, z0: -135, x1: 150, z1: 115 };
+const GRID_BOX = { x0: -132, z0: -148, x1: 150, z1: 115 };
 function makeGrid(B, old) {
   const W = B.x1 - B.x0 + 1, H = B.z1 - B.z0 + 1, g = new Float32Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) g[j * W + i] = rawLand(B.x0 + i, B.z0 + j, old);
@@ -156,7 +165,9 @@ export function landLoop(level = 0, step = 1) {
 
 // 지도 전체를 볼 때 바라보는 가운데와 반 너비 (땅과 둘레 얕은 물까지)
 export const WORLD_CENTER = { x: 11, z: -10 }; // 2026-12-08 마을 들판까지 (예전 x 23.5, 반 너비 104)
-export const WORLD_HALF = { w: 117, h: 100 };
+// 마을 전체 보기의 가운데와 반 너비 (2026-12-22 진숲 언덕까지. 바닷길과 바닷속 마을은 WORLD_CENTER를 그대로 쓴다)
+export const MAP_CENTER = { x: 11, z: -15 };
+export const WORLD_HALF = { w: 117, h: 106 };
 
 // 바다 낚시 나루터: 바닷가 마을 남동쪽(바닷가 마을 가운데에서 60도) 바닷가에서 바다로 곧게 뻗은 나무 다리.
 // (x, z)는 땅 쪽 시작점, (ux, uz)는 바다 쪽 방향. 길이 len, 걷는 반너비 hw. 끝 end만큼은 hw2로 넓은 마당(배 타는 곳)이다.
@@ -235,8 +246,34 @@ export const onSing = (x, z, m = 0) => Math.abs(x - SING.x) <= SING.w / 2 + m &&
 // 진숲 네컷 사진관 (2026-12-16): 노래방 동쪽 풀밭, 보드게임 공원 북쪽. 남쪽(공원 쪽)을 본다
 export const PHOTO = { x: -58, z: -17.7, w: 5.6, d: 4.2 };
 export const onPhoto = (x, z, m = 0) => Math.abs(x - PHOTO.x) <= PHOTO.w / 2 + m && Math.abs(z - PHOTO.z) <= PHOTO.d / 2 + m;
-// 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 그 밖은 0)
+// ---------- 진숲 언덕의 높이 (2026-12-22) ----------
+// H 꼭대기 높이, r0 기슭 반지름, r1 꼭대기 평평한 마당 반지름. 기슭에서 마당까지 고르게 오르고 위아래 끝만 둥글다.
+// 계단 네 줄(deg: 동쪽 0도, 남쪽 90도)은 기슭에서 마당까지 곧게 오르고, 한 줄은 스물네 단이다 (말씀 한 절에 세 단)
+export const HILL = { x: HILL_ISLE.x, z: HILL_ISLE.z, H: 6.6, r0: 14, r1: 4.2, hw: 0.95, steps: 24, stairs: [195, 139, 87, 31] };
+const hEase = (u, e = 0.07) => (u <= -e ? 0 : u < e ? ((u + e) * (u + e)) / (4 * e) : u);
+export function hillSlopeY(d) { const u = (HILL.r0 - d) / (HILL.r0 - HILL.r1); return HILL.H * (u < 0.5 ? hEase(u) : 1 - hEase(1 - u)); }
+// 계단 i의 (가운데에서 d만큼, 옆으로 w만큼) 자리
+export function stairPoint(i, d, w = 0) { const a = (HILL.stairs[i] * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return { x: HILL.x + c * d - s * w, z: HILL.z + s * d + c * w }; }
+// 계단 위인지: 계단 번호 (아니면 -1)
+export function onStair(x, z, m = 0) {
+  const dx = x - HILL.x, dz = z - HILL.z;
+  for (let i = 0; i < HILL.stairs.length; i++) {
+    const a = (HILL.stairs[i] * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), d = dx * c + dz * s;
+    if (Math.abs(-dx * s + dz * c) <= HILL.hw + m && d >= HILL.r1 - m && d <= HILL.r0 + m) return i;
+  }
+  return -1;
+}
+// 언덕 높이 (언덕 밖은 0). 계단에서는 단마다 덜컹거리지 않게 단의 가운데 높이를 잇는다
+export function hillY(x, z) {
+  const d = Math.hypot(x - HILL.x, z - HILL.z);
+  if (d > HILL.r0 + 1.2) return 0;
+  const y = hillSlopeY(d);
+  if (onStair(x, z) < 0) return y;
+  return Math.max(y, Math.min(HILL.H, Math.max(0, ((HILL.r0 - d) / (HILL.r0 - HILL.r1)) * HILL.H + HILL.H / HILL.steps / 2)));
+}
+// 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 진숲 언덕에서는 언덕 높이, 그 밖은 0)
 export function groundY(x, z) {
+  if (z < HILL.z + 16 && z > HILL.z - 16 && x > HILL.x - 16 && x < HILL.x + 16) return hillY(x, z);
   if (z < FLAT.z0 || z > FLAT.z1 || x > -55 || onCafe(x, z)) return 0;
   const F = landF(x, z);
   if (F <= 0) return 0;
@@ -252,6 +289,7 @@ export function flatBlock(x, z, m = 0) {
 export function regionOf(x, z) {
   for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
   if (onJetty(x, z, 0.3)) return 'pool';
+  if (onGym(x, z, 3)) return 'hill'; // 진숲 체육관은 언덕 옆
   return 'main';
 }
 // 예전에는 섬 사이를 다리 끝을 거쳐 갔다. 지금은 한 땅이라 거쳐 갈 곳이 없다

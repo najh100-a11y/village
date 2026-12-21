@@ -12,7 +12,7 @@ const LABELS = {
   shop: ['🛒', '열매 상점', G], bank: ['🏦', '열매 은행', G], econ_board: ['📊', '마을 물가판', G], bakery: ['🥖', '진숲 빵집', G],
   fish: ['🎣', '연못 낚시터', O], omok: ['⚫', '오목 놀이터', O], cook: ['🍳', '숲속 부엌', O], art: ['🎨', '그림 공방', O],
   dungeon: ['🕯️', '새벽 동굴', O], carousel: ['🎠', '놀이동산', O], race: ['🏁', '레이싱 경기장', O], sea: ['🎣', '바다 낚시 나루터', O],
-  ark: ['🚢', '노아의 방주', O], turtle_beach: ['🐢', '바다거북 나루', O], getbol: ['🦀', '진숲 갯벌', O], cafe: ['☕', '진숲 쉼터', G], sing: ['🎤', '진숲 노래방', O], photo: ['📸', '진숲 네컷 사진관', O],
+  ark: ['🚢', '노아의 방주', O], turtle_beach: ['🐢', '바다거북 나루', O], getbol: ['🦀', '진숲 갯벌', O], cafe: ['☕', '진숲 쉼터', G], sing: ['🎤', '진숲 노래방', O], photo: ['📸', '진숲 네컷 사진관', O], ladder: ['🪜', '야곱의 사닥다리', G],
   harbor: ['⚓', '무역 항구', B], co_wood: ['🪚', '진숲 목공소', B], co_power: ['⚡', '진숲 전력', B], co_car: ['🚗', '진숲 자동차 공장', B],
   co_build: ['🏗️', '진숲 건설', B], co_ship: ['🛠️', '진숲 조선소', B], mill: ['🌾', '진숲 방앗간', B], field_office: ['🌱', '들판 관리소', B],
   field_tools: ['🧰', '농기구 가게', B], air_tower: ['🛩️', '진숲 비행장', B],
@@ -21,6 +21,7 @@ const LABELS = {
 const GROUPS = [
   { pre: 'bg_', icon: '🎲', text: '보드게임 공원', col: O },
   { pre: 'nbm_', icon: '🏘️', text: '이웃 마을', col: G },
+  { pre: 'gym_', icon: '🏋️', text: '진숲 체육관', col: O, y: 6.4 },
 ];
 const NEAR = 40, FAR = 58; // 이 거리까지 또렷하게, 그 너머로 흐려지다가 사라진다
 
@@ -48,10 +49,11 @@ function makeTex(icon, text, col) {
 // 이름표 자리: 문 앞, 건물 높이의 3/5쯤. 지붕 위에 두면 화면 위로 잘 나가서 문 앞 간판처럼 단다.
 // 벽이나 나무에 가리지 않게 늘 맨 앞에 그린다(depthTest 끔). 멀리 있는 것은 거리로 흐리게 한다
 function spotOf(d) {
-  const p = { x: d.pos.x, y: 3.6, z: d.pos.z };
+  const p = { x: d.pos.x, y: d.pos.y > 1 ? d.pos.y + 6.3 : 3.6, z: d.pos.z }; // 언덕 위 사닥다리는 알림 단추에 가리지 않게 더 높이
   if (!d.group) return p;
   const b = new THREE.Box3().setFromObject(d.group);
   if (b.isEmpty()) return p;
+  if (d.pos.y > 1) return p; // 언덕 위
   p.y = Math.min(Math.max(b.max.y * 0.6, 2.9), 4.6); // 너무 높으면 화면 위로 나가서 문 위쯤에 둔다
   return p;
 }
@@ -80,7 +82,7 @@ export function buildLabels(v) {
       const ds = v.doors.filter((d) => d.id.startsWith(g.pre));
       if (!ds.length) continue;
       const x = ds.reduce((a, d) => a + d.pos.x, 0) / ds.length, z = ds.reduce((a, d) => a + d.pos.z, 0) / ds.length;
-      add(g.icon, g.text, g.col, { x, y: 4.2, z });
+      add(g.icon, g.text, g.col, { x, y: g.y || 4.2, z });
     }
   }
   let count = -1;
