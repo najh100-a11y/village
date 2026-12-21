@@ -3398,7 +3398,7 @@ export function createPlay3D(ctx) {
   // 바다거북 타고 바다 헤엄치기 (2026-12-08)
   const swim = createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet: ctx.sendNet });
   // 진숲 언덕 말씀 계단과 진숲 체육관 (2026-12-22)
-  const hillCtx = { v, ui, begin, stopAll, portrait, live, onCelebrate, toast, myId: () => (ctx.myId ? ctx.myId() : null) };
+  const hillCtx = { v, ui, begin, stopAll, portrait, live, onCelebrate, toast, rpc, getToken, lost, features: () => (ctx.features ? ctx.features() : {}), setFruits: ctx.setFruits || null, myId: () => (ctx.myId ? ctx.myId() : null) };
   const steps = createSteps(hillCtx), gym = createGym(hillCtx);
   // 새벽 동굴 (하나님의 전신갑주): 마을 북서쪽 바위 동굴, 동굴 안은 따로 된 장면
   const dungeon = createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),

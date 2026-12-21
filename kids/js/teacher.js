@@ -458,8 +458,8 @@ function renderVillage() {
   if (sl) sl.replaceChildren(...(shop.length ? shop.map((l) => h('div', { class: 'chat-row' },
     h('time', { datetime: l.at }, timeOf(l.at)),
     h('div', {}, h('span', { class: 'who' }, l.name || '-', h('small', {}, l.village_name || '')), ' ',
-      l.sell ? h('span', { class: 'pill green' }, `팔아서 열매 +${l.fruits}개`) : h('span', { class: 'pill' }, `열매 ${l.price}개`),
-      h('div', { class: 'body' }, l.sell ? (l.kind === 'pet' ? `${ITEM[l.item] || l.item}를 열매 상점에 다시 팔았어요` : l.kind === 'treasure' ? `${(treasureById(l.item) || {}).name || l.item} ${l.n}개를 팔았어요` : l.kind === 'crop' ? `거둔 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 팔았어요` : l.kind === 'trade' ? `무역 항구 주문에 ${l.item === 'bread' ? '빵' : (HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 보냈어요` : `${(l.kind === 'fish' ? FISH_NAME : BUG_NAMES)[l.item] || l.item} ${l.n}마리를 팔았어요`) : String(l.item).startsWith('home_') ? (ITEM[l.item] || l.item) : `${ITEM[l.item] || l.item} ${l.n}개`,
+      l.sell ? h('span', { class: 'pill green' }, `${l.kind === 'pet' ? '입양 보내고' : '팔아서'} 열매 +${l.fruits}개`) : h('span', { class: 'pill' }, `열매 ${l.price}개`),
+      h('div', { class: 'body' }, l.sell ? (l.kind === 'pet' ? `${ITEM[l.item] || l.item}: 다른 마을로 입양 보냈어요` : l.kind === 'treasure' ? `${(treasureById(l.item) || {}).name || l.item} ${l.n}개를 팔았어요` : l.kind === 'crop' ? `거둔 ${(HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 팔았어요` : l.kind === 'trade' ? `무역 항구 주문에 ${l.item === 'bread' ? '빵' : (HARVEST[l.item] || {}).name || l.item} ${l.n}${(HARVEST[l.item] || {}).unit || '개'}를 보냈어요` : `${(l.kind === 'fish' ? FISH_NAME : BUG_NAMES)[l.item] || l.item} ${l.n}마리를 팔았어요`) : String(l.item).startsWith('home_') ? (ITEM[l.item] || l.item) : `${ITEM[l.item] || l.item} ${l.n}개`,
         h('small', { class: 'muted' }, `  · 지금 남은 열매 ${l.fruits_left}개`))))) : [h('div', { class: 'card empty' }, '아직 사거나 판 것이 없어요.')]));
   const gl = $('#giftList');
   const gifts = v.gifts || [];

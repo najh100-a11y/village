@@ -5,7 +5,7 @@ import { Maker } from './maker.js';
 import { createMemory } from './memory.js';
 import { createQt } from './qt.js';
 import { createCopy } from './copy.js';
-import { createNet, PHRASES, EMOTES, SHOUTS, clean } from './net.js';
+import { createNet, PHRASES, EMOTES, SHOUTS, clean, TRADE_TOWNS } from './net.js';
 import { cleanChat, CHAT_MAX } from './chatfilter.js';
 import { createPlayHub } from './play.js';
 import { createArt } from './art.js';
@@ -2179,7 +2179,7 @@ function openPetName(id, fresh = false) {
       h('button', { class: 'btn btn-go', type: 'button', onclick: () => save(input.value) }, '이 이름으로 하기'))), 'talk-sheet');
   setTimeout(() => { try { input.focus(); } catch (e) { /* 괜찮다 */ } }, 250);
 }
-// back: 팔기·선물 뒤에 돌아갈 곳 ('bag' 가방, 'shop' 상점 동물 칸)
+// back: 입양 보내기·선물 뒤에 돌아갈 곳 ('bag' 가방, 'shop' 상점 동물 칸)
 function petRow(id, { owned, buy = false, shop = null, back = null }) {
   const p = PET_ITEMS[id];
   const ic = h('div', { class: 'fw-ic pet', 'aria-hidden': 'true' });
@@ -2196,7 +2196,7 @@ function petRow(id, { owned, buy = false, shop = null, back = null }) {
   if (owned && state.features.petname) acts.append(h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => openPetName(id) }, petName(id) ? '이름 바꾸기' : '이름 짓기'));
   if (owned && multi) acts.append(
     h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => openPetGift(id, back) }, '🎁 선물하기'),
-    h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => askSellPet(id, back) }, `팔기 (열매 ${petSellPrice(id)}개)`));
+    h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => askAdopt(id, back) }, '🏡 입양 보내기'));
   if (acts.childElementCount >= 3) acts.classList.add('many');
   const nm = owned ? petName(id) : '';
   return h('div', { class: 'shop-item' + (withMe ? ' with-me' : '') }, ic,
@@ -2309,21 +2309,31 @@ async function choosePet(id, fresh = false) {
     toast(message(e), 3000);
   } finally { petBusy = false; }
 }
-// 가게에 다시 팔기: 데려올 때 값의 반
-function askSellPet(id, back) {
+// 다른 마을로 입양 보내기 (2026-12-22 목사님: '되팔기는 다른 마을로 입양시키기라는 개념으로 가자'. 건의함: '반려동물은 팔지 않았으면 좋겠어요').
+// 새 식구가 될 마을을 고르고, 새 식구가 고마운 마음으로 보낸 열매(데려올 때 값의 반)를 받는다. 서버는 예전 되팔기 함수(kids_pet_sell)를 그대로 쓴다
+function askAdopt(id, back) {
   const p = PET_ITEMS[id];
   if (!p || !state.features.pets3) return;
   const nm = petCall(id), got = petSellPrice(id);
   const ic = h('div', { class: 'fw-ic pet big', 'aria-hidden': 'true' });
   ic.innerHTML = petIcon(id);
-  openSheet('애완동물 팔기', h('div', { class: 'talk pet-name' },
-    h('div', { class: 'pn-head' }, ic, h('p', {}, `${josa(nm, '을', '를')} 열매 상점에 팔고 열매 ${got}개를 받을까요?`)),
-    h('p', { class: 'note' }, `데려올 때 값(열매 ${p.price}개)의 반을 받아요. 다시 데려오려면 열매 ${p.price}개가 들어요.${petName(id) ? ' 지어 준 이름도 함께 지워져요.' : ''}`),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn btn-plain', type: 'button', onclick: () => petBack(back) }, '아니요, 함께 지낼래요'),
-      h('button', { class: 'btn btn-go', type: 'button', onclick: () => sellPet(id, back) }, `열매 ${got}개 받고 팔기`))), 'talk-sheet');
+  let town = TRADE_TOWNS[Math.floor(Math.random() * TRADE_TOWNS.length)];
+  const towns = h('div', { class: 'gift-msgs', role: 'group', 'aria-label': '새 식구가 사는 마을' });
+  const go = h('button', { class: 'btn btn-plain', type: 'button', onclick: () => adoptPet(id, back, town) }, '');
+  const draw = () => {
+    towns.replaceChildren(...TRADE_TOWNS.map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(t === town), onclick: () => { town = t; draw(); } }, t)));
+    go.textContent = `${town}로 보내기`;
+  };
+  draw();
+  openSheet('다른 마을로 입양 보내기', h('div', { class: 'talk pet-name pet-gift' },
+    h('div', { class: 'pn-head' }, ic, h('p', {}, `${josa(nm, '을', '를')} 다른 마을의 새 식구에게 보낼까요? 한번 가면 그 마을에서 새 식구와 살아요.`)),
+    h('p', {}, '동물 친구는 물건이 아니라 한 식구예요. 끝까지 함께 지낼 수 있는지 먼저 한 번 더 생각해 봐요.'),
+    h('p', { class: 'pg-h' }, '어느 마을로 보낼까요?'), towns,
+    h('p', { class: 'note' }, `새 식구가 고마운 마음으로 열매 ${got}개를 보내 줘요. 나중에 같은 종류를 데려와도 이 친구가 아니라 새 친구예요.`),
+    h('div', { class: 'row' }, go,
+      h('button', { class: 'btn btn-go', type: 'button', onclick: () => petBack(back) }, '계속 함께 지낼래요'))), 'talk-sheet');
 }
-async function sellPet(id, back) {
+async function adoptPet(id, back, town) {
   if (petBusy) return;
   petBusy = true;
   const nm = petCall(id);
@@ -2336,7 +2346,7 @@ async function sellPet(id, back) {
     showMyPets();
     if (net) net.send('av', {});
     sfx.fruit();
-    toast(`${josa(nm, '을', '를')} 팔고 열매 ${Number.isFinite(r.got) ? r.got : petSellPrice(id)}개를 받았어요.`, 3000);
+    toast(`${josa(nm, '이', '가')} ${town} 새 식구에게 갔어요. 고맙다며 열매 ${Number.isFinite(r.got) ? r.got : petSellPrice(id)}개를 보내 줬어요.`, 4200);
     petBusy = false;
     petBack(back);
   } catch (e) {
@@ -2436,7 +2446,7 @@ function showNews() {
   news.push(['npc', '새 소식! 구역마다 마을 친구가 살아요(시내 봄이, 놀이동산 튼튼이, 바닷가 마을 노을이). 눌러서 하이파이브, 가위바위보를 하고 간식도 나눠 먹어 봐요.']);
   if (state.features.arkboard) news.push(['arkboard', '새 소식! 노아의 방주 짝 맞추기에 이번 주 기록판이 생겼어요. 혼자 하기를 빨리 마치면 난이도마다 10위까지 이름이 올라가요.']);
   if (state.features.pets) news.push(['petcare', '새 소식! 데리고 다니는 애완동물을 누르면 안아 주거나 먹이를 줄 수 있어요.']);
-  if (state.features.pets3) news.push(['pets3', "새 소식! 애완동물을 세 마리까지 데리고 다닐 수 있어요. 가방의 '우리 집 친구'에서 열매 15개(반값)에 다시 팔거나 친구에게 선물할 수도 있어요."]);
+  if (state.features.pets3) news.push(['pets3', "새 소식! 애완동물을 세 마리까지 데리고 다닐 수 있어요. 가방의 '우리 집 친구'에서 친구에게 선물할 수도 있어요."]);
   if (state.features.petsall) news.push(['petsall', "새 소식! 이제 우리 집 애완동물을 몇 마리든 모두 데리고 다닐 수 있어요. 가방의 '우리 집 친구'에서 '모두 데리고 다니기'를 누르면 한꺼번에 함께 다녀요."]);
   if (state.features.petname) news.push(['petname', '새 소식! 애완동물에게 이름을 지어 줄 수 있어요(가방에서). 내 말을 따라 하는 앵무새도 열매 상점에 왔어요.']);
   news.push(['weather', "새 소식! 마을 날씨가 대구의 지금 날씨를 따라 바뀌어요. 대구에 비가 오면 마을에도 비가, 눈이 오면 눈이 내려요. 위쪽 열매 옆의 날씨를 누르면 자세히 볼 수 있어요."]);
@@ -2553,6 +2563,8 @@ function showNews() {
   news.unshift(['clay1209', '새 소식! 마을 아이들이 말랑말랑한 점토 인형처럼 바뀌었어요. 눈이 더 커지고 몸이 동글동글해졌고, 머리카락에는 손으로 빚은 결이 생겼어요. 내가 고른 머리, 옷, 모자와 산 물건은 그대로예요.']);
   news.unshift(['guide', "새 소식! 오른쪽 '마을 지도' 단추를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요. 가고 싶은 곳을 고르면 그곳까지 걸어가요."]);
   news.unshift(['gym1222', "새 소식! 진숲 언덕 옆에 진숲 체육관이 생겼어요. 러닝머신, 역기, 아령, 오래 매달리기, 권투 연습을 해 봐요. 비 오는 날에도 달릴 수 있어요!"]);
+  news.unshift(['adopt1222', "새 소식! 이제 동물 친구는 팔지 않아요. 끝까지 함께 지내기 어려우면 가방의 '우리 집 친구'에서 다른 마을 새 식구에게 입양 보낼 수 있어요. 한 식구가 된 친구를 오래오래 아껴 줘요!"]);
+  if (state.features.steps) news.unshift(['steps1222', `새 소식! 진숲 언덕 말씀 계단 한 줄을 다 쓰고 꼭대기에 오르면 하루에 한 번 열매 ${state.features.steps}개를 받아요.`]);
   news.unshift(['hill1222', "새 소식! 숨바꼭질 숲과 레이싱 경기장 사이에 진숲 언덕이 생겼어요. 등산로로 걸어 오르거나, 족보·산상수훈·시편·잠언 말씀 계단에서 말씀을 쓰며 올라가요. 꼭대기에는 야곱의 사닥다리가 있어요!"]);
   // 이 기기로 처음 들어왔으면 지난 소식을 한꺼번에 띄우지 않고 마을 지도만 알려 준다
   let firstHere = false;
@@ -2580,7 +2592,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
-  hill1222: '2026-12-22', gym1222: '2026-12-22',
+  hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
   piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
   expand: '2026-11-11', hide: '2026-11-15', hide2: '2026-11-15', houses: '2026-11-15', rewards1116: '2026-11-16', jrope: '2026-11-16', nbr: '2026-11-16',
@@ -2610,6 +2622,7 @@ const NEWS_GO = {
   getbol1215: { go: () => goPlace('getbol'), goText: '🦀 진숲 갯벌로 가기' },
   cafe1215: { go: () => goPlace('cafe'), goText: '☕ 진숲 쉼터로 가기' },
   sing1215: { go: () => goPlace('sing'), goText: '🎤 진숲 노래방으로 가기' },
+  steps1222: { go: () => goPlace('step_psalm'), goText: '📜 말씀 계단으로 가기' },
   hill1222: { go: () => goPlace('step_psalm'), goText: '⛰️ 진숲 언덕으로 가기' },
   gym1222: { go: () => goPlace('gym_run'), goText: '🏋️ 진숲 체육관으로 가기' },
   booth1216: { go: () => goPlace('photo'), goText: '📸 네컷 사진관으로 가기' },
@@ -2669,7 +2682,7 @@ const SHOP_NOTE = {
   gift: '모은 열매를 친구에게 선물해요. 한 번에 1~10개, 하루에 모두 열매 10개까지 보낼 수 있어요. 선생님도 선물 기록을 볼 수 있어요.',
   xmas: "성탄 꾸미기 물건은 대림절 첫째 주일부터 1월 6일까지 팔아요. 산 물건은 그 뒤에도 계속 내 것이고, 내 집 '집 꾸미기'에서 언제든 놓고 치울 수 있어요.",
 };
-const PET_NOTE3 = (all) => `애완동물은 한 번 데려오면 계속 우리 집 친구예요. ${all ? '데려온 친구는 모두 함께 다닐 수 있어요.' : '세 마리까지 함께 다닐 수 있어요.'} 다시 팔면 데려올 때 값의 반(열매 15개, 특별한 친구는 50개)을 받고, 친구에게 선물할 수도 있어요.`;
+const PET_NOTE3 = (all) => `애완동물은 한 번 데려오면 계속 우리 집 친구예요. ${all ? '데려온 친구는 모두 함께 다닐 수 있어요.' : '세 마리까지 함께 다닐 수 있어요.'} 동물 친구는 팔지 않아요. 끝까지 함께 지내기 어려우면 친구에게 선물하거나 다른 마을 새 식구에게 입양 보낼 수 있어요.`;
 // 원래 값과 지금 값 (선생님이 할인을 켜면 지금 값이 싸다)
 function basePrice(id) { if (id === XMAS_SET.id) return XMAS_SET.price; return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
 function priceOf(id, shop) { const p = shop && shop.prices && shop.prices[id]; return Number.isFinite(p) ? p : basePrice(id); }
@@ -3153,20 +3166,7 @@ function sellRows(shop) {
     out.push(row('crop', id, mk && mk.now > mk.base ? `${hv.name} ↓` : hv.name, sell.crops[id], bundle.crop[id], ic, hv.unit));
   }
   if (!fishes.length && !bugs.length && !trs.length && !crops.length) out.push(h('p', { class: 'fb-empty' }, '팔 물고기나 곤충, 보물이 없어요. 반짝 연못과 바다에서 낚시하고, 반짝이는 곤충을 잡고, 모래밭에서 보물을 캐 와요!'));
-  // 애완동물: 하루 팔기 한도와 따로, 데려올 때 값의 반
-  const pets = state.features.pets3 ? PET_IDS.filter((id) => (shop.items || {})[id] > 0) : [];
-  if (pets.length) {
-    out.push(h('div', { class: 'sell-head' }, h('b', {}, '🐾 애완동물'), h('p', {}, `데려올 때 값의 반(열매 ${petSellPrice(pets[0])}개)을 받아요. 위의 하루 한도와 따로예요.`)));
-    for (const id of pets) {
-      const ic = h('div', { class: 'fw-ic pet', 'aria-hidden': 'true' });
-      ic.innerHTML = petIcon(id);
-      const nm = petName(id);
-      out.push(h('div', { class: 'shop-item sell' }, ic,
-        h('div', {}, h('b', {}, nm ? `${nm} ` : '', nm ? h('small', { class: 'pet-kind' }, PET_ITEMS[id].name) : PET_ITEMS[id].name),
-          h('p', {}, myPets().includes(id) ? '지금 나와 함께 다녀요' : '우리 집에서 쉬고 있어요')),
-        h('div', { class: 'acts' }, h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => askSellPet(id, 'sell') }, `팔기 (열매 ${petSellPrice(id)}개)`))));
-    }
-  }
+  // 애완동물은 팔기 칸에 두지 않는다 (2026-12-22). 가방과 동물 칸의 '입양 보내기'에서 다른 마을 새 식구에게 보낸다
   return out;
 }
 let selling = false;

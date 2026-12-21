@@ -1,10 +1,11 @@
 // 진숲 어린이 마을 — 말씀 계단 (2026-12-22)
 // 언덕 기슭 문에서 시작한다. 말씀 한 절을 쓰면 계단 세 단을 오르고 그 절의 등불이 켜진다. 여덟 절을 다 쓰면 꼭대기에 닿는다.
 // 쓰는 방법은 둘: 글자판으로 쓰기, 낱말을 차례대로 누르기(글자판이 서툰 동생들). 띄어쓰기와 문장 부호는 틀려도 된다.
-// 어디까지 썼는지는 이 기기에 아이마다 남는다. 열매는 주지 않는다(말씀 활동 보상은 목사님이 정한다).
+// 어디까지 썼는지는 이 기기에 아이마다 남는다. 한 줄을 다 쓰면 하루에 한 번 열매 2개를 받는다(서버 kids_steps_done. 2026-12-22 목사님이 정했다).
 import * as THREE from './three.module.min.js';
 import { h, confetti } from './ui.js';
 import { sfx } from './sound.js';
+import { message } from './api.js';
 import { HILL, stairPoint, groundY } from './isles.js';
 import { VERSE_STEPS } from './hillisle.js';
 import { STAIRS, stairIndex, compare, letters } from './hill-data.js';
@@ -12,7 +13,7 @@ import { STAIRS, stairIndex, compare, letters } from './hill-data.js';
 const RUN = (HILL.r0 - HILL.r1) / HILL.steps;
 const standAt = (n) => (n <= 0 ? HILL.r0 + 0.75 : HILL.r0 - (n * VERSE_STEPS - 0.5) * RUN); // 말씀 n절을 쓴 뒤 서는 곳 (가운데에서 거리)
 
-export function createSteps({ v, ui, begin, stopAll, portrait, live, onCelebrate, toast, myId }) {
+export function createSteps({ v, ui, begin, stopAll, portrait, live, onCelebrate, toast, myId, rpc, getToken, lost, features = () => ({}), setFruits = null }) {
   const key = () => `kv.steps.${myId() || 'me'}`;
   const mem = {}; // 저장이 안 되는 기기에서도 이번에는 이어서
   const read = () => { try { return { ...mem, ...(JSON.parse(localStorage.getItem(key()) || '{}') || {}) }; } catch (e) { return { ...mem }; } };
@@ -56,6 +57,7 @@ export function createSteps({ v, ui, begin, stopAll, portrait, live, onCelebrate
     document.body.classList.add('hill-steps');
     pl.pose = walkPose;
     ui.setMain('', { hidden: true, onClick: null });
+    const prize = h('div', { class: 'hs-prize', 'aria-live': 'polite' });
     draw(false);
 
     function setMode(m) { mode = m; try { localStorage.setItem('kv.steps.mode', m); } catch (e) { /* 이번에만 */ } draw(true); }
@@ -65,7 +67,7 @@ export function createSteps({ v, ui, begin, stopAll, portrait, live, onCelebrate
       const dots = h('div', { class: 'hs-dots', role: 'img', 'aria-label': `여덟 절 가운데 ${n}절을 썼어요` }, S.v.map((_, i) => h('i', { class: i < n ? 'on' : i === n ? 'now' : '' })));
       const tabs = h('div', { class: 'hs-tabs' }, [['type', '⌨️ 글자판으로 쓰기'], ['word', '👆 낱말 차례로 누르기']].map(([m, t]) => h('button', { type: 'button', 'aria-pressed': String(mode === m), onclick: () => { if (mode !== m) setMode(m); } }, t)));
       const body = mode === 'type' ? typing(text, focus) : words(text);
-      ui.setPanel(h('div', { class: 'hs-card' }, h('div', { class: 'hs-head' }, h('b', {}, `${S.icon} ${ref}`), dots), n === 0 ? h('p', { class: 'hs-about' }, `${S.about} 한 절을 쓰면 세 단을 올라가요.`) : null, body, tabs));
+      ui.setPanel(h('div', { class: 'hs-card' }, h('div', { class: 'hs-head' }, h('b', {}, `${S.icon} ${ref}`), dots), n === 0 ? h('p', { class: 'hs-about' }, `${S.about} 한 절을 쓰면 세 단을 올라가요.${features().steps ? ` 꼭대기까지 오르면 하루에 한 번 열매 ${features().steps}개를 받아요.` : ''}`) : null, body, tabs));
     }
 
     // 글자판으로 쓰기: 맞은 글자는 초록, 틀린 곳은 붉게
@@ -117,8 +119,22 @@ export function createSteps({ v, ui, begin, stopAll, portrait, live, onCelebrate
       if (n < S.v.length) { ui.banner('등불이 켜졌어요!', `${n}절 썼어요 · ${S.v.length - n}절 남았어요`, 1300); draw(true); return; }
       top = true;
       ui.setPanel(h('div', { class: 'hs-card' }, h('p', { class: 'result-big' }, `${S.name}을 다 올랐어요!`), h('p', {}, `${S.book} 말씀 여덟 절을 모두 썼어요. 꼭대기에서 야곱의 사닥다리도 만나 봐요.`),
-        h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: finish }, '꼭대기로 가기'))));
+        prize, h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: finish }, '꼭대기로 가기'))));
+      claim();
       confetti(); onCelebrate();
+    }
+    // 열매 받기: 하루에 한 번. 연결이 끊겨 못 받았으면 그 자리에서 다시 받는다
+    async function claim() {
+      if (!features().steps) return;
+      prize.replaceChildren(h('p', {}, '열매를 받고 있어요…'));
+      try {
+        const r = await rpc('kids_steps_done', { p_token: getToken(), p_stair: id });
+        if (setFruits) setFruits(r.fruits);
+        prize.replaceChildren(h('p', {}, r.gained ? h('b', {}, `🍎 열매 ${r.gained}개를 받았어요!`) : '오늘 말씀 계단 열매는 벌써 받았어요. 내일 또 올라와요!'));
+      } catch (e) {
+        if (lost(e)) return;
+        prize.replaceChildren(h('p', {}, message(e)), h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: claim }, '열매 다시 받기'));
+      }
     }
     const litNow = () => { const s = read(); return Object.fromEntries(STAIRS.map((q) => [q.id, Number(s[q.id]) || 0])); };
     function finish() { const p = stairPoint(si, HILL.r1 - 1.1); stopAll(); v.placePlayer(p.x, p.z, rot, HILL.H); }

@@ -131,7 +131,7 @@ export function createGuide(o) {
           F.race ? "탈것 색은 '탈것 꾸미기'에서 공짜로 바꾸고, 산 부품(바퀴, 무늬, 꾸미개, 부스터 불꽃, 경적)을 달아요." : null,
           F.race && F.pets ? "탈것을 타면 데리고 다니는 애완동물이 빈자리에 함께 타요. 사자, 기린 같은 커다란 친구는 큰 트럭 짐칸에 타요. 함께 탈 친구는 가방의 '우리 집 친구'에서 고르거나, 타고 있을 때 동물을 눌러 '내려서 걷기'와 '태우기'로 바꿔요." : null,
           F.sell ? `${sells.join(', ')}을 팔아 열매로 바꿔요.` : null, F.gift ? '친구에게 열매를 선물해요.' : null,
-          F.pets3 ? `애완동물은 ${F.petsall ? '데려온 친구를 모두' : '세 마리까지'} 데리고 다니고, 반값(열매 15개)에 다시 팔거나 친구에게 선물할 수 있어요.` : null,
+          F.pets3 ? `애완동물은 ${F.petsall ? '데려온 친구를 모두' : '세 마리까지'} 데리고 다녀요. 동물 친구는 팔지 않고, 친구에게 선물하거나 다른 마을 새 식구에게 입양 보낼 수 있어요.` : null,
           F.pets ? "애완동물 이름표는 동물을 누르거나 안아 줄 때만 잠깐 보여요. 가방의 '우리 집 친구'에서 '늘 보기'나 '안 보기'로 바꿀 수 있어요." : null].filter(Boolean),
         go: { t: 'door', id: 'shop' } });
     }
@@ -352,7 +352,7 @@ export function createGuide(o) {
     }
     // 진숲 언덕과 체육관 (2026-12-22): 말씀 계단 넷, 야곱의 사닥다리, 등산로, 체육관
     STAIRS.forEach((S, i) => { const p = stairPoint(i, HILL.r0 + 1.25); add({ id: S.id, isle: 'hill', cat: 'word', icon: S.icon, name: S.name, short: `${S.book} 말씀을 쓰며 오르기`, x: n2(p.x), z: n2(p.z), lbl: 's',
-      lines: [S.about, '한 절을 쓰면 계단을 세 단 오르고 등불이 하나 켜져요. 글자판으로 쓰거나 낱말을 차례로 눌러요.'], go: { t: 'door', id: S.id } }); });
+      lines: [S.about, '한 절을 쓰면 계단을 세 단 오르고 등불이 하나 켜져요. 글자판으로 쓰거나 낱말을 차례로 눌러요.'], reward: F.steps ? `한 줄을 다 쓰고 꼭대기에 오르면 하루에 한 번 ${F.steps}개` : null, go: { t: 'door', id: S.id } }); });
     add({ id: 'ladder', isle: 'hill', cat: 'word', icon: '🪜', name: '야곱의 사닥다리', label: '사닥다리', short: '언덕 꼭대기, 창세기 28장', x: n2(LADDER.x), z: n2(LADDER.z), lbl: 'n',
       lines: ['언덕 꼭대기에 하늘까지 닿은 사닥다리가 있어요. 야곱이 꿈에서 본 것처럼 하나님의 사자들이 오르락내리락해요.'], go: { t: 'door', id: 'ladder' } });
     { const p = trailPoint(0.45); add({ id: 'trail', isle: 'hill', cat: 'town', icon: '🥾', name: '진숲 언덕 등산로', label: '등산로', short: '빙 돌아 꼭대기까지 걷기', x: n2(p.x), z: n2(p.z), lbl: 'n',

@@ -439,7 +439,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, booth: true }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1238,6 +1238,17 @@ export class DemoBackend {
     const bestToday = Math.max(0, ...todays.map((x) => x.n)), best = Math.max(0, ...mine.map((x) => x.n));
     this.db.skips.push({ child: me, n, at: nowIso() });
     return { skips: n, best_today: Math.max(bestToday, n), best: Math.max(best, n), new_best: n > best && n > 0, today_best_new: n > bestToday && n > 0, top: this.skipTop(me) };
+  }
+  // ---------- 말씀 계단 열매 (서버 sql/2026-12-22-word-steps.sql과 같다): 하루에 한 번 2개 ----------
+  kids_steps_done({ p_token, p_stair = null }) {
+    const me = this.session(p_token, 'child'), d = today(), N = 2;
+    this.db.steps = this.db.steps || {};
+    if (p_stair == null) return { today: this.db.steps[me] === d, reward: N };
+    if (!['step_gen', 'step_beat', 'step_psalm', 'step_prov'].includes(p_stair)) fail('NOT_FOUND');
+    const gained = this.db.steps[me] === d ? 0 : N, c = this.child(me);
+    this.db.steps[me] = d;
+    c.fruits += gained;
+    return { gained, fruits: c.fruits, today: true, reward: N };
   }
   // ---------- 줄넘기 기록 (서버 kids_jr_save, kids_jr_board와 같다. 열매는 주지 않는다) ----------
   // 체험판이 처음이면 예시 친구 바다의 기록을 넣어 둔다 (기록판이 비어 보이지 않게)
@@ -2491,7 +2502,7 @@ export class DemoBackend {
     c.pet = c.pets[0] || null;
     return { pet: c.pet, pets: petsJson(c) };
   }
-  // 가게에 다시 팔기: 정가의 반 (열매 15개)
+  // 다른 마을로 입양 보내기 (예전 되팔기): 새 식구가 정가의 반(열매 15개)을 보내 준다
   kids_pet_sell({ p_token, p_pet }) {
     const me = this.session(p_token, 'child');
     const got = Math.floor((ITEM_PRICE[p_pet] || 0) / 2);
