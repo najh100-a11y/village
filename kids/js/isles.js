@@ -271,9 +271,19 @@ export function hillY(x, z) {
   if (onStair(x, z) < 0) return y;
   return Math.max(y, Math.min(HILL.H, Math.max(0, ((HILL.r0 - d) / (HILL.r0 - HILL.r1)) * HILL.H + HILL.H / HILL.steps / 2)));
 }
+// ---------- 진숲 해수욕장 (2026-12-22) ----------
+// 놀이동산과 바닷가 마을 사이 오목한 바닷가. 둥근 부표 줄(가운데 x·z, 반지름 r) 안에서만 모래밭을 걷고 바다에서 헤엄친다.
+// 풀밭 끝(landF 0)에서 물가(5)까지 모래가 완만히 내려가고, 더 들어가면 점점 깊어져 swim부터 헤엄친다. edge는 옆쪽 모래를 원래 높이로 잇는 너비
+export const SWIMBEACH = { x: 38, z: 48, r: 12.5, edge: 2.5, swim: 7.2, water: -1.1 };
+const beachD = (x, z) => Math.hypot(x - SWIMBEACH.x, z - SWIMBEACH.z);
+export const onSwimBeach = (x, z, m = 0) => { if (beachD(x, z) > SWIMBEACH.r + m) return false; return landF(x, z) > -WALK_IN; };
+export function beachSlopeY(F) { return F <= 0 ? 0 : F <= 5 ? -0.19 * F : Math.max(-2.15, -0.95 - (F - 5) * 0.48); }
+// 헤엄치는 바다인지 (m만큼 안쪽)
+export const inSwimSea = (x, z, m = 0.25) => beachD(x, z) < SWIMBEACH.r + 0.3 && landF(x, z) > SWIMBEACH.swim + m - 0.25;
 // 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 진숲 언덕에서는 언덕 높이, 그 밖은 0)
 export function groundY(x, z) {
   if (z < HILL.z + 16 && z > HILL.z - 16 && x > HILL.x - 16 && x < HILL.x + 16) return hillY(x, z);
+  if (x > 20 && beachD(x, z) <= SWIMBEACH.r + 0.3) return beachSlopeY(landF(x, z));
   if (z < FLAT.z0 || z > FLAT.z1 || x > -55 || onCafe(x, z)) return 0;
   const F = landF(x, z);
   if (F <= 0) return 0;
@@ -281,6 +291,7 @@ export function groundY(x, z) {
 }
 // 배가 지나가지 못하는 갯벌 넓이 (펄 전체와 둘레 m)
 export function flatBlock(x, z, m = 0) {
+  if (beachD(x, z) < SWIMBEACH.r + 0.8 + m) return true; // 해수욕장 부표 안으로는 배가 들어오지 않는다
   if (z < FLAT.z0 - m || z > FLAT.z1 + m || x > -55) return false;
   return landF(x, z) < FLAT.out + m;
 }
@@ -289,13 +300,14 @@ export function flatBlock(x, z, m = 0) {
 export function regionOf(x, z) {
   for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
   if (onJetty(x, z, 0.3)) return 'pool';
+  if (beachD(x, z) <= SWIMBEACH.r + 1) return 'pool'; // 진숲 해수욕장은 바닷가 마을 옆
   if (onGym(x, z, 3)) return 'hill'; // 진숲 체육관은 언덕 옆
   return 'main';
 }
 // 예전에는 섬 사이를 다리 끝을 거쳐 갔다. 지금은 한 땅이라 거쳐 갈 곳이 없다
 export function route() { return []; }
 // 걸을 수 있는 곳인지 (땅 안쪽, 나루터 둘)
-export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z) || onCafe(x, z, -0.25) || (TIDE.open && onFlat(x, z));
+export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z) || onCafe(x, z, -0.25) || (TIDE.open && onFlat(x, z)) || onSwimBeach(x, z);
 // p(x, z)를 걸을 수 있는 가장 가까운 곳으로 옮긴다
 export function clampWalk(p) {
   if (walkable(p.x, p.z)) return p;
@@ -321,6 +333,11 @@ export function clampWalk(p) {
       x -= (gx / gl) * (f + 0.01); z -= (gz / gl) * (f + 0.01);
     }
     if (onFlat(x, z)) { const e = Math.hypot(p.x - x, p.z - z); if (e < bd) { bd = e; bx = x; bz = z; } }
+  }
+  // 해수욕장: 부표 줄 안으로
+  {
+    const d = beachD(p.x, p.z), k = Math.min(1, (SWIMBEACH.r - 0.02) / (d || 1)), x = SWIMBEACH.x + (p.x - SWIMBEACH.x) * k, z = SWIMBEACH.z + (p.z - SWIMBEACH.z) * k;
+    if (landF(x, z) > -WALK_IN) { const e = Math.hypot(p.x - x, p.z - z); if (e < bd) { bd = e; bx = x; bz = z; } }
   }
   const { u, w } = pierLocal(p.x, p.z);
   for (const [u0, u1, hw] of PIER_RECTS) {

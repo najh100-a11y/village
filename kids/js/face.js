@@ -231,7 +231,7 @@ export function drawEye(ctx, x, y, u, style, eyeColor, side, blink) {
     case 'lash': {
       drawEye(ctx, x, y, u, 'round', eyeColor, side, false);
       strokeStyle(ctx, INK, u * 0.12);
-      const ox = side * -1;
+      const ox = side; // 속눈썹은 눈 바깥쪽(귀 쪽)에 난다 (2026-12-22 건의함: 거꾸로 안쪽에 그리고 있었다)
       for (let i = 0; i < 3; i++) {
         const a = -Math.PI / 2 + ox * (0.55 + i * 0.32);
         const sx = x + Math.cos(a) * u * 0.6;

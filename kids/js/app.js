@@ -110,7 +110,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', swimbeach: '안내 보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -1664,6 +1664,16 @@ function openSing() {
   setScene('piano');
   modal.open('🎤 진숲 노래방', k.el, { cls: 'sing-sheet', onClose: () => { k.stop(); village.setPaused(false); setActivity(''); setScene('village'); } });
 }
+// 진숲 해수욕장 안내판 (2026-12-22): 노는 법과 물놀이 안전 수칙 (행정안전부 어린이 안전교육 물놀이 자료의 내용을 쉬운 말로 풀었다)
+function openSwimBeach() {
+  openSheet('진숲 해수욕장', h('div', { class: 'talk' },
+    h('p', { class: 'result-big' }, '🏖️ 바다에서 헤엄쳐요!'),
+    h('p', {}, '모래밭을 지나 물로 걸어 들어가면 점점 깊어지고, 깊은 곳에서는 저절로 헤엄쳐요. 자유형, 배영, 접영과 튜브를 고를 수 있어요. 노란 부표 줄 안에서만 놀아요.'),
+    h('h3', {}, '진짜 바다에 가면 지켜요'),
+    h('ul', { class: 'gb-safe' }, ['물에 들어가기 전에 준비 운동을 해요.', '보호자가 지켜보거나 안전요원이 있는 곳에서만 놀아요.', '몸에 맞는 구명조끼를 입고 끈을 꼭 채워요.', '튜브만 믿고 깊은 곳이나 먼 곳으로 나가지 않아요.', '비가 오거나 천둥 번개가 치면 바로 물에서 나와요.', '몸이 떨리거나 입술이 파래지면 나와서 몸을 따뜻하게 하고 쉬어요.', '물에 빠진 사람을 보면 직접 뛰어들지 말고 안전요원과 어른을 불러요.'].map((x) => h('li', {}, x))),
+    h('p', { class: 'note' }, '행정안전부 어린이 물놀이 안전 자료를 쉬운 말로 풀었어요.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => modal.close() }, '알겠어요'))), 'talk-sheet');
+}
 // 야곱의 사닥다리 (2026-12-22): 창세기 28장 말씀. 본문은 개역한글판을 고치지 않고 넣었다
 function openLadder() {
   openSheet('야곱의 사닥다리', h('div', { class: 'talk xmas-card' },
@@ -2563,6 +2573,8 @@ function showNews() {
   news.unshift(['clay1209', '새 소식! 마을 아이들이 말랑말랑한 점토 인형처럼 바뀌었어요. 눈이 더 커지고 몸이 동글동글해졌고, 머리카락에는 손으로 빚은 결이 생겼어요. 내가 고른 머리, 옷, 모자와 산 물건은 그대로예요.']);
   news.unshift(['guide', "새 소식! 오른쪽 '마을 지도' 단추를 누르면 어디에 무엇이 있고 무엇을 할 수 있는지 볼 수 있어요. 가고 싶은 곳을 고르면 그곳까지 걸어가요."]);
   news.unshift(['gym1222', "새 소식! 진숲 언덕 옆에 진숲 체육관이 생겼어요. 러닝머신, 역기, 아령, 오래 매달리기, 권투 연습을 해 봐요. 비 오는 날에도 달릴 수 있어요!"]);
+  if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
+  news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
   news.unshift(['adopt1222', "새 소식! 이제 동물 친구는 팔지 않아요. 끝까지 함께 지내기 어려우면 가방의 '우리 집 친구'에서 다른 마을 새 식구에게 입양 보낼 수 있어요. 한 식구가 된 친구를 오래오래 아껴 줘요!"]);
   if (state.features.steps) news.unshift(['steps1222', `새 소식! 진숲 언덕 말씀 계단 한 줄을 다 쓰고 꼭대기에 오르면 하루에 한 번 열매 ${state.features.steps}개를 받아요.`]);
   news.unshift(['hill1222', "새 소식! 숨바꼭질 숲과 레이싱 경기장 사이에 진숲 언덕이 생겼어요. 등산로로 걸어 오르거나, 족보·산상수훈·시편·잠언 말씀 계단에서 말씀을 쓰며 올라가요. 꼭대기에는 야곱의 사닥다리가 있어요!"]);
@@ -2592,7 +2604,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
-  hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22',
+  hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
   piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
   expand: '2026-11-11', hide: '2026-11-15', hide2: '2026-11-15', houses: '2026-11-15', rewards1116: '2026-11-16', jrope: '2026-11-16', nbr: '2026-11-16',
@@ -2622,6 +2634,8 @@ const NEWS_GO = {
   getbol1215: { go: () => goPlace('getbol'), goText: '🦀 진숲 갯벌로 가기' },
   cafe1215: { go: () => goPlace('cafe'), goText: '☕ 진숲 쉼터로 가기' },
   sing1215: { go: () => goPlace('sing'), goText: '🎤 진숲 노래방으로 가기' },
+  beach1222: { go: () => goPlace('swimbeach'), goText: '🏖️ 해수욕장으로 가기' },
+  menu1222: { go: () => goPlace('bakery'), goText: '🍙 진숲 빵집으로 가기' },
   steps1222: { go: () => goPlace('step_psalm'), goText: '📜 말씀 계단으로 가기' },
   hill1222: { go: () => goPlace('step_psalm'), goText: '⛰️ 진숲 언덕으로 가기' },
   gym1222: { go: () => goPlace('gym_run'), goText: '🏋️ 진숲 체육관으로 가기' },
@@ -4074,6 +4088,7 @@ function onEnter(id) {
   if (id === 'cafe') { openCafe(); return; } // 진숲 쉼터 주문 창
   if (id === 'sing') { openSing(); return; } // 진숲 노래방
   if (id === 'photo') { openPhoto(); return; } // 진숲 네컷 사진관
+  if (id === 'swimbeach') { openSwimBeach(); return; } // 진숲 해수욕장 안내판
   if (id === 'ladder') { openLadder(); return; } // 진숲 언덕 꼭대기 야곱의 사닥다리
   if (String(id).startsWith('step_')) { hideHint(); $('#sayPanel').hidden = true; play3d.steps.open(id); return; } // 말씀 계단
   if (String(id).startsWith('gym_')) { hideHint(); $('#sayPanel').hidden = true; play3d.gym.open(id); return; } // 진숲 체육관

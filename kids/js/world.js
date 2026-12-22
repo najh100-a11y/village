@@ -6,7 +6,7 @@ import { mergeStatic, Instancer } from './merge.js';
 import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
-import { Pool, inPool, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
+import { Pool, inPool, waterDY, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
 import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY } from './isles.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
@@ -38,6 +38,7 @@ import { buildSingRoom } from './singroom.js';
 import { buildPhotoStudio } from './photoisle.js';
 import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
+import { buildSwimBeach, swimBeachPoints } from './swimbeach.js';
 import { CUP_SEC } from './cafe-data.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
@@ -478,6 +479,7 @@ export class Village {
     buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
     this.hillIsle = buildHillIsle(this, { signMesh }); // 진숲 언덕, 말씀 계단, 야곱의 사닥다리 (북북동쪽 큰길 끝, 2026-12-22)
+    buildSwimBeach(this, { signMesh }); // 진숲 해수욕장 (놀이동산과 바닷가 마을 사이, 2026-12-22)
     this.gym = buildGym(this, { signMesh }); // 진숲 체육관 (언덕 서쪽 옆, 2026-12-22)
     this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
     this.bigLabels = buildLabels(this); // 특수 건물 지붕 위 큰 이름표 (2026-12-09)
@@ -4001,7 +4003,7 @@ export class Village {
     const onHill = !this.atHome && this.hillHit(ray.ray, pt); // 진숲 언덕을 눌렀으면 그 비탈 자리
     if (onHill || ray.ray.intersectPlane(plane, pt)) {
       // 갯벌 펄은 땅보다 낮다: 누른 곳의 펄 높이로 두 번 고쳐 맞춘다
-      for (let k = 0; k < 2 && !onHill; k++) { const gy = groundY(pt.x, pt.z); if (gy > -0.01) break; plane.constant = -gy; if (!ray.ray.intersectPlane(plane, pt)) break; }
+      for (let k = 0; k < 4 && !onHill; k++) { const gy = groundY(pt.x, pt.z); if (gy > -0.01) break; plane.constant = -gy; if (!ray.ray.intersectPlane(plane, pt)) break; }
       if (this.atHome && this.homeFloor === 1) { plane.constant = -UP_Y; ray.ray.intersectPlane(plane, pt); } // 내 집 2층: 2층 바닥에서
       this.target = { pos: pt.setY(this.floorY()), action: null };
       this.showTapMark(pt);
@@ -4673,6 +4675,7 @@ export class Village {
     for (const [x, z] of airRoadPoints()) add(x, z);
     // 진숲 언덕과 체육관: 기슭 둘레, 계단 네 줄, 등산로, 꼭대기, 체육관 앞마당
     for (const [x, z] of hillRoadPoints()) add(x, z);
+    for (const [x, z] of swimBeachPoints()) add(x, z); // 진숲 해수욕장
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
@@ -5409,7 +5412,8 @@ export class Village {
       const want = tube ? tubePose : swimPose;
       if (av.pose !== want) { av.pose = want; resetLimbs(av); }
     }
-    const wy = sw ? (tube ? TUBE_Y + Math.sin(this.time * 2.1 + (st === this ? 0 : 1.7)) * 0.03 : SWIM_Y)
+    const sea = sw ? waterDY(pos.x, pos.z) : 0; // 바다는 물이 비쳐 보이지 않아서 몸을 조금 더 띄운다
+    const wy = sw ? sea + (sea && !tube ? 0.28 : 0) + (tube ? TUBE_Y + Math.sin(this.time * 2.1 + (st === this ? 0 : 1.7)) * 0.03 : SWIM_Y)
       : st === this && this.atHome ? this.floorY() : st !== this && st.inHouse ? (st.hf === 1 ? UP_Y : 0) : groundY(pos.x, pos.z); // 갯벌 펄 위에서는 펄 높이에, 내 집 2층에서는 2층 높이에
     // 진숲 언덕에서는 땅 높이를 바로 따라간다 (비탈을 달려도 발이 땅에 묻히지 않게)
     if (!sw && !(st === this ? this.atHome : st.inHouse) && hillY(pos.x, pos.z) > 0) pos.y = wy;

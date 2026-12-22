@@ -972,7 +972,7 @@ function renderFood() {
         sel('on', '배고픔', [1, 0], c.hunger ? 1 : 0, (x) => (x ? '배고픔 켜기' : '배고픔 쉬기')),
         sel('minutes', '배고파지는 시간', FOOD_CHOICES.minutes.includes(c.minutes) ? FOOD_CHOICES.minutes : [...FOOD_CHOICES.minutes, c.minutes].sort((x, y) => x - y), c.minutes, (x) => `${x}분 놀면`))),
     h('p', { class: 'note' }, `지금(10분 안) 마을에 있는 아이 ${now.playing || 0}명 가운데 배고픈 아이 ${now.hungry || 0}명, 출출한 아이 ${now.peckish || 0}명.`),
-    h('p', { class: 'note' }, `이번 주(일요일부터): 빻은 밀가루 ${w.mill || 0}봉지, 구운 빵 ${w.bake || 0}개, 산 빵 ${w.buy || 0}개, 먹은 빵 ${w.eat || 0}개, 나눠 준 빵 ${w.give || 0}개, 배에 판 빵 ${w.trade || 0}개, 식탁에서 먹은 친구 요리 ${w.dish || 0}번, 배를 채운 간식(나무 열매, 집 식탁 요리) ${w.snack || 0}번. 진숲 빵집 통장 열매 ${Math.round((Number(d.cash) || 0) * 10) / 10}개.`),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 빻은 밀가루 ${w.mill || 0}봉지, 구운 빵 ${w.bake || 0}개, 산 먹을거리 ${w.buy || 0}개, 먹은 것 ${w.eat || 0}개, 나눠 준 빵 ${w.give || 0}개, 배에 판 빵 ${w.trade || 0}개, 식탁에서 먹은 친구 요리 ${w.dish || 0}번, 배를 채운 간식(나무 열매, 집 식탁 요리) ${w.snack || 0}번. 진숲 빵집 통장 열매 ${Math.round((Number(d.cash) || 0) * 10) / 10}개.`),
     (d.bakers || []).length ? h('p', { class: 'note' }, `이번 주 빵을 구운 아이: ${d.bakers.map((x) => `${x.name} ${x.n}개`).join(', ')}`) : null,
     (d.sharers || []).length ? h('p', { class: 'note' }, `이번 주 빵을 나눈 아이: ${d.sharers.map((x) => `${x.name} ${x.n}개`).join(', ')}`) : null].filter(Boolean));
 }

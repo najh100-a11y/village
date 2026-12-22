@@ -5,7 +5,7 @@
 import { h, modal, toast, confetti, josa } from './ui.js';
 import { sfx } from './sound.js';
 import { message as apiMessage } from './api.js';
-import { FOOD, FOOD_CONF, BELLY, bellyLevel, flourSvg } from './food-data.js';
+import { MENU, FOOD, FOOD_CONF, BELLY, bellyLevel, flourSvg } from './food-data.js';
 
 const VERSE = {
   bread: ['오늘날 우리에게 일용할 양식을 주옵시고', '마태복음 6장 11절'],
@@ -101,20 +101,23 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
       h('span', {}, h('span', { 'aria-hidden': 'true' }, '🌾'), ` 밀 ${data.wheat || 0}단`),
       h('span', {}, flourSvg(20), ` 밀가루 ${F.flour || 0}봉지`),
       h('span', {}, h('span', { 'aria-hidden': 'true' }, '🍞'), ` 빵 ${F.bread || 0}개`),
+      ...myMenu().map((id) => h('span', {}, h('span', { 'aria-hidden': 'true' }, FOOD[id].icon), ` ${FOOD[id].name} ${F[id]}${FOOD[id].unit}`)),
       Number.isInteger(data.fruits) ? h('span', {}, h('span', { 'aria-hidden': 'true' }, '🍎'), ` 열매 ${data.fruits}개`) : null,
       h('small', {}, `밀 ${c.mill}단 → 밀가루 1봉지 → 빵 ${c.bake}개`));
   }
 
   // ---------- 먹기 ----------
-  async function eat() {
+  const menuOf = () => MENU.filter((id) => (conf().menu || {})[id]); // 서버에 새 먹을거리가 있을 때만
+  const myMenu = () => menuOf().filter((id) => (foods()[id] || 0) > 0);
+  async function eat(id = 'bread') {
     if (busy) return;
     busy = true;
     try {
-      const r = await rpc('kids_food_eat', { p_token: getToken(), p_food: 'bread' });
+      const r = await rpc('kids_food_eat', { p_token: getToken(), p_food: id });
       apply(r);
       sfx.munch();
       say('냠냠! 맛있다');
-      toast(`냠냠! 빵을 먹었어요. ${BELLY[level()].name}.`, 2600);
+      toast(`냠냠! ${josa(FOOD[id].name, '을', '를')} 먹었어요. ${BELLY[level()].name}.`, 2600);
     } catch (e) {
       if (e.code === 'SESSION') { close(); onSessionLost(); return; }
       toast(message(e), 2800);
@@ -124,9 +127,10 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     const F = foods(), c = conf(), full = (Number(data.full) || 0) > c.full;
     return [bellyBox(), stock(),
       h('div', { class: 'row' },
-        h('button', { class: 'btn btn-go', type: 'button', disabled: !F.bread || full, onclick: eat }, full ? '배가 불러요' : F.bread ? '🍞 빵 먹기' : '빵이 없어요'),
+        h('button', { class: 'btn btn-go', type: 'button', disabled: !F.bread || full, onclick: () => eat('bread') }, full ? '배가 불러요' : F.bread ? '🍞 빵 먹기' : '빵이 없어요'),
         F.bread ? h('button', { class: 'btn btn-soft', type: 'button', disabled: !(data.give_left > 0), onclick: () => { view = giveView; redraw(); } }, '🎁 친구에게 나눠 주기') : null),
-      !F.bread ? h('p', { class: 'note' }, '빵은 진숲 빵집에서 열매로 사거나, 들판에서 거둔 밀을 방앗간에서 빻아 빵집에서 구워요.') : null,
+      myMenu().length ? h('div', { class: 'row' }, myMenu().map((id) => h('button', { class: 'btn btn-go', type: 'button', disabled: full, onclick: () => eat(id) }, `${FOOD[id].icon} ${FOOD[id].name} 먹기 (${F[id]}${FOOD[id].unit})`))) : null,
+      !F.bread && !myMenu().length ? h('p', { class: 'note' }, '빵은 진숲 빵집에서 열매로 사거나, 들판에서 거둔 밀을 방앗간에서 빻아 빵집에서 구워요.') : null,
       h('div', { class: 'row' },
         h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('bakery'); } }, '🥖 진숲 빵집으로 가기'),
         h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('mill'); } }, '🌾 진숲 방앗간으로 가기')),
@@ -255,7 +259,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     const F = foods(), c = conf();
     const exJobs = exportJobs();
     if (tab === 'export' && !exJobs.length) tab = 'buy';
-    const tabs = h('div', { class: 'trade-tabs', role: 'tablist' }, [['buy', '🛒 빵 사기'], ['bake', '🔥 빵 굽기'], ...(exJobs.length ? [['export', `🌏 수출 ${exJobs.length}`]] : []), ['learn', '📖 배워요']].map(([id, t]) => h('button', {
+    const tabs = h('div', { class: 'trade-tabs', role: 'tablist' }, [['buy', menuOf().length ? '🛒 먹을거리 사기' : '🛒 빵 사기'], ['bake', '🔥 빵 굽기'], ...(exJobs.length ? [['export', `🌏 수출 ${exJobs.length}`]] : []), ['learn', '📖 배워요']].map(([id, t]) => h('button', {
       type: 'button', role: 'tab', class: tab === id ? 'on' : '', 'aria-selected': String(tab === id), onclick: () => { tab = id; redraw(); } }, t)));
     const out = [tabs, stock()];
     if (tab === 'buy') {
@@ -264,6 +268,11 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
         h('div', { class: 'gift-nums' }, [1, 2, 3, 4, 5].map((k) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(buyN === k), disabled: k > can, onclick: () => { buyN = k; redraw(); } }, `${bread(1)} ${k}`))),
         h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', disabled: !can || buyN > can, onclick: () => buy(buyN) }, can ? `빵 ${buyN}개 사기 (열매 ${buyN * c.price}개)` : '열매가 모자라요')),
         h('p', { class: 'note' }, `낸 열매 가운데 ${c.tax}%는 세금으로 마을 살림에 가고, 나머지는 진숲 빵집 통장에 들어가요. 빵집은 빵 하나마다 재료 값 열매 ${c.stuff}개를 써요.`)));
+      if (menuOf().length) out.push(h('section', { class: 'bank-sec' }, h('h3', {}, '🍙 빵 말고 다른 먹을거리'),
+        h('div', { class: 'food-menu' }, menuOf().map((id) => { const M = c.menu[id], K = FOOD[id], ok = (data.fruits || 0) >= M.price; return h('div', { class: 'food-item' },
+          h('span', { class: 'food-ic', 'aria-hidden': 'true' }, K.icon), h('div', {}, h('b', {}, K.name), h('small', {}, `${K.about} · 배부름 ${M.eat}`)),
+          h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: !ok, onclick: () => buy(1, id) }, ok ? `열매 ${M.price}개로 사기` : `열매 ${M.price}개`)); })),
+        h('p', { class: 'note' }, '산 먹을거리는 이름 옆 배 그림을 누르면 나오는 창에서 먹어요. 친구에게 나눠 주기와 배에 팔기는 빵만 할 수 있어요.')));
     } else if (tab === 'bake') {
       const max = Math.min(5, F.flour || 0);
       bakeN = Math.max(1, Math.min(bakeN, Math.max(1, max)));
@@ -294,14 +303,14 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: close }, '닫기')));
     return out;
   }
-  async function buy(n) {
+  async function buy(n, id = 'bread') {
     if (busy) return;
     busy = true;
     try {
-      const r = await rpc('kids_bread_buy', { p_token: getToken(), p_n: n });
+      const r = id === 'bread' ? await rpc('kids_bread_buy', { p_token: getToken(), p_n: n }) : await rpc('kids_food_buy', { p_token: getToken(), p_food: id, p_n: n });
       apply(r);
       sfx.success();
-      toast(`빵 ${n}개를 샀어요! 배가 고플 때 먹어요.`, 2600);
+      toast(`${FOOD[id].name} ${n}${josa(FOOD[id].unit, '을', '를')} 샀어요! 배가 고플 때 먹어요.`, 2600);
     } catch (e) {
       if (e.code === 'SESSION') { close(); onSessionLost(); return; }
       toast(message(e), 3000);
@@ -391,7 +400,8 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
   function mission() {
     if (!data || !enabled() || level() !== 'hungry' || !conf().hunger) return null;
     const F = foods();
-    return { icon: '🍞', title: '배고파요', sub: F.bread ? `빵 ${F.bread}개가 있어요. 먹으면 다시 힘이 나요` : '빵집에서 빵을 사거나 마을 식탁에서 친구 요리를 먹어요', done: false, state: '먹기', go: () => openEat() };
+    const mm = myMenu()[0];
+    return { icon: '🍞', title: '배고파요', sub: !F.bread && mm ? `${josa(FOOD[mm].name, '이', '가')} 있어요. 먹으면 다시 힘이 나요` : F.bread ? `빵 ${F.bread}개가 있어요. 먹으면 다시 힘이 나요` : '빵집에서 빵을 사거나 마을 식탁에서 친구 요리를 먹어요', done: false, state: '먹기', go: () => openEat() };
   }
   // 마을 식탁에서 친구 요리를 먹었을 때 (서버가 배를 채운 값을 돌려준다)
   function dishAte(r) {

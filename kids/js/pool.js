@@ -3,7 +3,7 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic, mergeColored } from './merge.js';
-import { POOL_ISLE, POOL_OFF, makeIsle, makeTree } from './isles.js';
+import { POOL_ISLE, POOL_OFF, makeIsle, makeTree, inSwimSea, SWIMBEACH } from './isles.js';
 
 // 수영장 섬(마을 동쪽 다리 건너) 한가운데의 커다란 수영장
 export const POOL = { x: 56 + POOL_OFF.x, z: -3.6 + POOL_OFF.z, hw: 6.5, hd: 3.4, deck: 1.3 }; // 예전 수영장 섬 자리(56, -3.6)에서 바닷가 마을로 옮겼다
@@ -16,10 +16,12 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
 function merge(g) { mergeColored(g, VC); mergeStatic(g); }
 
-// 물 안인지 (가장자리에서 m만큼 안쪽)
+// 물 안인지 (가장자리에서 m만큼 안쪽): 수영장, 진숲 해수욕장 바다(2026-12-22)
 export function inPool(x, z, m = 0.25) {
-  return Math.abs(x - POOL.x) < POOL.hw - m && Math.abs(z - POOL.z) < POOL.hd - m;
+  return inSwimSea(x, z, m) || Math.abs(x - POOL.x) < POOL.hw - m && Math.abs(z - POOL.z) < POOL.hd - m;
 }
+// 그 자리 물 높이가 수영장보다 얼마나 높은지 (바다는 낮다)
+export const waterDY = (x, z) => (inSwimSea(x, z, -2) ? SWIMBEACH.water - WATER_Y : 0);
 // 수영장 둘레 바닥까지
 export function nearPool(x, z, pad = 0) {
   return Math.abs(x - POOL.x) < POOL.hw + POOL.deck + pad && Math.abs(z - POOL.z) < POOL.hd + POOL.deck + pad;
@@ -383,7 +385,7 @@ export class Pool {
     const m = new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.7, depthWrite: false });
     const o = new THREE.Mesh(this.ringGeo, m);
     o.rotation.x = -Math.PI / 2;
-    o.position.set(x, WATER_Y + 0.015, z);
+    o.position.set(x, WATER_Y + 0.03 + waterDY(x, z), z);
     o.renderOrder = 2;
     this.v.scene.add(o);
     this.ripples.push({ o, life: 0, max: 1.1, size });
@@ -394,10 +396,10 @@ export class Pool {
     for (let i = 0; i < 12; i++) {
       const m = new THREE.MeshBasicMaterial({ color: '#E4F7FF', transparent: true, opacity: 0.95, depthWrite: false });
       const o = new THREE.Mesh(this.dropGeo, m);
-      o.position.set(x, WATER_Y + 0.2, z);
+      o.position.set(x, WATER_Y + 0.2 + waterDY(x, z), z);
       this.v.scene.add(o);
       const a = Math.random() * TAU, s = 0.8 + Math.random() * 1.2;
-      this.drops.push({ o, life: 0, max: 0.7, vel: V(Math.cos(a) * s, 2.2 + Math.random() * 1.6, Math.sin(a) * s) });
+      this.drops.push({ o, wy: WATER_Y + waterDY(x, z), life: 0, max: 0.7, vel: V(Math.cos(a) * s, 2.2 + Math.random() * 1.6, Math.sin(a) * s) });
     }
   }
 
@@ -419,7 +421,7 @@ export class Pool {
     });
     this.drops = this.drops.filter((d) => {
       d.life += dt;
-      if (d.life >= d.max || d.o.position.y < WATER_Y) { d.o.removeFromParent(); d.o.material.dispose(); return false; }
+      if (d.life >= d.max || d.o.position.y < d.wy) { d.o.removeFromParent(); d.o.material.dispose(); return false; }
       d.vel.y -= 9 * dt;
       d.o.position.addScaledVector(d.vel, dt);
       return true;

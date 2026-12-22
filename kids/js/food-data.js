@@ -5,7 +5,12 @@
 export const FOOD = {
   flour: { name: '밀가루', unit: '봉지' },
   bread: { name: '빵', unit: '개', icon: '🍞' },
+  // 빵 말고 다른 먹을거리 (2026-12-22 건의함). 값과 배부름은 서버 kids__food_menu가 정한다
+  riceball: { name: '주먹밥', unit: '개', icon: '🍙', about: '한입에 쏙! 작고 동글동글해요' },
+  porridge: { name: '호박죽', unit: '그릇', icon: '🥣', about: '따끈하고 달콤해요' },
+  sandwich: { name: '과일 샌드위치', unit: '개', icon: '🥪', about: '과일이 듬뿍 들어서 든든해요' },
 };
+export const MENU = ['riceball', 'porridge', 'sandwich'];
 export const FOOD_CONF = { price: 2, hunger: true, minutes: 40, mill: 3, bake: 2, eat: 40, dish: 20, hungry: 30, peckish: 60, full: 95, stuff: 1, give_day: 5, tax: 10, snack: 3, snack_day: 10 };
 
 // 배부름 단계: 든든해요(60 이상), 출출해요(30~59), 배고파요(30 미만: 천천히 걷고 달리기를 못 한다)

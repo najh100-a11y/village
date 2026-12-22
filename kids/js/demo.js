@@ -2283,7 +2283,8 @@ export class DemoBackend {
   foodConf() {
     const v = this.db.foodConf || {}, n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
     return { price: n(v.price, 2, 1, 5), hunger: n(v.on, 1, 0, 1) === 1, minutes: n(v.minutes, 40, 20, 120), mill: 3, bake: 2, eat: 40, dish: 20, hungry: 30, peckish: 60, full: 95,
-      stuff: 1, give_day: 5, tax: this.worksConf().tax, snack: 3, snack_day: 10 };
+      stuff: 1, give_day: 5, tax: this.worksConf().tax, snack: 3, snack_day: 10,
+      menu: Object.fromEntries([['riceball', 1], ['porridge', 2], ['sandwich', 3]].map(([id, k]) => [id, { price: Math.max(1, Math.ceil((k * n(v.price, 2, 1, 5)) / 2)), eat: k * 20 }])) };
   }
   foodsOf(me) {
     const out = {};
@@ -2348,11 +2349,12 @@ export class DemoBackend {
   }
   kids_food_eat({ p_token, p_food }) {
     const me = this.session(p_token, 'child'), c = this.foodConf();
-    if (p_food !== 'bread') fail('BAD_ITEM');
+    if (p_food !== 'bread' && !c.menu[p_food]) fail('BAD_ITEM');
     if (this.hungerOf(me).belly > c.full) fail('FULL');
-    this.foodAdd(me, 'bread', -1);
-    this.hungerAdd(me, c.eat); this.foodLog(me, 'eat', 1);
-    return { ...this.foodJson(me), ate: 'bread' };
+    if (!((this.foodsOf(me)[p_food] || 0) > 0)) fail('NO_FOOD');
+    this.foodAdd(me, p_food, -1);
+    this.hungerAdd(me, p_food === 'bread' ? c.eat : c.menu[p_food].eat); this.foodLog(me, 'eat', 1);
+    return { ...this.foodJson(me), ate: p_food };
   }
   kids_mill({ p_token, p_n }) {
     const me = this.session(p_token, 'child'), c = this.foodConf(), n = p_n || 0;
@@ -2380,6 +2382,20 @@ export class DemoBackend {
     const tax = (price * c.tax) / 100, td = iso(new Date()), L = this.worksDb().ledger;
     if (tax > 0) L.push({ account: 'village', day: td, kind: 'tax', amount: tax, item: 'bread' });
     L.push({ account: 'bake', day: td, kind: 'sale', amount: price - tax, qty: n, item: 'bread' }, { account: 'bake', day: td, kind: 'stuff', amount: -c.stuff * n, qty: n, item: 'bread' });
+    this.foodLog(me, 'buy', n);
+    return { ...this.foodJson(me), bought: n };
+  }
+  // 빵 말고 다른 먹을거리 (서버 sql/2026-12-22-food-menu.sql과 같다)
+  kids_food_buy({ p_token, p_food, p_n }) {
+    const me = this.session(p_token, 'child'), c = this.foodConf(), n = p_n || 0, m = c.menu[p_food];
+    if (!m || !Number.isInteger(n) || n < 1 || n > 5) fail('BAD_ITEM');
+    const price = n * m.price, kid = this.child(me);
+    if (kid.fruits < price) fail('NO_FRUIT');
+    this.foodAdd(me, p_food, n);
+    kid.fruits -= price;
+    const tax = (price * c.tax) / 100, td = iso(new Date()), L = this.worksDb().ledger;
+    if (tax > 0) L.push({ account: 'village', day: td, kind: 'tax', amount: tax, item: p_food });
+    L.push({ account: 'bake', day: td, kind: 'sale', amount: price - tax, qty: n, item: p_food }, { account: 'bake', day: td, kind: 'stuff', amount: (-c.stuff * n * m.eat) / 40, qty: n, item: p_food });
     this.foodLog(me, 'buy', n);
     return { ...this.foodJson(me), bought: n };
   }

@@ -3,7 +3,7 @@
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
+import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
@@ -25,6 +25,7 @@ import { REWARD } from './economy.js';
 import { XMAS_ON } from './xmas.js';
 import { STAIRS } from './hill-data.js';
 import { trailPoint, LADDER } from './hillisle.js';
+import { SB_SIGN } from './swimbeach.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs = {}, ...kids) {
@@ -40,7 +41,7 @@ const WALK = 5.2; // 걷는 빠르기 (world.js WALK_SPEED)
 const VIEWS = [
   { id: 'main', name: '시내', tab: '시내', box: [-40, -40, 80, 80], r: 2.8 },
   { id: 'park', name: '놀이동산', tab: '놀이동산', box: [-27, 36, 54, 54], r: 2.2 },
-  { id: 'pool', name: '바닷가 마을', tab: '바닷가', box: [29, 9, 38, 42], r: 1.75 },
+  { id: 'pool', name: '바닷가 마을', tab: '바닷가', box: [23, 9, 46, 54], r: 1.9 },
   { id: 'board', name: '보드게임 공원', tab: '보드게임', box: [-71, -18, 42, 36], r: 1.6 },
   { id: 'hide', name: '숨바꼭질 숲', tab: '숨바꼭질', box: [-44, -104.2, 76, 72], r: 2.6 },
   { id: 'nbr', name: '이웃 마을', tab: '이웃 마을', box: [-79.5, 9, 66, 66], r: 2.2 },
@@ -212,6 +213,8 @@ export function createGuide(o) {
     add({ id: 'pool', isle: 'pool', cat: 'town', icon: '🏊', name: '진숲 수영장', label: '수영장', short: '헤엄치기', x: POOL.x, z: POOL.z, lbl: 's',
       lines: ['물로 걸어 들어가면 헤엄쳐요. 자유형, 배영, 접영 가운데 골라요.', '북쪽 선베드에 누워 쉴 수도 있어요.'],
       go: { t: 'point', x: POOL.x - POOL.hw + 1.6, z: POOL.z } });
+    add({ id: 'swimbeach', isle: 'pool', cat: 'town', icon: '🏖️', name: '진숲 해수욕장', label: '해수욕장', short: '바다에서 헤엄치기', x: n2(SB_SIGN.x), z: n2(SB_SIGN.z), lbl: 's',
+      lines: ['놀이동산과 바닷가 마을 사이 바닷가예요. 모래밭을 지나 바다로 걸어 들어가면 헤엄쳐요. 자유형, 배영, 접영과 튜브를 골라요.', '노란 부표 줄 안에서만 놀아요. 배는 들어오지 않아요.'], go: { t: 'door', id: 'swimbeach' } });
     add({ id: 'dig', isle: 'pool', cat: 'play', icon: '✨', name: '모래사장 보물 캐기', short: '반짝이는 모래 파기', lock: true, need: 'beach', dig: true,
       lines: ['모래밭 열두 자리 가운데 넷이 40초마다 바뀌며 반짝여요(지도의 ✨). 반짝이는 곳을 누르면 삽으로 파요.', '조개껍데기, 불가사리, 진주가 나오고, 아주 가끔 보물 상자도 나와요. 캔 보물은 가방의 보물 도감에 모여요.'],
       go: { t: 'dig' }, goText: '반짝이는 곳으로' });
@@ -328,7 +331,7 @@ export function createGuide(o) {
     // 배고픔과 진숲 방앗간·빵집 (2026-12-08, food-data.js와 같은 값)
     {
       const bd = { x: BAKERY.x + Math.sin(BAKERY.rot) * BAKERY.door, z: BAKERY.z + Math.cos(BAKERY.rot) * BAKERY.door };
-      add({ id: 'bakery', isle: 'main', cat: 'town', icon: '🥖', name: '진숲 빵집', short: '빵 사기, 내 밀가루로 굽기', x: n2(bd.x), z: n2(bd.z), lbl: 'w', need: 'bakery',
+      add({ id: 'bakery', isle: 'main', cat: 'town', icon: '🥖', name: '진숲 빵집', short: '빵과 주먹밥 사기, 내 밀가루로 굽기', x: n2(bd.x), z: n2(bd.z), lbl: 'w', need: 'bakery',
         lines: ['마을에서 놀면 배가 조금씩 고파져요. 배가 고프면 천천히 걷고 달리기를 못 해요.', '빵집에서 열매로 빵을 사거나, 방앗간에서 빻은 밀가루를 가져와 반죽하고 오븐에 구워요.', '빵은 먹고, 친구에게 나눠 주고, 무역 항구에 온 다른 마을 배에도 팔아요.'],
         go: { t: 'door', id: 'bakery' } });
       add({ id: 'mill', isle: 'field', cat: 'town', icon: '🌾', name: '진숲 방앗간', short: '밀을 빻아 밀가루 만들기', x: MILL.x, z: MILL.z, lbl: 'n', need: 'bakery',
@@ -556,6 +559,7 @@ export function createGuide(o) {
         g.append(sv('polygon', { points: quad(at.a - 0.6, at.a + 0.1, at.b - half, at.b + half), fill: '#F08A3C' }));
       }
     }
+    g.append(sv('circle', { cx: SWIMBEACH.x, cy: SWIMBEACH.z, r: SWIMBEACH.r, fill: 'none', stroke: '#F6C945', 'stroke-width': 0.5, 'stroke-dasharray': '0.5 1' })); // 해수욕장 부표 줄
     // 진숲 언덕: 높이에 따라 옅어지는 동그라미, 등산로, 계단 네 줄, 사닥다리 (isles.js HILL과 같은 값)
     {
       const c = { cx: n2(HILL.x), cy: n2(HILL.z) };
