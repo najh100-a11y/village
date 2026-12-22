@@ -988,57 +988,60 @@ function makeMonster({ col, st = 0 }) {
 }
 
 // 관광버스: 지붕이 없는 버스. 아래는 몸 색, 허리는 하얀 띠와 노란 줄, 앞 큰 유리와 '진숲 마을' 판, 오른쪽 앞문.
-// 운전석(왼쪽 맨 앞) 옆자리와 두 자리 의자 세 줄 (애완동물 일곱)
+// 운전석(왼쪽 맨 앞) 옆자리와 두 자리 의자 세 줄 (애완동물 일곱).
+// 2026-12-23 건의함: 탈 때마다 주민 몸(큰 머리)이 버스 왼쪽과 앞으로 삐져나와서, 몸 너비를 1.42에서 2.0으로 넓히고
+// 운전석을 안쪽(x -0.3)과 뒤쪽(z 1.0)으로 옮겼다. 머리 너비가 1.4쯤이라 이 자리면 머리가 버스 옆면과 앞 유리 안에 든다.
 function makeBus({ col, st = 0 }) {
   const g = new THREE.Group(), frame = new THREE.Group();
-  const R = 0.34, AY = 0.34, XW = 0.6, ZF = 1.16, ZR = -1.08, SX = 0.32, F = 1.08;
-  box(frame, 1.42, 0.64, 3.5, col, 0, 0.76, 0); // 몸통
+  const R = 0.34, AY = 0.34, XW = 0.86, ZF = 1.16, ZR = -1.08, SX = 0.42, DX = 0.3, DZ = 1.0, F = 1.08, W = 2.0, H = W / 2;
+  box(frame, W, 0.64, 3.5, col, 0, 0.76, 0); // 몸통
   for (const s of [-1, 1]) {
-    box(frame, 0.07, 0.3, 3.1, '#F4F1EA', s * 0.675, F + 0.15, -0.2); // 허리 하얀 띠
-    box(frame, 0.012, 0.07, 3.5, '#F7C948', s * 0.712, 0.96, 0); // 노란 줄
-    box(frame, 0.22, 0.14, 0.03, '#FFF6D6', s * 0.5, 0.66, 1.755); // 앞불
-    box(frame, 0.16, 0.18, 0.03, '#F05A5A', s * 0.54, 0.78, -1.755); // 뒷불
-    for (const z of [ZF, ZR]) box(frame, 0.08, 0.06, 0.84, DARK, s * 0.72, 0.72, z); // 바퀴 덮개
-    box(frame, 0.05, 0.22, 0.14, '#3A3640', s * 0.76, 1.6, 1.6); // 거울
-    rod(frame, V(s * 0.7, 1.4, 1.68), V(s * 0.76, 1.52, 1.62), 0.015, '#3A3640');
+    box(frame, 0.07, 0.3, 3.1, '#F4F1EA', s * (H - 0.035), F + 0.15, -0.2); // 허리 하얀 띠
+    box(frame, 0.012, 0.07, 3.5, '#F7C948', s * (H + 0.002), 0.96, 0); // 노란 줄
+    box(frame, 0.26, 0.14, 0.03, '#FFF6D6', s * (H - 0.28), 0.66, 1.755); // 앞불
+    box(frame, 0.18, 0.18, 0.03, '#F05A5A', s * (H - 0.24), 0.78, -1.755); // 뒷불
+    for (const z of [ZF, ZR]) box(frame, 0.08, 0.06, 0.84, DARK, s * (H + 0.01), 0.72, z); // 바퀴 덮개
+    box(frame, 0.05, 0.22, 0.14, '#3A3640', s * (H + 0.05), 1.6, 1.6); // 거울
+    rod(frame, V(s * (H - 0.01), 1.4, 1.68), V(s * (H + 0.05), 1.52, 1.62), 0.015, '#3A3640');
   }
   // 오른쪽 앞문 (유리)
-  const door = mk(new THREE.BoxGeometry(0.02, 0.5, 0.5), GLASS(), 0.715, 0.82, 1.3);
+  const door = mk(new THREE.BoxGeometry(0.02, 0.5, 0.5), GLASS(), H + 0.005, 0.82, 1.3);
   door.castShadow = false;
   frame.add(door);
-  box(frame, 0.02, 0.56, 0.03, '#3A3640', 0.716, 0.82, 1.04); box(frame, 0.02, 0.56, 0.03, '#3A3640', 0.716, 0.82, 1.56);
-  box(frame, 1.42, 0.3, 0.07, '#F4F1EA', 0, F + 0.15, -1.715); // 뒤 하얀 띠
-  box(frame, 0.9, 0.2, 0.04, DARK, 0, 0.55, -1.76); // 뒤 엔진 창살
-  box(frame, 0.92, 0.16, 0.03, DARK, 0, 0.5, 1.755); // 앞 창살
-  for (const z of [1.78, -1.78]) box(frame, 1.44, 0.14, 0.1, '#E8E4DA', 0, 0.42, z); // 범퍼
+  box(frame, 0.02, 0.56, 0.03, '#3A3640', H + 0.006, 0.82, 1.04); box(frame, 0.02, 0.56, 0.03, '#3A3640', H + 0.006, 0.82, 1.56);
+  box(frame, W, 0.3, 0.07, '#F4F1EA', 0, F + 0.15, -1.715); // 뒤 하얀 띠
+  box(frame, 1.2, 0.2, 0.04, DARK, 0, 0.55, -1.76); // 뒤 엔진 창살
+  box(frame, 1.2, 0.16, 0.03, DARK, 0, 0.5, 1.755); // 앞 창살
+  for (const z of [1.78, -1.78]) box(frame, W + 0.02, 0.14, 0.1, '#E8E4DA', 0, 0.42, z); // 범퍼
   // 앞 큰 유리와 틀, 글자 판
-  glass(frame, 1.34, 0.42, 0, F + 0.29, 1.72, 0.06);
-  for (const s of [-1, 1]) rod(frame, V(s * 0.69, F, 1.73), V(s * 0.69, F + 0.66, 1.71), 0.032, '#3A3640');
-  box(frame, 1.42, 0.2, 0.08, '#3A3640', 0, F + 0.6, 1.71); // 행선지 판
-  const sign = textPlane('진숲 마을', 1.0, 0.16, '#FFD23F', '#2F2C2C');
+  glass(frame, W - 0.08, 0.42, 0, F + 0.29, 1.72, 0.06);
+  for (const s of [-1, 1]) rod(frame, V(s * (H - 0.02), F, 1.73), V(s * (H - 0.02), F + 0.66, 1.71), 0.032, '#3A3640');
+  box(frame, W, 0.2, 0.08, '#3A3640', 0, F + 0.6, 1.71); // 행선지 판
+  const sign = textPlane('진숲 마을', 1.2, 0.16, '#FFD23F', '#2F2C2C');
   sign.position.set(0, F + 0.6, 1.755);
   g.add(sign);
   // 안: 바닥, 계기판, 운전대, 의자
-  box(frame, 1.3, 0.03, 3.36, '#5A5656', 0, F + 0.01, -0.04);
-  box(frame, 1.3, 0.16, 0.16, DARK, 0, F + 0.22, 1.56);
-  rod(frame, V(-SX, F + 0.24, 1.5), V(-SX, F + 0.32, 1.38), 0.026, '#5A5656');
-  const sw = mk(new THREE.TorusGeometry(0.16, 0.024, 6, 18), DARK, -SX, F + 0.34, 1.36);
+  box(frame, W - 0.12, 0.03, 3.36, '#5A5656', 0, F + 0.01, -0.04);
+  box(frame, W - 0.12, 0.16, 0.16, DARK, 0, F + 0.22, 1.56);
+  rod(frame, V(-DX, F + 0.24, 1.5), V(-DX, F + 0.32, 1.3), 0.026, '#5A5656');
+  const sw = mk(new THREE.TorusGeometry(0.16, 0.024, 6, 18), DARK, -DX, F + 0.34, 1.28);
   sw.rotation.x = -0.55;
   frame.add(sw);
   const SEAT_C = '#3A62A8';
-  const rows = [1.12, 0.4, -0.34, -1.08];
+  const rows = [DZ, 0.32, -0.38, -1.08];
   for (const [ri, z] of rows.entries()) for (const s of [-1, 1]) {
-    box(frame, 0.44, 0.08, 0.4, SEAT_C, s * SX, F + 0.08, z);
-    box(frame, 0.44, 0.38, 0.07, SEAT_C, s * SX, F + 0.3, z - 0.22);
-    if (ri) box(frame, 0.44, 0.06, 0.075, '#F4F1EA', s * SX, F + 0.46, z - 0.22); // 머리 덮개
+    const x = !ri && s < 0 ? -DX : s * SX; // 운전석은 조금 안쪽
+    box(frame, 0.56, 0.08, 0.4, SEAT_C, x, F + 0.08, z);
+    box(frame, 0.56, 0.38, 0.07, SEAT_C, x, F + 0.3, z - 0.22);
+    if (ri) box(frame, 0.56, 0.06, 0.075, '#F4F1EA', x, F + 0.46, z - 0.22); // 머리 덮개
   }
   const wheels = [];
   for (const sx of [-1, 1]) for (const z of [ZR, ZF]) { const w = carWheel(R, 0.26, st); w.position.set(sx * XW, AY, z); g.add(w); wheels.push([w, R]); }
   return finish(g, { frame, data: {
-    kind: 'car', wheels, front: null, lift: F - 0.3, seatZ: 1.12, seatX: -SX, steerK: 0,
-    stickers: [[0.713, 0.72, 0.3, 1, 0.38], [-0.713, 0.72, 0.3, -1, 0.38]],
-    anchors: { back: [0, F + 0.3, -1.7], front: [0, 0.52, 1.84], w: 1.3 },
-    petSeats: [{ p: [SX, F + 0.12, 1.12], len: 0.5, wid: 0.44 }, ...rows.slice(1).flatMap((z) => [-1, 1].map((s) => ({ p: [s * SX, F + 0.12, z], len: 0.56, wid: 0.44 })))],
+    kind: 'car', wheels, front: null, lift: F - 0.3, seatZ: DZ, seatX: -DX, steerK: 0,
+    stickers: [[H + 0.003, 0.72, 0.3, 1, 0.38], [-(H + 0.003), 0.72, 0.3, -1, 0.38]],
+    anchors: { back: [0, F + 0.3, -1.7], front: [0, 0.52, 1.84], w: 1.6 },
+    petSeats: [{ p: [SX, F + 0.12, DZ], len: 0.5, wid: 0.5 }, ...rows.slice(1).flatMap((z) => [-1, 1].map((s) => ({ p: [s * SX, F + 0.12, z], len: 0.56, wid: 0.5 })))],
   } });
 }
 
