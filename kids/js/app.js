@@ -2575,6 +2575,7 @@ function showNews() {
   news.unshift(['gym1222', "새 소식! 진숲 언덕 옆에 진숲 체육관이 생겼어요. 러닝머신, 역기, 아령, 오래 매달리기, 권투 연습을 해 봐요. 비 오는 날에도 달릴 수 있어요!"]);
   if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
   news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
+  if (state.features.race) news.unshift(['vsell1222', "새 소식! 안 타는 탈것을 되팔 수 있어요. 열매 상점 탈것 칸에서 '되팔기'를 누르면 살 때 낸 열매의 절반을 돌려받아요."]);
   news.unshift(['adopt1222', "새 소식! 이제 동물 친구는 팔지 않아요. 끝까지 함께 지내기 어려우면 가방의 '우리 집 친구'에서 다른 마을 새 식구에게 입양 보낼 수 있어요. 한 식구가 된 친구를 오래오래 아껴 줘요!"]);
   if (state.features.steps) news.unshift(['steps1222', `새 소식! 진숲 언덕 말씀 계단 한 줄을 다 쓰고 꼭대기에 오르면 하루에 한 번 열매 ${state.features.steps}개를 받아요.`]);
   news.unshift(['hill1222', "새 소식! 숨바꼭질 숲과 레이싱 경기장 사이에 진숲 언덕이 생겼어요. 등산로로 걸어 오르거나, 족보·산상수훈·시편·잠언 말씀 계단에서 말씀을 쓰며 올라가요. 꼭대기에는 야곱의 사닥다리가 있어요!"]);
@@ -2604,7 +2605,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
-  hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22',
+  hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22', vsell1222: '2026-12-22',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
   piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
   expand: '2026-11-11', hide: '2026-11-15', hide2: '2026-11-15', houses: '2026-11-15', rewards1116: '2026-11-16', jrope: '2026-11-16', nbr: '2026-11-16',
@@ -2635,6 +2636,7 @@ const NEWS_GO = {
   cafe1215: { go: () => goPlace('cafe'), goText: '☕ 진숲 쉼터로 가기' },
   sing1215: { go: () => goPlace('sing'), goText: '🎤 진숲 노래방으로 가기' },
   beach1222: { go: () => goPlace('swimbeach'), goText: '🏖️ 해수욕장으로 가기' },
+  vsell1222: { go: () => openShop('veh'), goText: '🚗 열매 상점 탈것 칸 보기' },
   menu1222: { go: () => goPlace('bakery'), goText: '🍙 진숲 빵집으로 가기' },
   steps1222: { go: () => goPlace('step_psalm'), goText: '📜 말씀 계단으로 가기' },
   hill1222: { go: () => goPlace('step_psalm'), goText: '⛰️ 진숲 언덕으로 가기' },
@@ -2689,7 +2691,7 @@ const SHOP_NOTE = {
   yard: "마당에 놓는 물건이에요. 내 집에 들어가서 '집 꾸미기'를 누르면 놓을 수 있어요. 산 물건은 없어지지 않아요.",
   house: "집 모양은 한 번 사면 계속 내 것이에요. 나무 오두막과 빨간 벽돌집은 누구나 골라요. 내 집 '집 꾸미기'의 '🏡 집 모양'에서 사기 전에 미리 볼 수 있고, 지붕 색도 열매 없이 바꿔요.",
   garden: '씨앗과 모종은 밭 한 칸에 하나씩 심어요. 다 자란 채소를 거두면 그 씨앗은 없어져요(토마토, 딸기, 호박은 몇 번 더 열려요). 꽃은 따도 밭에 남아서 며칠 뒤에 또 피어요.',
-  veh: "탈것은 한 번 사면 계속 내 것이에요. 화면 오른쪽 아래 '타기' 단추로 타고 마을 곳곳을 빨리 다녀요. 레이싱 경주에서도 산 탈것으로 달려요. 자동차가 가장 빠르고 오토바이, 자전거 차례예요. 같은 칸 안의 종류는 모양만 달라요. 색은 '탈것 꾸미기'에서 공짜로 바꿔요.",
+  veh: "탈것은 한 번 사면 계속 내 것이에요. 안 타는 탈것은 '되팔기'를 누르면 살 때 낸 열매의 절반을 돌려받아요. 화면 오른쪽 아래 '타기' 단추로 타고 마을 곳곳을 빨리 다녀요. 레이싱 경주에서도 산 탈것으로 달려요. 자동차가 가장 빠르고 오토바이, 자전거 차례예요. 같은 칸 안의 종류는 모양만 달라요. 색은 '탈것 꾸미기'에서 공짜로 바꿔요.",
   vpart: "부품은 한 번 사면 계속 내 것이고, 산 탈것 어디에나 달아요. '탈것 꾸미기'에서 바꿔 달아요. 바퀴와 날개는 레이싱 경주에서 조금 더 빨라져요(합쳐서 8%까지). 그래도 자전거는 오토바이보다, 오토바이는 자동차보다 느려요.",
   rope: "줄넘기는 한 번 사면 계속 내 것이에요. 여기서 '이 줄로 하기'를 누르거나, 줄넘기를 하다가 '줄 고르기'를 눌러 바꿔요. 친구 화면에도 내가 고른 줄로 보여요.",
   sell: '잡은 물고기와 곤충은 같은 것끼리 모아서 팔아요. 흔한 것은 10마리, 가끔 보이는 것은 5마리, 드문 것은 2마리, 아주 드문 것은 1마리에 열매 1개예요. 팔아도 도감 기록은 그대로 남아요. 쓰레기(낡은 장화, 빈 깡통 같은 것)는 팔 수 없어요.',
@@ -2814,7 +2816,8 @@ function vehRow(id, shop) {
   return h('div', { class: 'shop-item' }, ic,
     h('div', {}, h('b', {}, `${d.icon} ${d.name}`), h('p', {}, d.desc), h('p', {}, `마을 빠르기 ${d.speed} (걷기 5.2) · 경주 빠르기 ${d.rs}${mine ? ' · 내 것이에요' : ''}`), h('p', {}, vehPetLine(d))),
     h('div', { class: 'acts' }, mine ? [h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); rideOn(id); } }, '타기'),
-      h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openGarage(id) }, '꾸미기')] : buyBtn(id, shop, '사기', () => buyVehicle(id))));
+      h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openGarage(id) }, '꾸미기'),
+      vehBack(id) ? h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => askSellVeh(id, 'veh') }, '되팔기') : null] : buyBtn(id, shop, '사기', () => buyVehicle(id))));
 }
 function partRow(id, shop) {
   const P = PARTS[id], mine = ((shop && shop.items) || {})[id] > 0;
@@ -2839,6 +2842,42 @@ function vehShopRows(shop, body) {
   const note = tab[2] ? (tab[2] === 3 ? '자동차는 종류가 달라도 빠르기가 같아요 (경주 빠르기 16).' : tab[2] === 2 ? '오토바이는 종류가 달라도 빠르기가 같아요 (경주 빠르기 12).' : '자전거는 종류가 달라도 빠르기가 같아요 (경주 빠르기 9).')
     : `${SLOT_NAME[tab[0]]} 부품은 한 번 사면 산 탈것 어디에나 달아요.`;
   return [chips, h('p', { class: 'pet-group-note' }, note), top, ...rows];
+}
+// 탈것 되팔기 (2026-12-22 목사님: '탈 것은 되팔기 가능하게 해주고'). 살 때 실제로 낸 값의 절반을 돌려받는다.
+// 받을 열매는 서버가 상점 자료의 resale { 탈것 id: 열매 }로 알려 준다. 꾸민 모양과 산 부품은 남는다
+function vehBack(id) { return ((shopData && shopData.resale) || {})[id] || 0; }
+async function askSellVeh(id, back) {
+  const d = VEHICLES[id];
+  await flushLook(); // 방금 바꾼 색이 저장되기 전에 팔리지 않게
+  if (!d || !vehBack(id)) return;
+  const got = vehBack(id);
+  openSheet('탈것 되팔기', h('div', { class: 'talk pet-name pet-gift' },
+    h('div', { class: 'pn-head' }, h('div', { class: 'fw-ic home big', 'aria-hidden': 'true' }, vehIcon(id)), h('p', {}, `${josa(d.name, '을', '를')} 진숲 자동차 회사에 되팔까요? 열매 ${got}개를 돌려받아요.`)),
+    h('p', { class: 'note' }, '살 때 낸 열매의 절반이에요. 다시 타고 싶으면 제값을 내고 새로 사야 해요. 달았던 부품은 그대로 내 것이고, 같은 탈것을 다시 사면 꾸민 모양도 돌아와요.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => sellVehicle(id, back) }, `열매 ${got}개 받고 되팔기`),
+      h('button', { class: 'btn btn-go', type: 'button', onclick: () => vehSellBack(back) }, '계속 탈래요'))), 'talk-sheet');
+}
+function vehSellBack(back) {
+  if (back === 'garage' && ownedVehicles().length) openGarage(); else if (back === 'veh') openShop('veh'); else modal.close();
+}
+async function sellVehicle(id, back) {
+  if (buying) return;
+  buying = true;
+  try {
+    const r = await rpc('kids_vehicle_sell', { p_token: token(), p_item: id });
+    if (ridingId() === id) village.setRide(0); // 타고 있던 탈것이면 내린다
+    garage = null;
+    shopData = r;
+    setFruits(r.fruits);
+    if (store.get('ride') === id) store.set('ride', '');
+    drawRideBtn();
+    sfx.fruit();
+    toast(`${VEHICLES[id].icon} ${josa(VEHICLES[id].name, '을', '를')} 되팔고 열매 ${r.got}개를 받았어요.`, 3600);
+    vehSellBack(back);
+  } catch (e) {
+    if (e.code === 'SESSION') { sessionLost(); return; }
+    toast(message(e), 3000);
+  } finally { buying = false; }
 }
 async function buyVehicle(id) {
   if (buying) return;
@@ -2902,7 +2941,8 @@ function drawGarage(body) {
     h('div', { class: 'gar-stage' }, src ? h('img', { class: 'gar-prev', src, alt: `${d.name} 미리 보기` }) : h('div', { class: 'gar-prev' }, d.icon), info),
     h('div', { class: 'gar-slot' }, h('b', {}, '색 (공짜)'), colors),
     ...slots,
-    h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => { flushLook(); modal.close(); rideOn(garage ? garage.id : d.id); } }, `${d.icon} 이 탈것 타기`)),
+    h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => { flushLook(); modal.close(); rideOn(garage ? garage.id : d.id); } }, `${d.icon} 이 탈것 타기`),
+      vehBack(garage.id) ? h('button', { class: 'btn btn-plain', type: 'button', onclick: () => askSellVeh(garage.id, 'garage') }, '되팔기') : null),
     h('p', { class: 'note' }, '바꾸면 바로 저장돼요. 친구 화면에도 이 모양으로 보이고, 레이싱 경주에서도 이 모양으로 달려요.'));
 }
 // 부품 사러 열매 상점으로 걸어간다 (상점에 들어가면 탈것 칸의 그 부품 칸이 열린다)

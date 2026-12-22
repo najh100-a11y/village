@@ -100,7 +100,7 @@ const SALE_EVENT = { pct: 50, name: '크리스마스', from: '2026-12-20T10:00:0
 const XMAS_GIFT = { key: 'xmas_gift_2026', n: 300, at: '2026-12-20T10:00:00+09:00', until: '2026-12-27T10:00:00+09:00',
   notice: '🎄 메리 크리스마스! 예수님 오신 날을 기뻐하며 마을의 모든 친구에게 열매 300개를 선물로 보냈어요. 그리고 오늘부터 12월 27일(주일) 오전 10시까지 일주일 동안 열매 상점 물건과 집 모양, 집 넓히기를 모두 50% 할인해요. "오늘날 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라" (누가복음 2:11)' };
 // 번 열매로 세지 않는 거래 (서버 sql/2026-12-08-tithe.sql과 같다)
-const NOT_INCOME = ['kids_stock_sell', 'kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_t_set_my_fruits',
+const NOT_INCOME = ['kids_stock_sell', 'kids_bank_out', 'kids_gift_send', 'kids_sv_break', 'kids_sv_claim', 'kids_pet_sell', 'kids_vehicle_sell', 'kids_t_set_my_fruits',
   'kids_field_land', 'kids_t_field_free', 'kids_field_demo_fruits']; // 땅을 되판 값, 선생님이 돌려준 땅값, 체험판 들판 열매 (2026-12-08)
 // 주식 창구 회사와 다른 마을 (서버 kids__stock_cos, kids__stock_towns와 같다)
 const STOCK_COS = ['wood', 'power', 'air', 'car', 'build', 'ship', 'bake'];
@@ -1395,7 +1395,29 @@ export class DemoBackend {
     const prices = Object.fromEntries(Object.entries(ITEM_PRICE).map(([k, p]) => [k, salePrice(p, sale)]));
     return { fruits: this.child(me).fruits, items, sale, sale_event: ev && ev.active ? ev : null, prices, base: { ...ITEM_PRICE }, pet: this.child(me).pet || null,
       pets: petsJson(this.child(me)), pet_names: { ...(this.child(me).pet_names || {}) }, gift_left: this.giftLeft(me),
-      pet_gift_left: this.petGiftLeft(me), sell: this.sellInfo(me), looks: { ...((this.db.vlooks || {})[me] || {}) } };
+      pet_gift_left: this.petGiftLeft(me), sell: this.sellInfo(me), looks: { ...((this.db.vlooks || {})[me] || {}) }, resale: this.vehResale(me) };
+  }
+  // ---------- 탈것 되팔기: 살 때 실제로 낸 값의 절반 (서버 kids__veh_resale, kids_vehicle_sell과 같다) ----------
+  vehResale(me) {
+    const out = {};
+    for (const [k, n] of Object.entries((this.db.items || {})[me] || {})) {
+      if (!(n > 0) || !VEHICLES[k]) continue;
+      const last = (this.db.shopLog || []).filter((l) => l.child === me && l.item === k).pop();
+      out[k] = Math.max(1, Math.floor((last ? last.price : ITEM_PRICE[k]) / 2));
+    }
+    return out;
+  }
+  kids_vehicle_sell({ p_token, p_item }) {
+    const me = this.session(p_token, 'child');
+    if (!VEHICLES[p_item]) fail('BAD_ITEM');
+    const got = this.vehResale(me)[p_item];
+    if (!got) fail('NO_VEH');
+    this.db.items[me][p_item] = 0;
+    this.child(me).fruits += got;
+    this.db.sellLog = this.db.sellLog || [];
+    this.db.sellLog.push({ id: Date.now(), child: me, kind: 'veh', item: p_item, n: 1, fruits: got, at: nowIso() });
+    this.worksDb().ledger.push({ account: 'car', day: iso(new Date()), kind: 'stuff', amount: -got, qty: 1, item: p_item, child: me });
+    return { ...this.kids_shop({ p_token }), got };
   }
   // ---------- 탈것 꾸미기: 산 탈것의 색과 부품 (서버 kids_vehicle_look_set과 같다) ----------
   // p_look: { c: 색 번호 0~11, w·s·d·f·h: 그 칸 부품 id(vp_w_… 처럼) 또는 '' }. 산 탈것과 산 부품만
@@ -1473,7 +1495,7 @@ export class DemoBackend {
         treasure: Object.fromEntries(TREASURES.filter((t) => t.rarity >= 0).map((t) => [t.id, sellBundle('treasure', t.id)])),
         crop: Object.fromEntries(CROP_IDS.map((c) => [c, this.marketBundle(c)])) },
       market: this.market(),
-      today: (this.db.sellLog || []).filter((l) => l.child === me && l.kind !== 'pet' && l.at >= today0).reduce((a, l) => a + l.fruits, 0),
+      today: (this.db.sellLog || []).filter((l) => l.child === me && l.kind !== 'pet' && l.kind !== 'veh' && l.at >= today0).reduce((a, l) => a + l.fruits, 0),
       cap: this.villageConf().sell_day,
       pet: 15,
     };
