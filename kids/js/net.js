@@ -3,6 +3,7 @@
 import { cleanChat } from './chatfilter.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, REALTIME_BUDGET } from './config.js';
 import { RIDE_PETS } from './pets-data.js';
+import { VEH_IDS } from './vehicles-data.js';
 
 export const PHRASES = {
   hi: '안녕!', nice: '반가워!', together: '같이 가자!', good: '잘했어!', go: '힘내!', thanks: '고마워!',
@@ -12,9 +13,9 @@ export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '�
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
 export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!', ring: '따르릉!', toot: '뿌우~!', siren: '삐뽀삐뽀!', quack: '꽥꽥!', tune: '랄랄라~', roar: '어흥!', growl: '으르렁~', rawr: '크아앙!', snort: '킁킁!' };
 export const TRADE_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을']; // 서버 kids__trade_make와 같다
-const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'pbo', 'pbj', 'pbjr', 'nanum', 'trade', 'job', 'fl', 'sw'];
+const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'pbo', 'pbj', 'pbjr', 'nanum', 'trade', 'job', 'fl', 'sw', 'bi', 'bj', 'bjr', 'bus'];
 export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn', 'race', 'photo']; // photo: 진숲 네컷 사진관 (2026-12-17 빠진 것 고침)
-export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly', 'turtle', 'sing', 'photo', 'steps', 'gym'];
+export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly', 'turtle', 'sing', 'photo', 'steps', 'gym', 'bus'];
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const GID_RE = /^[a-z0-9]{8,12}$/;
 const WORD_RE = /^[a-z]{2,12}$/;
@@ -68,6 +69,13 @@ export function clean(type, p) {
   if (type === 'rj') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) ? { to: p.to, g: p.g } : null;
   if (type === 'rjr') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) && typeof p.ok === 'boolean'
     ? { to: p.to, g: p.g, ok: p.ok, b: [1, 2, 3].includes(p.b) ? p.b : 0 } : null;
+  // 관광버스 함께 타기 (2026-12-24): bi 운전하는 아이가 친구를 부른다, bj 타도 되는지 묻는다(y 1이면 부름에 대답한 것),
+  // bjr 운전하는 아이의 대답(ok면 s 자리 번호. b 1 자리가 꽉 참, 2 버스를 안 탐, 3 다음에, 4 내려 줌), bus 함께 탄 아이가 알린다(h 운전하는 아이, 빈 글자면 내렸다)
+  if (type === 'bi') return typeof p.to === 'string' && ID_RE.test(p.to) ? { to: p.to } : null;
+  if (type === 'bj') return typeof p.to === 'string' && ID_RE.test(p.to) ? { to: p.to, y: p.y === 1 ? 1 : 0 } : null;
+  if (type === 'bjr') return typeof p.to === 'string' && ID_RE.test(p.to) && typeof p.ok === 'boolean'
+    ? (p.ok ? (p.s === 0 || p.s === 1 ? { to: p.to, ok: true, s: p.s } : null) : { to: p.to, ok: false, b: [1, 2, 3, 4].includes(p.b) ? p.b : 3 }) : null;
+  if (type === 'bus') return p.h === '' ? { h: '' } : typeof p.h === 'string' && ID_RE.test(p.h) && (p.s === 0 || p.s === 1) ? { h: p.h, s: p.s } : null;
   // s: 앉은 자리 번호 (놀이기구 의자, 벤치)
   if (type === 'act') return ACTS.includes(p.a) ? { a: p.a, s: Number.isInteger(p.s) && p.s >= 0 && p.s < 64 ? p.s : -1 } : null;
   if (type === 'fish') return WORD_RE.test(p.f) ? { f: p.f } : null;
@@ -176,7 +184,7 @@ export class Outbox {
     return Math.min(MAX_RATE, REALTIME_BUDGET / (n * n));
   }
   push(ev, payload) {
-    if (ev === 'inv' || ev === 'invr' || ev === 'dm' || ev === 'gift' || ev === 'hinv' || ev === 'hj' || ev === 'hjr' || ev === 'lj' || ev === 'ljr' || ev === 'rj' || ev === 'rjr' || ev === 'pbj' || ev === 'pbjr') { if (this.peerCount() > 0) this.post(ev, payload); return; } // 초대·대답·둘이 대화·선물·집에 부르기·방 들어가기는 바로
+    if (ev === 'inv' || ev === 'invr' || ev === 'dm' || ev === 'gift' || ev === 'hinv' || ev === 'hj' || ev === 'hjr' || ev === 'lj' || ev === 'ljr' || ev === 'rj' || ev === 'rjr' || ev === 'pbj' || ev === 'pbjr' || ev === 'bi' || ev === 'bj' || ev === 'bjr') { if (this.peerCount() > 0) this.post(ev, payload); return; } // 초대·대답·둘이 대화·선물·집에 부르기·방 들어가기는 바로
     if (ev === 'hroom' || ev === 'lrope' || ev === 'rroom' || ev === 'pbo') { // 열린 방 알림은 가장 새 것 하나만 (새로 들어온 친구에게도 다시 알린다)
       if (ev === 'hroom') this.lastRoom = payload.s === 2 ? null : payload;
       else if (ev === 'lrope') this.lastLrope = payload.s === 2 ? null : payload;
@@ -212,8 +220,9 @@ export class Outbox {
     if (ev === 'mv' || ev === 'st' || ev === 'fl' || ev === 'sw') this.move = [ev, payload]; // 비행기·바다거북 자리도 가장 새 것 하나만
     else {
       if (ev === 'act') { this.queue = this.queue.filter((m) => m[0] !== 'act'); this.lastAct = payload; }
+      if (ev === 'bus') { this.queue = this.queue.filter((m) => m[0] !== 'bus'); this.lastBus = payload.h ? payload : null; } // 탄 버스는 새로 들어온 친구에게도
       this.queue.push([ev, payload]);
-      while (this.queue.length > 3) this.queue.shift();
+      while (this.queue.length > 3) { const k = this.queue.findIndex((m) => m[0] !== 'bus'); this.queue.splice(k < 0 ? 0 : k, 1); } // 버스 타고 내린 소식은 잃지 않게
     }
     this.flush();
   }
@@ -221,6 +230,7 @@ export class Outbox {
   announce() {
     if (!this.move) this.move = ['st', null];
     if (this.lastAct && this.lastAct.a && !this.queue.some((m) => m[0] === 'act')) this.queue.push(['act', this.lastAct]);
+    if (this.lastBus && !this.queue.some((m) => m[0] === 'bus')) this.queue.push(['bus', this.lastBus]); // 함께 탄 관광버스도
     if (this.lastHouse && !this.queue.some((m) => m[0] === 'hm')) this.queue.push(['hm', { ...this.lastHouse, a: 1 }]); // 어느 집에 있는지도
     if (this.lastRoom && !this.queue.some((m) => m[0] === 'hroom')) this.queue.push(['hroom', this.lastRoom]); // 열어 둔 숨바꼭질 방도
     if (this.lastLrope && !this.queue.some((m) => m[0] === 'lrope')) this.queue.push(['lrope', this.lastLrope]); // 열어 둔 긴 줄넘기 방도
@@ -260,7 +270,7 @@ export class Outbox {
       this.post(m[0], m[1]);
     }
   }
-  stop() { clearInterval(this.timer); this.move = null; this.hmove = null; this.pn = null; this.lastHouse = null; this.lastRoom = null; this.lastLrope = null; this.lastRace = null; this.queue.length = 0; }
+  stop() { clearInterval(this.timer); this.move = null; this.hmove = null; this.pn = null; this.lastHouse = null; this.lastBus = null; this.lastRoom = null; this.lastLrope = null; this.lastRace = null; this.queue.length = 0; }
 }
 
 class SupabaseNet {
@@ -367,6 +377,7 @@ class DemoNet {
     }, 200);
   }
   stepBot(bot, dt) {
+    if (bot.bus) { this.botBus(bot, dt); return; }
     if (bot.busy) return;
     bot.saidAt -= dt;
     if (bot.saidAt <= 0) {
@@ -408,6 +419,27 @@ class DemoNet {
       bot.pos = [bot.pos[0] + (dx / d) * step, bot.pos[1] + (dz / d) * step];
     }
   }
+  // 체험판: 내 관광버스에 탄 예시 친구. 40초쯤 타고 내리고, 내가 버스에서 내리면(2초 넘게) 같이 내린다
+  botBus(bot, dt) {
+    const me = this.h.posNow && this.h.posNow();
+    const busOn = !!(me && me.v === 3 && String(me.vl || '').split('.')[0] === String(VEH_IDS.indexOf('vh_car_bus')));
+    bot.bus.miss = busOn ? 0 : bot.bus.miss + dt;
+    bot.bus.t -= dt;
+    if (bot.bus.t > 0 && bot.bus.miss < 2) return;
+    this.botOffBus(bot);
+  }
+  botOffBus(bot) {
+    if (!bot.bus) return;
+    bot.bus = null;
+    bot.busy = false;
+    const me = this.h.posNow && this.h.posNow();
+    if (me) bot.pos = [me.x + 1.8, me.z];
+    this.h.onMsg('bus', bot.id, { h: '' });
+    this.h.onMsg('act', bot.id, { a: '' });
+    this.h.onMsg('st', bot.id, { x: bot.pos[0], z: bot.pos[1] });
+    bot.wait = 2;
+    bot.moving = false;
+  }
   post(m) { if (this.bc) try { this.bc.postMessage({ ...m, from: this.myId }); } catch (e) { /* 무시 */ } }
   receive(m) {
     if (!m || typeof m.from !== 'string' || m.from === this.myId) return;
@@ -439,6 +471,18 @@ class DemoNet {
       return;
     }
     if (ev === 'invr' && this.isBot(payload.to)) { if (payload.ok) this.botBusy(payload.to, true, 'omok'); return; }
+    // 관광버스: 예시 친구를 부르면 타겠다고 묻고, 태워 주면 탄다. 내려 주면 내린다
+    if ((ev === 'bi' || ev === 'bjr') && this.isBot(payload.to)) {
+      const bot = this.bots.find((b) => b.id === payload.to);
+      if (ev === 'bi') { setTimeout(() => { if (this.out && !bot.busy && !bot.bus && !(bot.riding > 0)) this.h.onMsg('bj', bot.id, { to: this.myId, y: 1 }); }, 1200); return; }
+      if (payload.ok && !bot.busy) {
+        bot.bus = { t: 40, miss: 0 };
+        bot.busy = true;
+        this.h.onMsg('bus', bot.id, { h: this.myId, s: payload.s });
+        this.h.onMsg('act', bot.id, { a: 'bus' });
+      } else if (!payload.ok && payload.b === 4) this.botOffBus(bot);
+      return;
+    }
     if (this.out) this.out.push(ev, payload);
   }
   announce() { if (this.out) this.out.announce(); }

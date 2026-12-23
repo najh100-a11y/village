@@ -174,6 +174,7 @@ async function boot() {
     onTubeBump: () => sfx.boing(),
     onSwim: (on) => onSwim(on),
     onRide: (n, why) => onRide(n, why),
+    onBus: (on, why) => onBus(on, why), // 친구 관광버스에서 내렸다(on false) 또는 탄 채로 걸으려고 했다(on true, 'walk')
     onRideMove: (n, k) => { rideEngine(n); if (rideEng) rideEng.set(Math.min(1, k)); },
     onPlant: (id) => homeUI && homeUI.onPlant(id),
     onHomeItem: (id) => homeUI && homeUI.onHomeItem(id),
@@ -1097,11 +1098,12 @@ async function startNet() {
       if (play3d && play3d.race) play3d.race.peerLeft(id);
       if (photo) photo.peerLeft(id);
       if (homeUI) homeUI.ownerLeft(id); // 놀러 간 잠긴 집의 주인이 나갔으면
+      busLeft(id);
     },
     onMsg: async (type, id, raw) => {
       const p = clean(type, raw);
       if (!p) return;
-      if ((type === 'inv' || type === 'invr' || type === 'hinv' || type === 'hj' || type === 'hjr' || type === 'lj' || type === 'ljr' || type === 'rj' || type === 'rjr' || type === 'pbj' || type === 'pbjr') && p.to !== (state.me && state.me.id)) return;
+      if ((type === 'inv' || type === 'invr' || type === 'hinv' || type === 'hj' || type === 'hjr' || type === 'lj' || type === 'ljr' || type === 'rj' || type === 'rjr' || type === 'pbj' || type === 'pbjr' || type === 'bi' || type === 'bj' || type === 'bjr') && p.to !== (state.me && state.me.id)) return;
       const person = await ensurePerson(id);
       if (!person || net !== n) return;
       if (!online.has(id)) { online.add(id); showCount(); village.addRemote(id, person.avatar, person.name, person.teacher); village.setPets(id, personPets(person)); }
@@ -1130,6 +1132,8 @@ async function startNet() {
         if (play3d && play3d.race) play3d.race.onNet(type, id, p);
       } else if (type === 'pbo' || type === 'pbj' || type === 'pbjr') {
         if (photo) photo.onNet(type, id, p);
+      } else if (type === 'bi' || type === 'bj' || type === 'bjr' || type === 'bus') {
+        busNet(type, id, p, person.name);
       } else if (type === 'act') {
         village.setRemoteActivity(id, ACT_ICON[p.a] || '', p.a || '', p.s);
       } else if (type === 'fish') {
@@ -1391,11 +1395,13 @@ function drawRideBtn() {
   const n = village.ride || 0;
   const id = ridingId() || (lastRide() || own[0] || { id: 'vh_bike' }).id;
   const d = rideInfo(id);
-  rideBtn.querySelector('.ic').textContent = d.icon;
-  rideBtn.querySelector('.nm').textContent = n ? '내리기' : '타기';
-  rideBtn.setAttribute('aria-pressed', n ? 'true' : 'false');
-  rideBtn.setAttribute('aria-label', n ? `${d.name}에서 내리기` : '탈것 타기');
-  rideBtn.hidden = !state.features.race || !own.length;
+  // 친구 관광버스에 탔으면 '내리기', 가까이 친구 관광버스가 있으면 '버스 타기' (탈것이 없는 아이도 탄다)
+  const bus = village.aboard ? 'off' : busNear && village.busOf(busNear) ? 'on' : '';
+  rideBtn.querySelector('.ic').textContent = bus ? '🚌' : d.icon;
+  rideBtn.querySelector('.nm').textContent = bus === 'on' ? '버스 타기' : n || bus ? '내리기' : '타기';
+  rideBtn.setAttribute('aria-pressed', n || bus === 'off' ? 'true' : 'false');
+  rideBtn.setAttribute('aria-label', bus === 'off' ? '관광버스에서 내리기' : bus === 'on' ? `${nameOf(busNear)}의 관광버스에 타기` : n ? `${d.name}에서 내리기` : '탈것 타기');
+  rideBtn.hidden = !state.features.race || (!own.length && !bus);
   if (rideBtn.hidden) openRideMenu(false);
   document.body.classList.toggle('riding', !!n);
   // 타는 동안 달리기 자리(휴대폰은 점프 자리)에 경적 단추. 경적 부품을 달면 그 소리
@@ -1416,6 +1422,8 @@ function onHornBtn() {
   playHorn(n, parseLook(village.rideLook), true);
 }
 function onRideBtn() {
+  if (village.aboard) { village.leaveBus('me'); sfx.pop(); return; }
+  if (!village.ride && busNear && village.busOf(busNear)) { askBus(busNear); return; }
   if (village.ride) { village.setRide(0); sfx.pop(); return; }
   const own = ownedRides();
   if (!own.length) return;
@@ -1472,6 +1480,7 @@ function rideEngine(n) {
 }
 function onRide(n, why) {
   rideEngine(n);
+  if (!myBus()) for (const r of village.busRiders('me')) dropBus(r.id); // 관광버스에서 내리면 함께 탄 친구도 내린다
   drawRideBtn();
   if (!n && why === 'pool') toast('물에 들어가서 탈것에서 내렸어요.', 2000);
 }
@@ -1484,6 +1493,144 @@ function setActivity(a, s = -1) {
   mySeat = s;
   if (net) net.send('act', s >= 0 ? { a, s } : { a });
 }
+
+// ---------- 관광버스 함께 타기 (2026-12-24, 목사님 결정. 건의함: 관광버스에 친구도 같이 타기) ----------
+// 관광버스를 운전하는 아이의 버스에 마을 친구가 둘까지 함께 탄다. 두 아이가 모두 좋다고 해야 탄다:
+// 타고 싶은 아이가 묻고(bj) 운전하는 아이가 '태워 주기'를 누르거나, 운전하는 아이가 부르고(bi) 친구가 '탈래요'를 누른다.
+// 함께 탄 아이는 언제든 '내리기'로 내리고, 운전하는 아이는 친구 목록에서 '내려 주기'를 누르거나 버스에서 내리면 모두 내린다.
+// 버스 자리와 움직임은 js/world.js(boardBus, syncBus), 소식 모양은 js/net.js(bi, bj, bjr, bus)
+const busCalled = new Map(); // 내가 운전할 때 부른 친구 id → 부른 때 (1분 안에 '탈래요'로 대답하면 바로 태운다)
+const busHold = new Map(); // 내가 운전할 때 막 자리를 내준 친구 id → { s, at } (그 친구가 탔다고 알리기 전까지 자리를 잡아 둔다)
+let busWant = null, busNear = '', busWalkAt = 0;
+const myBus = () => !!(village && village.busOf('me'));
+function busSeat() {
+  const now = Date.now();
+  for (const [id, x] of busHold) if (now - x.at > 8000) busHold.delete(id);
+  const used = new Set(village.busRiders('me').map((r) => r.s));
+  for (const x of busHold.values()) used.add(x.s);
+  return [0, 1].find((s) => !used.has(s));
+}
+const nameOf = (id) => (state.people.get(id) || {}).name || '친구';
+// 운전하는 아이의 대답 (ok면 자리 번호)
+function busAnswer(id, ok, b = 3) {
+  if (!net) return;
+  if (ok) {
+    const s = busSeat();
+    if (!myBus() || s === undefined) { net.send('bjr', { to: id, ok: false, b: myBus() ? 1 : 2 }); return; }
+    busHold.set(id, { s, at: Date.now() });
+    net.send('bjr', { to: id, ok: true, s });
+  } else net.send('bjr', { to: id, ok: false, b });
+}
+let busCard = null;
+function showBusCard(text, yes, onYes, onNo) {
+  if (busCard) busCard.remove();
+  let done = false;
+  const close = (ans) => { if (busCard === card) { card.remove(); busCard = null; } if (done) return; done = true; if (ans) onYes(); else if (onNo) onNo(); };
+  const card = h('div', { class: 'invite-card dm-card', role: 'status' },
+    h('div', { class: 'dm-ic', 'aria-hidden': 'true' }, '🚌'),
+    h('div', { class: 'inv-main' },
+      h('p', {}, text),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => close(false) }, '다음에'),
+        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => close(true) }, yes))));
+  busCard = card;
+  sfx.invite();
+  document.body.append(card);
+  setTimeout(() => close(false), 15000);
+}
+function busNet(type, id, p, name) {
+  const me = state.me && state.me.id;
+  if (!state.features.race) return;
+  if (type === 'bus') {
+    const was = village.remotes.get(id) && village.remotes.get(id).busOn;
+    village.setRemoteBus(id, p.h === me ? 'me' : p.h, p.s);
+    if (p.h === me) {
+      busHold.delete(id);
+      if (!myBus()) { busAnswer(id, false, 4); return; } // 내 버스가 없는데 탔다고 하면 내리라고 알린다
+      if (!was || was.h !== 'me') { sfx.ding(); toast(`🚌 ${josa(name, '이가', '가')} 내 관광버스에 탔어요!`, 2600); }
+    } else if (!p.h && was && was.h === 'me') toast(`🚏 ${josa(name, '이가', '가')} 관광버스에서 내렸어요.`, 2400);
+    drawRideBtn();
+    return;
+  }
+  if (type === 'bi') { // 운전하는 친구가 나를 불렀다
+    if (village.aboard || village.ride || village.mode !== 'play' || village.atHome) return;
+    showBusCard([h('b', {}, name), `${josa(name, '이가', '가').slice(name.length)} 관광버스에 태워 준대요!`], '탈래요', () => {
+      busWant = { id, at: Date.now() };
+      if (net) net.send('bj', { to: id, y: 1 });
+    });
+    return;
+  }
+  if (type === 'bj') { // 친구가 내 버스에 타고 싶어 한다
+    if (!myBus()) { busAnswer(id, false, 2); return; }
+    if (busSeat() === undefined) { busAnswer(id, false, 1); return; }
+    const called = busCalled.get(id);
+    if (p.y && called && Date.now() - called < 60000) { busCalled.delete(id); busAnswer(id, true); return; }
+    showBusCard([h('b', {}, name), `${josa(name, '이가', '가').slice(name.length)} 내 관광버스에 타고 싶대요!`], '태워 주기', () => busAnswer(id, true), () => busAnswer(id, false, 3));
+    return;
+  }
+  if (type === 'bjr') { // 운전하는 친구의 대답
+    if (!p.ok && p.b === 4) { if (village.aboard && village.aboard.h === id) village.leaveBus('host'); return; }
+    if (!busWant || busWant.id !== id || Date.now() - busWant.at > 30000) return;
+    busWant = null;
+    if (!p.ok) { toast(p.b === 1 ? `${josa(name, '의', '의')} 관광버스 자리가 꽉 찼어요. 다음에 타요!` : p.b === 2 ? `${josa(name, '은', '는')} 지금 관광버스를 타고 있지 않아요.` : `${josa(name, '이가', '가')} 다음에 태워 준대요.`, 2800); return; }
+    if (!village.busOf(id)) { toast(`${josa(name, '의', '의')} 관광버스가 보이지 않아요. 가까이 가서 다시 해 봐요.`, 2800); return; }
+    if (!village.boardBus(id, p.s)) { toast('하던 놀이를 마치고 타 봐요.', 2400); return; }
+    net.send('bus', { h: id, s: p.s });
+    setActivity('bus');
+    sfx.pop();
+    toast(`🚌 ${josa(name, '의', '의')} 관광버스에 탔어요! 내리고 싶으면 '내리기'를 눌러요.`, 3200);
+    drawRideBtn();
+  }
+}
+// 타고 싶다고 묻기 (가까이 있는 친구 버스, 또는 친구 목록에서)
+function askBus(id) {
+  if (!net || !village.busOf(id)) { toast('친구가 관광버스를 타고 있을 때 함께 탈 수 있어요.', 2400); return; }
+  if (village.busRiders(id).length >= 2) { toast(`${josa(nameOf(id), '의', '의')} 관광버스 자리가 꽉 찼어요.`, 2400); return; }
+  busWant = { id, at: Date.now() };
+  net.send('bj', { to: id, y: 0 });
+  sfx.pop();
+  toast(`${josa(nameOf(id), '에게', '에게')} 타도 되는지 물어봤어요. 조금 기다려요!`, 2600);
+}
+// 운전하는 아이: 친구 부르기와 내려 주기
+function callBus(id) {
+  if (!net || !myBus()) return;
+  if (busSeat() === undefined) { toast('관광버스 자리가 꽉 찼어요. 친구는 둘까지 탈 수 있어요.', 2600); return; }
+  busCalled.set(id, Date.now());
+  net.send('bi', { to: id });
+  sfx.pop();
+  toast(`${josa(nameOf(id), '에게', '에게')} 같이 타자고 했어요!`, 2400);
+}
+function dropBus(id) { busAnswer(id, false, 4); village.setRemoteBus(id, '', 0); drawRideBtn(); }
+function onBus(on, why) {
+  if (on) { // 탄 채로 걸으려고 했다
+    if (why === 'walk' && performance.now() - busWalkAt > 4000) { busWalkAt = performance.now(); toast("관광버스에서 내리려면 '내리기'를 눌러요.", 2200); }
+    return;
+  }
+  if (net) net.send('bus', { h: '' });
+  if (myAct === 'bus') setActivity('');
+  if (why === 'host') toast('운전하는 친구가 관광버스에서 내려 줬어요.', 2400);
+  else if (why === 'gone') toast('관광버스가 떠나서 내렸어요.', 2400);
+  drawRideBtn();
+}
+function busLeft(id) {
+  busCalled.delete(id); busHold.delete(id);
+  if (busWant && busWant.id === id) busWant = null;
+}
+// 가까이(5m 안) 있는 친구 관광버스: '타기' 단추가 '버스 타기'로 바뀐다
+setInterval(() => {
+  if (!village || !village.player) return;
+  let near = '';
+  if (state.features && state.features.race && !village.aboard && !village.ride && village.mode === 'play' && !village.atHome) {
+    const q = village.player.root.position;
+    let best = 5;
+    for (const r of village.remotes.values()) {
+      if (!village.busOf(r.id) || village.busRiders(r.id).length >= 2) continue;
+      const d = Math.hypot(r.av.root.position.x - q.x, r.av.root.position.z - q.z);
+      if (d < best) { best = d; near = r.id; }
+    }
+  }
+  if (near !== busNear) { busNear = near; drawRideBtn(); }
+}, 400);
 
 // ---------- 곤충 채집 ----------
 let bugBook = null;
@@ -2575,6 +2722,7 @@ function showNews() {
   news.unshift(['gym1222', "새 소식! 진숲 언덕 옆에 진숲 체육관이 생겼어요. 러닝머신, 역기, 아령, 오래 매달리기, 권투 연습을 해 봐요. 비 오는 날에도 달릴 수 있어요!"]);
   if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
   news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
+  if (state.features.race) news.unshift(['busfriends1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 둘까지 타고, 버스가 조금 길어졌어요."]);
   news.unshift(['shadow1224', "새 소식! 이제 마을을 멀리 바라볼 때도 먼 나무와 집에 그림자가 생겨요."]);
   if (state.features.race) news.unshift(['bus1223', "새 소식! 관광버스가 조금 넓어졌어요. 이제 운전석에 앉아도 몸이 버스 밖으로 삐져나오지 않아요."]);
   if (state.features.race) news.unshift(['vsell1222', "새 소식! 안 타는 탈것을 되팔 수 있어요. 열매 상점 탈것 칸에서 '되팔기'를 누르면 살 때 낸 열매의 절반을 돌려받아요."]);
@@ -3706,6 +3854,16 @@ async function findFriend(id) {
   modal.close(); if (play3d.active) play3d.stop(); if (village.atHome) await homeUI.exit(); village.walkToFriend(id);
 }
 
+// 친구 목록의 관광버스 단추: 내가 운전하면 '태워 주기'·'내려 주기', 친구가 운전하면 '버스 타기'
+function busBtn(id) {
+  if (!state.features.race || !village) return null;
+  const r = village.remotes.get(id);
+  const close = (f) => () => { modal.close(); f(id); };
+  if (r && r.busOn && r.busOn.h === 'me') return h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: close(dropBus) }, '🚏 내려 주기');
+  if (myBus() && !(r && r.busOn)) return h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: close(callBus) }, '🚌 태워 주기');
+  if (!village.aboard && !village.ride && village.busOf(id)) return h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: close(askBus) }, '🚌 버스 타기');
+  return null;
+}
 function openFriends() {
   const list = [...online].map((id) => state.people.get(id)).filter(Boolean);
   const visitOk = !!(state.features.visit && state.features.home);
@@ -3720,12 +3878,13 @@ function openFriends() {
     const swimAs = swimRow ? `${josa(swimRow[2], '으로', '로')} ` : ''; // 배영으로 수영하는 중, 튜브로 수영하는 중
     const unread = (state.dms.get(p.id) || []).filter((m) => !m.mine && !m.read).length;
     return h('div', { class: 'fl-row' }, face,
-      h('div', { class: 'fl-main' }, h('b', {}, p.name, tBadge(p)), h('span', {}, houseText(r) || (act ? `${ACT_ICON[act] || ''} ${swimAs}${ACT_TEXT[act] || ''}` : '마을을 걷고 있어요'))),
+      h('div', { class: 'fl-main' }, h('b', {}, p.name, tBadge(p)), h('span', {}, houseText(r) || (act ? `${ACT_ICON[act] || ''} ${swimAs}${ACT_TEXT[act] || ''}` : r && village.busOf(p.id) ? '🚌 관광버스를 운전하는 중' : '마을을 걷고 있어요'))),
       h('div', { class: 'fl-acts' },
         dmOk ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => openDm(p.id) }, unread ? `💌 쪽지 (${unread})` : '💌 쪽지') : null,
         state.features.gift ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: async () => { if (!shopData) await loadShop(); openGift(p.id); } }, '🎁 선물') : null,
         games.has(p.id) ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); play3d.omokWatch(p.id); } }, '👀 구경하기') : null,
         visitOk ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => goVisit(p.id) }, '🏠 집에 놀러 가기') : null,
+        busBtn(p.id),
         act === 'hsh' ? null : h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => findFriend(p.id) }, '찾아가기')));
   });
   openSheet(`지금 마을에 있는 친구 ${list.length}명`, h('div', { class: 'talk friends' },

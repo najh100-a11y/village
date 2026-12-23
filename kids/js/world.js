@@ -207,6 +207,15 @@ function netPose(n) {
   return f;
 }
 const netIdlePose = (av) => { av.arms[1].rotation.x = -1.2; av.arms[1].rotation.z = 0.05; };
+// 관광버스에 함께 탄 친구: 의자에 앉아 다리를 앞으로 뻗고, 두 손은 무릎 위에 (높이는 버스 모형의 paxLift)
+const busSitPose = (av) => {
+  av.body.position.set(0, BUS_LIFT, 0.04);
+  av.body.rotation.x = 0;
+  av.legs[0].rotation.x = av.legs[1].rotation.x = -1.45;
+  av.arms[0].rotation.x = av.arms[1].rotation.x = -0.55;
+  av.arms[0].rotation.z = 0.12; av.arms[1].rotation.z = -0.12;
+};
+const BUS_LIFT = 0.78;
 netIdlePose.net = true;
 function m(geo, mat, x = 0, y = 0, z = 0, shadow = true) {
   const o = new THREE.Mesh(geo, mat);
@@ -3255,6 +3264,7 @@ export class Village {
     const act = r.actName || '';
     const av = r.av;
     if (act !== 'eat' && av.held && av.held.obj.userData.isFruit) { av.drop(); if (av.pose && av.pose.eat) { av.pose = null; resetLimbs(av); } }
+    if (act === 'bus') return; // 관광버스에 함께 탄 친구 (자리는 syncBus가 붙인다)
     if (this.park && RIDE_IDS.includes(act)) {
       if (r.pin && r.pin.kind === act && (act === 'bumper' || r.pin.seat === r.actSeat)) return;
       if (this.decorateRemote) this.decorateRemote(r, '');
@@ -3382,7 +3392,7 @@ export class Village {
   // 탈것 타기: n 1 자전거 칸, 2 오토바이 칸, 3 자동차 칸, 0 내리기. why: 내린 까닭 ('pool' 물에 들어감, 'busy' 다른 일, 'game' 놀이)
   // look: 모양 글자 (종류, 색, 부품. js/vehicles-data.js). 같은 칸에서 모양만 바꿔도 다시 붙인다
   // 마을을 다닐 때만 탄다 (집 안, 헤엄칠 때, 놀이 중에는 못 탄다). 친구들에게도 바로 알린다
-  canRide() { return !!this.player && this.mode === 'play' && !this.atHome && !this.swim && !this.sliding && !this.hsMe && !inPool(this.player.root.position.x, this.player.root.position.z); }
+  canRide() { return !!this.player && !this.aboard && this.mode === 'play' && !this.atHome && !this.swim && !this.sliding && !this.hsMe && !inPool(this.player.root.position.x, this.player.root.position.z); }
   setRide(n, why = '', look = '') {
     n = Number.isInteger(n) && ((n >= 1 && n <= 3) || (n === 5 && isMountId(look))) ? n : 0; // 5: 등에 타는 동물 (look은 동물 id)
     look = n ? look || '' : '';
@@ -3398,6 +3408,97 @@ export class Village {
     if (this.on.onRide) this.on.onRide(n, why);
     if (this.net.moving) this.reportMove(this.net.tx, this.net.tz); else this.reportStop();
     return true;
+  }
+  // ---------- 관광버스 함께 타기 (2026-12-24, 목사님 결정) ----------
+  // 관광버스를 운전하는 주민(운전하는 아이)의 버스에 마을 친구가 둘까지 함께 탄다. 타고 내리는 약속은 js/app.js가 주고받고,
+  // 여기서는 함께 탄 사람을 버스 자리(버스 모형의 paxSeats)에 붙여 둔다. 버스가 주민 몸에 붙어 움직이므로 자리도 함께 간다.
+  // 내 화면의 친구(r.busOn = { h: 운전하는 아이 id, 내 화면이면 'me', s: 자리 번호 })와 나(this.aboard)를 똑같이 다룬다.
+  busOf(id) {
+    const av = id === 'me' ? this.player : (this.remotes.get(id) || {}).av;
+    const rd = av && av.ride;
+    return rd && rd.n === 3 && rd.obj.userData.paxSeats ? rd.obj : null;
+  }
+  busAnchor(veh, s) {
+    const u = veh.userData, seat = u.paxSeats && u.paxSeats[s];
+    if (!seat) return null;
+    if (!u.paxAnchors) u.paxAnchors = [];
+    if (!u.paxAnchors[s]) { const a = new THREE.Group(); a.position.set(...seat.p); veh.add(a); u.paxAnchors[s] = a; }
+    return u.paxAnchors[s];
+  }
+  // 친구가 누구 버스 몇째 자리에 탔는지 (h가 빈 글자면 내렸다)
+  setRemoteBus(id, h, s) {
+    const r = this.remotes.get(id);
+    if (!r) return;
+    r.busOn = h ? { h, s } : null;
+    if (!h && r.pin && r.pin.kind === 'bus') this.unpinRemote(id);
+  }
+  // 운전하는 아이 기준: 내 버스에 탄 친구 id와 자리
+  busRiders(host = 'me') {
+    const out = [];
+    for (const r of this.remotes.values()) if (r.busOn && r.busOn.h === host) out.push({ id: r.id, s: r.busOn.s });
+    if (host !== 'me' && this.aboard && this.aboard.h === host) out.push({ id: 'me', s: this.aboard.s });
+    return out;
+  }
+  // 친구 버스에 타기 (h: 운전하는 아이 id, s: 자리). 내 탈것에서는 내린다
+  boardBus(h, s) {
+    if (!this.player || this.mode !== 'play' || this.atHome) return false;
+    if (this.ride) this.setRide(0, 'busy');
+    if (this.sitting) this.standUp(true);
+    if (this.eating) this.cancelEat();
+    this.target = null;
+    this.aboard = { h, s, miss: 0 };
+    resetLimbs(this.player);
+    this.player.pose = busSitPose;
+    this.reportStop();
+    return true;
+  }
+  // 버스에서 내리기: 버스 오른쪽(문 쪽) 곁에 선다. why: 'me' 내가 내림, 'host' 운전하는 아이가 내려 줌, 'gone' 버스가 없어짐, 'busy' 다른 일
+  leaveBus(why = 'me') {
+    const ab = this.aboard;
+    if (!ab) return;
+    this.aboard = null;
+    const pl = this.player, p = pl.root.position;
+    if (pl.pose === busSitPose) { pl.pose = null; resetLimbs(pl); }
+    // 놀이를 시작했거나 집에 들어갔으면 그쪽이 자리를 정하므로 건드리지 않는다
+    if (why !== 'busy' && !this.atHome) {
+      const veh = this.busOf(ab.h);
+      if (veh) {
+        const seat = veh.userData.paxSeats[ab.s];
+        const out = new THREE.Vector3(1.7, 0, seat ? seat.p[2] : 0);
+        veh.localToWorld(out);
+        p.set(out.x, 0, out.z);
+      }
+      const yaw = new THREE.Euler().setFromQuaternion(pl.root.quaternion, 'YXZ').y;
+      pl.root.rotation.set(0, yaw, 0);
+      p.y = this.floorY();
+      this.resolve(p);
+    }
+    if (this.on.onBus) this.on.onBus(false, why);
+    this.reportStop();
+  }
+  // 매번: 함께 탄 친구를 버스 자리에 붙이고, 버스마다 친구가 앉은 줄의 동물 자리를 비운다
+  syncBus() {
+    const used = new Map();
+    const mark = (veh, s) => { if (!used.has(veh)) used.set(veh, new Set()); used.get(veh).add(s); };
+    for (const r of this.remotes.values()) {
+      const veh = r.busOn && !r.inHouse && !this.atHome ? this.busOf(r.busOn.h) : null;
+      const a = veh && this.busAnchor(veh, r.busOn.s);
+      if (a) {
+        mark(veh, r.busOn.s);
+        if (!(r.pin && r.pin.kind === 'bus' && r.pin.obj === a)) { if (r.pin) this.unpinRemote(r.id); this.pinRemote(r.id, { kind: 'bus', obj: a, pose: busSitPose }); }
+      } else if (r.pin && r.pin.kind === 'bus') this.unpinRemote(r.id);
+    }
+    if (this.aboard) { const veh = this.busOf(this.aboard.h); if (veh) mark(veh, this.aboard.s); }
+    const buses = [this.player, ...[...this.remotes.values()].map((r) => r.av)].map((av) => av && av.ride && av.ride.obj).filter((o) => o && o.userData.paxSeats);
+    for (const veh of buses) {
+      const u = veh.userData, on = used.get(veh) || new Set();
+      const key = [...on].sort().join('.');
+      if (u.paxKey === key) continue;
+      u.paxKey = key;
+      const blocked = new Set();
+      for (const s of on) for (const b of (u.paxSeats[s] || {}).blocks || []) blocked.add(b);
+      u.petSeats.forEach((ps, i) => { ps.paxOff = blocked.has(i); });
+    }
   }
   // 점프 단추: 앉아 있거나 먹고 있으면 먼저 일어난다. 뛰었으면 true
   jump() {
@@ -3615,10 +3716,13 @@ export class Village {
   syncAllHouses() { for (const r of this.remotes.values()) this.syncHouse(r); }
 
   updateRemotes(dt) {
+    this.syncBus();
     for (const r of this.remotes.values()) {
       const pos = r.av.root.position;
       let moving = false;
-      if (r.sliding) {
+      if (r.pin && r.pin.kind === 'bus') {
+        // 관광버스에 탄 친구: 운전하는 친구가 먼저 움직인 뒤에 붙도록 아래(busFollow)에서 자리를 맞춘다
+      } else if (r.sliding) {
         // 같은 집 친구가 미끄럼틀을 탄다: 내 화면의 그 미끄럼틀에서 똑같이 오르고 미끄러진다
         if (this.slideStep(r.sliding, r.av, dt)) { r.sliding = null; this.syncHouse(r); }
       } else if (r.pin && r.pin.obj) {
@@ -3691,10 +3795,32 @@ export class Village {
         if (r.bubble) { r.bubble.el.remove(); r.bubble = null; }
         continue;
       }
-      this.placeLabel(r.tag, pos, 2.45);
-      if (r.bubble) this.tickBubble(r, pos, 3.05, dt);
+      if (r.pin && r.pin.kind === 'bus') continue; // 관광버스에 탄 친구는 busFollow가 단다
+      const tp = this.tagAt(r.av);
+      this.placeLabel(r.tag, tp, 2.45);
+      if (r.bubble) this.tickBubble(r, tp, 3.05, dt);
     }
-    if (this.player && this.player.bubble) this.tickBubble(this.player, this.player.root.position, 3.05, dt);
+    if (this.player && this.player.bubble) this.tickBubble(this.player, this.tagAt(this.player), 3.05, dt);
+  }
+  // 이름표와 말풍선을 달 자리: 탈것을 탔으면 실제로 앉은 자리 위 (관광버스 운전석은 버스 앞쪽이라 발 자리와 1m쯤 떨어진다, 2026-12-24)
+  tagAt(av) {
+    if (!av.ride && av.pose !== busSitPose) return av.root.position;
+    const v = this.tagV || (this.tagV = new THREE.Vector3());
+    av.body.getWorldPosition(v);
+    v.y = av.root.position.y + (av.ride ? av.ride.obj.userData.lift || 0 : BUS_LIFT);
+    return v;
+  }
+  // 관광버스에 탄 친구를 버스 자리에 맞춘다 (모든 친구와 내가 움직인 뒤에 한 번 더. 이름표도 다시 단다)
+  busFollow(dt) {
+    for (const r of this.remotes.values()) {
+      if (!(r.pin && r.pin.kind === 'bus')) continue;
+      r.pin.obj.getWorldPosition(r.av.root.position);
+      r.pin.obj.getWorldQuaternion(r.av.root.quaternion);
+      if (this.hsHidden(r) || this.upHidden(r)) continue;
+      const tp = this.tagAt(r.av);
+      this.placeLabel(r.tag, tp, 2.45);
+      if (r.bubble) this.tickBubble(r, tp, 3.05, dt);
+    }
   }
   tickBubble(owner, pos, y, dt) {
     const b = owner.bubble;
@@ -4485,8 +4611,9 @@ export class Village {
         const r = this.remotes.get(owner);
         if (!r) continue;
         hid = this.hsHidden(r) || this.upHidden(r);
-        this.seatPets(r.av, list, !hid && !r.inHouse && !(r.pin && r.pin.kind !== 'bench'), dt, r.vxSet);
-        for (const f of list) f.update(dt, r.av.root, !!(r.pin && r.pin.kind !== 'bench'));
+        const waits = !!(r.pin && r.pin.kind !== 'bench' && r.pin.kind !== 'bus'); // 관광버스에 탄 친구의 동물은 버스를 따라 달린다
+        this.seatPets(r.av, list, !hid && !r.inHouse && !waits, dt, r.vxSet);
+        for (const f of list) f.update(dt, r.av.root, waits);
       }
       // 숨바꼭질로 숨은 주인의 애완동물은 같이 숨는다 (곁에서 기다리면 숨은 곳이 들킨다).
       // 주인이 등에 타고 있는 동물(탈것 5번)은 따라다니는 모습을 감추고, 내리면 곁에 다시 나타난다
@@ -4513,7 +4640,7 @@ export class Village {
     if (!seats || !seats.length) { for (const f of list) if (f.seat) f.getOff(); return; }
     const off = (f) => !!(skip && skip.size && skip.has(f.item));
     const cand = list.filter((f) => !f.care && !off(f));
-    const key = cand.map((f) => f.item + ':' + f.size).join(',');
+    const key = (veh.userData.paxKey || '') + '|' + cand.map((f) => f.item + ':' + f.size).join(','); // 함께 탄 친구 자리가 바뀌어도 다시 고른다
     if (veh.userData.seatKey !== key) { veh.userData.seatKey = key; veh.userData.seatPlan = planSeats(seats, cand.map((f) => f.foot())); }
     const plan = veh.userData.seatPlan;
     cand.forEach((f, i) => { const a = plan[i]; if (a) f.board(veh, seats[a.i], a.k, i, dt); else if (f.seat) f.getOff(); });
@@ -5044,14 +5171,16 @@ export class Village {
     }
     this.placeLabel(this.guideTag, g.root.position, 2.45);
     if (this.myTag) {
-      if (this.player && (this.mode === 'play' || this.mode === 'game') && this.myTag.textContent && !this.fp && !this.hsMe && !(this.game && this.game.hideTag)) this.placeLabel(this.myTag, this.player.root.position, 2.45);
+      if (this.player && (this.mode === 'play' || this.mode === 'game') && this.myTag.textContent && !this.fp && !this.hsMe && !(this.game && this.game.hideTag)) this.placeLabel(this.myTag, this.tagAt(this.player), 2.45);
       else this.myTag.style.display = 'none';
     }
 
     // 내 주민 (우산은 마을을 다닐 때만 편다. 놀이 중 자세나 손에 든 물건이 있으면 아바타가 잠깐 접는다)
     if (this.player) this.player.setUmbrella(this.umbrellaOn && this.mode === 'play' && !this.atHome);
+    if (this.aboard && (this.mode !== 'play' || this.atHome)) this.leaveBus('busy'); // 놀이를 하거나 집에 들어가면 버스에서 내린다
     if (this.player && this.mode === 'play') this.updatePlayer(dt);
     else if (this.player) this.player.update(dt, false);
+    this.busFollow(dt);
     if (this.mode === 'game' && this.game && this.game.update) this.game.update(dt, t);
 
     // 카메라
@@ -5202,6 +5331,23 @@ export class Village {
   updatePlayer(dt) {
     const pl = this.player;
     const p = pl.root.position;
+    // 친구 관광버스에 탄 동안: 버스 자리에 붙어 간다. 걸어가려고 하면(누르거나 화살표) 내리기 단추를 알려 준다.
+    // 버스가 2초 넘게 보이지 않으면(친구가 내렸거나 나갔으면) 그 자리에서 내린다
+    if (this.aboard) {
+      const veh = this.atHome ? null : this.busOf(this.aboard.h);
+      const a = veh && this.busAnchor(veh, this.aboard.s);
+      if (a) {
+        this.aboard.miss = 0;
+        a.getWorldPosition(p);
+        a.getWorldQuaternion(pl.root.quaternion);
+        if (pl.pose !== busSitPose) { resetLimbs(pl); pl.pose = busSitPose; }
+      } else if ((this.aboard.miss += dt) > 2 || this.atHome) this.leaveBus('gone');
+      if (this.aboard) {
+        if (this.target || this.keys.size) { this.target = null; if (this.on.onBus) this.on.onBus(true, 'walk'); }
+        pl.update(dt, false);
+        return;
+      }
+    }
     // 벤치에 앉거나, 열매를 먹거나, 곤충을 잡거나, 보물을 캐거나, 동물을 돌보거나, 미끄럼틀을 타면 탈것에서 내린다
     if (this.ride && (this.atHome || this.sitting || this.eating || this.netting || this.digging || this.petCare || this.sliding)) this.setRide(0, 'busy');
     if (this.sliding) {

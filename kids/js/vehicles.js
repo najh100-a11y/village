@@ -988,18 +988,22 @@ function makeMonster({ col, st = 0 }) {
 }
 
 // 관광버스: 지붕이 없는 버스. 아래는 몸 색, 허리는 하얀 띠와 노란 줄, 앞 큰 유리와 '진숲 마을' 판, 오른쪽 앞문.
-// 운전석(왼쪽 맨 앞) 옆자리와 두 자리 의자 세 줄 (애완동물 일곱).
+// 운전석(왼쪽 맨 앞) 옆자리와 두 자리 의자 세 줄 (애완동물 일곱), 맨 뒤 친구 자리 한 줄.
 // 2026-12-23 건의함: 탈 때마다 주민 몸(큰 머리)이 버스 왼쪽과 앞으로 삐져나와서, 몸 너비를 1.42에서 2.0으로 넓히고
 // 운전석을 안쪽(x -0.3)과 뒤쪽(z 1.0)으로 옮겼다. 머리 너비가 1.4쯤이라 이 자리면 머리가 버스 옆면과 앞 유리 안에 든다.
+// 2026-12-24 목사님 결정(건의함: 관광버스에 친구도 함께 타기): 마을 친구 둘까지 함께 탄다. 주민 머리가 앞뒤로 1.37쯤이라
+// 운전석(z 1.0) 뒤로는 1.4마다 한 사람씩만 앉을 수 있어서, 버스를 뒤로 0.8 늘려(길이 4.3) 맨 뒤(z -1.78)에 친구 자리 한 줄을 더했다.
+// 첫 친구는 맨 뒤 줄 가운데, 둘째 친구는 셋째 줄(z -0.38) 가운데에 앉는다(paxSeats). 둘째 친구가 앉으면 그 줄의 동물 자리 둘은 비운다.
 function makeBus({ col, st = 0 }) {
   const g = new THREE.Group(), frame = new THREE.Group();
-  const R = 0.34, AY = 0.34, XW = 0.86, ZF = 1.16, ZR = -1.08, SX = 0.42, DX = 0.3, DZ = 1.0, F = 1.08, W = 2.0, H = W / 2;
-  box(frame, W, 0.64, 3.5, col, 0, 0.76, 0); // 몸통
+  const R = 0.34, AY = 0.34, XW = 0.86, ZF = 1.16, ZR = -1.5, SX = 0.42, DX = 0.3, DZ = 1.0, F = 1.08, W = 2.0, H = W / 2;
+  const ZB = -2.55, LEN = 1.75 - ZB, ZC = (1.75 + ZB) / 2; // 뒷면, 길이, 가운데 (앞면은 1.75)
+  box(frame, W, 0.64, LEN, col, 0, 0.76, ZC); // 몸통
   for (const s of [-1, 1]) {
-    box(frame, 0.07, 0.3, 3.1, '#F4F1EA', s * (H - 0.035), F + 0.15, -0.2); // 허리 하얀 띠
-    box(frame, 0.012, 0.07, 3.5, '#F7C948', s * (H + 0.002), 0.96, 0); // 노란 줄
+    box(frame, 0.07, 0.3, 1.35 - (ZB + 0.2), '#F4F1EA', s * (H - 0.035), F + 0.15, (1.35 + ZB + 0.2) / 2); // 허리 하얀 띠
+    box(frame, 0.012, 0.07, LEN, '#F7C948', s * (H + 0.002), 0.96, ZC); // 노란 줄
     box(frame, 0.26, 0.14, 0.03, '#FFF6D6', s * (H - 0.28), 0.66, 1.755); // 앞불
-    box(frame, 0.18, 0.18, 0.03, '#F05A5A', s * (H - 0.24), 0.78, -1.755); // 뒷불
+    box(frame, 0.18, 0.18, 0.03, '#F05A5A', s * (H - 0.24), 0.78, ZB - 0.005); // 뒷불
     for (const z of [ZF, ZR]) box(frame, 0.08, 0.06, 0.84, DARK, s * (H + 0.01), 0.72, z); // 바퀴 덮개
     box(frame, 0.05, 0.22, 0.14, '#3A3640', s * (H + 0.05), 1.6, 1.6); // 거울
     rod(frame, V(s * (H - 0.01), 1.4, 1.68), V(s * (H + 0.05), 1.52, 1.62), 0.015, '#3A3640');
@@ -1009,10 +1013,10 @@ function makeBus({ col, st = 0 }) {
   door.castShadow = false;
   frame.add(door);
   box(frame, 0.02, 0.56, 0.03, '#3A3640', H + 0.006, 0.82, 1.04); box(frame, 0.02, 0.56, 0.03, '#3A3640', H + 0.006, 0.82, 1.56);
-  box(frame, W, 0.3, 0.07, '#F4F1EA', 0, F + 0.15, -1.715); // 뒤 하얀 띠
-  box(frame, 1.2, 0.2, 0.04, DARK, 0, 0.55, -1.76); // 뒤 엔진 창살
+  box(frame, W, 0.3, 0.07, '#F4F1EA', 0, F + 0.15, ZB + 0.035); // 뒤 하얀 띠
+  box(frame, 1.2, 0.2, 0.04, DARK, 0, 0.55, ZB - 0.01); // 뒤 엔진 창살
   box(frame, 1.2, 0.16, 0.03, DARK, 0, 0.5, 1.755); // 앞 창살
-  for (const z of [1.78, -1.78]) box(frame, W + 0.02, 0.14, 0.1, '#E8E4DA', 0, 0.42, z); // 범퍼
+  for (const z of [1.78, ZB - 0.03]) box(frame, W + 0.02, 0.14, 0.1, '#E8E4DA', 0, 0.42, z); // 범퍼
   // 앞 큰 유리와 틀, 글자 판
   glass(frame, W - 0.08, 0.42, 0, F + 0.29, 1.72, 0.06);
   for (const s of [-1, 1]) rod(frame, V(s * (H - 0.02), F, 1.73), V(s * (H - 0.02), F + 0.66, 1.71), 0.032, '#3A3640');
@@ -1021,14 +1025,14 @@ function makeBus({ col, st = 0 }) {
   sign.position.set(0, F + 0.6, 1.755);
   g.add(sign);
   // 안: 바닥, 계기판, 운전대, 의자
-  box(frame, W - 0.12, 0.03, 3.36, '#5A5656', 0, F + 0.01, -0.04);
+  box(frame, W - 0.12, 0.03, 1.64 - (ZB + 0.03), '#5A5656', 0, F + 0.01, (1.64 + ZB + 0.03) / 2);
   box(frame, W - 0.12, 0.16, 0.16, DARK, 0, F + 0.22, 1.56);
   rod(frame, V(-DX, F + 0.24, 1.5), V(-DX, F + 0.32, 1.3), 0.026, '#5A5656');
   const sw = mk(new THREE.TorusGeometry(0.16, 0.024, 6, 18), DARK, -DX, F + 0.34, 1.28);
   sw.rotation.x = -0.55;
   frame.add(sw);
   const SEAT_C = '#3A62A8';
-  const rows = [DZ, 0.32, -0.38, -1.08];
+  const rows = [DZ, 0.32, -0.38, -1.08, -1.78]; // 맨 뒤 줄은 친구 자리 (동물은 앉지 않는다)
   for (const [ri, z] of rows.entries()) for (const s of [-1, 1]) {
     const x = !ri && s < 0 ? -DX : s * SX; // 운전석은 조금 안쪽
     box(frame, 0.56, 0.08, 0.4, SEAT_C, x, F + 0.08, z);
@@ -1040,8 +1044,10 @@ function makeBus({ col, st = 0 }) {
   return finish(g, { frame, data: {
     kind: 'car', wheels, front: null, lift: F - 0.3, seatZ: DZ, seatX: -DX, steerK: 0,
     stickers: [[H + 0.003, 0.72, 0.3, 1, 0.38], [-(H + 0.003), 0.72, 0.3, -1, 0.38]],
-    anchors: { back: [0, F + 0.3, -1.7], front: [0, 0.52, 1.84], w: 1.6 },
-    petSeats: [{ p: [SX, F + 0.12, DZ], len: 0.5, wid: 0.5 }, ...rows.slice(1).flatMap((z) => [-1, 1].map((s) => ({ p: [s * SX, F + 0.12, z], len: 0.56, wid: 0.5 })))],
+    anchors: { back: [0, F + 0.3, ZB + 0.05], front: [0, 0.52, 1.84], w: 1.6 },
+    petSeats: [{ p: [SX, F + 0.12, DZ], len: 0.5, wid: 0.5 }, ...rows.slice(1, 4).flatMap((z) => [-1, 1].map((s) => ({ p: [s * SX, F + 0.12, z], len: 0.56, wid: 0.5 })))],
+    // 함께 탄 마을 친구 자리 (js/world.js 관광버스 함께 타기). p는 주민 발 자리, blocks는 그 친구가 앉으면 비우는 동물 자리 번호
+    paxSeats: [{ p: [0, 0, rows[4]], blocks: [] }, { p: [0, 0, rows[2]], blocks: [3, 4] }], paxLift: F - 0.3,
   } });
 }
 
@@ -1060,7 +1066,7 @@ export function planSeats(seats, feet) {
     const f = feet[i], min = f.wild ? 0.7 : 0.45;
     let best = null;
     seats.forEach((s, j) => {
-      if (s.off || taken.has(j)) return;
+      if (s.off || s.paxOff || taken.has(j)) return; // paxOff: 함께 탄 마을 친구가 앉은 줄 (관광버스)
       const k = Math.min(1, (s.len * FIT) / f.L, (s.wid * FIT) / f.W);
       if (k < min) return;
       const full = k >= 0.88, area = s.len * s.wid;
