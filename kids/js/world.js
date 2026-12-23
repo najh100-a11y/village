@@ -3951,7 +3951,9 @@ export class Village {
     // 바닷속에서는 안개(50m) 너머가 보이지 않으므로 75m까지만 그린다 (바닷가 마을 쪽을 볼 때 마을 전체를 그리지 않게)
     const far = (this.uwK || 0) > 0.5 ? 75 : Math.max(300, cd * 2.2 + 120);
     if (Math.abs(this.camera.far - far) > 10) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
-    const ext = Math.min(72, 24 + extra * 0.42);
+    // 마을을 걸을 때는 그림자 칸을 32m로 넓힌다 (2026-12-24 건의함: 그림자 보이는 거리가 마을 보이는 거리보다 짧음)
+    const roam = this.mode === 'play' && !this.atHome;
+    const ext = Math.min(roam ? 80 : 72, (roam ? 32 : 24) + extra * 0.42);
     const sc = this.sun.shadow.camera;
     if (Math.abs(sc.right - ext) > 0.5) {
       this.shadowK = Math.min(3.2, 1 + extra / 50);
@@ -5145,8 +5147,15 @@ export class Village {
     const focus = this.mode === 'game' && this.game && this.game.focus ? this.game.focus : (this.mode === 'play' || this.mode === 'game') && this.player && !(this.mapT > 0.05) ? this.player.root.position : this.camLook;
     const sk = this.shadowK || 1;
     const fy = this.atHome ? 0 : hillY(focus.x, focus.z); // 언덕 위에서는 그림자 칸도 함께 올린다
-    this.sun.position.set(focus.x + 14 * sk, 28 * sk + fy, focus.z + 12 * sk);
-    this.sun.target.position.set(focus.x, fy, focus.z);
+    // 마을을 걸을 때는 그림자 칸 가운데를 카메라가 바라보는 쪽으로 옮긴다 (화면 안쪽 먼 곳까지 그림자가 닿게, 2026-12-24).
+    // 내려다볼수록 덜 옮기고, 멀리서 볼 때도 16m 넘게는 옮기지 않는다 (가까운 곳 그림자가 빠지지 않게)
+    let sx = 0, sz = 0;
+    if (this.mode === 'play' && !this.atHome) {
+      const fx = this.camLook.x - this.camPos.x, fz = this.camLook.z - this.camPos.z, h = Math.hypot(fx, fz), all = Math.hypot(h, this.camLook.y - this.camPos.y) || 1;
+      if (h > 0.01) { const k = Math.min(this.sun.shadow.camera.right, 36) * 0.45 * (h / all) / h; sx = fx * k; sz = fz * k; }
+    }
+    this.sun.position.set(focus.x + sx + 14 * sk, 28 * sk + fy, focus.z + sz + 12 * sk);
+    this.sun.target.position.set(focus.x + sx, fy, focus.z + sz);
 
     // 가리는 물체 흐리게
     // 카메라와 내 주민 사이에 있는 나무·집을 흐리게 (카메라를 어느 쪽으로 돌려도)
