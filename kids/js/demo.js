@@ -453,7 +453,7 @@ export class DemoBackend {
   }
   bankWeek() { return weekOf(iso(new Date())); } // 은행은 실제 오늘의 주 (일요일에 시작)
   nanumDone() { return (this.db.nanumDone || []).map((d) => d.goal); }
-  nanumGoal() { return ['fountain'].find((g) => !this.nanumDone().includes(g)) || null; }
+  nanumGoal() { return ['fountain', 'belltower'].find((g) => !this.nanumDone().includes(g)) || null; }
   bankLog(me, kind, n) {
     const L = this.db.bankLog || (this.db.bankLog = []);
     L.push({ child: me, kind, n, at: nowIso() });

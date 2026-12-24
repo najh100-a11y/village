@@ -686,6 +686,10 @@ export const sfx = {
   tug: play(() => { tone({ f: 150, f2: 90, type: 'triangle', dur: 0.14, vol: 0.12 }); noise({ dur: 0.09, vol: 0.08, freq: 600, q: 0.8, kind: 'lowpass' }); }),
   snap: play(() => { noise({ dur: 0.05, vol: 0.3, freq: 4200, q: 2, kind: 'highpass' }); tone({ f: 900, f2: 180, type: 'triangle', dur: 0.25, vol: 0.1, delay: 0.03 }); }),
   // 보드게임 섬: 종(땡!), 카드 넘기기, 윷가락 떨어지는 소리
+  // 나눔 종탑 (2026-12-25): 큰 종이 두 번. v 크기(0~1), 멀수록 작다. 종은 바탕음 위로 단3도·5도·옥타브가 섞여 울린다
+  church: play((v = 1) => {
+    for (const [at, k] of [[0, 1], [1.6, 0.8]]) for (const [r, vol, dur] of [[0.5, 0.05, 4.6], [1, 0.07, 3.8], [1.19, 0.035, 2.8], [1.5, 0.022, 2.2], [2, 0.045, 1.9], [2.67, 0.014, 1.1], [4, 0.01, 0.6]]) tone({ f: 392 * r, dur, vol: Math.max(0.0004, vol * v * k), delay: at, attack: 0.004 });
+  }),
   bell: play(() => { tone({ f: 2093, dur: 1.1, vol: 0.12 }); tone({ f: 3136, dur: 0.7, vol: 0.05 }); tone({ f: 4186, dur: 0.4, vol: 0.03 }); tone({ f: 1046, type: 'triangle', dur: 0.5, vol: 0.05 }); }),
   card: play(() => { noise({ dur: 0.08, vol: 0.12, freq: 2600, freq2: 4600, q: 0.9 }); tone({ f: 420, f2: 300, type: 'triangle', dur: 0.05, vol: 0.05, delay: 0.05 }); }),
   clack: play(() => { for (let i = 0; i < 4; i++) { const d = 0.32 + i * rnd(0.05, 0.09); noise({ dur: 0.035, vol: 0.22, freq: rnd(1800, 2800), q: 2, delay: d }); tone({ f: rnd(240, 340), type: 'triangle', dur: 0.06, vol: 0.08, delay: d }); } }),

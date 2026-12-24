@@ -9,6 +9,7 @@ import { createStocks } from './stocks.js';
 // 나눔 통장 목표 (서버 kids__nanum_goal의 차례와 같다)
 export const NANUM_GOALS = {
   fountain: { name: '나눔 분수', icon: '⛲', text: '열매 상점과 열매 은행 사이 작은 마당에 물이 솟는 분수가 생겨요.', done: '열매 은행 옆에 나눔 분수가 생겼어요!' },
+  belltower: { name: '나눔 종탑', icon: '🔔', text: '광장 북쪽, 내 집 앞 잔디밭에 종탑이 생겨요. 줄을 당기면 마을에 있는 친구 모두에게 종소리가 들려요.', done: '광장 북쪽에 나눔 종탑이 생겼어요! 줄을 당겨 봐요.' },
 };
 const AMOUNTS = [1, 5, 10, 20, 50];
 const SV_CHOICES = [5, 10, 20, 30];

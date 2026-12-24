@@ -144,12 +144,13 @@ export function createGuide(o) {
         go: { t: 'door', id: 'shop' } });
     }
     if (F.bank) {
-      const built = Array.isArray(F.nanum) && F.nanum.includes('fountain');
+      const built = Array.isArray(F.nanum) && F.nanum.includes('fountain'), tower = built && F.nanum.includes('belltower');
       add({ id: 'bank', isle: 'main', cat: 'town', icon: '🏦', name: '열매 은행', short: '열매 맡기기, 적금, 나눔 통장', x: 23.4, z: -1.2, lbl: 'e',
         lines: ['보통 예금에 열매를 맡기면 한 주 내내 맡겨 둔 열매에 매주 일요일 이자가 붙어요. 넣고 빼기는 언제든 돼요.',
           '적금은 매주 같은 수의 열매를 넣고, 정해진 주만큼 다 넣으면 보너스를 더해 찾아요.',
           '나눔 통장에 마을 친구들과 함께 열매를 모아요. 목표를 채우면 마을에 모두를 위한 것이 생겨요.'],
-        subs: [{ icon: '⛲', name: built ? '나눔 분수' : '나눔 분수 지을 곳', text: built ? '마을 친구들이 나눔 통장으로 함께 지은 분수예요.' : '나눔 통장을 다 채우면 여기에 분수가 생겨요.', go: { t: 'door', id: 'nanum' } }],
+        subs: [{ icon: '⛲', name: built ? '나눔 분수' : '나눔 분수 지을 곳', text: built ? '마을 친구들이 나눔 통장으로 함께 지은 분수예요.' : '나눔 통장을 다 채우면 여기에 분수가 생겨요.', go: { t: 'door', id: 'nanum' } },
+          built ? { icon: '🔔', name: tower ? '나눔 종탑' : '나눔 종탑 지을 곳', text: tower ? '마을 친구들이 함께 지은 종탑이에요. 줄을 당기면 마을에 있는 친구 모두에게 종소리가 들려요. 광장 북쪽, 내 집 앞 잔디밭에 있어요.' : '나눔 통장의 새 목표예요. 다 채우면 광장 북쪽, 내 집 앞 잔디밭에 종탑이 생겨요.', go: { t: 'door', id: 'bell' } } : null].filter(Boolean),
         go: { t: 'door', id: 'bank' } });
     }
     if (F.tithe) add({ id: 'offering', isle: 'main', cat: 'town', icon: '💝', name: '감사 헌금함', short: '십일조, 하나님 나라의 일', x: -4.6, z: -6.2, lbl: 'w',

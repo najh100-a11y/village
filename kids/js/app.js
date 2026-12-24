@@ -86,6 +86,7 @@ const SOON = {
   shop: ['열매 상점', '모은 열매로 옷과 모자, 꾸미기 도구를 사는 곳이에요.'],
   sea: ['바다 낚시 나루터', '배를 타고 바다에 나가 바다 물고기를 낚는 곳이에요.'],
   bank: ['열매 은행', '모은 열매를 맡기면 이자가 붙고, 적금으로 꾸준히 모으고, 나눔 통장으로 친구들과 함께 나누는 곳이에요.'],
+  bell: ['나눔 종탑 지을 곳', '마을 친구들이 열매 은행의 나눔 통장에 열매를 함께 모으면 여기에 종탑이 생겨요.'],
   nanum: ['나눔 분수 지을 곳', '마을 친구들이 열매 은행의 나눔 통장에 열매를 함께 모으면 여기에 분수가 생겨요.'],
   harbor: ['무역 항구', '다른 마을 배가 와서 우리 마을 밭에서 거둔 채소와 꽃을 사 가는 곳이에요.'],
   offering: ['감사 헌금함', '번 열매의 십분의 일을 하나님께 감사하며 드리고, 하나님 나라의 일을 알고 함께 기도하는 곳이에요.'],
@@ -116,7 +117,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('st_') && store_ ? store_.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', jrlong: '같이 뛰기', race: '경주하기', gas: '기름 넣기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', swimbeach: '안내 보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('st_') && store_ ? store_.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', bell: village.bellOn ? '종 치기' : '보기', jrlong: '같이 뛰기', race: '경주하기', gas: '기름 넣기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', swimbeach: '안내 보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기' }[d.id] || '들어가기';
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -305,7 +306,7 @@ async function boot() {
     rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet,
     hasStocks: () => !!(state.features || {}).stocks, demo: DEMO, // 주식 창구 (2026-12-09)
     onGive: (n) => { if (net) net.send('nanum', { n }); logLine(state.me.village_name, `💝 나눔 통장에 열매 ${n}개`, true); },
-    onReached: (g) => { village.setNanum([g]); if (net) net.send('nanum', { r: 1 }); },
+    onReached: (g) => { const F = state.features; F.nanum = [...new Set([...(Array.isArray(F.nanum) ? F.nanum : []), g])]; village.setNanum(F.nanum); if (net) net.send('nanum', { r: 1 }); },
   });
   // 무역 항구: 다른 마을 배 주문, 오늘 시세 (숫자와 규칙은 모두 서버가 정한다)
   trade = createTrade({
@@ -1013,7 +1014,7 @@ async function enterVillage(greet) {
     setBathOn(!!state.features.bath); // 집 넓히기에 화장실 (서버에 있을 때만)
     if (state.features.hlock) startHere(); // 집 잠그기: 마을에 있다고 1분마다 알린다
     setRewards(state.features.rewards); // 말씀 활동 열매 (선생님이 정한 숫자)
-    village.setNanum(state.features.nanum); // 나눔 통장 목표를 채웠으면 열매 은행 옆에 나눔 분수
+    village.setNanum(state.features.nanum); // 나눔 통장 목표를 채웠으면 열매 은행 옆에 나눔 분수, 광장 북쪽에 나눔 종탑
     showNews(); checkFeedbackReply(); checkGifts(); loadMail(true); checkNotices(); rainCheck();
     if (petUI) petUI.load().catch(() => {}); // 동물 옷, 친한 정도
     if (state.features.field && field) field.load().catch(() => {}); // 마을 들판 땅 모습
@@ -1199,6 +1200,8 @@ async function startNet() {
             const G = NANUM_GOALS[f.nanum[f.nanum.length - 1]];
             if (G) { sfx.success(); toast(`🎉 마을 친구들이 나눔 통장을 다 채웠어요! ${G.done}`, 4600); }
           }).catch(() => {});
+        } else if (p.b) { // 친구가 나눔 종을 울렸다. 놀이를 하는 동안에는 소리를 내지 않는다
+          if (village.ringBell(4)) { if (village.mode === 'play') sfx.church(village.bellVol()); logLine(person.name, '🔔 나눔 종을 울렸어요', false); }
         } else logLine(person.name, `💝 나눔 통장에 열매 ${p.n}개`, false);
       } else if (type === 'fl') {
         if (play3d && play3d.flight) play3d.flight.remote(id, p); // 친구 비행기
@@ -1583,6 +1586,16 @@ function drawTilt(i) {
   const b = $('#btnTilt');
   b.dataset.t = String(i);
   b.setAttribute('aria-label', `보는 높이 바꾸기 (지금 ${['낮게', '보통', '위에서'][i]})`);
+}
+// 나눔 종탑: 내가 울리면 마을에 있는 친구 모두에게 들린다 (소식 nanum b:1). 종소리가 잦아든 뒤에 다시 울린다
+function ringBell() {
+  if (!village.ringBell()) { toast('종소리가 잦아들면 또 울릴 수 있어요.', 1600); return; }
+  village.faceBell();
+  const pr = $('#prompt'); // 종이 흔들리는 동안 말풍선을 잠깐 치운다
+  pr.classList.add('hush'); clearTimeout(ringBell.t); ringBell.t = setTimeout(() => pr.classList.remove('hush'), 4500);
+  sfx.church(1);
+  if (net) net.send('nanum', { b: 1 });
+  logLine(state.me.village_name, '🔔 나눔 종을 울렸어요', true);
 }
 function drawClock() {
   const el = $('#clock');
@@ -2862,6 +2875,7 @@ function showNews() {
   news.unshift(['walk1224', '새 소식! 마을을 다니는 방법이 새로워졌어요. 화면을 누른 채 끌면 그쪽으로 걷고, 멀리 끌면 달려요. 오른쪽 \'시점\' 단추로 보는 높이를 바꿔요. 큰길 앞 반짝이는 문을 지나면 화면이 바뀌며 놀이동산이나 바닷가 마을에 바로 닿아요. 마을 지도에서도 \'바로 가기\'를 누를 수 있어요!']);
   if (state.features.story) news.unshift(['story1224', "새 소식! 열매 상점 꾸미기 칸에 '성경 이야기 옷'이 왔어요. 시편 23편 1절을 암송해 도장을 받으면 다윗의 목동 옷과 두건, 수금을 살 수 있고, 여호수아 1장 9절 도장을 받으면 에스더의 예복과 면류관, 긴 겉옷을 살 수 있어요!"]);
   if (state.features.oil) news.unshift(['oil1225', "새 소식! 진숲 정유 회사가 생겼어요. 무역 항구 옆 문을 지나면 작은 섬에 정유소가 있어요. 배로 온 원유를 데워 휘발유와 경유로 나누는 일을 해 봐요. 이제 오토바이와 자동차는 달린 만큼 기름이 줄어요. 둘레 길 가 진숲 주유소에서 열매 1개로 반 통을 넣어요. 처음에는 모두 가득 차 있어요!"]);
+  if (state.features.bank && Array.isArray(state.features.nanum) && state.features.nanum.includes('fountain') && !state.features.nanum.includes('belltower')) news.unshift(['bell1225', "새 소식! 함께 모은 열매로 나눔 분수를 다 지었어요. 모두 고마워요! 나눔 통장의 새 목표는 나눔 종탑이에요. 열매 은행의 나눔 통장에 함께 모으면 내 집 앞 잔디밭에 종탑이 서고, 줄을 당기면 마을에 있는 친구 모두에게 종소리가 들려요."]);
   news.unshift(['turn1225', "새 소식! 마을에서 옆도 볼 수 있어요. 오른쪽 '시점' 아래의 '왼쪽', '오른쪽' 단추를 누르면 화면이 한 칸씩 돌아가요. 걸어도 그대로 있고, '처음 시점'을 누르면 원래대로 돌아와요. 건의함에 보내 준 바람이에요!"]);
   if (state.features.store) news.unshift(['store1225', "새 소식! 진숲 장터가 문을 열었어요. 둘레 길 남동쪽 문을 지나면 빈터가 스물네 곳 있어요. 장터 사무소에서 빈터를 고르고 열매 30개를 투자하면 내 가게를 차릴 수 있어요. 거둔 채소와 꽃으로 물건을 만들어 진열하고, 벽지와 진열장으로 꾸미고, 더 투자해 넓혀요. 손님이 사 가면 하루에 열매 10개까지 벌어요!"]);
   if (state.features.petcare2) news.unshift(['petcare1224', "새 소식! 이제 동물 친구와 산책해요. 열매 상점 동물 칸의 '동물 옷'에서 목줄을 사고, 함께 다니는 동물을 눌러 '산책'을 골라요. 손수건, 모자, 망토, 날개도 입혀 봐요. 날마다 안아 주고 먹이 주고 산책하면 더 친해져서 앉아, 빙글, 폴짝, 데굴, 춤을 차례로 배워요!"]);
@@ -2908,7 +2922,7 @@ const NEWS_DATES = {
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
   look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16', wet1217: '2026-12-17', umb1217: '2026-12-17', teun1217: '2026-12-17', octo1218: '2026-12-18', arccol1218: '2026-12-18', stamp1221: '2026-12-21', pettag1221: '2026-12-21', ridepet1221: '2026-12-21',
-  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', turn1225: '2026-12-25',
+  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', turn1225: '2026-12-25', bell1225: '2026-12-25',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2917,6 +2931,7 @@ async function goPlace(id) {
 }
 // 소식에서 '가 보기'를 누르면 할 일
 const NEWS_GO = {
+  bell1225: { go: () => bank.open('nanum'), goText: '💝 나눔 통장 보기' },
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   oil1225: { go: () => goPlace('co_oil'), goText: '🛢️ 진숲 정유소로 가기' },
   trade: { go: () => goPlace('harbor'), goText: '⚓ 무역 항구로 가기' },
@@ -4463,6 +4478,8 @@ function onEnter(id) {
   if (GAMES[id] && NEED[id] && !state.features[NEED[id]]) { toast('곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (GAMES[id]) return openGame(id);
   if (id === 'shop' && state.features.shop) return openShop();
+  if (id === 'bell' && village.bellOn) { ringBell(); return; } // 나눔 종탑: 줄을 당긴다
+  if (id === 'bell' && state.features.bank) return bank.open('nanum');
   if ((id === 'bank' || id === 'nanum') && state.features.bank) return bank.open(id === 'nanum' ? 'nanum' : null); // 열매 은행, 나눔 분수 (터)
   if (String(id).startsWith('harbor') && state.features.trade) return trade.open(id === 'harbor_market' ? 'market' : 'orders'); // 무역 항구, 시세판, 주문 게시판
   if (id === 'offering' && state.features.tithe) return tithe.open(); // 감사 헌금함 (청지기 헌금)

@@ -546,6 +546,7 @@ function renderRewards(v) {
 
 // 열매 은행: 이자, 적금, 나눔 통장 숫자와 아이들 통장 (서버 kids_t_bank, kids_t_set_bank. 2026-12-06)
 let bankData = null;
+const NANUM_T = { fountain: ['나눔 분수', '열매 상점과 은행 사이 마당에 분수가 생겨요.'], belltower: ['나눔 종탑', '광장 북쪽, 내 집 앞 잔디밭에 종탑이 생기고, 누가 줄을 당기면 마을에 있는 아이 모두에게 종소리가 들려요.'] };
 const BANK_CHOICES = { rate: [0, 1, 2, 3, 3.5, 4, 5, 7, 10], sv_bonus: [0, 10, 15, 20, 30], sv_weeks: [3, 4, 5, 6, 8], nanum_target: [100, 200, 300, 500, 1000] };
 function renderBank() {
   const box = $('#bankBox');
@@ -581,8 +582,8 @@ function renderBank() {
     row('적금', `매주 한 번 같은 수를 넣고, 정한 주만큼 다 넣으면 그다음 주부터 넣은 열매와 보너스를 함께 찾아요. 지금 숫자로 매주 10개를 넣으면 ${c.sv_weeks}주 뒤에 ${svGet}개를 찾아요. 중간에 깨면 넣은 열매만 돌려받아요. 바꾸면 새로 드는 적금부터 바뀌고, 이미 든 적금은 들 때의 숫자 그대로예요.`,
       sel('sv_weeks', '적금 주 수', (x) => `${x}주`),
       sel('sv_bonus', '적금 보너스', (x) => (x ? `보너스 ${x}%` : '보너스 없음'))),
-    row('나눔 통장', nn.goal ? `지금 목표는 나눔 분수예요. 아이 ${nn.friends}명이 ${nn.total}개를 모았어요. 목표를 채우면 열매 상점과 은행 사이 마당에 분수가 생겨요. 목표를 지금 모인 열매보다 낮추면, 다음에 누가 한 번 더 나눌 때 채워져요. 나눈 열매는 돌려주지 않아요.`
-      : `나눔 분수를 다 지었어요. 다음 목표는 아직 없어서 아이들은 지금 나눌 수 없어요.`,
+    row('나눔 통장', nn.goal ? `지금 목표는 ${{ fountain: '나눔 분수예요', belltower: '나눔 종탑이에요' }[nn.goal] || '새 목표예요'}. 아이 ${nn.friends}명이 ${nn.total}개를 모았어요. 목표를 채우면 ${NANUM_T[nn.goal] ? NANUM_T[nn.goal][1] : '마을에 모두를 위한 것이 생겨요.'} 목표를 지금 모인 열매보다 낮추면, 다음에 누가 한 번 더 나눌 때 채워져요. 나눈 열매는 돌려주지 않아요.`
+      : `${(nn.done || []).map((g) => (NANUM_T[g] || [])[0]).filter(Boolean).join(', ') || '지금까지의 목표'}까지 다 지었어요. 다음 목표는 아직 없어서 아이들은 지금 나눌 수 없어요.`,
       nn.goal ? sel('nanum_target', '나눔 통장 목표', (x) => `열매 ${x}개`) : null),
     kids.length ? h('table', { class: 'bank-kids' },
       h('thead', {}, h('tr', {}, ...['아이', '가진 열매', '은행', '받은 이자', '적금'].map((t) => h('th', {}, t)))),

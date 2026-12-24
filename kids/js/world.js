@@ -332,6 +332,8 @@ export const CAVE = { x: CAVE_HILL.x, z: CAVE_HILL.z, r: 3.6, rot: Math.atan2(-C
 // 나무를 심은 뒤에 짓고, 그 자리에 있던 나무·덤불·돌·꽃만 뺀다 (마을 숲 모습이 바뀌지 않게)
 export const BANK = { x: 23.4, z: -1.2, rot: Math.PI, hw: 2.5, hd: 2.2, door: 2.9 };
 export const FOUNTAIN = { x: 19.2, z: -2.4, r: 1.05 };
+// 나눔 종탑 (2026-12-25): 나눔 통장의 두 번째 목표. 광장 북쪽, 내 집 앞 오른쪽 잔디밭(필사 도서관 옆). 왼쪽 앞에 서서 줄을 당긴다(말풍선이 종을 가리지 않게)
+export const BELL = { x: 5.0, z: -15.2, r: 1.25, door: { x: 3.5, z: -13.4 } };
 // 감사 헌금함과 하나님 나라 게시판 (2026-12-08): 광장 큰 나무 서쪽, 마을 게시판과 마주 본다
 export const OFFERING = { x: -4.6, z: -6.2, rot: 0.35 };
 export const PLAZA = { x: 0, z: -2.5, r: 5.4 };
@@ -2601,7 +2603,7 @@ export class Village {
     const fruitGeo = new THREE.SphereGeometry(0.15, 10, 8);
     const ghosts = []; // 새 길 때문에 뺀 것들 (자리 계산에는 있는 것처럼 둔다)
     const onNew = (x, z, pad) => nearPath(x, z, pad, NEW_PATHS, false) || Math.hypot(x, z) > TOWN_R + 0.3
-      || (Math.abs(x - BANK.x) < BANK.hw + 0.6 + pad && Math.abs(z - BANK.z) < BANK.hd + 0.8 + pad) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.5 + pad
+      || (Math.abs(x - BANK.x) < BANK.hw + 0.6 + pad && Math.abs(z - BANK.z) < BANK.hd + 0.8 + pad) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.5 + pad || Math.hypot(x - BELL.x, z - BELL.z) < BELL.r + 0.4 + pad
       || Math.hypot(x - OFFERING.x, z - OFFERING.z) < 2.0 + pad || onBakery(x, z, pad);
     const blocked = (x, z, pad) => {
       if (Math.hypot(x, z) > 29.5) return true;
@@ -3141,9 +3143,107 @@ export class Village {
     this.nanumDoor.group = g;
     this.nanumDoor.name = built ? '나눔 분수' : '나눔 분수 지을 곳';
   }
-  // 나눔 통장 목표를 채웠다 (서버 kids_features의 nanum 목록): 분수를 세운다
+  // 나눔 통장 목표를 채웠다 (서버 kids_features의 nanum 목록): 분수를 세우고, 그다음 목표인 종탑 터를 보인다 (2026-12-25)
   setNanum(done) {
-    if (!Array.isArray(done) || !done.includes('fountain') || this.fountainOn) return false;
+    if (!Array.isArray(done)) return false;
+    let fresh = false;
+    if (done.includes('fountain') && !this.fountainOn) { this.buildFountain(); fresh = true; }
+    if (this.fountainOn && !this.bellG) this.buildBellSite();
+    if (this.fountainOn && done.includes('belltower') && !this.bellOn) { this.buildBellTower(); fresh = true; }
+    return fresh;
+  }
+  // ---------- 나눔 종탑 (2026-12-25) ----------
+  bellPlace(g, built) {
+    const B = BELL;
+    g.position.set(B.x, 0, B.z);
+    g.userData.pick = { type: 'building', id: 'bell' };
+    if (this.bellG) { this.scene.remove(this.bellG); this.pickRoots = this.pickRoots.filter((o) => o !== this.bellG); }
+    this.scene.add(g);
+    this.pickRoots.push(g);
+    this.bellG = g;
+    if (!this.bellDoor) {
+      this.addObstacleCircle(B.x, B.z, B.r + 0.05);
+      this.bellDoor = { id: 'bell', name: '', pos: new THREE.Vector3(B.door.x, 0, B.door.z), group: g };
+      this.doors.push(this.bellDoor);
+    }
+    this.bellDoor.group = g;
+    this.bellDoor.name = built ? '나눔 종탑' : '나눔 종탑 지을 곳';
+    if (this.nearDoor === this.bellDoor) { this.nearDoor = null; if (this.on.onNearDoor) this.on.onNearDoor(null); } // 앞에 서 있으면 말풍선을 새 이름으로
+  }
+  buildBellSite() {
+    const B = BELL, g = new THREE.Group();
+    g.add(cyl(B.r, B.r + 0.05, 0.16, toon('#D8CCB6'), 0, 0.08, 0, 28));
+    g.add(cyl(B.r - 0.14, B.r - 0.14, 0.17, toon('#C9A26B'), 0, 0.09, 0, 28));
+    for (const [x, z] of [[-0.62, 0.45], [0.66, -0.3]]) g.add(m(new THREE.ConeGeometry(0.14, 0.38, 10), toon('#F49A4C'), x, 0.35, z));
+    for (const [x, z, y, r] of [[0.1, -0.5, 0.26, 0.2], [0.1, -0.24, 0.26, -0.15], [0.1, -0.37, 0.42, 0.05]]) { const l = box(1.3, 0.14, 0.22, toon('#B9855A'), x, y, z); l.rotation.y = r; g.add(l); } // 쌓아 둔 나무
+    const sg = this.postSign('나눔 종탑 지을 곳', 1.9);
+    sg.position.set(0, 0, B.r + 0.25);
+    g.add(sg);
+    mergeStatic(g);
+    this.bellPlace(g, false);
+  }
+  buildBellTower() {
+    this.bellOn = true;
+    const B = BELL, g = new THREE.Group(), stone = toon('#D8CCB6'), stone2 = toon('#E6DCC8'), wood = toon('#9A6B45'), wood2 = toon('#7A5233'), roof = toon('#EF6461'), gold = toon('#F2C14E');
+    g.add(cyl(B.r, B.r + 0.06, 0.18, stone, 0, 0.09, 0, 28), cyl(B.r - 0.22, B.r - 0.18, 0.16, stone2, 0, 0.26, 0, 28));
+    const w = 0.66, H = 2.9; // 기둥 넷과 들보
+    for (const x of [-w, w]) for (const z of [-w, w]) g.add(box(0.2, 0.2, 0.2, stone, x, 0.42, z), box(0.15, H, 0.15, wood, x, 0.34 + H / 2, z));
+    const top = 0.34 + H;
+    for (const s of [-w, w]) g.add(box(w * 2 + 0.3, 0.15, 0.13, wood2, 0, top - 0.08, s), box(0.13, 0.15, w * 2 + 0.3, wood2, s, top - 0.08, 0), box(w * 2, 0.09, 0.09, wood2, 0, 0.98, s), box(0.09, 0.09, w * 2, wood2, s, 0.98, 0));
+    for (const s of [-w, w]) for (const k of [-1, 1]) { const b = box(0.08, 0.62, 0.08, wood2, k * (w - 0.2), top - 0.36, s); b.rotation.z = k * -0.75; g.add(b); } // 버팀목
+    g.add(box(w * 2 + 0.1, 0.16, 0.16, wood2, 0, top - 0.24, 0)); // 종을 건 들보
+    const r1 = m(new THREE.ConeGeometry(1.3, 0.92, 4), roof, 0, top + 0.46, 0); r1.rotation.y = Math.PI / 4;
+    const r2 = m(new THREE.CylinderGeometry(1.3, 1.34, 0.09, 4), toon('#FFF3DC'), 0, top + 0.02, 0); r2.rotation.y = Math.PI / 4;
+    g.add(r1, r2, box(0.07, 0.5, 0.07, stone2, 0, top + 1.12, 0), box(0.3, 0.07, 0.07, stone2, 0, top + 1.2, 0)); // 지붕과 십자가
+    const heart = new THREE.Shape();
+    heart.moveTo(0, -0.12); heart.bezierCurveTo(-0.2, 0.02, -0.12, 0.16, 0, 0.07); heart.bezierCurveTo(0.12, 0.16, 0.2, 0.02, 0, -0.12);
+    g.add(m(new THREE.ExtrudeGeometry(heart, { depth: 0.04, bevelEnabled: false }), roof, 0, 0.99, w + 0.05));
+    const sg = this.postSign('나눔 종탑', 1.5);
+    sg.position.set(0.55, 0, B.r + 0.3);
+    g.add(sg);
+    mergeStatic(g);
+    // 흔들리는 종: 들보에 매달려 좌우로 흔들리고, 줄은 종과 함께 오르내린다
+    const swing = new THREE.Group(), y0 = top - 0.62;
+    swing.position.set(0, y0, 0);
+    swing.scale.setScalar(1.2);
+    swing.add(box(0.05, 0.34, 0.05, gold, 0, 0.18, 0)); // 들보에 거는 고리쇠
+    const prof = [[0, 0], [0.14, -0.02], [0.22, -0.1], [0.26, -0.3], [0.32, -0.52], [0.43, -0.68], [0.45, -0.74], [0.4, -0.74], [0.29, -0.54], [0.22, -0.3], [0.1, -0.12]].map(([x, y]) => new THREE.Vector2(x, y));
+    const bm = toon('#F2C14E'); bm.side = THREE.DoubleSide;
+    swing.add(m(new THREE.LatheGeometry(prof, 28), bm), cyl(0.035, 0.035, 0.5, wood2, 0, -0.42, 0, 8), m(new THREE.SphereGeometry(0.085, 14, 10), wood2, 0, -0.72, 0), m(new THREE.TorusGeometry(0.07, 0.025, 8, 16), gold, 0, 0.04, 0));
+    const rope = new THREE.Group();
+    rope.add(cyl(0.018, 0.018, 0.62, toon('#EADBC0'), 0, -0.31, 0, 6), m(new THREE.SphereGeometry(0.06, 10, 8), roof, 0, -0.64, 0));
+    rope.position.set(0, y0 - 0.88, 0.1);
+    g.add(swing, rope);
+    this.makeFadeable(g, B.x, B.z, 1.6);
+    this.bellPlace(g, true);
+    // 소리 물결: 종 둘레로 번지는 고리 셋
+    const waves = [0, 1, 2].map(() => { const q = m(new THREE.RingGeometry(0.5, 0.58, 40), new THREE.MeshBasicMaterial({ color: '#FFE9A8', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), B.x, y0 - 0.5, B.z, false); q.rotation.x = -Math.PI / 2; q.visible = false; this.scene.add(q); return q; });
+    this.bell = { swing, rope, waves, ropeY: rope.position.y, t0: -99, on: false };
+    this.tickers = this.tickers || [];
+    this.tickers.push(() => {
+      const b = this.bell, t = this.time - b.t0;
+      if (t > 7) { if (b.on) { b.on = false; swing.rotation.z = 0; rope.position.y = b.ropeY; for (const q of waves) q.visible = false; } return; }
+      b.on = true;
+      const e = Math.min(1, t * 3) * Math.exp(-t * 0.5), sw = Math.sin((t * Math.PI * 2) / 1.6);
+      swing.rotation.z = 0.5 * e * sw;
+      rope.position.y = b.ropeY - 0.16 * e * Math.abs(sw);
+      waves.forEach((q, i) => { const u = (t - 0.15 - i * 0.8) / 1.5; q.visible = u > 0 && u < 1; if (q.visible) { q.scale.setScalar(1 + u * 6); q.material.opacity = 0.75 * (1 - u); } });
+    });
+  }
+  // 종을 울린다. 방금 울렸으면(쉬는 때가 덜 지났으면) false
+  ringBell(rest = 6) {
+    if (!this.bellOn || this.time - this.bell.t0 < rest) return false;
+    this.bell.t0 = this.time;
+    return true;
+  }
+  faceBell() { const p = this.player; if (p && !this.ride && !this.sitting) p.root.rotation.y = Math.atan2(BELL.x - p.root.position.x, BELL.z - p.root.position.z); }
+  // 종소리가 얼마나 크게 들리는지 (가까우면 1, 멀면 0.3, 집 안에서는 0.35)
+  bellVol() {
+    if (this.atHome || !this.player) return 0.35;
+    const p = this.player.root.position;
+    return Math.max(0.3, 1 - Math.hypot(p.x - BELL.x, p.z - BELL.z) / 90);
+  }
+  buildFountain() {
     this.fountainOn = true;
     const F = FOUNTAIN, g = new THREE.Group();
     const stone = toon('#D8CCB6'), water = new THREE.MeshToonMaterial({ color: '#7EC8F2', gradientMap: toonGradient(), transparent: true, opacity: 0.88 });
@@ -3180,7 +3280,6 @@ export class Village {
         q.d.position.set(F.x + Math.cos(q.a) * rr, 1.6 + p * 0.3 - p * p * 1.45, F.z + Math.sin(q.a) * rr);
       }
     });
-    return true;
   }
 
   buildCave() {

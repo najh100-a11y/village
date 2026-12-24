@@ -91,7 +91,8 @@ export function clean(type, p) {
   // 불꽃놀이: 종류와 쏜 자리
   if (type === 'fw') return ['fw_spark', 'fw_flower', 'fw_heart', 'fw_volley'].includes(p.k) && num(p.x) && num(p.z) ? { k: p.k, x: p.x, z: p.z } : null;
   // 열매 은행 나눔 통장: n 나눈 열매(1~50), r 1이면 목표를 채웠다 (분수는 받는 쪽이 서버에서 다시 확인한 뒤에 세운다)
-  if (type === 'nanum') return p.r === 1 ? { r: 1 } : Number.isInteger(p.n) && p.n >= 1 && p.n <= 50 ? { n: p.n } : null;
+  if (type === 'nanum') return p.r === 1 ? { r: 1 } : p.b === 1 ? { b: 1 } : // r 목표를 채움, b 나눔 종을 울림
+    Number.isInteger(p.n) && p.n >= 1 && p.n <= 50 ? { n: p.n } : null;
   // 무역 항구: 친구가 배 주문을 다 채웠다 (t: 배가 온 마을 이름. 화면이 아는 이름만 받는다)
   if (type === 'trade') return typeof p.t === 'string' && TRADE_TOWNS.includes(p.t) ? { t: p.t } : null;
   // 비행기 자리 (진숲 비행장): x·y·z 자리, h·p·r 방향·기수·날개 기울기(라디안), s 빠르기, k 비행기 종류 차례, c 색 차례, m 1이면 연기
