@@ -15,6 +15,7 @@ import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_I
 import { randomAvatar } from './face.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
 import { VEHICLES, VEH_IDS, PARTS, PART_IDS, VEH_COLORS, SLOTS } from './vehicles-data.js';
+import { CONF as STORE_CONF, GOODS as STORE_GOODS, FIXTURES as STORE_FIX, canPlace as storeCanPlace } from './store-data.js';
 // 보물 무게 (서버 kids_treasure_kinds와 같다)
 const TREASURE_WEIGHT = { shell: 24, conch: 18, seaglass: 14, starfish: 10, crab: 8, coin: 6, pearl: 3, bottle: 3, fossil: 2, chest: 1, can: 7, sandal: 5 };
 const BUG_KINDS = ['cabbage_white', 'swallowtail', 'honeybee', 'ladybug', 'grasshopper', 'red_dragonfly', 'mantis', 'cicada', 'stag_beetle', 'rhino_beetle', 'firefly',
@@ -441,7 +442,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, booth: true, steps: 2 }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -2115,6 +2116,118 @@ export class DemoBackend {
     if (p_on != null) v.fuel_on = p_on;
     if (p_price != null) v.fuel_price = p_price;
     return this.kids_t_works({ p_token });
+  }
+  // ---------- 진숲 장터와 내 가게 (서버 sql/2026-12-25-store.sql과 같다) ----------
+  storeConf() { const v = this.villageConf(); return { ...STORE_CONF, on: v.store_on !== 0, cap: Number.isInteger(v.store_cap) ? v.store_cap : 10 }; }
+  storeDb() { // 체험판에는 예시 친구 가게 둘이 있다
+    if (this.db.stores) return this.db.stores;
+    const h0 = Math.floor(Date.now() / 3600000) * 3600000;
+    const mk = (child, lot, kind, level, look, items, own, stock) => ({ child, lot, kind, level, look, items, own, stock, till: 3, day: iso(new Date()), day_sum: 3, tick: h0, total: 41, spent: [0, 60, 120, 230][level], wk0: 27, log: [{ good: Object.keys(stock)[0], price: 1, who: '여행 온 가족', at: Date.now() - 5400000 }] });
+    this.db.stores = [
+      mk('c2', 3, 'juice', 2, { w: 2, f: 2, c: 4 }, [{ k: 'sf_fridge', x: 0, y: 0, r: 0 }, { k: 'sf_shelf', x: 2, y: 0, r: 0 }, { k: 'sd_tree', x: 5, y: 0, r: 0 }, { k: 'sd_rug', x: 1, y: 2, r: 0 }, { k: 'sd_table', x: 1, y: 2, r: 0 }, { k: 'sf_counter', x: 4, y: 3, r: 0 }, { k: 'sd_menu', x: 0, y: 4, r: 0 }], {}, { j_strawb: 7, j_tomato: 5, j_carrot: 4 }),
+      mk('c3', 10, 'flower', 3, { w: 3, f: 3, c: 7 }, [{ k: 'sf_shelf', x: 0, y: 0, r: 0 }, { k: 'sf_cart', x: 3, y: 0, r: 0 }, { k: 'sf_shelf', x: 6, y: 0, r: 0 }, { k: 'sd_fount', x: 0, y: 3, r: 0 }, { k: 'sd_mat', x: 3, y: 3, r: 0 }, { k: 'sf_table', x: 3, y: 3, r: 0 }, { k: 'sd_balloon', x: 7, y: 5, r: 0 }, { k: 'sf_counter', x: 5, y: 5, r: 0 }, { k: 'sd_lamp', x: 7, y: 2, r: 0 }], {}, { f_rose: 6, f_sun: 5, f_tulip: 8, f_cosmos: 5 }),
+    ].filter((s) => this.db.children.some((c) => c.id === s.child));
+    return this.db.stores;
+  }
+  storePts(s) { return s.items.reduce((a, e) => a + STORE_FIX[e.k].pts, 0) + (s.look.w >= 2 ? 3 : 0) + (s.look.f >= 2 ? 3 : 0); }
+  storeVisits(s) { return 3 + s.level + Math.min(4, Math.floor(this.storePts(s) / 12)) + Math.min(3, Object.values(s.stock).filter((n) => n > 0).length); }
+  storeTick(s) { // 한 시간씩 손님을 셈한다 (체험판은 난수로)
+    const c = this.storeConf(), H = 3600000, to = Math.floor(Date.now() / H) * H;
+    const who = ['이웃 마을 할머니', '여행 온 가족', '무역 배 선원', '산 너머 화가', '바닷가 마을 삼촌', '소풍 온 형제', '우체부 아저씨', '쌍둥이 자매'];
+    for (let h = Math.max(s.tick, to - 240 * H); h < to; h += H) {
+      const d = new Date(h), day = iso(d);
+      if (s.day !== day) { s.day = day; s.day_sum = 0; }
+      if (!c.on || d.getDay() === 0 || d.getHours() < c.open || d.getHours() >= c.close) continue;
+      for (let i = 0; i < 2; i++) if (Math.random() < this.storeVisits(s) * 0.05) this.storeSell(s, who[Math.floor(Math.random() * who.length)], h + Math.random() * 3000000);
+    }
+    s.tick = to;
+  }
+  storeSell(s, who, at, buyer = null) {
+    const c = this.storeConf(), L = Object.keys(s.stock).filter((g) => s.stock[g] > 0 && s.day_sum + STORE_GOODS[g].price <= c.cap);
+    if (!L.length) return null;
+    const g = L[Math.floor(Math.random() * L.length)], p = STORE_GOODS[g].price;
+    s.stock[g]--; s.till += p; s.day_sum += p; s.total += p; s.log.unshift({ good: g, price: p, who, kid: !!buyer, at }); s.log = s.log.slice(0, 12);
+    this.worksDb().ledger.push({ account: 'village', day: iso(new Date(at)), kind: 'tax', amount: (p * this.worksConf().tax) / 100, item: 'store' });
+    return g;
+  }
+  storeJson(me) {
+    const c = this.storeConf(), td = iso(new Date()), S = this.storeDb(), nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || '친구', m = S.find((s) => s.child === me);
+    return { conf: c, now: Date.now(), sunday: new Date().getDay() === 0, fruits: this.child(me).fruits, crops: this.cropsOf(me),
+      stores: S.map((s) => ({ lot: s.lot, id: s.child, name: nameOf(s.child), kind: s.kind, level: s.level, look: { ...s.look }, items: s.items.map((e) => ({ ...e })), stock: Object.fromEntries(Object.entries(s.stock).filter(([, n]) => n > 0)), full: s.day === td && s.day_sum >= c.cap })).sort((a, b) => a.lot - b.lot),
+      mine: m ? { lot: m.lot, own: { ...m.own }, till: m.till, today: m.day === td ? m.day_sum : 0, total: m.total, spent: m.spent, pts: this.storePts(m), visits: this.storeVisits(m), log: m.log.map((l) => ({ ...l })) } : null };
+  }
+  storeOf(p_token) { const me = this.session(p_token, 'child'), s = this.storeDb().find((x) => x.child === me); if (!s) fail('NO_STORE'); this.storeTick(s); return { me, s, ch: this.child(me), c: this.storeConf() }; }
+  pay(ch, n) { if (ch.fruits < n) fail('NO_FRUIT'); ch.fruits -= n; }
+  kids_stores({ p_token }) { const me = this.session(p_token, 'child'); this.storeDb().forEach((s) => this.storeTick(s)); return this.storeJson(me); }
+  kids_store_open({ p_token, p_lot, p_kind }) {
+    const me = this.session(p_token, 'child'), S = this.storeDb(), c = this.storeConf();
+    if (!c.on) fail('STORE_OFF');
+    if (!(p_lot >= 1 && p_lot <= 24) || !['veg', 'juice', 'snack', 'flower', 'craft'].includes(p_kind)) fail('BAD_ITEM');
+    if (S.some((s) => s.child === me)) fail('STORE_HAVE');
+    if (S.some((s) => s.lot === p_lot)) fail('LOT_TAKEN');
+    this.pay(this.child(me), c.cost[0]);
+    S.push({ child: me, lot: p_lot, kind: p_kind, level: 1, look: { w: 0, f: 0, c: 0 }, own: { sf_counter: 1, sf_crate: 1 }, items: [{ k: 'sf_crate', x: 0, y: 0, r: 0 }, { k: 'sf_counter', x: 2, y: 1, r: 0 }], stock: {}, till: 0, day: iso(new Date()), day_sum: 0, tick: Math.floor(Date.now() / 3600000) * 3600000, total: 0, spent: c.cost[0], log: [] });
+    return this.storeJson(me);
+  }
+  kids_store_up({ p_token }) { const { me, s, ch, c } = this.storeOf(p_token); if (s.level >= 3) fail('STORE_MAX'); this.pay(ch, c.cost[s.level]); s.spent += c.cost[s.level]; s.level++; return this.storeJson(me); }
+  kids_store_kind({ p_token, p_kind }) { const { me, s, ch, c } = this.storeOf(p_token); if (s.kind !== p_kind) { if (Object.values(s.stock).some((n) => n > 0)) fail('STOCK_LEFT'); this.pay(ch, c.rekind); s.spent += c.rekind; s.kind = p_kind; s.stock = {}; } return this.storeJson(me); }
+  kids_store_mat({ p_token, p_good, p_n }) { const { me, s, ch } = this.storeOf(p_token), g = STORE_GOODS[p_good]; if (!g || g.kind !== s.kind || !(p_n >= 1 && p_n <= 10)) fail('BAD_ITEM'); this.pay(ch, p_n); const got = p_n * HARVEST[g.crop].sell; this.addCrop(me, g.crop, got); return { ...this.storeJson(me), got, crop: g.crop }; }
+  kids_store_make({ p_token, p_good }) {
+    const { me, s, c } = this.storeOf(p_token), g = STORE_GOODS[p_good], crops = this.cropsOf(me);
+    if (!c.on) fail('STORE_OFF');
+    if (new Date().getDay() === 0) fail('SUNDAY');
+    if (!g || g.kind !== s.kind) fail('BAD_ITEM');
+    if (g.n > c.kinds[s.level - 1]) fail('NEED_LEVEL');
+    if (Object.values(s.stock).reduce((a, n) => a + n, 0) + c.batch > c.room[s.level - 1]) fail('SHELF_FULL');
+    if ((crops[g.crop] || 0) < g.need) fail('NO_CROP');
+    this.addCrop(me, g.crop, -g.need);
+    s.stock[p_good] = (s.stock[p_good] || 0) + c.batch;
+    return { ...this.storeJson(me), made: c.batch, good: p_good };
+  }
+  kids_store_take({ p_token }) { const { me, s, ch } = this.storeOf(p_token), n = s.till; ch.fruits += n; s.till = 0; return { ...this.storeJson(me), took: n }; }
+  kids_store_fix({ p_token, p_fix }) {
+    const { me, s, ch, c } = this.storeOf(p_token), f = STORE_FIX[p_fix], have = s.own[p_fix] || 0;
+    if (/^[wf][2-7]$/.test(p_fix || '')) { if (have) fail('HAVE_ITEM'); this.pay(ch, c.paper); s.spent += c.paper; } else { if (!f) fail('BAD_ITEM'); if (f.lv > s.level) fail('NEED_LEVEL'); if (have >= 6) fail('HAVE_MAX'); this.pay(ch, f.price); s.spent += f.price; }
+    s.own[p_fix] = have + 1;
+    return { ...this.storeJson(me), bought: p_fix };
+  }
+  kids_store_save({ p_token, p_look, p_items }) {
+    const { me, s } = this.storeOf(p_token), out = [], used = {}, ok = (x) => Number.isInteger(x) && x >= 0 && x <= 7;
+    if (!Array.isArray(p_items) || p_items.length > 40 || !p_look || !ok(p_look.w) || !ok(p_look.f) || !ok(p_look.c) || (p_look.w >= 2 && !s.own['w' + p_look.w]) || (p_look.f >= 2 && !s.own['f' + p_look.f])) fail('BAD_LAYOUT');
+    for (const e of p_items) { used[e.k] = (used[e.k] || 0) + 1; if (!STORE_FIX[e.k] || used[e.k] > (s.own[e.k] || 0) || !storeCanPlace(out, s.level, e)) fail('BAD_LAYOUT'); out.push({ k: e.k, x: e.x, y: e.y, r: e.r || 0 }); }
+    s.look = { w: p_look.w, f: p_look.f, c: p_look.c }; s.items = out;
+    return this.storeJson(me);
+  }
+  kids_store_buy({ p_token, p_owner, p_good }) {
+    const me = this.session(p_token, 'child'), s = this.storeDb().find((x) => x.child === p_owner), c = this.storeConf(), g = STORE_GOODS[p_good], td = iso(new Date());
+    if (!c.on) fail('STORE_OFF');
+    if (new Date().getDay() === 0) fail('SUNDAY');
+    if (!s) fail('NO_STORE');
+    if (p_owner === me || !g) fail('BAD_ITEM');
+    this.storeTick(s);
+    if (s.day !== td) { s.day = td; s.day_sum = 0; }
+    if (!(s.stock[p_good] > 0)) fail('SOLD_OUT');
+    if (s.day_sum + g.price > c.cap) fail('STORE_FULL');
+    const B = this.db.storeBuys || (this.db.storeBuys = []);
+    if (B.filter((b) => b.me === me && b.owner === p_owner && b.day === td).length >= c.friend_day) fail('STORE_DAY');
+    this.pay(this.child(me), g.price);
+    B.push({ me, owner: p_owner, day: td });
+    s.stock[p_good]--; s.till += g.price; s.day_sum += g.price; s.total += g.price;
+    s.log.unshift({ good: p_good, price: g.price, who: this.child(me).village_name, kid: true, at: Date.now() }); s.log = s.log.slice(0, 12);
+    return { ...this.storeJson(me), bought: p_good, price: g.price, full: g.eat ? this.hungerAdd(me, g.eat) : null, owner: p_owner };
+  }
+  kids_t_store({ p_token }) {
+    this.session(p_token, 'teacher');
+    const td = iso(new Date());
+    return { conf: this.storeConf(), stores: this.storeDb().map((s) => { this.storeTick(s); return { name: (this.db.children.find((x) => x.id === s.child) || {}).village_name, lot: s.lot, kind: s.kind, level: s.level, spent: s.spent, total: s.total, till: s.till, today: s.day === td ? s.day_sum : 0, week: Math.min(s.total, (s.wk0 || 0) + s.log.reduce((a, l) => a + l.price, 0)), stock: Object.values(s.stock).reduce((a, n) => a + n, 0), pts: this.storePts(s) }; }) };
+  }
+  kids_t_store_set({ p_token, p_on = null, p_cap = null }) {
+    this.session(p_token, 'teacher');
+    if ((p_on != null && ![0, 1].includes(p_on)) || (p_cap != null && !(p_cap >= 0 && p_cap <= 50))) fail('BAD_WORKS');
+    const v = this.villageConf();
+    if (p_on != null) v.store_on = p_on;
+    if (p_cap != null) v.store_cap = p_cap;
+    return this.kids_t_store({ p_token });
   }
   // 상점에서 산 것의 세금과 목공소 매출 (서버의 kids_shop_log 트리거와 같다)
   worksLedger() {

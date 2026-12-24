@@ -5,6 +5,7 @@
 import { h } from './ui.js';
 import { ZONES } from './portals.js';
 import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
+import { mkW, LOTS, LOT_HW, LOT_D, ROW_Z as MK_ROWS, STREET as MK_ST, OFFICE as MK_OFFICE, WARE as MK_WARE, KINDS as MK_KINDS, storeName } from './store-data.js';
 import { OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GAS, gasW } from './oil-data.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
@@ -51,7 +52,7 @@ const VIEWS = [
   { id: 'field', name: '마을 들판과 일터', tab: '들판', box: [-102, -66, 74, 74], r: 2.2 }, // 2026-12-08 일터(목공소, 전력)까지
   { id: 'air', name: '진숲 비행장', tab: '비행장', box: [-88.5, -114, 58, 58], r: 1.9 },
   { id: 'hill', name: '진숲 언덕과 체육관', tab: '언덕', box: [6, -133, 58, 58], r: 1.9 },
-  ...OUT_ISLES.map((o) => ({ id: o.id, name: o.name, tab: o.name.replace('진숲 ', ''), box: [o.x - o.r - 7, o.z - o.r - 8, (o.r + 7) * 2, (o.r + 7) * 2], r: 1.6, out: true })), // 문으로만 가는 섬 (2026-12-25)
+  ...OUT_ISLES.map((o) => ({ id: o.id, name: o.name, tab: o.name.replace('진숲 ', ''), box: [o.x - o.r - 7 + (o.box ? 6 : 0), o.z - o.r - 8 + (o.box ? 7 : 0), (o.r + 7 - (o.box ? 6 : 0)) * 2, (o.r + 7 - (o.box ? 6 : 0)) * 2], r: o.box ? 1.9 : 1.6, out: true })), // 문으로만 가는 섬 (2026-12-25)
   { id: 'all', name: '전체', tab: '전체', box: [-110, -128, 243, 226], r: 5.2 },
 ];
 // '으로'와 '로' (받침이 없거나 ㄹ이면 '로'): 마을로, 공원으로
@@ -344,6 +345,17 @@ export function createGuide(o) {
         lines: ['마을 들판 북동쪽의 풍차 방앗간이에요. 바람이 세게 불면 날개가 더 빨리 돌아요.', '들판에서 거둔 밀을 맷돌에 빻아 밀가루를 만들어요. 밀가루는 진숲 빵집에서 빵으로 구워요.'],
         go: { t: 'door', id: 'mill' } });
     }
+    // 진숲 장터: 사무소, 도매상, 차린 가게들 (2026-12-25)
+    if (F.store) {
+      const a = mkW(MK_OFFICE.x, MK_OFFICE.z), b = mkW(MK_WARE.x, MK_WARE.z), D = v.storeIsle && v.storeIsle.data;
+      add({ id: 'mk_office', isle: 'market', cat: 'town', icon: '🏪', name: '장터 사무소', short: '빈터를 골라 내 가게 차리기', x: a.x, z: a.z, lbl: 's', need: 'store',
+        lines: ['빈터를 골라 열매 30개를 투자하면 내 가게를 차릴 수 있어요. 채소 가게, 주스 가게, 간식 가게, 꽃집, 소품 가게가 있어요.', '거둔 채소와 꽃으로 물건을 만들어 진열하면 손님이 와서 사 가요. 하루에 열매 10개까지 벌어요.', '벽지와 진열장, 화분으로 꾸미고 더 투자해서 넓혀요.'],
+        go: { t: 'door', id: 'mk_office' } });
+      add({ id: 'mk_ware', isle: 'market', cat: 'town', icon: '📦', name: '도매상', short: '가게 물건 만들 재료 사기', x: b.x, z: b.z, lbl: 's', need: 'store',
+        lines: ['가게 물건을 만들 재료를 열매로 사요. 직접 기른 채소와 꽃이 있으면 사지 않아도 돼요.'], go: { t: 'door', id: 'mk_ware' } });
+      for (const s of (D && D.stores) || []) { const l = LOTS[s.lot - 1], w = mkW(l.x, l.z - 2.4); add({ id: `st_${s.lot}`, isle: 'market', cat: 'town', icon: MK_KINDS[s.kind].icon, name: storeName(s), label: s.name, short: `장터 ${s.lot}번 터`, x: n2(w.x), z: n2(w.z), lbl: 's', small: true,
+        lines: [`${s.name}의 ${MK_KINDS[s.kind].name}예요.`.replace('집예요', '집이에요')], go: { t: 'door', id: `st_${s.lot}` }, goText: '구경하러 가기' }); }
+    }
     // 진숲 정유와 주유소 (2026-12-25)
     if (F.oil) {
       const ow = oilW(OIL_OFFICE.x, OIL_OFFICE.z), gw = gasW(0, 0);
@@ -424,10 +436,18 @@ export function createGuide(o) {
   const unlockTo = (c) => (!c.opens || c.opens.includes('qt') ? 'qt' : c.opens.includes('memory') ? 'memory' : 'library');
 
   // 문으로만 가는 섬은 아주 먼 바다에 있어서, '전체' 칸에서는 바다 빈 곳(isles.js map)에 옮겨 그린다
-  const mp = (x, z) => { if (view !== 'all' || z > -200) return [x, z]; const q = OUT_ISLES.find((i) => Math.hypot(x - i.x, z - i.z) < i.r + 14); return q ? [x - q.x + q.map.x, z - q.z + q.map.z] : [x, z]; };
+  const mp = (x, z) => { if (view !== 'all' || z > -200) return [x, z]; const q = OUT_ISLES.find((i) => Math.hypot(x - i.x, z - i.z) < i.r + 14); return q ? [(x - q.x) * (q.map.k || 1) + q.map.x, (z - q.z) * (q.map.k || 1) + q.map.z] : [x, z]; };
   function outIsleG(q) {
     const g = sv('g', {}), C = { cx: q.x, cy: q.z }, R = (x0, z0, w, d, fill, more = {}) => sv('rect', { x: n2(q.x + x0), y: n2(q.z + z0), width: w, height: d, fill, ...more });
-    g.append(sv('circle', { ...C, r: q.r + 12, fill: '#8FDDF0' }), sv('circle', { ...C, r: q.r + 5, fill: '#F3E2B4' }), sv('circle', { class: 'gm-land', 'data-isle': q.id, ...C, r: q.r, fill: '#8DCC5F', stroke: '#E6DCC6', 'stroke-width': 0.4 }));
+    if (q.box) { const [hx, hz, c] = q.box, B = (m, fill, more = {}) => sv('rect', { x: q.x - hx - m, y: q.z - hz - m, width: (hx + m) * 2, height: (hz + m) * 2, rx: c + m, fill, ...more }); g.append(B(12, '#8FDDF0'), B(5, '#F3E2B4'), B(0, '#8DCC5F', { class: 'gm-land', 'data-isle': q.id, stroke: '#E6DCC6', 'stroke-width': 0.4 })); }
+    else g.append(sv('circle', { ...C, r: q.r + 12, fill: '#8FDDF0' }), sv('circle', { ...C, r: q.r + 5, fill: '#F3E2B4' }), sv('circle', { class: 'gm-land', 'data-isle': q.id, ...C, r: q.r, fill: '#8DCC5F', stroke: '#E6DCC6', 'stroke-width': 0.4 }));
+    if (q.id === 'market') { // 진숲 장터: 길, 터 스물네 곳(차린 가게는 색을 칠한다), 사무소와 도매상 (store-data.js와 같은 값)
+      const by = new Map(((v.storeIsle && v.storeIsle.data && v.storeIsle.data.stores) || []).map((s) => [s.lot, s]));
+      for (const z of MK_ROWS) g.append(R(-24.3, z, 48.6, MK_ST, '#E8CFA6'));
+      g.append(R(-2.3, MK_ROWS[3], 4.6, 26 - MK_ROWS[3], '#E8CFA6'), R(-10, MK_ROWS[0] + MK_ST, 20, 7, '#E8CFA6'));
+      for (const l of LOTS) { const s = by.get(l.lot); g.append(R(l.x - LOT_HW + 0.2, l.z - LOT_D, LOT_HW * 2 - 0.4, LOT_D - 0.3, s ? MK_KINDS[s.kind].col : '#A9D888', { rx: 0.5, stroke: s ? '#6B4429' : '#7CBD52', 'stroke-width': 0.3, ...(s ? {} : { 'stroke-dasharray': '0.7 0.5' }) })); }
+      for (const O of [MK_OFFICE, MK_WARE]) g.append(R(O.x - O.hw, O.z - O.hd, O.hw * 2, O.hd * 2, '#FFF6E4', { rx: 0.3, stroke: '#C9566E', 'stroke-width': 0.35 }));
+    }
     if (q.id === 'oil') { // 진숲 정유소 (oil-data.js와 같은 값)
       const P = PLANT, B = '#8A97A6';
       g.append(R(-1.3, -26, 2.6, 10, '#B07F4E'), R(P.x0 + 1.4, P.z0, P.x1 - P.x0 - 2.8, P.z1 - P.z0, '#D6D2C8', { rx: 1.5 }), R(-2.2, -1.6, 4.4, q.r - 1.6, '#A9A5B5'));
@@ -435,7 +455,7 @@ export function createGuide(o) {
       for (const t of TOWERS) g.append(sv('circle', { cx: q.x + t.x, cy: q.z + t.z, r: 1.3, fill: '#F0A23C', stroke: '#fff', 'stroke-width': 0.3 }));
       g.append(R(OIL_OFFICE.x - OIL_OFFICE.hw, OIL_OFFICE.z - OIL_OFFICE.hd, OIL_OFFICE.hw * 2, OIL_OFFICE.hd * 2, '#FFF6E4', { rx: 0.3, stroke: '#F08A3C', 'stroke-width': 0.35 }), R(RACK.x - RACK.hw, RACK.z - RACK.hd, RACK.hw * 2, RACK.hd * 2, '#F08A3C', { rx: 0.3, stroke: B, 'stroke-width': 0.2 }));
     }
-    g.append(R(-1.4, q.r - 6, 2.8, 5, '#E3D3AE'));
+    g.append(R(-1.4, q.gate.z - q.z - 1.8, 2.8, 5, '#E3D3AE'));
     return g;
   }
   // ---------- 그리기 ----------
@@ -446,7 +466,7 @@ export function createGuide(o) {
     const [land, sand, shallow] = landPts();
     g.append(sv('polygon', { points: shallow, fill: '#8FDDF0' }));
     g.append(sv('polygon', { points: sand, fill: '#F3E2B4' }));
-    for (const q of OUT_ISLES) { const t = sv('g', { transform: `translate(${q.map.x - q.x} ${q.map.z - q.z})` }); t.append(outIsleG(q)); g.append(t); } // '전체' 칸에서 보이는 자리
+    for (const q of OUT_ISLES) { const k = q.map.k || 1, t = sv('g', { transform: `translate(${q.map.x} ${q.map.z}) scale(${k}) translate(${-q.x} ${-q.z})` }); t.append(outIsleG(q)); g.append(t); } // '전체' 칸에서 보이는 자리
     // 나루터와 물수제비 다리 (모래 위, 땅 아래)
     const pier = (u0, u1, w) => [pierPoint(u0, -w), pierPoint(u1, -w), pierPoint(u1, w), pierPoint(u0, w)].map((p) => `${n2(p.x)},${n2(p.z)}`).join(' ');
     g.append(sv('polygon', { points: pier(0, PIER.len, PIER.hw), fill: '#B07F4E' }));
@@ -693,7 +713,7 @@ export function createGuide(o) {
         hide: [HIDE_ISLE.x, HIDE_ISLE.z - HIDE_ISLE.r - 3], nbr: [NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 6], race: [RACE_ISLE.x + 14, RACE_ISLE.z - RACE_ISLE.r - 3],
         ...((o.ctx().features || {}).field ? { field: [FIELD_ISLE.x, FIELD_ISLE.z - FIELD_ISLE.r - 3] } : {}),
         ...((o.ctx().features || {}).air ? { air: [AIR_ISLE.x - 8, AIR_ISLE.z - AIR_ISLE.r - 2] } : {}), hill: [HILL.x, HILL.z - HILL_ISLE.r - 2],
-        ...Object.fromEntries(OUT_ISLES.filter((q) => (o.ctx().features || {})[q.id]).map((q) => [q.id, [q.map.x, q.map.z + q.r + 4]])) };
+        ...Object.fromEntries(OUT_ISLES.filter((q) => (o.ctx().features || {})[q.id === 'market' ? 'store' : q.id]).map((q) => [q.id, [q.map.x, q.map.z + (q.box ? q.box[1] : q.r) * (q.map.k || 1) + 4]])) };
       for (const [id, [x, z]] of Object.entries(at)) {
         const t = sv('text', { class: 'gm-isle', x: n2(x), y: n2(z), 'text-anchor': 'middle', 'font-size': 4.2, 'stroke-width': 1.1, 'data-isle': id }, ISLE_NAME[id]);
         t.addEventListener('click', () => setView(id));
@@ -931,6 +951,7 @@ export function createGuide(o) {
       ['마을 들판과 일터 (서북서쪽 큰길)', (s) => s.isle === 'field'],
       ['진숲 비행장 (북서쪽 큰길)', (s) => s.isle === 'air'],
       ['진숲 언덕과 체육관 (북북동쪽 큰길)', (s) => s.isle === 'hill'],
+      ['진숲 장터 (둘레 길 남동쪽 문으로)', (s) => s.isle === 'market'],
       ['진숲 정유소 (둘레 길 동쪽, 무역 항구 옆 문으로)', (s) => s.isle === 'oil'],
     ];
     const row = (sp) => {

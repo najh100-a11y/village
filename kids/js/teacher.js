@@ -218,7 +218,8 @@ async function refresh() {
     rpc('kids_t_sea', { p_token: token }).catch(() => null),
     rpc('kids_t_food', { p_token: token }).catch(() => null),
     rpc('kids_t_stocks', { p_token: token }).catch(() => null),
-  ]).then((r) => { stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
+    rpc('kids_t_store', { p_token: token }).catch(() => null),
+  ]).then((r) => { storeData = r[18]; stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -388,6 +389,7 @@ async function reloadVillage() {
   try { villageConf = await call('kids_t_village', {}); } catch (e) { return; }
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
   stockData = await rpc('kids_t_stocks', { p_token: token }).catch(() => stockData);
+  storeData = await rpc('kids_t_store', { p_token: token }).catch(() => storeData);
   [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData, seaData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
     rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData), rpc('kids_t_sea', { p_token: token }).catch(() => seaData)]);
@@ -405,6 +407,7 @@ function renderVillage() {
   renderTrade();
   renderField();
   renderWorks();
+  renderStores();
   renderAir();
   renderSea();
   renderFood();
@@ -889,6 +892,28 @@ function renderWorks() {
       h('table', { class: 'bank-kids' },
         h('thead', {}, h('tr', {}, ...['날', '통장', '무엇', '열매'].map((x) => h('th', {}, x)))),
         h('tbody', {}, w.ledger.filter((l) => l.kind !== 'seed').map((l) => h('tr', {}, h('td', {}, md(l.day)), h('td', {}, WORKS_ACC[l.account] || l.account), h('td', {}, `${WORKS_KIND[l.kind] || l.kind}${l.qty != null && l.kind === 'power' ? ` (${n1(l.qty)}칸)` : ''}`), h('td', {}, `${l.amount > 0 ? '+' : ''}${n1(l.amount)}`)))))) : null);
+}
+
+// 진숲 장터와 내 가게: 켜고 끄기, 하루에 버는 열매, 가게 목록 (서버 kids_t_store*. 2026-12-25)
+let storeData = null;
+const STORE_KIND = { veg: '채소 가게', juice: '주스 가게', snack: '간식 가게', flower: '꽃집', craft: '소품 가게' };
+function renderStores() {
+  const box = $('#storeBox');
+  if (!box) return;
+  const s = storeData;
+  if (!s || !s.conf) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = s.conf, sel = (key, label, list, cur, fmt) => {
+    const L = list.includes(cur) ? list : [...list, cur].sort((x, y) => x - y), el = h('select', { 'aria-label': label }, L.map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => { el.disabled = true; try { storeData = await call('kids_t_store_set', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; } renderStores(); });
+    return el;
+  };
+  box.replaceChildren(h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🏪 진숲 장터와 내 가게'),
+    h('p', { class: 'note' }, `아이가 빈터를 골라 열매 ${c.cost[0]}개를 투자해야 가게가 생겨요. ${c.cost[1]}개와 ${c.cost[2]}개를 더 투자하면 두 번 넓힐 수 있고, 벽지와 가구를 사서 꾸며요. 거둔 채소와 꽃(없으면 도매상에서 산 재료)으로 물건을 만들어 진열하면 월요일부터 토요일까지 아침 ${c.open}시에서 저녁 ${c.close - 12}시 사이에 손님이 와서 사요. 번 열매는 가게 금고에 모였다가 아이가 꺼낼 때 가진 열매가 되고 십일조 셈에도 들어가요.`)),
+    h('div', { class: 'village-row' }, h('div', {}, h('h3', { style: 'margin:0' }, '하루에 버는 열매'), h('p', { class: 'note' }, `한 가게가 하루에 ${c.cap}개까지 벌어요. 친구가 사 준 값도 함께 셈해요.`)),
+      h('div', { class: 'reward-sels' }, sel('on', '장터', [1, 0], c.on === false ? 0 : 1, (x) => (x ? '열기' : '쉬기')), sel('cap', '하루에 버는 열매', [5, 8, 10, 15, 20], c.cap, (x) => `하루 ${x}개까지`))),
+    s.stores.length ? h('table', { class: 'bank-kids wrap1' }, h('thead', {}, h('tr', {}, ...['가게', '투자', '오늘', '7일', '모두', '금고', '물건'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, s.stores.map((x) => h('tr', {}, h('td', {}, `${x.name || '이름 없음'}네 ${STORE_KIND[x.kind] || x.kind} (${x.lot}번 터, ${x.level}단계, 꾸밈 ${x.pts}점)`), ...[x.spent, x.today, x.week, x.total, x.till, x.stock].map((n) => h('td', {}, String(n))))))) : h('p', { class: 'note' }, '아직 가게를 차린 아이가 없어요.'));
 }
 
 // 진숲 비행장: 빌리는 값과 시간, 열고 닫기, 이번 주 비행, 비행기 가진 아이, 고리 코스 기록 (서버 kids_t_air*. 2026-12-08)

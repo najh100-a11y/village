@@ -10,7 +10,7 @@ function loopOf(o, level, n = 120) { // 바닷가에서 level만큼 떨어진 �
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
     let r = o.r + level;
-    for (let k = 0; k < 4; k++) r -= outF(o, o.x + c * r, o.z + s * r) - level;
+    for (let k = 0; k < 16; k++) r -= outF(o, o.x + c * r, o.z + s * r) - level;
     out.push([o.x + c * r, o.z + s * r]);
   }
   return out;

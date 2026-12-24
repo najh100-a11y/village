@@ -54,6 +54,7 @@ import { onFirms } from './firms-data.js';
 import { onOil, isEngine } from './oil-data.js';
 import { buildOilIsle, oilRoadPoints } from './oilisle.js';
 import { buildOutIsles } from './outisles.js';
+import { buildStoreIsle, storeRoadPoints } from './storeisle.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId, planSeats } from './vehicles.js';
 import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
@@ -514,6 +515,7 @@ export class Village {
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
     buildOutIsles(this); // 문으로만 가는 섬의 땅과 바다 (북쪽 먼바다, 2026-12-25)
     this.oilIsle = buildOilIsle(this, { signMesh }); // 진숲 정유소 섬과 둘레 길 가 진숲 주유소 (2026-12-25)
+    this.storeIsle = buildStoreIsle(this, { signMesh }); // 진숲 장터 섬: 아이들이 투자해 차리는 가게 (2026-12-25)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
@@ -5054,6 +5056,7 @@ export class Village {
     for (const [x, z] of hillRoadPoints()) add(x, z);
     for (const [x, z] of swimBeachPoints()) add(x, z); // 진숲 해수욕장
     for (const [x, z] of oilRoadPoints()) add(x, z); // 진숲 정유소 섬과 주유소 (2026-12-25)
+    for (const [x, z] of storeRoadPoints()) add(x, z); // 진숲 장터 섬
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
@@ -5253,6 +5256,9 @@ export class Village {
     this.camera.fov = w < h ? 48 : 38;
     this.camera.updateProjectionMatrix();
   }
+  // 화면 그림을 k(높이의 몇 배)만큼 위로 민다: 아래쪽을 판이 가릴 때 (가게 꾸미기 js/store.js, 2026-12-25). 0이면 제자리
+  // 화면 어긋남은 tick이 프레임마다 정하므로 여기서는 값만 적어 둔다
+  shiftView(k) { this.vshift = k || 0; }
 
   // ---------- 3D 놀이 ----------
   // ctrl: { cam: {pos: Vector3, look: Vector3}, update(dt, t), onTap(ray, x, y), stop() }
@@ -5558,6 +5564,10 @@ export class Village {
       const el = this.renderer.domElement, W = el.clientWidth || 1, H = el.clientHeight || 1;
       const dy = Math.max(0, Math.min(H * 0.38, (this.coverS - 90) / 2));
       this.camera.setViewOffset(W, H, 0, dy, W, H);
+    } else if (this.mode === 'play' && (this.vshift || this.vsS > 0.002)) {
+      const el = this.renderer.domElement, W = el.clientWidth || 1, H = el.clientHeight || 1;
+      this.vsS = (this.vsS || 0) + ((this.vshift || 0) - (this.vsS || 0)) * Math.min(1, dt * 6);
+      this.camera.setViewOffset(W, H, 0, H * this.vsS, W, H);
     } else if (this.mode === 'game' && this.game && this.game.cover) {
       // 놀이 화면의 판과 단추가 가리는 곳(위·아래·왼쪽 px)을 빼고 남은 칸 가운데에 놀이가 보이게 화면을 옮긴다 (새벽 동굴)
       const c = this.game.cover, el = this.renderer.domElement, W = el.clientWidth || 1, H = el.clientHeight || 1;

@@ -61,9 +61,11 @@ export const districtById = (id) => DISTRICTS.find((d) => d.id === id);
 // 목사님: "새로운 지역에 건설해야겠네? … 마치 차원이 달라지듯 화면 전환이 이루어져야". 큰 섬에 땅을 더 붙이지 않고, 북쪽 먼바다에 작은 섬을 따로 둔다.
 // 걸어서도 배로도 갈 수 없고, 둘레 길 바깥(town 각도)에 선 문을 지나면 화면이 바뀌며 섬 남쪽 문 안에 선다. 짓는 것은 js/outisles.js.
 // town: 시내 쪽 문의 각도(동쪽 0도, 남쪽 90도), map: 마을 지도 '전체'에서 보여 줄 자리(바다 빈 곳)
-const outIsle = (o) => ({ ...o, out: true, I: { x: o.x, z: o.z, r: o.r, walk: o.r - 2.2, seed: o.seed }, gate: { x: o.x, z: o.z + o.r - 4.2 } });
+// box: 동그라미 대신 모서리 둥근 네모 섬 [동서 반 길이, 남북 반 길이, 모서리 반지름]
+const outIsle = (o) => ({ ...o, out: true, I: { x: o.x, z: o.z, r: o.r, walk: o.r - 2.2, seed: o.seed }, gate: { x: o.x, z: o.z + (o.box ? o.box[1] : o.r) - 4.2 } });
 export const OUT_ISLES = [
   outIsle({ id: 'oil', name: '진숲 정유소', x: -70, z: -285, r: 20, seed: 37, town: 350, map: { x: 108, z: 22 } }),
+  outIsle({ id: 'market', name: '진숲 장터', x: 70, z: -285, r: 33, box: [28, 27, 10], seed: 41, town: 52, map: { x: 103, z: 72, k: 0.62 } }), // 아이들이 투자해 가게를 차리는 곳
 ];
 export const OUT_Z = -230; // 이보다 북쪽은 따로 떨어진 섬의 바다
 export const outById = (id) => OUT_ISLES.find((d) => d.id === id);
@@ -71,7 +73,9 @@ export const zoneById = (id) => districtById(id) || outById(id);
 // 섬 바닷가 모양: 동그라미에 물결을 조금 (바닷가에서 잰 거리, 땅 안이 음수)
 export function outF(o, x, z) {
   const dx = x - o.x, dz = z - o.z, a = Math.atan2(dz, dx);
-  return Math.hypot(dx, dz) - o.r - 0.55 * Math.sin(3 * a + o.seed) - 0.35 * Math.sin(7 * a + o.seed * 2);
+  const wave = 0.55 * Math.sin(3 * a + o.seed) + 0.35 * Math.sin(7 * a + o.seed * 2);
+  if (o.box) { const [hx, hz, c] = o.box, qx = Math.abs(dx) - hx + c, qz = Math.abs(dz) - hz + c; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - c - wave; }
+  return Math.hypot(dx, dz) - o.r - wave;
 }
 // 예전 섬 가운데 (예전 좌표로 적힌 꾸미기를 새 자리로 옮길 때: fromOld)
 const OLD_ISLE = { pool: OLD_POOL, park: { x: 0, z: 62.5 }, board: { x: -56, z: -4 }, hide: { x: 0, z: -72.5 }, nbr: { x: Math.cos(NB_A) * 69, z: Math.sin(NB_A) * 69 }, race: { x: 84.5, z: -66 } };

@@ -99,6 +99,15 @@ function art(kind, opt) {
     const el = h('div', { class: 'jg-board' }, h('i', { class: 'jg-line' }), cut, h('span', { class: 'jg-saw', 'aria-hidden': 'true' }, '🪚'));
     return { el, set: (k) => { el.style.setProperty('--k', String(k)); } };
   }
+  if (kind === 'pan') { // 프라이팬: 누를 때마다 뒤집힌다 (내 가게 간식 만들기, 2026-12-25)
+    const food = h('b', { 'aria-hidden': 'true' }, opt.pic || '🍳'), el = h('div', { class: 'jg-pan' }, food);
+    let n = 0;
+    return { el, set: (k) => { food.style.transform = `translateY(${k ? -2 : 0}px) rotateX(${(n = k ? n + 1 : 0) * 180}deg)`; food.style.filter = `brightness(${1.12 - k * 0.22}) saturate(${0.8 + k * 0.6})`; } };
+  }
+  if (kind === 'stitch') { // 천 위의 바늘땀 (내 가게 소품 만들기, 2026-12-25)
+    const el = h('div', { class: 'jg-cloth' }, h('i', {}), h('span', { 'aria-hidden': 'true' }, '🪡'));
+    return { el, set: (k) => { el.style.setProperty('--k', String(k)); } };
+  }
   if (kind === 'tamp') {
     const el = h('div', { class: 'jg-road' }, h('i', { class: 'jg-bump' }));
     return { el, set: (k) => { el.style.setProperty('--k', String(k)); } };
@@ -358,6 +367,8 @@ function taps(d, win) {
 }
 
 const ENGINE = { timing, order, hold, wipe, taps };
+// 놀이 하나만 빌려 쓸 때 (내 가게 물건 만들기 js/store.js): { els, stop }
+export const miniGame = (d, win) => ENGINE[d.engine](d, win);
 
 // ---------- 한 단계 놀이 ----------
 // j: 서버 일감 { kind, step, steps, crew }. win: 단계를 마치면 부른다. setStop: 화면을 떠날 때 멈출 것을 알려 준다

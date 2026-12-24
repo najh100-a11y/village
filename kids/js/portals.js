@@ -20,7 +20,8 @@ export const ZONES = {
   field: { name: '마을 들판', icon: '🌾', col: '#E2B64A' },
   air: { name: '진숲 비행장', icon: '✈️', col: '#8FB8F0' },
   hill: { name: '진숲 언덕', icon: '⛰️', col: '#8CCB7A' },
-  oil: { name: '진숲 정유소', icon: '🛢️', col: '#F0A23C' }, // 문으로만 가는 섬 (2026-12-25)
+  market: { name: '진숲 장터', icon: '🏪', col: '#F28BA8' }, // 문으로만 가는 섬 둘 (2026-12-25)
+  oil: { name: '진숲 정유소', icon: '🛢️', col: '#F0A23C' },
 };
 // 문을 열고 들어가는 집 (구역은 아니지만 화면이 바뀌는 모습은 같다)
 export const PLACES = {
