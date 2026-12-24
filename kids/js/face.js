@@ -37,15 +37,18 @@ export const PARTS = {
     ['sweater', '니트'], ['turtle', '폴라 니트'], ['cardigan', '가디건'], ['vest', '조끼'], ['sporty', '운동복'],
     ['soccer', '축구 옷'], ['jumper', '야구 점퍼'], ['puffer', '패딩'], ['jeogori', '한복 저고리'],
     ['sailor', '세일러복'], ['raincoat', '비옷'],
-    ['overall', '멜빵바지'], ['dress', '원피스'], ['robe', '성경 옷'], ['pajama', '잠옷'], ['hero', '영웅 옷']],
+    ['overall', '멜빵바지'], ['dress', '원피스'], ['robe', '성경 옷'], ['pajama', '잠옷'], ['hero', '영웅 옷'],
+    ['shepherd', '다윗의 목동 옷'], ['queen', '에스더의 예복']],
   bottom: [['pants', '긴바지'], ['jeans', '청바지'], ['shorts', '반바지'], ['jogger', '트레이닝 바지'], ['cargo', '주머니 바지'],
     ['baji', '한복 바지'], ['skirt', '치마'], ['pleated', '주름치마'], ['long', '긴 치마'], ['tutu', '발레 치마'], ['chima', '한복 치마']],
   hat: [['none', '없음'], ['cap', '야구 모자'], ['beanie', '털모자'], ['straw', '밀짚모자'], ['bucket', '벙거지'], ['ribbon', '리본'],
     ['flower', '꽃핀'], ['bear', '곰돌이 머리띠'], ['sprout', '새싹'], ['party', '고깔모자'], ['crown', '왕관'],
-    ['halo', '천사 고리'], ['bunny', '토끼 머리띠'], ['catband', '고양이 머리띠'], ['chef', '요리사 모자']],
+    ['halo', '천사 고리'], ['bunny', '토끼 머리띠'], ['catband', '고양이 머리띠'], ['chef', '요리사 모자'],
+    ['headwrap', '목동 두건'], ['royal', '에스더의 면류관']],
   // 열매 상점 꾸미기 물건 (js/wardrobe.js): 안경과 등에 메는 것
   face: [['none', '없음'], ['glasses', '동그란 안경'], ['sunglasses', '선글라스'], ['heart', '하트 안경']],
-  back: [['none', '없음'], ['angel', '천사 날개'], ['butterfly', '나비 날개'], ['cape', '망토'], ['backpack', '책가방']],
+  back: [['none', '없음'], ['angel', '천사 날개'], ['butterfly', '나비 날개'], ['cape', '망토'], ['backpack', '책가방'],
+    ['harp', '다윗의 수금'], ['mantle', '왕후의 긴 겉옷']],
   // 우산 무늬 (누구나 고를 수 있다. 색은 umbrellaColor)
   umbrella: [['solid', '한 가지 색'], ['stripe', '줄무늬'], ['dots', '물방울'], ['rainbow', '무지개'], ['clear', '투명 우산'], ['frog', '개구리']],
 };
@@ -54,10 +57,10 @@ const KEYS = {
   eyes: 'eyes', brows: 'brows', nose: 'nose', mouth: 'mouth', cheek: 'cheek', hair: 'hair', outfit: 'outfit', bottom: 'bottom', hat: 'hat', face: 'face', back: 'back', umbrella: 'umbrella',
 };
 // 한 벌 옷: 이 옷을 입으면 하의(bottom)는 보이지 않는다
-export const ONE_PIECE = new Set(['overall', 'dress', 'robe', 'pajama', 'hero']);
+export const ONE_PIECE = new Set(['overall', 'dress', 'robe', 'pajama', 'hero', 'shepherd', 'queen']);
 const COLOR_KEYS = { skin: 'skin', hairColor: 'hair', eyeColor: 'eye', outfitColor: 'cloth', bottomColor: 'bottom', shoeColor: 'shoe', hatColor: 'cloth', backColor: 'cloth', umbrellaColor: 'cloth' };
 // 상점에서 사야 하는 값 (무작위 꾸미기와 처음 모습에서는 고르지 않는다)
-const SHOP_VALUES = { outfit: ['sailor', 'raincoat', 'hero'], hat: ['halo', 'bunny', 'catband', 'chef'], face: ['glasses', 'sunglasses', 'heart'], back: ['angel', 'butterfly', 'cape', 'backpack'],
+const SHOP_VALUES = { outfit: ['sailor', 'raincoat', 'hero', 'shepherd', 'queen'], hat: ['halo', 'bunny', 'catband', 'chef', 'headwrap', 'royal'], face: ['glasses', 'sunglasses', 'heart'], back: ['angel', 'butterfly', 'cape', 'backpack', 'harp', 'mantle'],
   hair: ['cloud', 'spacebuns', 'twintails', 'sidetail', 'wavy', 'princess', 'quiff', 'messy', 'dino', 'daenggi', 'sangtu'] };
 
 export function defaultAvatar() {

@@ -416,7 +416,7 @@ function buildHair(style, color) {
 
 // ---------- 모자 ----------
 // 머리 윗부분을 덮는 모자 (머리 모양의 솟은 부분을 감춘다). 상점 안내에도 쓴다
-export const COVER_HATS = new Set(['cap', 'beanie', 'straw', 'bucket', 'chef']);
+export const COVER_HATS = new Set(['cap', 'beanie', 'straw', 'bucket', 'chef', 'headwrap']);
 function buildHat(style, color) {
   const g = new THREE.Group();
   let covers = false;
@@ -594,6 +594,51 @@ function buildHat(style, color) {
       for (const [x, y, z] of [[0, 0.9, 0], [-0.24, 0.8, 0.05], [0.24, 0.8, 0.05], [0, 0.8, -0.24], [0, 0.82, 0.22]]) g.add(mesh(puff, white, x, y, z));
       break;
     }
+    case 'headwrap': { // 목동 두건: 머리를 덮고 목 뒤로 늘어진 줄무늬 천, 이마에 두른 끈 (성경 이야기 옷, 2026-12-24)
+      covers = true;
+      const cloth = clayMat({ map: storyCloth('wrap'), side: THREE.DoubleSide });
+      const dome = mesh(sph(R * 1.17, 36, 18, 0, Math.PI * 2, 0, 1.3), cloth, 0, 0.0, 0.03);
+      dome.scale.set(HS.x, HS.y * 1.03, HS.z * 1.09);
+      dome.userData.ownMaterial = true;
+      g.add(dome);
+      // 옆과 뒤로 늘어진 천 (얼굴 쪽은 열려 있다)
+      const drape = mesh(new THREE.CylinderGeometry(R * 1.14, R * 1.25, 0.56, 38, 3, true, Math.PI * 0.31, Math.PI * 1.38), cloth, 0, -0.09, 0);
+      const pos = drape.geometry.attributes.position; // 아랫단이 물결지게
+      for (let i = 0; i < pos.count; i++) { const f = 0.5 - pos.getY(i) / 0.56, a = Math.atan2(pos.getX(i), pos.getZ(i)), w = 1 + Math.sin(a * 9) * 0.035 * f; pos.setX(i, pos.getX(i) * w); pos.setZ(i, pos.getZ(i) * w); }
+      drape.geometry.computeVertexNormals();
+      drape.scale.set(1.02, 1, 0.98);
+      g.add(drape);
+      const rope = ctoon('#8A5A33'), rope2 = ctoon('#B98A4E');
+      for (const [y, mt, tube] of [[0.205, rope, 0.04], [0.28, rope2, 0.03]]) {
+        const band = mesh(new THREE.TorusGeometry(R * (y > 0.25 ? 1.115 : 1.155), tube, 8, 40), mt, 0, y, 0.03);
+        band.rotation.x = Math.PI / 2 - 0.12;
+        band.scale.set(1.02, 1.06, 1);
+        g.add(band);
+      }
+      break;
+    }
+    case 'royal': { // 에스더의 면류관: 높낮이가 다른 금빛 꽃잎과 보석, 안쪽에 자주색 천
+      const gold = ctoon('#F2BE3A', { emissive: '#6B4A08' }), gold2 = ctoon('#D9972A');
+      const cap = mesh(sph(0.36, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), ctoon('#7A3E9E'), 0, 0.58, 0);
+      cap.scale.y = 0.62;
+      g.add(cap);
+      g.add(mesh(new THREE.CylinderGeometry(0.43, 0.385, 0.2, 32, 1, true), ctoon('#F2BE3A', { side: THREE.DoubleSide, emissive: '#6B4A08' }), 0, 0.63, 0));
+      for (const [y, r] of [[0.535, 0.385], [0.73, 0.43]]) { const t = mesh(new THREE.TorusGeometry(r, 0.022, 8, 36), gold2, 0, y, 0); t.rotation.x = Math.PI / 2; g.add(t); }
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2, tall = i % 2 === 0, x = Math.sin(a) * 0.43, z = Math.cos(a) * 0.43;
+        const petal = mesh(sph(1, 14, 10), gold, x, 0.77 + (tall ? 0.06 : 0.01), z);
+        petal.scale.set(0.085, tall ? 0.17 : 0.11, 0.035);
+        petal.rotation.y = a;
+        g.add(petal);
+        g.add(mesh(sph(tall ? 0.04 : 0.028, 10, 8), ctoon(tall ? '#FFF3D0' : '#F2BE3A'), x * 1.02, tall ? 1.0 : 0.89, z * 1.02));
+        const gem = mesh(sph(1, 12, 8), ctoon(i === 0 ? '#D8345F' : tall ? '#8E4FC4' : '#3FA7C9'), Math.sin(a) * 0.415, 0.635, Math.cos(a) * 0.415);
+        gem.scale.set(i === 0 ? 0.062 : 0.042, i === 0 ? 0.075 : 0.05, 0.03);
+        gem.rotation.y = a;
+        g.add(gem);
+      }
+      g.scale.setScalar(0.9);
+      break;
+    }
     case 'crown': {
       const gold = ctoon('#F4C542');
       const ring = mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.2, 24, 1, true), ctoon('#F4C542', { side: THREE.DoubleSide }), 0, 0.62, 0);
@@ -669,6 +714,60 @@ function buildBack(style, color) {
       anim.cape = pivot;
       break;
     }
+    case 'mantle': { // 왕후의 긴 겉옷: 발목까지 늘어지는 자주색 천에 금실 테두리 (성경 이야기 옷, 2026-12-24)
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 0.9, 0);
+      const cloth = ctoon('#8E2F5B', { side: THREE.DoubleSide }), gold = ctoon('#E9B63A'), a0 = Math.PI / 2 + 0.12, aL = Math.PI - 0.24, H = 0.84, r0 = 0.34, r1 = 0.64;
+      pivot.add(mesh(new THREE.CylinderGeometry(r0, r1, H, 32, 1, true, a0, aL), cloth, 0, -H / 2 + 0.01, -0.02));
+      pivot.add(mesh(new THREE.CylinderGeometry(r1 - 0.035, r1 + 0.008, 0.1, 32, 1, true, a0, aL), ctoon('#E9B63A', { side: THREE.DoubleSide }), 0, -H + 0.055, -0.024)); // 아랫단 금실
+      for (const a of [a0, a0 + aL]) { // 양옆 금실
+        const p0 = new THREE.Vector3(Math.sin(a) * r0, 0.01, Math.cos(a) * r0 - 0.02), p1 = new THREE.Vector3(Math.sin(a) * r1, -H + 0.01, Math.cos(a) * r1 - 0.02), d = p1.clone().sub(p0);
+        const edge = mesh(new THREE.CylinderGeometry(0.018, 0.018, d.length(), 6), gold);
+        edge.position.copy(p0).addScaledVector(d, 0.5);
+        edge.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        pivot.add(edge);
+      }
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { // 금실로 놓은 작은 꽃무늬
+        const a = a0 + aL * ((i + (j % 2 ? 0.5 : 0.95)) / 5.6), f = 0.3 + j * 0.24, r = r0 + (r1 - r0) * f + 0.006, st = mesh(sph(1, 8, 6), gold, Math.sin(a) * r, 0.01 - H * f, Math.cos(a) * r - 0.02);
+        st.scale.set(0.03, 0.03, 0.01);
+        st.rotation.y = a;
+        pivot.add(st);
+      }
+      const collar = mesh(new THREE.TorusGeometry(0.21, 0.045, 8, 28), gold, 0, 0.01, 0);
+      collar.rotation.x = Math.PI / 2;
+      pivot.add(collar);
+      g.add(pivot);
+      anim.cape = pivot;
+      break;
+    }
+    case 'harp': { // 다윗의 수금: 굽은 나무 두 팔과 가로대 사이에 줄을 맨 작은 현악기를 비스듬히 멘다
+      const h = new THREE.Group(), wood = ctoon('#B5793E'), dark2 = ctoon('#7A4B26'), string = ctoon('#FFF3D0');
+      h.position.set(0, 0.63, -0.45);
+      h.rotation.set(0.06, Math.PI, 0.34);
+      h.scale.setScalar(1.28);
+      const box = mesh(sph(1, 20, 14), wood, 0, -0.2, 0);
+      box.scale.set(0.2, 0.13, 0.075);
+      h.add(box);
+      const hole = mesh(sph(1, 14, 10), dark2, 0, -0.2, 0.062);
+      hole.scale.set(0.055, 0.045, 0.02);
+      h.add(hole);
+      for (const s of [-1, 1]) {
+        const arm = new THREE.CatmullRomCurve3([[0.12, -0.18], [0.235, -0.04], [0.25, 0.12], [0.18, 0.25], [0.2, 0.36]].map(([x, y]) => new THREE.Vector3(s * x, y, 0)));
+        h.add(mesh(new THREE.TubeGeometry(arm, 18, 0.028, 8), wood));
+        h.add(mesh(sph(0.042, 10, 8), dark2, s * 0.2, 0.375, 0));
+      }
+      const bar = mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.5, 10), dark2, 0, 0.3, 0);
+      bar.rotation.z = Math.PI / 2;
+      h.add(bar);
+      for (let i = 0; i < 6; i++) h.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.45, 5), string, -0.1 + i * 0.04, 0.08, 0.03));
+      g.add(h);
+      for (const s of [-1, 1]) {
+        const strap = mesh(new THREE.TorusGeometry(0.2, 0.022, 6, 16, Math.PI), dark2, s * 0.17, 0.66, -0.13);
+        strap.rotation.set(0, Math.PI / 2, Math.PI / 2 + 0.15);
+        g.add(strap);
+      }
+      break;
+    }
     case 'backpack': {
       const bag = new THREE.Group();
       bag.position.set(0, 0.6, -0.47);
@@ -693,7 +792,7 @@ function buildBack(style, color) {
 
 // ---------- 옷 ----------
 // 상의와 하의는 따로 그린다 (상의는 허리 위, 하의는 엉덩이와 다리). 한 벌 옷(ONE_PIECE)은 몸통 하나로 그린다.
-const SHORT_SLEEVE = new Set(['tee', 'plain', 'stripe', 'star', 'heart', 'cross', 'rainbow', 'dots', 'polo', 'soccer', 'overall', 'dress', 'sailor', 'blouse']);
+const SHORT_SLEEVE = new Set(['tee', 'plain', 'stripe', 'star', 'heart', 'cross', 'rainbow', 'dots', 'polo', 'soccer', 'overall', 'dress', 'sailor', 'blouse', 'shepherd']);
 const NO_SLEEVE = new Set(['tank']);
 // 상의 아랫단 높이: 긴 옷은 엉덩이까지, 저고리는 짧게, 셔츠는 바지 속에 넣어 입는다
 const TOP_HEM = { hoodie: 0.37, sweater: 0.38, turtle: 0.38, cardigan: 0.36, puffer: 0.35, jumper: 0.39, raincoat: 0.36, jeogori: 0.6, shirt: 0.47, tie: 0.47, blouse: 0.46, polo: 0.45 };
@@ -1156,6 +1255,72 @@ function clothTexture(av) {
   return tex;
 }
 
+// ---------- 성경 이야기 옷 (2026-12-24): 다윗의 목동 옷, 에스더의 예복 ----------
+// 색은 옷마다 정해져 있다 (옷 색 팔레트를 따르지 않는다). 성경에 모양이 자세히 나오지 않아 상상해서 그렸다
+const STORY = { shepherd: { cloth: '#EADDC2', shoe: '#9A6A43' }, queen: { cloth: '#6E3FA3', shoe: '#E2B23C' } };
+const STORY_SKIRT = {
+  shepherd: [[0.468, 0.19], [0.462, 0.21], [0.42, 0.33], [0.37, 0.48], [0.33, 0.62]],
+  queen: [[0.52, 0.055], [0.516, 0.075], [0.455, 0.25], [0.385, 0.46], [0.33, 0.62]],
+};
+// 천 무늬. 위가 높은 쪽. kind: shepherd, queen 몸통, *_skirt 치마, wrap 두건
+function storyCloth(kind) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const x = c.getContext('2d'), F = 256;
+  const line = (px, w, col) => { x.fillStyle = col; x.fillRect(px - w / 2, 0, w, 256); };
+  if (kind.startsWith('shepherd')) {
+    x.fillStyle = STORY.shepherd.cloth; x.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 16; i++) { line(16 + i * 32, i % 2 ? 9 : 4, i % 2 ? '#B9803F' : '#D7B97F'); if (i % 4 === 1) line(16 + i * 32 + 9, 3, '#6F8FA8'); }
+    if (kind === 'shepherd') { x.fillStyle = '#B08A5A'; x.beginPath(); x.moveTo(F - 18, 0); x.lineTo(F + 18, 0); x.lineTo(F, 74); x.fill(); x.strokeStyle = '#8A5A33'; x.lineWidth = 5; x.stroke(); }
+    else { x.fillStyle = '#B9803F'; x.fillRect(0, 226, 512, 9); x.fillStyle = '#D7B97F'; for (let i = 0; i < 64; i++) x.fillRect(i * 8 + 1, 238, 5, 18); } // 아랫단과 술
+  } else if (kind.startsWith('queen')) {
+    x.fillStyle = STORY.queen.cloth; x.fillRect(0, 0, 512, 256);
+    const gold = '#EFC04A', dia = (px, py, r, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(px, py - r); x.lineTo(px + r * 0.7, py); x.lineTo(px, py + r); x.lineTo(px - r * 0.7, py); x.fill(); };
+    const dots = (y0, y1) => { for (let j = 0, y = y0; y < y1; y += 34, j++) for (let i = 0; i < 16; i++) dia(16 + i * 32 + (j % 2 ? 16 : 0), y, 5, 'rgba(239,192,74,.62)'); };
+    if (kind === 'queen') {
+      dots(20, 250);
+      x.fillStyle = '#5A2F8A'; x.fillRect(F - 34, 0, 68, 256);
+      line(F - 34, 6, gold); line(F + 34, 6, gold);
+      for (let y = 26; y < 250; y += 38) { dia(F, y, 14, gold); dia(F, y, 7, '#D8345F'); }
+    } else {
+      dots(16, 170);
+      x.fillStyle = '#5A2F8A'; x.beginPath(); x.moveTo(F - 34, 0); x.lineTo(F + 34, 0); x.lineTo(F + 58, 256); x.lineTo(F - 58, 256); x.fill();
+      x.strokeStyle = gold; x.lineWidth = 6; x.beginPath(); x.moveTo(F - 34, 0); x.lineTo(F - 58, 256); x.moveTo(F + 34, 0); x.lineTo(F + 58, 256); x.stroke();
+      for (let y = 20; y < 180; y += 40) { dia(F, y, 16, gold); dia(F, y, 8, '#D8345F'); }
+      x.fillStyle = gold; x.fillRect(0, 186, 512, 7); x.fillRect(0, 236, 512, 20);
+      for (let i = 0; i < 32; i++) dia(8 + i * 16, 214, 11, i % 2 ? gold : '#F6E2A6');
+    }
+  } else { // 두건
+    x.fillStyle = '#F4EBD6'; x.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 24; i++) { x.fillStyle = i % 3 ? '#D9C49A' : '#5E86A6'; x.fillRect(i * 21.33, 0, i % 3 ? 3 : 6, 256); }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+// 몸에 붙는 것: 목동 옷의 허리끈·돌멩이 주머니·물매·양털 깃, 예복의 금띠·목걸이·금빛 아랫단
+function storyTrim(body, kind) {
+  const add = (geo, col, x = 0, y = 0, z = 0) => { const m = mesh(geo, typeof col === 'string' ? ctoon(col) : col, x, y, z); body.add(m); return m; };
+  const ring = (r, t, col, y) => { const m = add(new THREE.TorusGeometry(r, t, 8, 40), col, 0, y, 0); m.rotation.x = Math.PI / 2; return m; };
+  if (kind === 'shepherd') {
+    ring(0.352, 0.03, '#A8763C', 0.575); ring(0.36, 0.022, '#C89A5C', 0.53);
+    add(sph(0.05, 10, 8), '#A8763C', 0.06, 0.55, 0.36);
+    for (const [dx, l, rz] of [[0.03, 0.2, 0.15], [0.09, 0.15, -0.12]]) { const m = add(new THREE.CylinderGeometry(0.014, 0.018, l, 6), '#C89A5C', 0.05 + dx, 0.55 - l / 2, 0.4); m.rotation.set(-0.18, 0, rz); }
+    const bag = add(sph(1, 16, 12), '#8A5A33', -0.31, 0.43, 0.22); bag.scale.set(0.105, 0.12, 0.085); // 목자의 주머니
+    const flap = add(sph(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#6E4526', -0.315, 0.45, 0.225); flap.scale.set(0.11, 0.075, 0.092);
+    for (const [x, y, z] of [[-0.37, 0.535, 0.24], [-0.31, 0.55, 0.28], [-0.26, 0.535, 0.25]]) add(sph(0.034, 10, 8), '#C9CDD2', x, y, z); // 매끄러운 돌
+    const cord = add(new THREE.TorusGeometry(0.08, 0.015, 6, 22), '#7A4B26', 0.3, 0.4, 0.3); cord.scale.set(0.72, 1.7, 1); cord.rotation.y = 0.75; // 물매
+    const cup = add(sph(1, 10, 8), '#8A5A33', 0.315, 0.268, 0.315); cup.scale.set(0.055, 0.032, 0.04); cup.rotation.y = 0.75;
+    for (let i = 0; i < 13; i++) { const a = (i / 13) * Math.PI * 2; add(sph(0.075, 10, 8), i % 2 ? '#FFFDF7' : '#F3ECDD', Math.sin(a) * 0.215, 0.865 + (i % 2) * 0.012, Math.cos(a) * 0.205); } // 양털 깃
+  } else {
+    ring(0.35, 0.036, '#E9B63A', 0.585);
+    const gem = add(sph(1, 14, 10), '#D8345F', 0, 0.585, 0.385); gem.scale.set(0.055, 0.05, 0.03);
+    ring(0.175, 0.036, '#E9B63A', 0.905); // 금 목깃
+    for (let i = -3; i <= 3; i++) { const a = i * 0.27, d = 1 - Math.abs(i) / 5; add(sph(i === 0 ? 0.036 : 0.024, 10, 8), i % 2 ? '#F2BE3A' : i === 0 ? '#3FA7C9' : '#FFF3D0', Math.sin(a) * 0.29, 0.84 - d * 0.1, Math.cos(a) * (0.255 + d * 0.055)); } // 목걸이
+    ring(0.521, 0.02, '#E9B63A', 0.062);
+  }
+}
 function torsoGeometry() {
   const pts = TORSO_PTS.map(([x, y]) => new THREE.Vector2(x, y));
   return new THREE.LatheGeometry(pts, 36, Math.PI, Math.PI * 2);
@@ -1244,8 +1409,9 @@ export class Avatar {
     const av = this.data;
     const skinC = colorOf(av, 'skin');
     const skin = ctoon(skinC, { bumpScale: 0.4 });
-    const clothC = colorOf(av, 'outfitColor');
-    const clothTex = clothTexture(av);
+    const story = STORY[av.outfit] ? av.outfit : null; // 성경 이야기 옷은 정해진 색과 무늬
+    const clothC = story ? STORY[story].cloth : colorOf(av, 'outfitColor');
+    const clothTex = story ? storyCloth(story) : clothTexture(av);
     const clothMat = clayMat({ map: clothTex });
     this.ownTextures.push(clothTex);
     this.ownMaterials.push(clothMat);
@@ -1257,11 +1423,11 @@ export class Avatar {
     const sleeveMat = av.outfit === 'overall' || av.outfit === 'jumper' ? ctoon('#FFF6E6') : av.outfit === 'sailor' || av.outfit === 'vest' ? ctoon('#FFFDF7') : av.outfit === 'pajama' ? clothMat : plain;
     // 다리: 한 벌 옷은 예전 그대로, 따로 입으면 하의에 따라 (반바지·치마는 맨다리)
     let legMat;
-    if (one) legMat = ['dress', 'robe'].includes(av.outfit) ? skin : av.outfit === 'pajama' ? clothMat : ctoon(['overall', 'hero'].includes(av.outfit) ? clothC : bottomC);
+    if (one) legMat = ['dress', 'robe', 'shepherd', 'queen'].includes(av.outfit) ? skin : av.outfit === 'pajama' ? clothMat : ctoon(['overall', 'hero'].includes(av.outfit) ? clothC : bottomC);
     else legMat = BARE_LEGS.has(bot) || bot === 'long' || bot === 'chima' ? skin : ctoon(bottomC);
-    const shoeMat = ctoon(av.outfit === 'robe' ? '#9A6A43' : colorOf(av, 'shoeColor'));
-    const shoeC = av.outfit === 'robe' ? '#9A6A43' : colorOf(av, 'shoeColor');
-    const soleMat = ctoon(av.outfit === 'robe' ? '#6E4A2E' : shoeC === '#FAF6EC' ? '#D9D3C8' : '#FFF8EE');
+    const shoeC = story ? STORY[story].shoe : av.outfit === 'robe' ? '#9A6A43' : colorOf(av, 'shoeColor');
+    const shoeMat = ctoon(shoeC);
+    const soleMat = ctoon(av.outfit === 'robe' || story === 'shepherd' ? '#6E4A2E' : shoeC === '#FAF6EC' ? '#D9D3C8' : '#FFF8EE');
     const botTex = one ? null : bottomTexture(av);
     const botMat = botTex ? clayMat({ map: botTex, side: THREE.DoubleSide }) : null;
     if (botTex) { this.ownTextures.push(botTex); this.ownMaterials.push(botMat); }
@@ -1334,6 +1500,13 @@ export class Avatar {
         this.body.add(tail);
       }
     }
+    if (story) {
+      const k = STORY_SKIRT[story], tex = storyCloth(`${story}_skirt`), mat = clayMat({ map: tex, side: THREE.DoubleSide });
+      this.ownTextures.push(tex);
+      this.ownMaterials.push(mat);
+      this.body.add(mesh(lathe(k, k[0][1], k[k.length - 1][1]), mat));
+      storyTrim(this.body, story);
+    }
     if (av.outfit === 'raincoat') {
       // 비옷 자락 (엉덩이까지 내려온다)
       const pts = [[0.345, 0.62], [0.375, 0.46], [0.41, 0.3], [0.42, 0.2]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -1389,6 +1562,12 @@ export class Avatar {
       if (av.outfit === 'blouse') { const puff = mesh(sph(1, 14, 10), sleeveMat, 0, -0.04, 0); puff.scale.set(0.135, 0.11, 0.135); pivot.add(puff); } // 퍼프 소매
       else if (short) pivot.add(mesh(sleeveGeo(), sleeveMat, 0, -0.05, 0));
       if (av.outfit === 'jeogori') pivot.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 14), ctoon(['#EF6461', '#9E3B4D', '#F6A2C4'].includes(clothC) ? '#30477F' : '#D6455A'), 0, -0.33, 0)); // 끝동
+      if (story === 'queen') { // 넓은 소매와 금빛 소매 끝
+        pivot.add(mesh(new THREE.CylinderGeometry(0.1, 0.165, 0.2, 18, 1, true), ctoon(clothC, { side: THREE.DoubleSide }), 0, -0.27, 0));
+        const cuff = mesh(new THREE.TorusGeometry(0.163, 0.018, 6, 24), ctoon('#E9B63A'), 0, -0.365, 0);
+        cuff.rotation.x = Math.PI / 2;
+        pivot.add(cuff);
+      }
       if (av.outfit === 'jumper') pivot.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 14), ctoon(shade(clothC, 0.1)), 0, -0.33, 0)); // 소매 시보리
       pivot.add(mesh(handGeo, skin, 0, -0.42, 0));
       this.body.add(pivot);

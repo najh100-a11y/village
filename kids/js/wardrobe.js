@@ -16,6 +16,13 @@ export const WARDROBE = {
   av_sailor: { slot: 'outfit', v: 'sailor', name: '세일러복', price: 6, desc: '넓은 깃과 리본이 달린 옷이에요. 옷 색으로 깃을 물들여요.' },
   av_raincoat: { slot: 'outfit', v: 'raincoat', name: '비옷', price: 6, desc: '모자가 달린 반짝반짝 비옷이에요. 옷 색으로 물들어요.' },
   av_hero: { slot: 'outfit', v: 'hero', name: '영웅 옷', price: 8, desc: '가슴에 별이 빛나는 옷이에요. 망토와 함께 입어 봐요!' },
+  // 성경 이야기 옷 (2026-12-24). 말씀 구절의 도장을 받으면 살 수 있다 (STORY_SETS의 ref. 서버 kids__wear_verse와 같다)
+  av_shepherd: { slot: 'outfit', v: 'shepherd', set: 'david', name: '다윗의 목동 옷', price: 12, desc: '양을 치던 다윗의 옷이에요. 허리에 돌멩이 주머니와 물매를 찼어요(사무엘상 17장 40절).' },
+  av_headwrap: { slot: 'hat', v: 'headwrap', set: 'david', name: '목동 두건', price: 8, desc: '들판에서 양을 돌볼 때 뜨거운 햇볕을 가려 줘요.' },
+  av_harp: { slot: 'back', v: 'harp', set: 'david', name: '다윗의 수금', price: 15, desc: '다윗이 손으로 타던 악기예요(사무엘상 16장 23절). 등에 메고 다녀요.' },
+  av_queen: { slot: 'outfit', v: 'queen', set: 'esther', name: '에스더의 예복', price: 15, desc: '에스더가 왕 앞에 나아갈 때 입은 왕후의 예복이에요(에스더 5장 1절).' },
+  av_royal: { slot: 'hat', v: 'royal', set: 'esther', name: '에스더의 면류관', price: 12, desc: '왕이 에스더의 머리에 씌워 준 면류관이에요(에스더 2장 17절).' },
+  av_mantle: { slot: 'back', v: 'mantle', set: 'esther', name: '왕후의 긴 겉옷', price: 10, desc: '예복 위에 걸쳐요. 가장자리에 금실을 둘렀고 걸으면 길게 나부껴요.' },
   // 머리 모양 (머리 색은 옷장에서 고른 색으로 물든다)
   av_h_cloud: { slot: 'hair', v: 'cloud', name: '뭉게구름 머리', price: 6, desc: '구름처럼 몽실몽실 크게 부푼 곱슬머리예요.' },
   av_h_spacebuns: { slot: 'hair', v: 'spacebuns', name: '양쪽 똥머리', price: 5, desc: '머리 위 양쪽에 동그란 똥머리를 하나씩 올렸어요.' },
@@ -29,6 +36,11 @@ export const WARDROBE = {
   av_h_daenggi: { slot: 'hair', v: 'daenggi', name: '댕기 머리', price: 5, desc: '길게 땋아 내린 머리 끝에 빨간 댕기를 묶었어요. 한복과 잘 어울려요.' },
   av_h_sangtu: { slot: 'hair', v: 'sangtu', name: '상투 머리', price: 4, desc: '머리를 위로 올려 묶고 금빛 동곳을 꽂았어요. 한복과 잘 어울려요.' },
 };
+// 성경 이야기 옷 한 벌: ref 구절의 도장(암송 통과)을 받으면 열린다
+export const STORY_SETS = [
+  { id: 'david', name: '다윗 한 벌', who: '양을 치던 목동 다윗', ref: '시편 23편 1절', items: ['av_shepherd', 'av_headwrap', 'av_harp'] },
+  { id: 'esther', name: '에스더 한 벌', who: '용기를 내어 왕 앞에 나아간 왕후 에스더', ref: '여호수아 1장 9절', items: ['av_queen', 'av_royal', 'av_mantle'] },
+];
 // 칸마다 벗었을 때 돌아가는 값
 export const WEAR_OFF = { hat: 'none', face: 'none', back: 'none', outfit: 'tee', hair: 'short' };
 export const WARDROBE_IDS = Object.keys(WARDROBE);

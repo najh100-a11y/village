@@ -99,7 +99,7 @@ export class Maker {
   // 상점 물건이면 그 이름, 아니면 null
   shopItem(key, v) { return this.shop.on ? wearItem(key, v) : null; }
   // 이 서버에서 쓸 수 있는 상점 물건인지 (머리 모양은 서버가 따로 알려 준다)
-  canShop(id) { return this.shop.on && (WARDROBE[id].slot !== 'hair' || this.shop.hair); }
+  canShop(id) { return this.shop.on && (WARDROBE[id].slot !== 'hair' || this.shop.hair) && (!WARDROBE[id].set || !!this.shop.story); }
   owns(id) { return this.shop.owned[id] > 0; }
 
   ensure3D() {
@@ -299,9 +299,9 @@ export class Maker {
         const locked = item && !this.owns(item);
         const btn = h('button', {
           class: 'tile' + (locked ? ' locked' : ''), type: 'button', 'data-v': id, 'aria-pressed': String(this.avatar[s.key] === id),
-          title: locked ? `열매 상점에서 열매 ${this.shop.prices[item] || WARDROBE[item].price}개로 살 수 있어요 (입어 볼 수는 있어요)` : label,
+          title: locked && (this.shop.locks || {})[item] ? `${this.shop.locks[item]} 말씀을 암송해서 도장을 받으면 살 수 있어요 (입어 볼 수는 있어요)` : locked ? `열매 상점에서 열매 ${this.shop.prices[item] || WARDROBE[item].price}개로 살 수 있어요 (입어 볼 수는 있어요)` : label,
           onclick: () => this.select(s.key, id),
-        }, cv, h('span', {}, label), locked ? h('small', { class: 'lock' }, `🔒 열매 ${this.shop.prices[item] || WARDROBE[item].price}`) : null);
+        }, cv, h('span', {}, label), locked ? h('small', { class: 'lock' }, `🔒 ${(this.shop.locks || {})[item] ? '말씀 도장' : `열매 ${this.shop.prices[item] || WARDROBE[item].price}`}`) : null);
         grid.append(btn);
         if (s.type === 'face') drawPartTile(cv, this.avatar, s.part, id);
         else this.queueThumb(cv, s.part, id);

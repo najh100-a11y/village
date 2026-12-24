@@ -25,7 +25,7 @@ import { PETWEAR } from './petwear-data.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
 import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET, XMAS_IDS, BED_MAX } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
-import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
+import { WARDROBE, WARDROBE_IDS, WEAR_OFF, STORY_SETS } from './wardrobe.js';
 import { ZONES, PLACES } from './portals.js';
 import { COVER_HATS } from './avatar.js';
 import { GIFT, GIFT_MSGS, GIFT_MSG_TEXT, seoulWhen } from './economy.js';
@@ -2838,6 +2838,7 @@ function showNews() {
   if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
   news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
   news.unshift(['walk1224', '새 소식! 마을을 다니는 방법이 새로워졌어요. 화면을 누른 채 끌면 그쪽으로 걷고, 멀리 끌면 달려요. 오른쪽 \'시점\' 단추로 보는 높이를 바꿔요. 큰길 앞 반짝이는 문을 지나면 화면이 바뀌며 놀이동산이나 바닷가 마을에 바로 닿아요. 마을 지도에서도 \'바로 가기\'를 누를 수 있어요!']);
+  if (state.features.story) news.unshift(['story1224', "새 소식! 열매 상점 꾸미기 칸에 '성경 이야기 옷'이 왔어요. 시편 23편 1절을 암송해 도장을 받으면 다윗의 목동 옷과 두건, 수금을 살 수 있고, 여호수아 1장 9절 도장을 받으면 에스더의 예복과 면류관, 긴 겉옷을 살 수 있어요!"]);
   if (state.features.petcare2) news.unshift(['petcare1224', "새 소식! 이제 동물 친구와 산책해요. 열매 상점 동물 칸의 '동물 옷'에서 목줄을 사고, 함께 다니는 동물을 눌러 '산책'을 골라요. 손수건, 모자, 망토, 날개도 입혀 봐요. 날마다 안아 주고 먹이 주고 산책하면 더 친해져서 앉아, 빙글, 폴짝, 데굴, 춤을 차례로 배워요!"]);
   if (state.features.race) news.unshift(['busfour1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 넷까지 타고, 버스가 더 넓어졌어요."]);
   news.unshift(['shadow1224', "새 소식! 이제 마을을 멀리 바라볼 때도 먼 나무와 집에 그림자가 생겨요."]);
@@ -3283,7 +3284,7 @@ function drawShop(body, shop) {
   let rows;
   if (shopTab === 'fw') rows = FW_IDS.filter((id) => id !== 'fw_volley' || f.volley).map((id) => fwRow(id, items[id] || 0, { buy: true, launch: true, shop })); // 10연발은 서버에 있을 때만
   else if (shopTab === 'pet') rows = petShopRows(shop, items, body);
-  else if (shopTab === 'wear') rows = WARDROBE_IDS.filter((id) => WARDROBE[id].slot !== 'hair').map((id) => wearRow(id, shop));
+  else if (shopTab === 'wear') rows = [...(f.story ? storyRows(shop) : []), ...WARDROBE_IDS.filter((id) => WARDROBE[id].slot !== 'hair' && !WARDROBE[id].set).map((id) => wearRow(id, shop))];
   else if (shopTab === 'hair') rows = WARDROBE_IDS.filter((id) => WARDROBE[id].slot === 'hair').map((id) => wearRow(id, shop));
   else if (shopTab === 'sell') rows = sellRows(shop);
   else if (shopTab === 'gift') rows = giftRows(shop);
@@ -3387,7 +3388,52 @@ async function buyRope(id, where) {
 
 // ---------- 꾸미기 물건 (모자, 안경, 날개, 특별한 옷) ----------
 const WEAR_VERB = { hat: '쓰기', face: '쓰기', back: '메기', outfit: '입기', hair: '이 머리로 하기' };
-function wearRow(id, shop) {
+// 성경 이야기 옷 (2026-12-24): 한 벌씩 묶어 보인다. 정해진 구절의 도장을 받으면 살 수 있다 (서버 kids__verse_locks)
+function storyRows(shop) {
+  const items = shop.items || {}, locks = shop.locks || {}, me = normalizeAvatar(state.me && state.me.avatar);
+  const out = [h('p', { class: 'pet-group-note' }, '📖 성경 이야기 옷 · 말씀을 암송해서 도장을 받으면 살 수 있어요')];
+  for (const S of STORY_SETS) {
+    const look = { ...me }, own = S.items.filter((id) => items[id] > 0), locked = S.items.some((id) => locks[id]);
+    for (const id of S.items) look[WARDROBE[id].slot] = WARDROBE[id].v;
+    const pic = h('div', { class: 'story-pic', 'aria-hidden': 'true' });
+    for (const view of ['body', 'back']) { const src = avatarThumb(look, view); if (src) pic.append(h('img', { src, alt: '' })); }
+    const wearing = S.items.every((id) => me[WARDROBE[id].slot] === WARDROBE[id].v);
+    const act = locked ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); goPlace('memory'); } }, '📖 암송하러 가기')
+      : own.length === S.items.length && !wearing ? h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => wearSet(S) }, '한 벌 모두 입기') : null;
+    out.push(h('div', { class: 'story-set' + (locked ? ' locked' : '') }, pic,
+      h('div', { class: 'story-txt' }, h('b', {}, S.name), h('p', {}, S.who),
+        h('p', { class: 'story-lock' }, locked ? `🔒 ${S.ref} 도장을 받으면 열려요` : `✅ ${S.ref} 도장으로 열었어요 · ${own.length}/${S.items.length}가지`), act)),
+      ...S.items.map((id) => wearRow(id, shop, locks[id])));
+  }
+  out.push(h('p', { class: 'pet-group-note' }, '옷 모양은 성경에 자세히 나오지 않아서 상상해서 만들었어요. 한 가지씩 다른 옷과 섞어 입어도 돼요.'), h('p', { class: 'pet-group-note' }, '👗 다른 꾸미기'));
+  return out;
+}
+async function wearSet(S) {
+  if (wearBusy || !state.me) return;
+  wearBusy = true;
+  try {
+    const av = normalizeAvatar(state.me.avatar);
+    for (const id of S.items) av[WARDROBE[id].slot] = WARDROBE[id].v;
+    await saveLook(av);
+    village.celebrate();
+    toast(`${josa(S.name, '을', '를')} 모두 입었어요! 정말 멋져요.`, 3000);
+    redrawShop();
+  } catch (e) {
+    if (e.code === 'SESSION') { sessionLost(); return; }
+    toast(message(e), 3000);
+  } finally { wearBusy = false; }
+}
+// 모습을 저장하고 내 주민과 친구들 화면에 바꾼다
+async function saveLook(av) {
+  const pet = state.me.pet, pets = state.me.pets;
+  state.me = await rpc('kids_save_avatar', { p_token: token(), p_avatar: av, p_village_name: state.me.village_name });
+  if (state.me && !('pet' in state.me)) { state.me.pet = pet; state.me.pets = pets; } else takeMyPets(state.me);
+  village.setPlayer(state.me.avatar);
+  village.setHome(state.me.village_name, normalizeAvatar(state.me.avatar));
+  if (net) net.send('av', {});
+  updateHud();
+}
+function wearRow(id, shop, lock = null) {
   const it = WARDROBE[id];
   const owned = (shop.items || {})[id] > 0;
   const me = normalizeAvatar(state.me && state.me.avatar);
@@ -3397,7 +3443,8 @@ function wearRow(id, shop) {
   const src = avatarThumb(look, it.slot === 'back' ? 'back' : it.slot === 'outfit' ? 'body' : it.slot === 'hair' ? 'hair' : 'head');
   if (src) ic.append(h('img', { src, alt: '' }));
   const acts = h('div', { class: 'acts' });
-  if (!owned) acts.append(buyBtn(id, shop, '사기', () => buyWear(id)));
+  if (!owned && lock) acts.append(h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => toast(`${lock} 말씀을 암송해서 도장을 받으면 살 수 있어요.`, 3000) }, `🔒 열매 ${priceOf(id, shop)}개`));
+  else if (!owned) acts.append(buyBtn(id, shop, '사기', () => buyWear(id)));
   else if (!wearing) acts.append(h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => wearNow(id, true) }, WEAR_VERB[it.slot]));
   else if (it.slot === 'outfit') acts.append(h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => { modal.close(); openMaker(false); } }, '옷장에서 갈아입기'));
   else if (it.slot === 'hair') acts.append(h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => { modal.close(); openMaker(false, 'hair'); } }, '옷장에서 머리 바꾸기'));
@@ -3428,13 +3475,7 @@ async function wearNow(id, on, fresh = false) {
   const it = WARDROBE[id];
   try {
     const av = { ...normalizeAvatar(state.me.avatar), [it.slot]: on ? it.v : WEAR_OFF[it.slot] };
-    const pet = state.me.pet, pets = state.me.pets;
-    state.me = await rpc('kids_save_avatar', { p_token: token(), p_avatar: av, p_village_name: state.me.village_name });
-    if (state.me && !('pet' in state.me)) { state.me.pet = pet; state.me.pets = pets; } else takeMyPets(state.me);
-    village.setPlayer(state.me.avatar);
-    village.setHome(state.me.village_name, normalizeAvatar(state.me.avatar));
-    if (net) net.send('av', {});
-    updateHud();
+    await saveLook(av);
     const hatNote = on && it.slot === 'hair' && COVER_HATS.has(av.hat) ? ' 지금 쓴 모자가 머리를 덮어요. 옷장에서 모자를 벗으면 더 잘 보여요.' : '';
     if (on) { village.celebrate(); toast((fresh ? `${josa(it.name, '을', '를')} 샀어요! 정말 잘 어울려요.` : `${josa(it.name, '으로', '로')} 바꿨어요! 정말 잘 어울려요.`) + hatNote, 3200); }
     else toast(`${josa(it.name, '을', '를')} 벗었어요. 옷장에 잘 넣어 둘게요.`, 2400);
@@ -4660,7 +4701,7 @@ async function openMaker(first, tab = null) {
   const wardrobe = !!state.features.wardrobe;
   const shop = wardrobe ? await loadShop() : null;
   let result = await maker.open({ avatar: me.avatar || defaultAvatar(), name: me.village_name || '', first,
-    shop: { on: wardrobe, hair: !!state.features.hair, owned: (shop && shop.items) || {}, prices: (shop && shop.prices) || {} }, tab });
+    shop: { on: wardrobe, hair: !!state.features.hair, owned: (shop && shop.items) || {}, prices: (shop && shop.prices) || {}, story: !!state.features.story, locks: (shop && shop.locks) || {} }, tab });
   while (result) {
     try {
       const pet = state.me && state.me.pet, pets = state.me && state.me.pets;

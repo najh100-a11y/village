@@ -5,7 +5,7 @@ import { FISH, FRIDGE as FRIDGE_IDS, RECIPES } from './play-data.js';
 import { toJpeg } from './images.js';
 import { cleanChat } from './chatfilter.js';
 import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, VEG_IDS, FLOWER_IDS, CROP_IDS, SPACES, BUILD_IDS, WALLS, FLOORS, INDOOR, cleanRooms, migrateLayout, XMAS_SET, BED_MAX } from './homeitems.js';
-import { WARDROBE, WARDROBE_IDS, wearItem } from './wardrobe.js';
+import { WARDROBE, WARDROBE_IDS, wearItem, STORY_SETS } from './wardrobe.js';
 import { PETWEAR, PETWEAR_IDS, PW_SLOTS, BOND_POINTS } from './petwear-data.js';
 import { SELL_BUNDLE, SELL_DAY_DEFAULT, GIFT, GIFT_MSGS, SALES, salePrice } from './economy.js';
 import { TREASURES } from './beach-data.js';
@@ -441,7 +441,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, booth: true, steps: 2 }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1397,7 +1397,16 @@ export class DemoBackend {
     const prices = Object.fromEntries(Object.entries(ITEM_PRICE).map(([k, p]) => [k, salePrice(p, sale)]));
     return { fruits: this.child(me).fruits, items, sale, sale_event: ev && ev.active ? ev : null, prices, base: { ...ITEM_PRICE }, pet: this.child(me).pet || null,
       pets: petsJson(this.child(me)), pet_names: { ...(this.child(me).pet_names || {}) }, gift_left: this.giftLeft(me),
-      pet_gift_left: this.petGiftLeft(me), sell: this.sellInfo(me), looks: { ...((this.db.vlooks || {})[me] || {}) }, resale: this.vehResale(me) };
+      pet_gift_left: this.petGiftLeft(me), sell: this.sellInfo(me), looks: { ...((this.db.vlooks || {})[me] || {}) }, resale: this.vehResale(me), locks: this.verseLocks(me) };
+  }
+  // 성경 이야기 옷: 구절의 도장을 아직 못 받아 잠긴 물건 (서버 kids__verse_locks와 같다)
+  verseLocks(me) {
+    const out = {}, mem = this.child(me).memory || {};
+    for (const S of STORY_SETS) {
+      const v = this.db.verses.find((x) => x.ref === S.ref && x.is_published);
+      if (v && !(mem[v.id] && mem[v.id].passed)) for (const id of S.items) out[id] = S.ref;
+    }
+    return out;
   }
   // ---------- 탈것 되팔기: 살 때 실제로 낸 값의 절반 (서버 kids__veh_resale, kids_vehicle_sell과 같다) ----------
   vehResale(me) {
@@ -1452,6 +1461,7 @@ export class DemoBackend {
     const veh = String(p_item || '').startsWith('vh_') || String(p_item || '').startsWith('vp_'); // 탈것과 부품은 한 번만
     const n = pet || wear || house || rope || veh || pw || p_item === XMAS_SET.id ? 1 : p_n || 1;
     if (!price || n < 1 || n > 5) fail('BAD_ITEM');
+    if (this.verseLocks(me)[p_item]) fail('NEED_VERSE');
     this.db.items = this.db.items || {};
     const bag = this.db.items[me] || (this.db.items[me] = {});
     // 성탄 꾸미기 세트: 여덟 가지를 하나씩 (세트 자체는 가방에 남지 않는다)
