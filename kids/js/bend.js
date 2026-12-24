@@ -141,8 +141,9 @@ export function tessellate(root) {
     const ng = users.get(g) > 1 ? new THREE.BufferGeometry() : g; // 여러 곳이 같이 쓰는 모양은 따로 떼어 낸다
     names.forEach((n, j) => { const x = A[j], na = new THREE.BufferAttribute(new x.array.constructor(out[j]), x.itemSize, x.normalized); ng.setAttribute(n, na); });
     ng.setIndex(res);
+    const grouped = g.groups.length > 0; // 지우기 전에 봐 둔다 (ng와 g가 같은 모양일 때 묶음이 사라져 풀밭이 그려지지 않았다. 2026-12-25 고침)
     ng.clearGroups();
-    if (g.groups.length) for (const q of groups) ng.addGroup(...q);
+    if (grouped) for (const q of groups) ng.addGroup(...q);
     ng.computeBoundingBox(); ng.computeBoundingSphere();
     if (ng !== g) { o.geometry = ng; users.set(g, users.get(g) - 1); } else g.dispose(); // 벌써 그린 적이 있으면 새 점으로 다시 올린다
     meshes += 1;
