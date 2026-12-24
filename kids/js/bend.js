@@ -3,14 +3,14 @@
 // 그림만 휘고 셈은 그대로다: 걷기, 부딪힘, 그림자, 친구에게 보내는 자리는 모두 평평한 땅에서 셈한다.
 // 내려가는 깊이 = k × (화면 안쪽으로 주민에게서 떨어진 거리)². 주민이 선 곳은 0이라 발밑은 그대로다.
 //  - 셰이더: 모든 재질의 점 셈(project_vertex, sprite)에 한 번 끼운다. 그림자 지도를 그리는 재질에는 끼우지 않는다.
-//  - 큰 세모는 점이 모자라 휘지 않으므로 처음 지을 때 안쪽 방향으로 잘게 나눈다(tessellate).
+//  - 큰 세모는 점이 모자라 휘지 않으므로 처음 지을 때 잘게 나눈다(tessellate).
 //  - 화면 밖이라 그리지 않던 것이 휘어서 보일 수 있어서, 그릴지 고르는 셈(Frustum)도 휜 자리로 다시 본다.
 //  - 이름표(HTML)와 누르기(광선)는 bendDrop으로 같은 만큼 맞춘다.
 import * as THREE from './three.module.min.js';
 
 export const BEND_K = 0.0062; // 보통 시점에서 지평선이 주민 앞 31m쯤이다
-// 큰 세모를 나누는 길이. 길과 물건은 3(어긋남 0.014m), 넓은 땅은 4.5(0.03m), 바다는 14. 어긋나면 늘 조금 낮아지므로 길이 땅 밑으로 묻히지 않는다
-const stepOf = (span) => (span > 300 ? 14 : span > 150 ? 4.5 : 3);
+// 큰 세모를 나누는 길이. 길과 물건은 3(어긋남 0.014m), 넓은 땅은 5.4(0.045m), 바다는 17. 어긋나면 늘 조금 낮아지므로 길이 땅 밑으로 묻히지 않는다
+const stepOf = (span) => (span > 300 ? 17 : span > 150 ? 5.4 : 3);
 const U = { x: 0, y: 0, z: 0, w: 0 }; // x 휘는 세기, y 카메라에서 주민까지 수평 거리. 모든 재질이 이 하나를 같이 읽는다
 const cam = { on: false, tan: 1, dh: 99, px: 0, py: 0, pz: 0, fx: 0, fz: -1 };
 const GL = `
@@ -91,8 +91,8 @@ export function bendHit(ray, y0 = 0, far = 90) {
   return -1;
 }
 
-// 큰 세모 나누기: 월드에서 남북(z) 길이가 stepOf보다 긴 변을 반으로 나누기를 되풀이한다. 같은 변은 같은 곳에서 나뉘어 틈이 생기지 않는다.
-// 카메라가 늘 남쪽에서 북쪽을 보므로 남북 길이만 본다
+// 큰 세모 나누기: 월드에서 땅에 누인 길이가 stepOf보다 긴 변을 반으로 나누기를 되풀이한다. 같은 변은 같은 곳에서 나뉘어 틈이 생기지 않는다.
+// 처음에는 남북 길이만 보았는데, 시점을 옆으로 돌려도 땅이 휘게 동서 길이도 본다 (2026-12-25)
 export function tessellate(root) {
   root.updateMatrixWorld(true);
   const users = new Map();
@@ -104,17 +104,17 @@ export function tessellate(root) {
     if (!P || P.isInterleavedBufferAttribute || Object.keys(g.morphAttributes).length) return;
     if (!g.boundingBox) g.computeBoundingBox();
     const e = o.matrixWorld.elements, bb = g.boundingBox;
-    const span = Math.abs(e[2]) * (bb.max.x - bb.min.x) + Math.abs(e[6]) * (bb.max.y - bb.min.y) + Math.abs(e[10]) * (bb.max.z - bb.min.z);
-    const step = stepOf(span);
-    if (!(span > step)) return;
+    const wide = (q) => Math.abs(e[q]) * (bb.max.x - bb.min.x) + Math.abs(e[q + 4]) * (bb.max.y - bb.min.y) + Math.abs(e[q + 8]) * (bb.max.z - bb.min.z);
+    const sx = wide(0), sz = wide(2), step = stepOf(Math.min(sx, sz)); // 좁고 긴 길은 어느 쪽으로 뻗어도 잘게
+    if (!(Math.max(sx, sz) > step)) return;
     const names = Object.keys(g.attributes), A = names.map((n) => g.attributes[n]);
     if (A.some((x) => x.isInterleavedBufferAttribute || x.isInstancedBufferAttribute)) return;
     const n0 = P.count, idx = g.index ? g.index.array : null, count = idx ? idx.length : n0;
-    const Z = new Array(n0);
-    for (let i = 0; i < n0; i++) Z[i] = e[2] * P.getX(i) + e[6] * P.getY(i) + e[10] * P.getZ(i);
+    const X = new Array(n0), Z = new Array(n0), far = (a, b) => Math.hypot(X[a] - X[b], Z[a] - Z[b]);
+    for (let i = 0; i < n0; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); X[i] = e[0] * x + e[4] * y + e[8] * z; Z[i] = e[2] * x + e[6] * y + e[10] * z; }
     const get = (i) => (idx ? idx[i] : i);
     let big = false;
-    for (let i = 0; i + 2 < count && !big; i += 3) { const a = Z[get(i)], b = Z[get(i + 1)], c = Z[get(i + 2)]; big = Math.max(a, b, c) - Math.min(a, b, c) > step; }
+    for (let i = 0; i + 2 < count && !big; i += 3) { const a = get(i), b = get(i + 1), c = get(i + 2); big = Math.max(far(a, b), far(b, c), far(c, a)) > step; }
     if (!big) return;
     const out = A.map((x) => Array.from(x.array)), mid = new Map(), res = [], groups = [];
     const half = (a, b) => {
@@ -122,13 +122,14 @@ export function tessellate(root) {
       let m = mid.get(k);
       if (m !== undefined) return m;
       m = Z.length;
+      X.push((X[a] + X[b]) / 2);
       Z.push((Z[a] + Z[b]) / 2);
       A.forEach((x, j) => { const s = x.itemSize, o2 = out[j]; for (let q = 0; q < s; q++) { const v = (o2[a * s + q] + o2[b * s + q]) / 2; o2.push(x.array instanceof Float32Array ? v : Math.round(v)); } });
       mid.set(k, m);
       return m;
     };
     const tri = (a, b, c) => {
-      const ab = Math.abs(Z[a] - Z[b]), bc = Math.abs(Z[b] - Z[c]), ca = Math.abs(Z[c] - Z[a]), M = Math.max(ab, bc, ca);
+      const ab = far(a, b), bc = far(b, c), ca = far(c, a), M = Math.max(ab, bc, ca);
       if (M <= step) { res.push(a, b, c); return; }
       if (M === ab) { const m = half(a, b); tri(a, m, c); tri(m, b, c); } else if (M === bc) { const m = half(b, c); tri(a, b, m); tri(a, m, c); } else { const m = half(c, a); tri(a, b, m); tri(m, b, c); }
     };

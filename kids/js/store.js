@@ -212,6 +212,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     ed.el = h('div', { class: 'store-edit', role: 'dialog', 'aria-label': '가게 꾸미기' });
     ed.bg = h('div', { class: 'store-edit-bg', onclick: () => { if (ed) { ed.sel = -1; ed.hold = null; drawEdit(); } } });
     document.body.append(ed.bg, ed.el);
+    ed.face = village.faceView(0); // 꾸미는 동안에는 가게 앞에서 본다
     ed.zoom = village.view.play.zoom; village.setZoom(innerWidth < innerHeight ? 0.95 : 0.8);
     document.body.classList.add('store-editing');
     drawEdit();
@@ -273,7 +274,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
   async function endEdit(quiet = false) {
     if (!ed) return;
     const e = ed;
-    e.el.remove(); e.bg.remove(); document.body.classList.remove('store-editing'); village.setZoom(e.zoom || 1); village.shiftView(0);
+    e.el.remove(); e.bg.remove(); document.body.classList.remove('store-editing'); village.setZoom(e.zoom || 1); village.shiftView(0); village.faceView(e.face || 0);
     if (e.dirty) {
       busy = false;
       ed = null;
@@ -314,5 +315,5 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     if (p.to && p.to === me() && p.g && GOODS[p.g]) { toast(`🏪 ${josa(name || '친구', '이', '가')} 내 가게에서 ${josa(GOODS[p.g].name, '을', '를')} 샀어요!`, 4200); sfx.fruit(); }
     if (!ed && !busy && (inMarket() || p.to === me())) load().then(() => { if (body && body.isConnected && modal.isOpen && !stopGame) redraw(); }).catch(() => {});
   }
-  return { load, onDoor, promptAct, mission, openMine, onNet, endEdit, get editing() { return !!ed; }, get data() { return data; }, reset: () => { if (ed) { ed.el.remove(); ed.bg.remove(); village.shiftView(0); ed = null; document.body.classList.remove('store-editing'); } data = null; if (village.storeIsle) village.storeIsle.update({ stores: [] }); } };
+  return { load, onDoor, promptAct, mission, openMine, onNet, endEdit, get editing() { return !!ed; }, get data() { return data; }, reset: () => { if (ed) { ed.el.remove(); ed.bg.remove(); village.shiftView(0); village.faceView(ed.face || 0); ed = null; document.body.classList.remove('store-editing'); } data = null; if (village.storeIsle) village.storeIsle.update({ stores: [] }); } };
 }

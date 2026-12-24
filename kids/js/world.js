@@ -4011,11 +4011,16 @@ export class Village {
     const map = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
     window.addEventListener('keydown', (e) => {
       if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-      // Q, E: 옆으로 돌리기 / R, F: 위아래 / +, -: 가까이·멀리
+      // Z, X: 밖에서 옆으로 돌리기 / Q, E: 집과 놀이에서 돌리기 / R, F: 위아래 / +, -: 가까이·멀리
       const v = this.viewNow();
       if (v && !this.paused) {
-        if (e.code === 'KeyQ') { v.yaw += 0.12; this.viewChanged(); }
-        if (e.code === 'KeyE') { v.yaw -= 0.12; this.viewChanged(); }
+        if (this.roaming()) { // 밖에서는 시점 단추처럼 한 칸씩 (Q는 오늘 미션 단추가 쓴다)
+          if (e.code === 'KeyZ' && !e.repeat) this.turnView(-1);
+          if (e.code === 'KeyX' && !e.repeat) this.turnView(1);
+        } else {
+          if (e.code === 'KeyQ') { v.yaw += 0.12; this.viewChanged(); }
+          if (e.code === 'KeyE') { v.yaw -= 0.12; this.viewChanged(); }
+        }
         if (e.code === 'KeyR') this.addElev(0.08);
         if (e.code === 'KeyF') this.addElev(-0.08);
         if (e.code === 'Equal' || e.code === 'NumpadAdd') this.setZoom(v.zoom * 0.9);
@@ -4122,9 +4127,28 @@ export class Village {
     this.viewChanged();
   }
   // ---------- 밖에서 보는 시점 (2026-12-24) ----------
-  // 동물 마을 게임처럼 밖에서는 늘 남쪽에서 북쪽을 본다. 옆으로는 돌지 않고 위아래만 세 단계로 고른다 (TILTS).
-  // 두 손가락으로 비틀거나 Q·E로 잠깐 둘러볼 수는 있고, 걷기 시작하면 제자리로 돌아온다. 집 안에서는 예전처럼 돌려 본다
+  // 동물 마을 게임처럼 밖에서는 남쪽에서 북쪽을 보고, 위아래는 세 단계로 고른다 (TILTS).
+  // 옆으로는 시점 돌리기 단추(자판 Z·X)로 45도씩 돌린다 (2026-12-25, 건의함 158·159번. 목사님 결정). 돌린 방향(turnBase)은 걸어도, 문을 지나도 그대로고 '처음 시점'으로 되돌린다.
+  // 두 손가락으로 비틀거나 마우스 오른쪽 단추로 끌면 잠깐 둘러보고, 걷기 시작하면 돌려 둔 방향으로 돌아온다. 집 안에서는 예전처럼 돌려 본다
   roaming() { return this.mode === 'play' && !this.atHome; }
+  // 시점 돌리기: dir 1이면 오른쪽을, -1이면 왼쪽을 본다. 비틀어 둔 화면이면 가장 가까운 눈금에서 한 칸
+  turnView(dir) {
+    if (!this.roaming() || !this.player) return;
+    const s = Math.PI / 4, v = this.view.play, from = this.turnGoal != null ? this.turnGoal : v.yaw;
+    this.turnGoal = (Math.round(from / s) - Math.sign(dir)) * s;
+    this.turnBase = Math.abs(wrapAng(this.turnGoal)) < 0.01 ? 0 : wrapAng(this.turnGoal);
+    this.viewChanged();
+  }
+  // 돌리는 동안 화면이 부드럽게 따라간다 (updateCamera에서 프레임마다)
+  turnTick(dt) {
+    const v = this.view.play;
+    if (this.rotating) this.turnGoal = null; // 손으로 비틀면 그쪽이 먼저다
+    if (this.turnGoal == null) return;
+    const d = this.turnGoal - v.yaw;
+    if (Math.abs(d) < 0.004) { v.yaw = this.turnBase; this.turnGoal = null; this.viewChanged(); } else v.yaw += d * (1 - Math.exp(-dt * 9));
+  }
+  // 단추 없이 방향을 정한다 (가게 꾸미기가 잠깐 앞을 보게 할 때). 지금까지 보던 방향을 돌려준다
+  faceView(yaw) { const old = this.turnBase || 0; this.turnBase = yaw; this.turnGoal = this.view.play.yaw + wrapAng(yaw - this.view.play.yaw); return old; }
   setTilt(i) {
     this.tilt = Math.max(0, Math.min(TILTS.length - 1, i | 0));
     this.view.play.elev = 0;
@@ -4133,14 +4157,16 @@ export class Village {
   }
   nextTilt() { this.setTilt(((this.tilt == null ? 1 : this.tilt) + 1) % TILTS.length); }
   isDefaultView(v = this.viewNow()) {
-    return !v || (Math.abs(v.yaw) < 0.02 && Math.abs(v.elev) < 0.02 && Math.abs(v.zoom - 1) < 0.02);
+    return !v || (Math.abs(v.yaw) < 0.02 && !(this.roaming() && this.turnBase) && Math.abs(v.elev) < 0.02 && Math.abs(v.zoom - 1) < 0.02);
   }
   viewChanged() { if (this.on.onViewChange) this.on.onViewChange(!this.isDefaultView(), this.canMap(), this.isMapView()); }
   resetView() {
     const v = this.viewNow();
     if (!v) return;
     // 같은 방향으로 가장 가깝게 돌아오도록 yaw를 -π~π로 맞춘 뒤 0으로
-    v.yaw = 0; v.elev = 0; v.zoom = 1;
+    if (this.roaming() && Math.abs(wrapAng(v.yaw)) > 0.02) { v.yaw = wrapAng(v.yaw); this.turnGoal = 0; } else { v.yaw = 0; this.turnGoal = null; }
+    this.turnBase = 0;
+    v.elev = 0; v.zoom = 1;
     this.viewChanged();
   }
   // look을 중심으로 base 위치를 시점(v)만큼 돌리고 당긴 카메라 위치.
@@ -4151,13 +4177,14 @@ export class Village {
     const len = Math.hypot(ox, oy, oz) || 1;
     const el0 = Math.atan2(oy, Math.hypot(ox, oz));
     this.baseElev = el0;
-    const yaw = Math.atan2(ox, oz) + v.yaw;
+    let yaw = Math.atan2(ox, oz) + v.yaw;
     let el = THREE.MathUtils.clamp(el0 + v.elev, 0.14, 1.47);
     let d = len * v.zoom;
     const from = mapFrom(this.mode);
     let m = 0;
     if (lookOut && v.zoom > from) {
       m = THREE.MathUtils.smoothstep(v.zoom, from, MAP_ZOOM);
+      if (v === this.view.play || this.mode === 'play') yaw -= wrapAng(this.turnBase || 0) * m; // 지도 보기는 늘 북쪽이 위
       el += (Math.max(el, 1.2) - el) * m;
       d = len * from + (Math.max(len * from, this.mapFit(yaw, el)) - len * from) * m;
       const MA = this.mapArea();
@@ -4641,11 +4668,13 @@ export class Village {
     this.via = [];
     this.viaFor = null;
     this.keys.clear();
-    this.view.play = { yaw: 0, elev: 0, zoom: 1 };
+    const yw = this.atHome ? 0 : this.turnBase || 0; // 돌려 둔 방향은 집에 다녀와도 그대로
+    this.turnGoal = null;
+    this.view.play = { yaw: yw, elev: 0, zoom: 1 };
     if (this.player) {
-      const p = this.player.root.position;
-      this.camLook.set(p.x, 0.6, p.z - 3.2);
-      this.camPos.set(p.x, 16, p.z + 15);
+      const p = this.player.root.position, s = Math.sin(yw), c = Math.cos(yw);
+      this.camLook.set(p.x - s * 3.2, 0.6, p.z - c * 3.2);
+      this.camPos.set(p.x + s * 15, 16, p.z + c * 15);
     }
     this.nearDoor = null;
     if (this.on.onNearDoor) this.on.onNearDoor(null);
@@ -5504,6 +5533,7 @@ export class Village {
       // 그네를 타면 흔들리는 주민 대신 그네 가운데를 본다 (화면이 같이 흔들리지 않게)
       const p = (this.sitting && this.sitting.swing && this.sitting.swing.focus) || (this.sliding && this.sliding.focus) || this.player.root.position;
       const v0 = this.view.play;
+      this.turnTick(dt);
       // 불꽃놀이를 할 때는 잠깐 하늘을 올려다본다
       this.lookUpT = Math.max(0, (this.lookUpT || 0) - dt);
       this.skyLook = (this.skyLook || 0) + ((this.lookUpT > 0 ? 1 : 0) - (this.skyLook || 0)) * Math.min(1, dt * 2.5);
@@ -5518,8 +5548,8 @@ export class Village {
       const TS = this.tiltS;
       const v = { yaw: v0.yaw, zoom: v0.zoom, elev: v0.elev - sky * 0.45 + he + TS.e };
       const near = Math.min(1, v.zoom);
-      // 땅이 휘는 세기: 돌려 보거나 멀리서 볼수록 약하게, 지도 보기에서는 평평하게
-      this.bendWant = this.atHome ? 0 : BEND_K * TS.k * (1 - THREE.MathUtils.smoothstep(Math.abs(wrapAng(v.yaw)), 0.12, 0.6)) * (1 - (this.mapT || 0)) / Math.max(1, v.zoom) ** 1.6;
+      // 땅이 휘는 세기: 멀리서 볼수록 약하게, 지도 보기에서는 평평하게. 어느 쪽을 보아도 같다 (땅을 동서로도 잘게 나누어서. 2026-12-25)
+      this.bendWant = this.atHome ? 0 : BEND_K * TS.k * (1 - (this.mapT || 0)) / Math.max(1, v.zoom) ** 1.6;
       // 내 집 방 안 (2026-12-06): 방에 들어가면 그 방을 가까이, 조금 더 위에서 본다 (방 가운데 쪽으로 반쯤 옮겨 방 하나가 화면에 차게)
       const room = this.atHome && this.homeSpace && this.mode === 'play' && !this.homeSpace.fx && !this.sitting && !this.sliding ? this.homeSpace.roomAt(p) : null;
       this.roomK = (this.roomK || 0) + ((room ? 1 : 0) - (this.roomK || 0)) * Math.min(1, dt * 3);
@@ -5538,7 +5568,7 @@ export class Village {
       const up = 15.4 / 23.83 + 0.16 * rk, back = 18.2 / 23.83 - 0.1 * rk; // 방 안에서는 조금 더 내려다본다 (벽에 덜 가리게)
       const base = this.wantPos.set(this.wantLook.x, this.wantLook.y + up * dist, this.wantLook.z + back * dist);
       this.orbit(this.wantLook.clone(), base.clone(), v, this.wantPos, this.wantLook);
-      const k = this.rotating ? 14 : 4;
+      const k = this.rotating || this.turnGoal != null ? 14 : 4;
       this.camPos.lerp(this.wantPos, 1 - Math.exp(-dt * k));
       this.camLook.lerp(this.wantLook, 1 - Math.exp(-dt * Math.max(6, k)));
     } else {
@@ -5797,10 +5827,11 @@ export class Village {
         }
       }
       if (moving && this.on.onMove) this.on.onMove();
-      if (moving && !this.atHome && !this.rotating && this.view.play.yaw) { // 둘러보던 화면은 걷기 시작하면 북쪽을 보는 제자리로
-        const y = wrapAng(this.view.play.yaw);
-        this.view.play.yaw = Math.abs(y) < 0.01 ? 0 : y * Math.exp(-dt * 2.6);
-        if (!this.view.play.yaw) this.viewChanged();
+      const base = this.turnBase || 0;
+      if (moving && !this.atHome && !this.rotating && this.turnGoal == null && this.view.play.yaw !== base) { // 둘러보던 화면은 걷기 시작하면 돌려 둔 방향(처음에는 북쪽)으로
+        const y = wrapAng(this.view.play.yaw - base);
+        this.view.play.yaw = Math.abs(y) < 0.01 ? base : base + y * Math.exp(-dt * 2.6);
+        if (this.view.play.yaw === base) this.viewChanged();
       }
     } else if (this.spd > 0.5 && this.headYaw != null) {
       // 손을 떼면 한 걸음 미끄러지듯 멈춘다 (탈것은 조금 더)
