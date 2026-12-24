@@ -7,7 +7,10 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, waterDY, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY } from './isles.js';
+import { regionOf, clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY } from './isles.js';
+import { Portals, crossed, arrival, FAR } from './portals.js';
+import { installBend, setBend, bendOff, keepBend, bendDrop, bendHit, tessellate, BEND_K } from './bend.js';
+import { Focus } from './focus.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
 const MAP_ZOOM = 4;
@@ -84,6 +87,12 @@ const climbPose = (av) => {
 const slidePose = (av) => { av.legs[0].rotation.x = av.legs[1].rotation.x = -1.45; av.arms[0].rotation.x = av.arms[1].rotation.x = -2.75; };
 // 걷기와 달리기 빠르기 (초당)
 const WALK_SPEED = 5.2, RUN_SPEED = 8.6;
+// 밖에서 보는 시점 세 단계 (2026-12-24): e 처음 각도(40도)에 더할 각도, d 거리 배율, a 주민 앞을 더 보는 거리, k 땅이 휘는 세기 배율.
+// 0 낮게(27도, 하늘과 지평선이 크게 보인다), 1 보통(37도), 2 위에서(63도, 땅이 거의 평평하다)
+const TILTS = [{ e: -0.23, d: 0.86, a: 2.2, k: 1 }, { e: -0.055, d: 0.94, a: 3.0, k: 1 }, { e: 0.4, d: 1.0, a: 1.2, k: 0.35 }];
+const STICK_R = 52; // 끌어서 걷기 손잡이 반지름 (px)
+const SKY_WHITE = new THREE.Color('#FFFFFF');
+const TILT_HOME = { e: 0, d: 1, a: 3.2, k: 0 };
 // 선베드에 누운 자세: 낮은 등받이에 기대 다리를 뻗고 두 손은 배 위에 모은다.
 // 뿌리(root)를 엉덩이 자리에 두고, 몸(발이 원점)을 lean만큼 뒤로 눕힌 뒤 엉덩이가 뿌리에 오도록 당긴다
 const LIE = { lean: Math.PI / 2 - LOUNGER.back, legs: 0.36, y: 0.73, z: 0.08 };
@@ -435,9 +444,12 @@ export class Village {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     applyLook(r); // 빛깔 다듬기: 색 보정과 테두리 빛 (2026-12-09)
+    installBend(); // 둥글게 넘어가는 땅 (2026-12-24). 재질을 처음 만들기 전에
     this.renderer = r;
     const scene = new THREE.Scene();
     this.scene = scene;
+    this.overScene = new THREE.Scene(); // 맨 나중에 겹쳐 그리는 것 (큰 이름표)
+    r.info.autoReset = false; // 한 장을 여러 번에 나눠 그리므로 셈은 loop에서 한 번만 비운다
     scene.fog = new THREE.Fog('#A6DDF6', 55, 120);
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 300);
 
@@ -493,6 +505,7 @@ export class Village {
     this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
     this.bigLabels = buildLabels(this); // 특수 건물 지붕 위 큰 이름표 (2026-12-09)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
+    this.portals = new Portals(this, { signMesh }); // 구역 문: 지나면 화면이 바뀌며 옮겨 간다 (2026-12-24)
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
     // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
     if (XMAS_ON) {
@@ -514,6 +527,9 @@ export class Village {
     });
     this.villagers.weather = this.wx.kind;
     this.applyTimeOfDay();
+    this.buildSky();
+    this.tessInfo = tessellate(this.scene); // 큰 땅과 길이 둥글게 휘도록 잘게 나눈다
+    this.sun.shadow.getFrustum().flat = true; // 그림자는 평평한 땅에서 셈한다
     this.bindInput();
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -525,6 +541,50 @@ export class Village {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.clock.getDelta(); });
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
+  }
+
+  // ---------- 하늘 (2026-12-24) ----------
+  // 낮은 시점에서 지평선 위로 보이는 하늘: 지평선 쪽은 밝고 위로 갈수록 하늘빛, 뭉게구름 몇 점. 카메라를 따라다니는 큰 그림 한 장이다
+  buildSky() {
+    const tex = canvasTexture(1024, 512, (x) => {
+      x.clearRect(0, 0, 1024, 512);
+      const g = x.createLinearGradient(0, 512, 0, 0);
+      g.addColorStop(0, 'rgba(255,255,255,.62)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(0.6, 'rgba(255,255,255,.16)'); g.addColorStop(0.8, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+      const r = rng(77);
+      for (const [cx, cy, s] of [[90, 425, 0.5], [250, 396, 0.34], [400, 432, 0.42], [560, 402, 0.52], [700, 428, 0.3], [850, 392, 0.4], [975, 430, 0.46]]) {
+        x.fillStyle = 'rgba(255,255,255,.95)';
+        for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2; x.beginPath(); x.ellipse(cx + a * 62 * s, cy - (1 - a * a) * 20 * s * (0.6 + r() * 0.7), 27 * s, 21 * s, 0, 0, Math.PI * 2); x.fill(); }
+        x.beginPath(); x.ellipse(cx, cy + 4 * s, 82 * s, 15 * s, 0, 0, Math.PI * 2); x.fill();
+      }
+    });
+    tex.wrapS = THREE.RepeatWrapping;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, fog: false, depthWrite: false, depthTest: false, toneMapped: false }) /* 맨 먼저 그려야 해서 불투명 차례에 넣는다 */);
+    m.renderOrder = -50;
+    m.frustumCulled = false;
+    m.userData.noTess = true;
+    m.visible = false;
+    this.scene.add(m);
+    this.sky = m;
+  }
+  tickSky(dt) {
+    const m = this.sky;
+    if (!m) return;
+    const k = this.bendK || 0, on = k > BEND_K * 0.4 && this.mode === 'play' && !this.atHome;
+    m.visible = on;
+    if (!on) return;
+    // 지평선 각도: 카메라에서 휜 땅에 닿는 선 (tan²θ + 4kD·tanθ - 4kH = 0)
+    const c = this.camPos, f = this.skyF || (this.skyF = new THREE.Vector3());
+    f.set(this.camLook.x - c.x, 0, this.camLook.z - c.z).normalize();
+    const P = this.player.root.position, D = (P.x - c.x) * f.x + (P.z - c.z) * f.z, b = 4 * k * D;
+    const tan = (-b + Math.sqrt(b * b + 16 * k * Math.max(1, c.y))) / 2, R = 220, h = 190, w = 380;
+    const d = R - D; // 이 그림도 같은 셰이더로 내려가므로 그만큼 올려 둔다
+    m.position.set(c.x + f.x * R, c.y - tan * R + h * 0.46 + k * d * d, c.z + f.z * R);
+    m.rotation.set(0, Math.atan2(-f.x, -f.z), 0);
+    m.scale.set(w, h, 1);
+    m.material.map.offset.x = (c.x * 0.0006 + this.time * 0.0012) % 1; // 걸으면 구름이 천천히 밀린다
+    m.material.color.copy(this.scene.background).lerp(SKY_WHITE, this.phase === 'day' ? 0.92 : this.phase === 'night' ? 0.16 : 0.5);
+    m.material.opacity = (this.wx && ['cloudy', 'rain', 'storm', 'snow', 'fog'].includes(this.wx.kind) ? 0.55 : 1) * Math.min(1, k / (BEND_K * 0.8));
   }
 
   // ---------- 땅과 바다 ----------
@@ -3364,7 +3424,8 @@ export class Village {
     this.setRemoteSkip(r, p);
     if (r.inHouse) return;
     const pos = r.av.root.position;
-    if (Math.hypot(pos.x - p.x, pos.z - p.z) > 0.6) r.target = new THREE.Vector3(p.x, 0, p.z);
+    if (p.w === 1 && !r.pin) { pos.set(p.x, 0, p.z); this.resolve(pos); r.target = null; for (const f of this.petsOf(id)) f.placed = false; } // 구역 문을 지났다
+    else if (Math.hypot(pos.x - p.x, pos.z - p.z) > 0.6) r.target = new THREE.Vector3(p.x, 0, p.z);
     else r.target = null;
     r.seen = true;
     // 놀이 중인 친구가 자리를 옮기면 그 자리(의자, 낚시터)에 다시 앉힌다
@@ -3585,14 +3646,15 @@ export class Village {
     this.on.onLocalMove(msg);
     this.net = { moving: true, sent: this.time, tx, tz, run, v, vl, vx };
   }
-  isRunning() { return !this.hungry && !!(this.running || this.shiftRun); } // 배고프면 달리지 못한다 (2026-12-08)
+  isRunning() { return !this.hungry && !!(this.running || this.shiftRun || (this.stick && this.stick.run)); } // 배고프면 달리지 못한다 (2026-12-08)
   setHungry(on) { this.hungry = !!on; }
   setRunning(on) { this.running = !!on; }
-  reportStop() {
+  // jump: 구역 문으로 옮겨 왔다. 친구 화면에서도 미끄러지지 않고 바로 옮겨 선다
+  reportStop(jump) {
     if (!this.on.onLocalStop || !this.player) return;
     const p = this.atHome && this.homeSpot() ? this.homeSpot() : this.player.root.position;
     const v = this.rideNow(), vl = v ? this.rideLookNow() : '', vx = this.rideSkipNow();
-    this.on.onLocalStop({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(v ? { v } : {}), ...(vl ? { vl } : {}), ...(vx ? { vx } : {}) });
+    this.on.onLocalStop({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), ...(v ? { v } : {}), ...(vl ? { vl } : {}), ...(vx ? { vx } : {}), ...(jump ? { w: 1 } : {}) });
     this.net = { moving: false, sent: this.time };
     if (this.atHome) this.sendHouse();
   }
@@ -3841,7 +3903,7 @@ export class Village {
   }
   placeLabel(el, pos, yOff) {
     const v = pos.clone();
-    v.y += yOff;
+    v.y += yOff - bendDrop(v.x, v.z);
     v.project(this.camera);
     if (v.z > 1) { el.style.display = 'none'; return; }
     el.style.display = '';
@@ -3863,15 +3925,17 @@ export class Village {
       toGame('down', e);
       if (this.mode === 'game') el.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), rot: e.button === 2 || !this.stickOk() };
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()];
         const v = this.viewNow();
         pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: v ? v.zoom : 1, a: Math.atan2(b.y - a.y, b.x - a.x) };
         down = null;
         rot = null;
+        this.endStick();
       }
     });
+    el.addEventListener('contextmenu', (e) => e.preventDefault()); // 오른쪽 단추로 끌면 둘러본다
     el.addEventListener('pointermove', (e) => {
       if (!pointers.has(e.pointerId)) return;
       toGame('move', e);
@@ -3882,6 +3946,9 @@ export class Village {
         const [a, b] = [...pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         this.setZoom(pinch.z * (pinch.d / Math.max(1, d)));
+        const my = (a.y + b.y) / 2; // 두 손가락을 함께 위아래로 끌면 시점 높이
+        if (pinch.my != null && this.roaming()) this.addElev((my - pinch.my) * 0.003);
+        pinch.my = my;
         const ang = Math.atan2(b.y - a.y, b.x - a.x);
         let da = ang - pinch.a;
         if (da > Math.PI) da -= Math.PI * 2;
@@ -3891,8 +3958,9 @@ export class Village {
         this.rotating = true;
         this.viewChanged();
       } else if (pointers.size === 1 && down) {
-        if (!rot && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12 && !gameOwnsDrag()) rot = { x: e.clientX, y: e.clientY };
-        if (rot) {
+        if (!rot && !this.stick && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12 && !gameOwnsDrag()) { if (down.rot) rot = { x: e.clientX, y: e.clientY }; else this.startStick(down.x, down.y); }
+        if (this.stick) this.moveStick(e.clientX, e.clientY);
+        else if (rot) {
           v.yaw -= (e.clientX - rot.x) * 0.0085;
           this.addElev((e.clientY - rot.y) * 0.006);
           rot = { x: e.clientX, y: e.clientY };
@@ -3905,10 +3973,11 @@ export class Village {
       toGame('up', e);
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinch = null;
-      if (down && e.type === 'pointerup' && !rot) {
+      if (down && e.type === 'pointerup' && !rot && !this.stick) {
         const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
         if (moved < 12 && performance.now() - down.t < 600) this.tap(e.clientX, e.clientY);
       }
+      this.endStick();
       if (!pointers.size) { down = null; rot = null; this.rotating = false; }
     };
     el.addEventListener('pointerup', up);
@@ -3938,9 +4007,38 @@ export class Village {
       else if (e.code === 'Space' && this.mode === 'play' && !e.repeat) { e.preventDefault(); this.jump(); }
     });
     window.addEventListener('keyup', (e) => { if (map[e.code]) this.keys.delete(map[e.code]); if (e.key === 'Shift') this.shiftRun = false; });
-    window.addEventListener('blur', () => { this.keys.clear(); this.shiftRun = false; });
+    window.addEventListener('blur', () => { this.endStick(); this.keys.clear(); this.shiftRun = false; });
     // Shift를 누르고 있으면 달린다
     window.addEventListener('keydown', (e) => { if (e.key === 'Shift') this.shiftRun = true; });
+  }
+
+  // ---------- 끌어서 걷기 (2026-12-24) ----------
+  // 화면 아무 데나 누른 채 끌면 그 자리에 둥근 손잡이가 생기고, 끈 쪽으로 걷는다. 조금 끌면 천천히, 테두리 밖까지 끌면 달린다.
+  // 짧게 누르면 예전처럼 그곳으로 걸어가거나 물건을 고른다. 둘러보기(돌리기)는 두 손가락이나 마우스 오른쪽 단추로 한다
+  stickOk() { return this.mode === 'play' && !this.paused && !!this.player && !document.body.classList.contains('home-editing') && !document.body.classList.contains('home-looking') && !(this.mapT > 0.05); }
+  startStick(x, y) {
+    if (!this.stickOk()) return;
+    this.stick = { x0: x, y0: y, x: 0, y: 0, m: 0, run: false };
+    this.target = null;
+    if (this.on.onStick) this.on.onStick('start', x, y);
+  }
+  moveStick(x, y) {
+    const st = this.stick;
+    if (!st) return;
+    if (!this.stickOk()) { this.endStick(); return; }
+    const dx = x - st.x0, dy = y - st.y0, d = Math.hypot(dx, dy) || 1, R = STICK_R;
+    st.m = d < 9 ? 0 : Math.min(1, 0.35 + (0.65 * (d - 9)) / (R - 9));
+    st.x = dx / d; st.y = dy / d;
+    st.run = d > R * 1.45;
+    if (d > R * 2.1) { st.x0 = x - st.x * R * 2.1; st.y0 = y - st.y * R * 2.1; } // 멀리 끌면 손잡이가 따라온다
+    if (st.m > 0) { this.keys.add('stick'); this.target = null; } else this.keys.delete('stick');
+    if (this.on.onStick) this.on.onStick('move', st.x0, st.y0, st.x * Math.min(d, R), st.y * Math.min(d, R), st.run && !this.hungry);
+  }
+  endStick() {
+    if (!this.stick) return;
+    this.stick = null;
+    this.keys.delete('stick');
+    if (this.on.onStick) this.on.onStick('end');
   }
 
   // ---------- 시점 ----------
@@ -3988,9 +4086,25 @@ export class Village {
     const v = this.viewNow();
     if (!v) return;
     const base = this.baseElev == null ? 0.7 : this.baseElev;
+    if (this.roaming()) { // 밖에서는 한 단계씩
+      this.tiltPull = (this.tiltPull || 0) + d;
+      if (Math.abs(this.tiltPull) > 0.15) { this.setTilt((this.tilt == null ? 1 : this.tilt) + Math.sign(this.tiltPull)); this.tiltPull = 0; }
+      return;
+    }
     v.elev = THREE.MathUtils.clamp(v.elev + d, 0.14 - base, 1.47 - base);
     this.viewChanged();
   }
+  // ---------- 밖에서 보는 시점 (2026-12-24) ----------
+  // 동물 마을 게임처럼 밖에서는 늘 남쪽에서 북쪽을 본다. 옆으로는 돌지 않고 위아래만 세 단계로 고른다 (TILTS).
+  // 두 손가락으로 비틀거나 Q·E로 잠깐 둘러볼 수는 있고, 걷기 시작하면 제자리로 돌아온다. 집 안에서는 예전처럼 돌려 본다
+  roaming() { return this.mode === 'play' && !this.atHome; }
+  setTilt(i) {
+    this.tilt = Math.max(0, Math.min(TILTS.length - 1, i | 0));
+    this.view.play.elev = 0;
+    if (this.on.onTilt) this.on.onTilt(this.tilt);
+    this.viewChanged();
+  }
+  nextTilt() { this.setTilt(((this.tilt == null ? 1 : this.tilt) + 1) % TILTS.length); }
   isDefaultView(v = this.viewNow()) {
     return !v || (Math.abs(v.yaw) < 0.02 && Math.abs(v.elev) < 0.02 && Math.abs(v.zoom - 1) < 0.02);
   }
@@ -4105,7 +4219,17 @@ export class Village {
     if (this.mode !== 'play' || this.paused || !this.player) return;
     const ray = this.rayAt(cx, cy);
     if (this.atHome && this.tapHome(ray)) return;
-    const hits = this.atHome ? [] : ray.intersectObjects(this.pickRoots, true);
+    // 휜 땅에서 누르기: 눌러서 닿는 곳이 화면에서 내려간 만큼 줄을 올려서 평평한 땅의 물건과 견준다 (두 번 고쳐 맞춘다)
+    const bent = !this.atHome && (this.bendK || 0) > 1e-4, y0 = ray.ray.origin.y;
+    const lift = (q) => { ray.ray.origin.y = y0 + bendDrop(q.x, q.z); };
+    let hits = [];
+    if (bent) {
+      const t = bendHit(ray.ray), q = new THREE.Vector3();
+      if (t > 0) lift(ray.ray.at(t, q)); else ray.ray.at(40, q);
+      hits = ray.intersectObjects(this.pickRoots, true);
+      if (hits.length) { lift(hits[0].point); const h2 = ray.intersectObjects(this.pickRoots, true); if (h2.length) hits = h2; }
+      if (t > 0) { ray.ray.origin.y = y0; lift(ray.ray.at(t, q)); } else if (!hits.length) return; // 하늘을 눌렀다
+    } else if (!this.atHome) hits = ray.intersectObjects(this.pickRoots, true);
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.pick) o = o.parent;
@@ -4133,7 +4257,7 @@ export class Village {
       // 갯벌 펄은 땅보다 낮다: 누른 곳의 펄 높이로 두 번 고쳐 맞춘다
       for (let k = 0; k < 4 && !onHill; k++) { const gy = groundY(pt.x, pt.z); if (gy > -0.01) break; plane.constant = -gy; if (!ray.ray.intersectPlane(plane, pt)) break; }
       if (this.atHome && this.homeFloor === 1) { plane.constant = -UP_Y; ray.ray.intersectPlane(plane, pt); } // 내 집 2층: 2층 바닥에서
-      this.target = { pos: pt.setY(this.floorY()), action: null };
+      this.target = { pos: pt.setY(this.floorY()), action: null, tap: !(this.mapT > 0.05) }; // tap: 땅을 눌러 걷는다 (지도 보기에서 누른 먼 곳은 화면을 바꿔 옮겨 간다)
       this.showTapMark(pt);
       this.reportMove(pt.x, pt.z);
     }
@@ -4527,6 +4651,63 @@ export class Village {
     this.reportMove(pos.x, pos.z);
     return true;
   }
+  // ---------- 화면을 바꿔 옮겨 가기 (2026-12-24) ----------
+  // 지도, 목록, 미션에서 고른 곳이 멀면(FAR) 그 앞 3.4m쯤에 서서 마저 걸어간다. 땅을 눌러 걷는 것은 그대로 걷는다
+  farTarget(p) {
+    const tg = this.target;
+    if (!tg || tg.tap || tg.warped || this.atHome || this.warping || this.aboard) return false;
+    if (Math.hypot(tg.pos.x - p.x, tg.pos.z - p.z) < FAR) return false;
+    tg.warped = true;
+    const base = Math.atan2(p.z - tg.pos.z, p.x - tg.pos.x), goal = { x: tg.pos.x, z: tg.pos.z };
+    this.resolve(goal);
+    let at = null;
+    for (const r of this.ride ? [5, 4, 3, 2] : [3.4, 2.6, 1.8]) {
+      for (let k = 0; k < 12 && !at; k++) {
+        const a = base + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * (Math.PI / 6), q = { x: goal.x + Math.cos(a) * r, z: goal.z + Math.sin(a) * r };
+        if (this.standable(q.x, q.z) && this.clearLine(q, goal)) at = q;
+      }
+      if (at) break;
+    }
+    if (!at) at = goal;
+    this.startWarp({ x: at.x, z: at.z, yaw: Math.atan2(goal.x - at.x, goal.z - at.z) }, regionOf(goal.x, goal.z), tg);
+    return true;
+  }
+  passDoor(door) { this.startWarp(arrival(door.to, door.id), door.to, null); }
+  // 구역으로 바로 가기 (마을 지도의 '○○로 가기'). 지금 그 구역이면 입구로 간다
+  goZone(id) {
+    const at = arrival(id);
+    if (!at || !this.player || this.mode !== 'play' || this.atHome || this.warping) return false;
+    if (this.aboard) { if (this.on.onBus) this.on.onBus(true, 'walk'); return false; }
+    if (this.sitting) this.standUp(true);
+    if (this.eating) this.cancelEat();
+    this.startWarp(at, id, null);
+    return true;
+  }
+  // 화면을 덮고(on.onWarp) 그사이 at으로 옮긴다. keep: 옮긴 뒤 마저 걸어갈 목적지
+  startWarp(at, zone, keep) {
+    if (this.warping || !at) return;
+    this.warping = true;
+    this.target = keep;
+    this.stuck = 0;
+    const go = () => {
+      this.warping = false;
+      if (!this.player || this.mode !== 'play' || this.atHome) return; // 그사이 놀이나 집으로 들어갔다
+      const p = this.player.root.position, x0 = p.x, z0 = p.z;
+      p.set(at.x, 0, at.z);
+      this.resolve(p);
+      p.y = this.floorY();
+      this.player.root.rotation.set(0, at.yaw, 0);
+      this.shiftCam(p.x - x0, p.z - z0);
+      for (const f of this.petsOf('me')) f.placed = false; // 동물도 바로 곁에
+      this.via = [];
+      this.viaFor = null;
+      this.nearDoor = null;
+      if (this.on.onNearDoor) this.on.onNearDoor(null);
+      if (this.target === keep && keep) this.reportMove(keep.pos.x, keep.pos.z); else this.reportStop(true);
+    };
+    if (this.on.onWarp) this.on.onWarp(zone, go); else go();
+  }
+  shiftCam(dx, dz) { for (const c of [this.camPos, this.camLook, this.wantPos, this.wantLook]) if (c) { c.x += dx; c.z += dz; } }
   // 친구 옆으로 걸어가기
   walkToFriend(id) {
     const r = this.remotes.get(id);
@@ -5036,6 +5217,10 @@ export class Village {
     }
     this.game = ctrl;
     this.mode = 'game';
+    this.endStick();
+    this.spd = 0; this.headYaw = null; this.lean = 0; this.goT = -1;
+    if (this.player) this.player.root.rotation.z = 0;
+    if (this.striding) { this.striding = false; if (this.on.onStride) this.on.onStride(false); }
     this.view.game = { yaw: 0, elev: 0, zoom: 1 };
     this.viewChanged();
     this.target = null;
@@ -5087,7 +5272,8 @@ export class Village {
     requestAnimationFrame(this.loop);
     if (this.paused || document.hidden) return;
     this.fitSize();
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
+    this.easeLoad(raw);
     this.time += dt;
     this.update(dt);
     // 섬 전체를 볼 때는 그림자가 아주 작으니 네 번에 한 번만 다시 그린다 (휴대폰에서 덜 버겁게)
@@ -5096,7 +5282,36 @@ export class Village {
     else sm.autoUpdate = true;
     // 따로 된 장면이 있는 놀이(새벽 동굴)는 그 장면을 그린다. 화면을 다 덮는 2D 놀이(동굴 오락실)를 하는 동안에는 그리지 않는다
     if (this.mode === 'game' && this.game && this.game.skipRender) return;
+    this.camera.updateMatrixWorld();
+    setBend(this.bendK || 0, this.camera, this.player ? this.player.root.position : this.camLook);
+    keepBend();
+    this.renderer.info.reset();
     this.renderer.render(this.mode === 'game' && this.game && this.game.scene ? this.game.scene : this.activeScene(), this.camera);
+    this.drawFocus(dt);
+    if (this.mode === 'play' && !this.atHome) { this.renderer.autoClear = false; this.renderer.render(this.overScene, this.camera); this.renderer.autoClear = true; }
+    bendOff(); // 옷장, 사진관처럼 따로 그리는 그림은 평평하게
+  }
+
+  // 먼 곳은 흐리게 (2026-12-24, js/focus.js). 마을을 돌아다닐 때만: 놀이, 집 안, 마을 전체 보기에서는 또렷하게
+  drawFocus(dt) {
+    const on = !this.noFocus && this.mode === 'play' && this.player && !this.atHome && !((this.mapS || 0) > 0.02);
+    this.focusK = (this.focusK || 0) + ((on ? 1 : 0) - (this.focusK || 0)) * Math.min(1, dt * 5);
+    if (!this.player || this.atHome || this.mode !== 'play' || this.noFocus || this.focusK < 0.02) return;
+    this.focus = this.focus || new Focus(this.renderer);
+    this.focus.draw(this.camera, this.player.root.position, this.focusK);
+  }
+
+  // 느린 기기에서 화면이 끊기지 않게 (2026-12-24): 한 장 그리는 데 38ms(초당 26장)보다 오래 걸리기를 4초쯤 이어 가면 먼저 먼 곳 흐리기를 끄고, 그래도 느리면 그림 선명도를 한 단계씩 낮춘다 (가장 낮아도 1)
+  easeLoad(raw) {
+    if (raw > 0.4) return; // 창을 옮겼다가 돌아온 때
+    this.slowT = raw > 0.038 ? (this.slowT || 0) + raw : Math.max(0, (this.slowT || 0) - raw * 2);
+    const pr = this.renderer.getPixelRatio();
+    if (this.slowT < 4) return;
+    this.slowT = 0;
+    if (!this.noFocus) { this.noFocus = true; if (this.focus) this.focus.drop(); return; }
+    if (pr <= 1) return;
+    this.renderer.setPixelRatio(Math.max(1, pr - 0.25));
+    this.resize();
   }
 
   update(dt) {
@@ -5147,6 +5362,7 @@ export class Village {
 
     if (this.sea) this.sea.update(dt, t); // 배가 먼저 움직여야 배에 탄 친구가 제자리에 붙는다
     if (this.beach) this.beach.update(dt);
+    if (this.portals && !this.atHome) this.portals.update(dt, t, this.camLook);
     if (this.getbol) this.getbol.update(dt);
     this.tickCup(dt);
     if (this.hideIsle) this.hideIsle.update(dt, this.time);
@@ -5220,14 +5436,20 @@ export class Village {
       const hv = this.hillView(p, v0.yaw);
       this.hillE = (this.hillE || 0) + (hv - (this.hillE || 0)) * Math.min(1, dt * 1.8);
       const he = Math.abs(this.hillE) > 0.002 ? this.hillE * Math.max(0, 1 - Math.max(0, v0.zoom - 1.2) / 0.8) : 0;
-      const v = sky > 0.001 || he ? { yaw: v0.yaw, zoom: v0.zoom, elev: v0.elev - sky * 0.45 + he } : v0;
+      const T = this.atHome ? TILT_HOME : TILTS[this.tilt == null ? 1 : this.tilt], tk = Math.min(1, dt * 5);
+      if (!this.tiltS || this.tiltHome !== this.atHome) { this.tiltS = { ...T }; this.tiltHome = this.atHome; }
+      for (const q of ['e', 'd', 'a', 'k']) this.tiltS[q] += (T[q] - this.tiltS[q]) * tk;
+      const TS = this.tiltS;
+      const v = { yaw: v0.yaw, zoom: v0.zoom, elev: v0.elev - sky * 0.45 + he + TS.e };
       const near = Math.min(1, v.zoom);
+      // 땅이 휘는 세기: 돌려 보거나 멀리서 볼수록 약하게, 지도 보기에서는 평평하게
+      this.bendWant = this.atHome ? 0 : BEND_K * TS.k * (1 - THREE.MathUtils.smoothstep(Math.abs(wrapAng(v.yaw)), 0.12, 0.6)) * (1 - (this.mapT || 0)) / Math.max(1, v.zoom) ** 1.6;
       // 내 집 방 안 (2026-12-06): 방에 들어가면 그 방을 가까이, 조금 더 위에서 본다 (방 가운데 쪽으로 반쯤 옮겨 방 하나가 화면에 차게)
       const room = this.atHome && this.homeSpace && this.mode === 'play' && !this.homeSpace.fx && !this.sitting && !this.sliding ? this.homeSpace.roomAt(p) : null;
       this.roomK = (this.roomK || 0) + ((room ? 1 : 0) - (this.roomK || 0)) * Math.min(1, dt * 3);
       if (room) this.roomFocus = { x: (room.x0 + room.x1) / 2, z: (room.z0 + room.z1) / 2, w: room.x1 - room.x0, d: room.z1 - room.z0 };
       const rk = this.roomK, rf = this.roomFocus;
-      const ahead = 3.2 * near * (1 - rk);
+      const ahead = TS.a * near * (1 - rk);
       const fx = rf ? p.x + (rf.x - p.x) * 0.5 * rk : p.x, fz = rf ? p.z + (rf.z - p.z) * 0.5 * rk : p.z;
       // 내 집 2층(2026-12-15): 2층에 있거나 계단을 오르내리면 그 높이만큼 올려 본다
       const liftWant = this.atHome ? Math.max(0, Math.min(UP_Y, this.player.root.position.y > 1 || this.stairing ? this.player.root.position.y : 0)) : 0;
@@ -5236,7 +5458,7 @@ export class Village {
       this.wantLook.set(fx - Math.sin(v.yaw) * ahead, 0.6 + (1 - near) * 0.9 + sky * 4.5 - 0.2 * rk + this.homeLift + (this.atHome ? 0 : hillY(p.x, p.z)) + hUp * (this.camera.aspect < 1 ? 4.8 : 5.6), fz - Math.cos(v.yaw) * ahead);
       // 방 크기에 맞춘 거리: 작은 방(8×6)은 처음 거리의 0.5배쯤, 넓은 방은 조금 더 멀리
       const fit = rf ? Math.min(0.72, Math.max(0.46, Math.max(rf.w / 16, rf.d / 11))) : 1;
-      const dist = 23.83 * (this.camera.aspect < 1 ? 1.25 : 1 + 0.32 * hUp) * (1 + (fit - 1) * rk);
+      const dist = 23.83 * TS.d * (this.camera.aspect < 1 ? 1.25 : 1 + 0.32 * hUp) * (1 + (fit - 1) * rk);
       const up = 15.4 / 23.83 + 0.16 * rk, back = 18.2 / 23.83 - 0.1 * rk; // 방 안에서는 조금 더 내려다본다 (벽에 덜 가리게)
       const base = this.wantPos.set(this.wantLook.x, this.wantLook.y + up * dist, this.wantLook.z + back * dist);
       this.orbit(this.wantLook.clone(), base.clone(), v, this.wantPos, this.wantLook);
@@ -5249,8 +5471,11 @@ export class Village {
       this.camPos.set(Math.sin(a) * 30, 20, Math.cos(a) * 30 + 2);
       this.camLook.set(0, 0, -4);
     }
+    if (this.mode !== 'play' || !this.player) this.bendWant = 0; // 놀이는 저마다 카메라가 달라서 평평하게
+    this.bendK = this.atHome ? 0 : (this.bendK || 0) + ((this.bendWant || 0) - (this.bendK || 0)) * Math.min(1, dt * 4);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    this.tickSky(dt);
     // 지도 보기: 바라보는 가운데가 단추에 가리지 않는 칸의 가운데에 오도록 화면을 옮긴다
     this.mapS = (this.mapS || 0) + ((this.mapT || 0) - (this.mapS || 0)) * Math.min(1, dt * 4);
     // 화면 아래를 가리는 판(집 피아노 건반)이 있으면 내 주민이 그 위 빈 곳 가운데에 보이게 화면을 올린다
@@ -5338,7 +5563,10 @@ export class Village {
       const a = veh && this.busAnchor(veh, this.aboard.s);
       if (a) {
         this.aboard.miss = 0;
+        const ax = p.x, az = p.z;
         a.getWorldPosition(p);
+        if (this.aboard.on && Math.hypot(p.x - ax, p.z - az) > 8) { this.shiftCam(p.x - ax, p.z - az); if (this.on.onWarpIn) this.on.onWarpIn(regionOf(p.x, p.z)); } // 운전하는 친구가 구역 문을 지났다
+        this.aboard.on = true;
         a.getWorldQuaternion(pl.root.quaternion);
         if (pl.pose !== busSitPose) { resetLimbs(pl); pl.pose = busSitPose; }
       } else if ((this.aboard.miss += dt) > 2 || this.atHome) this.leaveBus('gone');
@@ -5361,6 +5589,7 @@ export class Village {
         this.sendHouse(); // 내려선 자리
       } else { pl.update(dt, false); return; }
     }
+    if (this.warping) { pl.update(dt, false); return; } // 화면이 바뀌는 동안
     // 2층 집 바깥 계단을 오르내리는 중
     if (this.stairing) {
       const st = this.stairing;
@@ -5429,12 +5658,16 @@ export class Village {
       if (this.keys.has('l')) kx -= 1;
       if (this.keys.has('r')) kx += 1;
       // 화살표는 지금 보는 방향 기준으로 움직인다
+      if (this.keys.has('stick') && this.stick) { kx = this.stick.x; kz = this.stick.y; }
       const yw = this.view.play.yaw, c = Math.cos(yw), sn = Math.sin(yw);
       dx = kx * c + kz * sn;
       dz = -kx * sn + kz * c;
     } else if (this.target) {
       // 다른 섬으로 갈 때는 다리 끝을 차례로 거쳐 간다
-      if (this.viaFor !== this.target) { this.viaFor = this.target; this.via = this.planRoute(p, this.target.pos); }
+      if (this.viaFor !== this.target) {
+        if (this.farTarget(p)) { pl.update(dt, false); return; }
+        this.viaFor = this.target; this.via = this.planRoute(p, this.target.pos);
+      }
       while (this.via.length && Math.hypot(this.via[0].x - p.x, this.via[0].z - p.z) < 0.6) this.via.shift();
       const goal = this.via.length ? this.via[0] : this.target.pos;
       dx = goal.x - p.x;
@@ -5452,7 +5685,17 @@ export class Village {
     if (len > 0.001) {
       const run = this.isRunning();
       // 물속에서는 천천히 (튜브는 더 천천히), 탈것을 타면 탈것 빠르기
-      const speed = (inPool(p.x, p.z) ? (this.stroke === 'tube' ? (run ? 3.6 : 2.6) : run ? 4.6 : 3.2) : this.ride ? vehSpeed(this.ride) : (run ? RUN_SPEED : WALK_SPEED)) * (this.hungry && !this.ride ? HUNGRY_SPEED : 1);
+      const top = (inPool(p.x, p.z) ? (this.stroke === 'tube' ? (run ? 3.6 : 2.6) : run ? 4.6 : 3.2) : this.ride ? vehSpeed(this.ride) : (run ? RUN_SPEED : WALK_SPEED)) * (this.hungry && !this.ride ? HUNGRY_SPEED : 1);
+      // 발을 떼며 부드럽게 빨라지고, 돌 때는 몸이 먼저 돌며 둥글게 돈다 (2026-12-24). 길 찾아 걷는 때는 길을 벗어나지 않게 곧게 간다
+      const free = !!this.keys.size, want = top * (this.keys.has('stick') && this.stick && !run ? this.stick.m : 1);
+      if (free) {
+        const yawTo = Math.atan2(dx, dz), diff = wrapAng(yawTo - (this.headYaw == null || !(this.spd > 0.4) ? yawTo : this.headYaw));
+        this.headYaw = yawTo - diff + Math.sign(diff) * Math.min(Math.abs(diff), dt * (this.ride ? 4.6 : 15));
+        const back = Math.abs(diff) > 1.9 ? 0.4 : 1; // 뒤로 홱 돌면 잠깐 늦춘다
+        this.spd = (this.spd || 0) + (want * back - (this.spd || 0)) * Math.min(1, dt * (this.ride ? 3.4 : 11));
+        dx = Math.sin(this.headYaw) * len; dz = Math.cos(this.headYaw) * len;
+      } else { this.spd = (this.spd || 0) + (want - (this.spd || 0)) * Math.min(1, dt * (this.ride ? 4 : 11)); this.headYaw = null; }
+      const speed = Math.max(0.6, this.spd);
       const before = p.clone();
       // 눌러서 가는 마지막 목적지는 지나치지 않게 (탈것처럼 빠르면 한 번에 가는 거리가 도착 범위보다 길어 앞뒤로 흔들린다)
       const stepLen = !this.keys.size && this.target && !(this.via && this.via.length) ? Math.min(speed * dt, len) : speed * dt;
@@ -5460,6 +5703,7 @@ export class Village {
       p.z += (dz / len) * stepLen;
       this.resolve(p);
       moved = before.distanceTo(p);
+      if (!this.atHome && (this.keys.size || (this.target && this.target.tap))) { const door = crossed(before, p); if (door) { this.passDoor(door); pl.update(dt, false); return; } }
       pl.root.rotation.y = turn(pl.root.rotation.y, Math.atan2(dx, dz), dt * (this.ride ? 7 : 12));
       moving = moved > stepLen * 0.25;
       if (this.target) {
@@ -5473,7 +5717,21 @@ export class Village {
         }
       }
       if (moving && this.on.onMove) this.on.onMove();
-    }
+      if (moving && !this.atHome && !this.rotating && this.view.play.yaw) { // 둘러보던 화면은 걷기 시작하면 북쪽을 보는 제자리로
+        const y = wrapAng(this.view.play.yaw);
+        this.view.play.yaw = Math.abs(y) < 0.01 ? 0 : y * Math.exp(-dt * 2.6);
+        if (!this.view.play.yaw) this.viewChanged();
+      }
+    } else if (this.spd > 0.5 && this.headYaw != null) {
+      // 손을 떼면 한 걸음 미끄러지듯 멈춘다 (탈것은 조금 더)
+      this.spd *= Math.exp(-dt * (this.ride ? 4.2 : 13));
+      p.x += Math.sin(this.headYaw) * this.spd * dt;
+      p.z += Math.cos(this.headYaw) * this.spd * dt;
+      const b4 = this.spd * dt;
+      this.resolve(p);
+      moved = this.ride ? b4 : 0;
+    } else { this.spd = 0; this.headYaw = null; }
+    this.strideTick(dt, moving, pl, p, yaw0);
     // 도착해서 앉거나 누웠으면 그 자리 높이를 그대로 둔다 (물 높이 맞추기를 건너뛴다)
     if (this.sitting) { pl.update(dt, false); return; }
     // 탈것을 탄 채 수영장 물에 들어가면 내린다
@@ -5496,7 +5754,8 @@ export class Village {
     // 친구들에게 알리기: 자판으로 걸을 때는 조금 앞을 목표로 자주, 멈추면 한 번
     if (this.keys.size && len > 0.001) {
       const ahead = this.ride ? vehSpeed(this.ride) * 0.45 : run ? 3.8 : 2.4;
-      if (!this.net.moving || this.time - this.net.sent > 0.4) this.reportMove(p.x + (dx / len) * ahead, p.z + (dz / len) * ahead);
+      const far = ahead * (this.stick && !run && !this.ride ? this.stick.m : 1);
+      if (!this.net.moving || this.time - this.net.sent > 0.4) this.reportMove(p.x + (dx / len) * far, p.z + (dz / len) * far);
     } else if (this.net.moving && !this.target) {
       this.reportStop();
     }
@@ -5515,10 +5774,50 @@ export class Village {
     }
     if (best && this.on.placePrompt) {
       const v = best.pos.clone();
-      v.y = 3.0 + (best.floor === 1 ? UP_Y : best.pos.y || 0); // 2층 계단 알림은 2층 높이에
+      v.y = 3.0 + (best.floor === 1 ? UP_Y : best.pos.y || 0) - bendDrop(v.x, v.z); // 2층 계단 알림은 2층 높이에
       v.project(this.camera);
       this.on.placePrompt((v.x * 0.5 + 0.5) * this.w, (-v.y * 0.5 + 0.5) * this.h);
     }
+  }
+
+  // 걷는 모습 다듬기 (2026-12-24): 돌 때 몸이 안쪽으로 살짝 기울고, 달리면 발밑에 흙먼지가 폴폴 난다.
+  // 걷는 동안에는 화면 단추가 물러나도록 알린다 (on.onStride)
+  strideTick(dt, moving, pl, p, yaw0) {
+    const turnV = wrapAng(pl.root.rotation.y - yaw0) / Math.max(dt, 1e-3);
+    const lean = moving && !this.swim && !this.atHome ? Math.max(-0.13, Math.min(0.13, -turnV * (this.ride ? 0.05 : 0.022) * Math.min(1, (this.spd || 0) / 6))) : 0;
+    this.lean = (this.lean || 0) + (lean - (this.lean || 0)) * Math.min(1, dt * 9);
+    pl.root.rotation.z = Math.abs(this.lean) < 0.002 ? 0 : this.lean;
+    this.goT = moving ? Math.min(2, Math.max(0, this.goT || 0) + dt) : Math.max(-2, Math.min(0, this.goT || 0) - dt);
+    const on = this.striding ? this.goT > -0.35 : this.goT > 0.45;
+    if (on !== !!this.striding) { this.striding = on; if (this.on.onStride) this.on.onStride(on); }
+    // 흙먼지
+    if (moving && !this.ride && !this.swim && !this.atHome && this.isRunning() && groundY(p.x, p.z) > -0.05) {
+      this.dustT = (this.dustT || 0) - dt;
+      if (this.dustT <= 0) { this.dustT = 0.13; this.puff(p); }
+    }
+    if (this.dust) for (const d of this.dust) {
+      if (d.life <= 0) continue;
+      d.life -= dt;
+      const k = 1 - Math.max(0, d.life) / 0.5;
+      d.m.scale.setScalar(0.16 + k * 0.26);
+      d.m.position.y = d.y + 0.08 + k * 0.22;
+      d.m.material.opacity = 0.55 * (1 - k);
+      if (d.life <= 0) d.m.visible = false;
+    }
+  }
+  puff(p) {
+    if (!this.dust) {
+      const g = new THREE.IcosahedronGeometry(1, 1);
+      this.dust = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#FFF6E2', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; this.scene.add(m); return { m, life: 0, y: 0 }; });
+    }
+    const d = this.dust.find((q) => q.life <= 0);
+    if (!d) return;
+    this.dustS = -(this.dustS || 1);
+    const yaw = this.player.root.rotation.y;
+    d.y = groundY(p.x, p.z);
+    d.m.position.set(p.x - Math.sin(yaw) * 0.32 + Math.cos(yaw) * 0.16 * this.dustS, d.y + 0.08, p.z - Math.cos(yaw) * 0.32 - Math.sin(yaw) * 0.16 * this.dustS);
+    d.life = 0.5;
+    d.m.visible = true;
   }
 
   // 발밑이 무엇인지 (발소리): 'sand' 바닷가 마을 모래밭, 'wood' 무역 항구 나무 부두, '' 그 밖 (풀, 흙, 돌길, 집 안)

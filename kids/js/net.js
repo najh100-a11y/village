@@ -32,7 +32,7 @@ export function clean(type, p) {
   const veh = Number.isInteger(p.v) && p.v >= 1 && p.v <= 4 ? { v: p.v, ...(p.v <= 3 && typeof p.vl === 'string' && LOOK_RE.test(p.vl) ? { vl: p.vl } : {}), ...(typeof p.vx === 'string' && VX_RE.test(p.vx) ? { vx: p.vx } : {}) }
     : p.v === 5 && typeof p.vl === 'string' && RIDE_PETS.includes(p.vl) ? { v: 5, vl: p.vl } : {};
   if (type === 'mv') return num(p.x) && num(p.z) && num(p.tx) && num(p.tz) ? { x: p.x, z: p.z, tx: p.tx, tz: p.tz, ...(p.r === 1 ? { r: 1 } : {}), ...(p.u === 1 ? { u: 1 } : {}), ...veh } : null;
-  if (type === 'st') return num(p.x) && num(p.z) ? { x: p.x, z: p.z, ...(p.u === 1 ? { u: 1 } : {}), ...veh } : null;
+  if (type === 'st') return num(p.x) && num(p.z) ? { x: p.x, z: p.z, ...(p.u === 1 ? { u: 1 } : {}), ...(p.w === 1 ? { w: 1 } : {}), ...veh } : null; // w: 1이면 구역 문으로 옮겨 왔다 (2026-12-24)
   if (type === 'say') return PHRASES[p.p] || EMOTES[p.p] || SHOUTS[p.p] ? { p: p.p } : null;
   if (type === 'chat') { const t = typeof p.m === 'string' ? cleanChat(p.m) : ''; return t ? { m: t } : null; }
   if (type === 'done') return ['memory', 'qt', 'copy'].includes(p.k) ? { k: p.k } : null;
@@ -217,6 +217,7 @@ export class Outbox {
     }
     if (ev === 'ob') this.queue = this.queue.filter((m) => m[0] !== 'ob'); // 오목 판은 가장 새 것만
     if (ev === 'jp') this.queue = this.queue.filter((m) => m[0] !== 'jp'); // 점프는 하나만
+    if (ev === 'st' && this.move && this.move[1] && this.move[1].w) payload = { ...payload, w: 1 }; // 아직 못 보낸 구역 문 소식은 이어 전한다
     if (ev === 'mv' || ev === 'st' || ev === 'fl' || ev === 'sw') this.move = [ev, payload]; // 비행기·바다거북 자리도 가장 새 것 하나만
     else {
       if (ev === 'act') { this.queue = this.queue.filter((m) => m[0] !== 'act'); this.lastAct = payload; }
@@ -253,7 +254,7 @@ export class Outbox {
       if (Math.hypot(p.tx - x, p.tz - z) < 0.2) return ['st', { x, z, ...u }];
       return ['mv', { x, z, tx: p.tx, tz: p.tz, ...(p.r === 1 ? { r: 1 } : {}), ...u }];
     }
-    return ['st', { x, z, ...u }];
+    return ['st', { x, z, ...(p && p.w ? { w: 1 } : {}), ...u }];
   }
   flush() {
     const t = performance.now();

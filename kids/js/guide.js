@@ -3,6 +3,7 @@
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
+import { ZONES } from './portals.js';
 import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
@@ -51,6 +52,8 @@ const VIEWS = [
   { id: 'hill', name: '진숲 언덕과 체육관', tab: '언덕', box: [6, -133, 58, 58], r: 1.9 },
   { id: 'all', name: '전체', tab: '전체', box: [-110, -128, 243, 226], r: 5.2 },
 ];
+// '으로'와 '로' (받침이 없거나 ㄹ이면 '로'): 마을로, 공원으로
+const toward = (w) => { const k = (w.charCodeAt(w.length - 1) - 0xac00) % 28; return `${w}${k > 0 && k !== 8 ? '으로' : '로'}`; };
 const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장', field: '마을 들판', air: '진숲 비행장', hill: '진숲 언덕' };
 // 보드게임 섬 탁자 (지도에 쓰는 소개)
 const BG_SPOTS = {
@@ -766,7 +769,7 @@ export function createGuide(o) {
       const me = myPos();
       return h('div', { class: 'gm-card gm-hello' },
         h('p', { class: 'gm-big' }, '가고 싶은 곳을 눌러 보세요!'),
-        h('p', {}, "무엇을 할 수 있는지 알려 주고, '여기로 가기'를 누르면 그곳까지 걸어가요."),
+        h('p', {}, "무엇을 할 수 있는지 알려 주고, '여기로 가기'를 누르면 그곳으로 가요. 멀면 화면이 바뀌며 바로 그 앞에 서요."),
         h('p', { class: 'gm-me-line' }, h('i', { class: 'gm-me-dot', 'aria-hidden': 'true' }), me.home ? ' 지금 나는 내 집 안에 있어요.' : ` 지금 나는 ${ISLE_NAME[isleOf(me)]}에 있어요.`),
         h('p', { class: `gm-st ${c.open ? 'ok' : 'lock'}` }, c.open ? '오늘은 놀이 마당과 놀이기구가 열려 있어요!' : `🔒 표시가 있는 놀이는 ${c.hint} 열려요.`),
         h('p', { class: 'gm-tip' }, '🍎 상점에서 쓰는 열매는 암송의 집, 묵상의 숲, 필사 도서관에서 모아요.'));
@@ -841,6 +844,15 @@ export function createGuide(o) {
     }
   }
 
+  // ---------- 구역으로 바로 가기 (2026-12-24) ----------
+  // 보는 칸의 구역 단추 하나, '전체' 칸에서는 구역 모두. 누르면 화면이 바뀌며 그 구역 입구(시내는 말씀 광장)에 선다
+  function flyBtns() {
+    const go = async (id) => { await o.before(); if (v.goZone(id) === false && !v.warping) o.toast('하던 일을 마치고 다시 해 봐요.', 2400); };
+    const ids = view === 'all' ? Object.keys(ZONES) : ZONES[view] ? [view] : [];
+    return ids.map((id) => h('button', { class: 'gm-flyb' + (view === 'all' ? ' small' : ''), type: 'button', style: `--z:${ZONES[id].col}`, onclick: () => go(id) },
+      h('span', { 'aria-hidden': 'true' }, ZONES[id].icon), view === 'all' ? ZONES[id].name : `${toward(id === 'main' ? '말씀 광장' : ZONES[id].name)} 바로 가기`));
+  }
+
   // ---------- 고르기, 보는 칸 ----------
   function pick(id, fromList) {
     sel = id;
@@ -855,6 +867,7 @@ export function createGuide(o) {
   }
   function setView(id, quiet) {
     view = id;
+    if (els.fly) els.fly.replaceChildren(...flyBtns());
     const V = VIEWS.find((x) => x.id === id);
     els.svg.setAttribute('viewBox', V.box.join(' '));
     els.svg.classList.toggle('all', id === 'all');
@@ -925,13 +938,14 @@ export function createGuide(o) {
       h('span', {}, h('i', { class: 'lg friend' }), '함께 접속한 친구'),
       h('span', {}, '🔒 아직 닫힌 곳'),
       ...Object.values(CAT).map((k) => h('span', {}, h('i', { class: 'lg cat', style: `border-color:${k.color}` }), k.name)));
-    els = { svg, tabs, card: cardBox, wrap };
+    const fly = h('div', { class: 'gm-fly', role: 'group', 'aria-label': '바로 가기' });
+    els = { svg, tabs, card: cardBox, wrap, fly };
     setView(view, true);
     redrawPins();
     cardBox.replaceChildren(card());
     o.openSheet('마을 지도', h('div', { class: 'gm' },
       h('p', { class: 'gm-intro' }, '어디에 무엇이 있는지 보고, 가고 싶은 곳을 눌러요. 북쪽이 위예요.'),
-      tabs, wrap, legend, listBox(c)), 'map-sheet');
+      tabs, fly, wrap, legend, listBox(c)), 'map-sheet');
     clearInterval(timer);
     timer = setInterval(() => {
       if (!svg.isConnected || document.getElementById('modal').hidden) { clearInterval(timer); return; }

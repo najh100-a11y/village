@@ -23,7 +23,8 @@ const GROUPS = [
   { pre: 'nbm_', icon: '🏘️', text: '이웃 마을', col: G },
   { pre: 'gym_', icon: '🏋️', text: '진숲 체육관', col: O, y: 6.4 },
 ];
-const NEAR = 40, FAR = 58; // 이 거리까지 또렷하게, 그 너머로 흐려지다가 사라진다
+const NEAR = 21, FAR = 31; // 2026-12-24 땅이 둥글게 넘어가면서 줄였다 (예전 40, 58). 지평선 너머 이름표가 땅에 겹쳐 뜨지 않게
+// 예전 설명: 이 거리까지 또렷하게, 그 너머로 흐려지다가 사라진다
 
 function makeTex(icon, text, col) {
   const H = 112, pad = 34;
@@ -68,11 +69,11 @@ export function buildLabels(v) {
     s.position.set(p.x, p.y, p.z);
     s.renderOrder = 6;
     s.userData.noPick = true;
-    v.scene.add(s);
+    v.overScene.add(s); // 먼 곳을 흐리게 한 뒤에 따로 그려 글씨가 늘 또렷하다 (js/focus.js, 2026-12-24)
     list.push({ s, icon, text, col, x: p.x, z: p.z });
   };
   function build() {
-    for (const L of list) { L.s.material.map.dispose(); L.s.material.dispose(); v.scene.remove(L.s); }
+    for (const L of list) { L.s.material.map.dispose(); L.s.material.dispose(); v.overScene.remove(L.s); }
     list.length = 0;
     for (const d of v.doors) {
       const L = LABELS[d.id];

@@ -24,6 +24,7 @@ import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from
 import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET, XMAS_IDS, BED_MAX } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
 import { WARDROBE, WARDROBE_IDS, WEAR_OFF } from './wardrobe.js';
+import { ZONES, PLACES } from './portals.js';
 import { COVER_HATS } from './avatar.js';
 import { GIFT, GIFT_MSGS, GIFT_MSG_TEXT, seoulWhen } from './economy.js';
 import { fishCanvas } from './fishing.js';
@@ -118,6 +119,7 @@ async function boot() {
     onMove: () => hideHint(),
     onLocalMove: (p) => { lastMove = ['mv', p]; if (net) net.send('mv', p); },
     onViewChange: (changed, canMap, isMap) => {
+      document.body.classList.toggle('roam', !!village && village.roaming());
       $('#btnView').hidden = !changed;
       $('#btnMap').hidden = !canMap;
       $('#btnMap').setAttribute('aria-pressed', isMap ? 'true' : 'false');
@@ -174,6 +176,11 @@ async function boot() {
     onTubeBump: () => sfx.boing(),
     onSwim: (on) => onSwim(on),
     onRide: (n, why) => onRide(n, why),
+    onStick: (k, x, y, dx, dy, run) => drawStick(k, x, y, dx, dy, run), // 끌어서 걷기 손잡이
+    onStride: (on) => document.body.classList.toggle('strolling', on), // 걷는 동안 화면 단추가 물러난다
+    onTilt: (i) => { store.set('tilt', String(i)); drawTilt(i); },
+    onWarp: (zone, go) => warpCurtain(zone, go), // 구역 문: 화면을 덮고 옮긴 뒤 걷는다
+    onWarpIn: (zone) => warpCurtain(zone, null), // 함께 탄 관광버스가 구역 문을 지났다
     onBus: (on, why) => onBus(on, why), // 친구 관광버스에서 내렸다(on false) 또는 탄 채로 걸으려고 했다(on true, 'walk')
     onRideMove: (n, k) => { rideEngine(n); if (rideEng) rideEng.set(Math.min(1, k)); },
     onPlant: (id) => homeUI && homeUI.onPlant(id),
@@ -268,7 +275,7 @@ async function boot() {
   homeUI = createHomeUI({
     village, rpc, getToken: token, getMe: () => state.me, features: () => state.features || {}, sfx, setActivity, message,
     openShop: (t, g) => openShop(t, g), openMaker: (first) => openMaker(first), openSheet, modal, onSessionLost: sessionLost, setFruits,
-    onlineFriends, sendHouseInvite: (id) => net && net.send('hinv', { to: id }), sendPiano: (p) => net && net.send('pn', p),
+    cover: coverScreen, onlineFriends, sendHouseInvite: (id) => net && net.send('hinv', { to: id }), sendPiano: (p) => net && net.send('pn', p),
     openMail: () => (mailOk() ? openMail() : null),
     onCrops: (c) => setCrops(c), openBasket: () => openBasket(),
     onFed: (r) => food && food.fed(r), // 집 식탁 요리를 먹었을 때 배부름 표시 (2026-12-09)
@@ -408,6 +415,7 @@ function bindUi() {
   $('#btnZoomIn').addEventListener('click', () => village.zoomStep(-1));
   $('#btnZoomOut').addEventListener('click', () => village.zoomStep(1));
   $('#btnMap').addEventListener('click', () => village.toggleMap());
+  $('#btnTilt').addEventListener('click', () => { sfx.pop(); village.nextTilt(); toast(['낮은 시점이에요. 하늘과 지평선이 보여요.', '보통 시점이에요.', '위에서 내려다보는 시점이에요.'][village.tilt], 1500); });
   $('#btnGuide').addEventListener('click', () => {
     $('#btnGuide').classList.remove('fresh');
     try { localStorage.setItem('kv.guideSeen', '1'); } catch (e) { /* 그대로 */ }
@@ -1001,8 +1009,10 @@ async function enterVillage(greet) {
   updateHud();
   $('#hud').hidden = false;
   $('#btnQuick').hidden = false;
+  drawClock();
+  village.setTilt(/^[012]$/.test(String(store.get('tilt'))) ? +store.get('tilt') : 1);
   if (greet) {
-    if (document.documentElement.classList.contains('touch')) $('#hint').textContent = document.body.classList.contains('tidy') ? '방향 단추나 누른 곳으로 걸어요 · 두 손가락으로 벌리면 크게 보여요' : '방향 단추로 걷고, 점프로 폴짝! · 가고 싶은 곳을 눌러도 가요';
+    if (document.documentElement.classList.contains('touch')) $('#hint').textContent = document.body.classList.contains('tidy') ? '화면을 누른 채 끌면 걸어요 · 멀리 끌면 달려요' : '화면을 누른 채 끌면 걸어요 · 멀리 끌면 달려요 · 가고 싶은 곳을 눌러도 가요';
     $('#hint').hidden = false;
     $('#hint').classList.remove('gone');
     hintShown = true;
@@ -1493,6 +1503,66 @@ function setActivity(a, s = -1) {
   mySeat = s;
   if (net) net.send('act', s >= 0 ? { a, s } : { a });
 }
+
+// ---------- 화면이 바뀌며 옮겨 가기 (2026-12-24): 둥근 창이 닫혔다가 새 곳에서 열린다 ----------
+// go: 다 덮였을 때 부르는 옮기기 (없으면 이미 옮겨졌으니 덮인 채로 시작해 걷기만 한다). 움직임 줄이기를 켠 기기에서는 흐려졌다 밝아진다
+let warpEl = null, warpRun = 0;
+function warpCurtain(zone, go, name = '') {
+  const Z = { ...(ZONES[zone] || PLACES[zone] || ZONES.main) }, run = ++warpRun;
+  if (name) Z.name = name;
+  if (!warpEl) { warpEl = h('div', { class: 'warp', 'aria-live': 'polite' }, h('div', { class: 'warp-in' }, h('span', { class: 'warp-ic', 'aria-hidden': 'true' }), h('b', {}))); document.body.append(warpEl); }
+  warpEl.querySelector('.warp-ic').textContent = Z.icon;
+  warpEl.querySelector('b').textContent = Z.name;
+  warpEl.style.setProperty('--z', Z.col);
+  warpEl.hidden = false;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const R = Math.hypot(innerWidth, innerHeight) * 0.62;
+  const paint = (k) => { // k: 0 다 열림, 1 다 덮임
+    if (calm) { warpEl.style.opacity = String(k); return; }
+    const m = k >= 1 ? 'none' : `radial-gradient(circle at 50% 54%, transparent ${(1 - k) * R}px, #000 ${(1 - k) * R + 1.5}px)`;
+    warpEl.style.webkitMaskImage = m; warpEl.style.maskImage = m;
+    warpEl.classList.toggle('full', k >= 0.96);
+  };
+  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2);
+  const glide = (ms, from, to, end) => {
+    const t0 = performance.now();
+    const step = () => { if (run !== warpRun) return; const x = Math.min(1, (performance.now() - t0) / ms); paint(from + (to - from) * ease(x)); if (x < 1) setTimeout(step, 15); else end(); };
+    step();
+  };
+  const open = () => { sfx.pop(true); glide(420, 1, 0, () => { warpEl.hidden = true; }); };
+  if (!go) { paint(1); setTimeout(open, 260); return; }
+  hidePetBar();
+  sfx.whoosh();
+  paint(0);
+  glide(320, 0, 1, () => { try { go(); } finally { setTimeout(open, 340); } }); // 새 곳을 그리고 이름을 읽을 짬
+}
+
+// 덮일 때까지 기다린다 (집에 들어가고 나올 때). 부른 쪽이 곧바로 장면을 바꾸면 그 뒤에 저절로 걷힌다
+function coverScreen(zone, name = '') { return new Promise((ok) => warpCurtain(zone, ok, name)); }
+
+// ---------- 끌어서 걷기 손잡이, 시점 단추, 시계 (2026-12-24) ----------
+function drawStick(k, x, y, dx = 0, dy = 0, run = false) {
+  const el = $('#stick');
+  if (k === 'end') { el.classList.remove('on', 'run'); el.style.left = el.style.top = ''; el.firstElementChild.style.transform = ''; return; }
+  el.classList.add('on');
+  el.classList.toggle('run', run);
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+  el.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+function drawTilt(i) {
+  const b = $('#btnTilt');
+  b.dataset.t = String(i);
+  b.setAttribute('aria-label', `보는 높이 바꾸기 (지금 ${['낮게', '보통', '위에서'][i]})`);
+}
+function drawClock() {
+  const el = $('#clock');
+  if (!el || document.hidden) return;
+  const d = new Date(), H = d.getHours();
+  el.querySelector('i').textContent = H < 12 ? '오전' : '오후';
+  el.querySelector('b').textContent = `${H % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+  el.querySelector('span').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+}
+setInterval(drawClock, 5000);
 
 // ---------- 관광버스 함께 타기 (2026-12-24, 목사님 결정. 건의함: 관광버스에 친구도 같이 타기) ----------
 // 관광버스를 운전하는 아이의 버스에 마을 친구가 넷까지 함께 탄다. 두 아이가 모두 좋다고 해야 탄다:
@@ -2743,6 +2813,7 @@ function showNews() {
   news.unshift(['gym1222', "새 소식! 진숲 언덕 옆에 진숲 체육관이 생겼어요. 러닝머신, 역기, 아령, 오래 매달리기, 권투 연습을 해 봐요. 비 오는 날에도 달릴 수 있어요!"]);
   if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
   news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
+  news.unshift(['walk1224', '새 소식! 마을을 다니는 방법이 새로워졌어요. 화면을 누른 채 끌면 그쪽으로 걷고, 멀리 끌면 달려요. 오른쪽 \'시점\' 단추로 보는 높이를 바꿔요. 큰길 앞 반짝이는 문을 지나면 화면이 바뀌며 놀이동산이나 바닷가 마을에 바로 닿아요. 마을 지도에서도 \'바로 가기\'를 누를 수 있어요!']);
   if (state.features.race) news.unshift(['busfour1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 넷까지 타고, 버스가 더 넓어졌어요."]);
   news.unshift(['shadow1224', "새 소식! 이제 마을을 멀리 바라볼 때도 먼 나무와 집에 그림자가 생겨요."]);
   if (state.features.race) news.unshift(['bus1223', "새 소식! 관광버스가 조금 넓어졌어요. 이제 운전석에 앉아도 몸이 버스 밖으로 삐져나오지 않아요."]);

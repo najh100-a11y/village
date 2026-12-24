@@ -69,6 +69,7 @@ export const houseThumb = (s) => objThumb(`house_${s}`, () => buildCottage(s, HO
 const growOf = (pl) => ({ t: pl && pl.t, g: (pl && pl.g) || undefined, w: (pl && pl.w) || undefined, n: (pl && pl.n) || undefined });
 
 export function createHomeUI(o) {
+  let leaving = null; // 나가는 중 (화면이 덮이는 동안 또 누르면 같은 것을 기다린다)
   // o: { village, rpc, getToken, getMe, features, sfx, setActivity, openShop, openMaker, openSheet, modal, message, onSessionLost, setFruits,
   //      onlineFriends, sendHouseInvite, sendPiano, nbr: { unseen(), myNotes(), leaveNote(guest) } (이웃 마을 인사),
   //      onlineIds(), getPerson(id) (집 잠그기: 주인이 마을에 없으면 잠긴 집에 들어가지 못한다) }
@@ -155,6 +156,7 @@ export function createHomeUI(o) {
       toast(o.message(e), 2800);
       return;
     }
+    if (o.cover) await o.cover('home'); // 둥근 창이 닫혔다가 집 안에서 열린다 (2026-12-24)
     busy = false;
     const me = o.getMe();
     guest = null;
@@ -188,6 +190,7 @@ export function createHomeUI(o) {
   // quiet: 다른 집으로 바로 옮겨 갈 때 (소리와 하는 일 알림을 건너뛴다)
   async function exit(quiet = false) {
     if (!v.atHome) return;
+    if (!quiet && o.cover) { if (leaving) return leaving; leaving = o.cover('out'); await leaving; leaving = null; if (!v.atHome) return; }
     if (looking) endLook(false);
     if (piano) piano.close();
     if (swingUi) swingUi.stop();
@@ -220,6 +223,7 @@ export function createHomeUI(o) {
       toast(o.message(e), 2800);
       return;
     }
+    if (o.cover) await o.cover('visit', `${r.name || '친구'}네 집`);
     busy = false;
     if (v.atHome) await exit(true);
     guest = { id, name: r.name || '친구', locked: !!r.locked };
