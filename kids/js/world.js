@@ -3410,7 +3410,7 @@ export class Village {
     return true;
   }
   // ---------- 관광버스 함께 타기 (2026-12-24, 목사님 결정) ----------
-  // 관광버스를 운전하는 주민(운전하는 아이)의 버스에 마을 친구가 둘까지 함께 탄다. 타고 내리는 약속은 js/app.js가 주고받고,
+  // 관광버스를 운전하는 주민(운전하는 아이)의 버스에 마을 친구가 넷까지 함께 탄다. 타고 내리는 약속은 js/app.js가 주고받고,
   // 여기서는 함께 탄 사람을 버스 자리(버스 모형의 paxSeats)에 붙여 둔다. 버스가 주민 몸에 붙어 움직이므로 자리도 함께 간다.
   // 내 화면의 친구(r.busOn = { h: 운전하는 아이 id, 내 화면이면 'me', s: 자리 번호 })와 나(this.aboard)를 똑같이 다룬다.
   busOf(id) {
@@ -3452,7 +3452,7 @@ export class Village {
     this.reportStop();
     return true;
   }
-  // 버스에서 내리기: 버스 오른쪽(문 쪽) 곁에 선다. why: 'me' 내가 내림, 'host' 운전하는 아이가 내려 줌, 'gone' 버스가 없어짐, 'busy' 다른 일
+  // 버스에서 내리기: 앉은 쪽 버스 곁에 선다. why: 'me' 내가 내림, 'host' 운전하는 아이가 내려 줌, 'gone' 버스가 없어짐, 'busy' 다른 일
   leaveBus(why = 'me') {
     const ab = this.aboard;
     if (!ab) return;
@@ -3464,7 +3464,7 @@ export class Village {
       const veh = this.busOf(ab.h);
       if (veh) {
         const seat = veh.userData.paxSeats[ab.s];
-        const out = new THREE.Vector3(1.7, 0, seat ? seat.p[2] : 0);
+        const out = new THREE.Vector3(seat && seat.p[0] < 0 ? -2.2 : 2.2, 0, seat ? seat.p[2] : 0);
         veh.localToWorld(out);
         p.set(out.x, 0, out.z);
       }

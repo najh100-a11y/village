@@ -993,10 +993,12 @@ function makeMonster({ col, st = 0 }) {
 // 운전석을 안쪽(x -0.3)과 뒤쪽(z 1.0)으로 옮겼다. 머리 너비가 1.4쯤이라 이 자리면 머리가 버스 옆면과 앞 유리 안에 든다.
 // 2026-12-24 목사님 결정(건의함: 관광버스에 친구도 함께 타기): 마을 친구 둘까지 함께 탄다. 주민 머리가 앞뒤로 1.37쯤이라
 // 운전석(z 1.0) 뒤로는 1.4마다 한 사람씩만 앉을 수 있어서, 버스를 뒤로 0.8 늘려(길이 4.3) 맨 뒤(z -1.78)에 친구 자리 한 줄을 더했다.
-// 첫 친구는 맨 뒤 줄 가운데, 둘째 친구는 셋째 줄(z -0.38) 가운데에 앉는다(paxSeats). 둘째 친구가 앉으면 그 줄의 동물 자리 둘은 비운다.
+// 같은 날 목사님이 친구를 넷까지 태우자고 정했다. 한 줄로 앉히면 길이가 7을 넘어 꼬리가 집과 나무를 휩쓸어서, 길이는 두고
+// 너비를 2.0에서 3.0으로 넓혀 두 사람씩 나란히 앉힌다 (가운데에서 0.72씩, 머리 너비 1.42). 맨 뒤 줄 둘, 셋째 줄(z -0.38) 둘(paxSeats).
+// 셋째 줄에 친구가 앉으면 그쪽 동물 자리 하나를 비운다. 넷이 다 타도 동물 다섯 마리가 탄다.
 function makeBus({ col, st = 0 }) {
   const g = new THREE.Group(), frame = new THREE.Group();
-  const R = 0.34, AY = 0.34, XW = 0.86, ZF = 1.16, ZR = -1.5, SX = 0.42, DX = 0.3, DZ = 1.0, F = 1.08, W = 2.0, H = W / 2;
+  const R = 0.34, AY = 0.34, XW = 1.36, ZF = 1.16, ZR = -1.5, SX = 0.72, DX = 0.72, DZ = 1.0, F = 1.08, W = 3.0, H = W / 2;
   const ZB = -2.55, LEN = 1.75 - ZB, ZC = (1.75 + ZB) / 2; // 뒷면, 길이, 가운데 (앞면은 1.75)
   box(frame, W, 0.64, LEN, col, 0, 0.76, ZC); // 몸통
   for (const s of [-1, 1]) {
@@ -1014,8 +1016,8 @@ function makeBus({ col, st = 0 }) {
   frame.add(door);
   box(frame, 0.02, 0.56, 0.03, '#3A3640', H + 0.006, 0.82, 1.04); box(frame, 0.02, 0.56, 0.03, '#3A3640', H + 0.006, 0.82, 1.56);
   box(frame, W, 0.3, 0.07, '#F4F1EA', 0, F + 0.15, ZB + 0.035); // 뒤 하얀 띠
-  box(frame, 1.2, 0.2, 0.04, DARK, 0, 0.55, ZB - 0.01); // 뒤 엔진 창살
-  box(frame, 1.2, 0.16, 0.03, DARK, 0, 0.5, 1.755); // 앞 창살
+  box(frame, 1.8, 0.2, 0.04, DARK, 0, 0.55, ZB - 0.01); // 뒤 엔진 창살
+  box(frame, 1.8, 0.16, 0.03, DARK, 0, 0.5, 1.755); // 앞 창살
   for (const z of [1.78, ZB - 0.03]) box(frame, W + 0.02, 0.14, 0.1, '#E8E4DA', 0, 0.42, z); // 범퍼
   // 앞 큰 유리와 틀, 글자 판
   glass(frame, W - 0.08, 0.42, 0, F + 0.29, 1.72, 0.06);
@@ -1034,10 +1036,10 @@ function makeBus({ col, st = 0 }) {
   const SEAT_C = '#3A62A8';
   const rows = [DZ, 0.32, -0.38, -1.08, -1.78]; // 맨 뒤 줄은 친구 자리 (동물은 앉지 않는다)
   for (const [ri, z] of rows.entries()) for (const s of [-1, 1]) {
-    const x = !ri && s < 0 ? -DX : s * SX; // 운전석은 조금 안쪽
-    box(frame, 0.56, 0.08, 0.4, SEAT_C, x, F + 0.08, z);
-    box(frame, 0.56, 0.38, 0.07, SEAT_C, x, F + 0.3, z - 0.22);
-    if (ri) box(frame, 0.56, 0.06, 0.075, '#F4F1EA', x, F + 0.46, z - 0.22); // 머리 덮개
+    const x = !ri && s < 0 ? -DX : s * SX;
+    box(frame, 0.9, 0.08, 0.4, SEAT_C, x, F + 0.08, z);
+    box(frame, 0.9, 0.38, 0.07, SEAT_C, x, F + 0.3, z - 0.22);
+    if (ri) box(frame, 0.9, 0.06, 0.075, '#F4F1EA', x, F + 0.46, z - 0.22); // 머리 덮개
   }
   const wheels = [];
   for (const sx of [-1, 1]) for (const z of [ZR, ZF]) { const w = carWheel(R, 0.26, st); w.position.set(sx * XW, AY, z); g.add(w); wheels.push([w, R]); }
@@ -1047,7 +1049,7 @@ function makeBus({ col, st = 0 }) {
     anchors: { back: [0, F + 0.3, ZB + 0.05], front: [0, 0.52, 1.84], w: 1.6 },
     petSeats: [{ p: [SX, F + 0.12, DZ], len: 0.5, wid: 0.5 }, ...rows.slice(1, 4).flatMap((z) => [-1, 1].map((s) => ({ p: [s * SX, F + 0.12, z], len: 0.56, wid: 0.5 })))],
     // 함께 탄 마을 친구 자리 (js/world.js 관광버스 함께 타기). p는 주민 발 자리, blocks는 그 친구가 앉으면 비우는 동물 자리 번호
-    paxSeats: [{ p: [0, 0, rows[4]], blocks: [] }, { p: [0, 0, rows[2]], blocks: [3, 4] }], paxLift: F - 0.3,
+    paxSeats: [{ p: [-SX, 0, rows[4]], blocks: [] }, { p: [SX, 0, rows[4]], blocks: [] }, { p: [-SX, 0, rows[2]], blocks: [3] }, { p: [SX, 0, rows[2]], blocks: [4] }], paxLift: F - 0.3,
   } });
 }
 

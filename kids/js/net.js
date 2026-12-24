@@ -74,8 +74,8 @@ export function clean(type, p) {
   if (type === 'bi') return typeof p.to === 'string' && ID_RE.test(p.to) ? { to: p.to } : null;
   if (type === 'bj') return typeof p.to === 'string' && ID_RE.test(p.to) ? { to: p.to, y: p.y === 1 ? 1 : 0 } : null;
   if (type === 'bjr') return typeof p.to === 'string' && ID_RE.test(p.to) && typeof p.ok === 'boolean'
-    ? (p.ok ? (p.s === 0 || p.s === 1 ? { to: p.to, ok: true, s: p.s } : null) : { to: p.to, ok: false, b: [1, 2, 3, 4].includes(p.b) ? p.b : 3 }) : null;
-  if (type === 'bus') return p.h === '' ? { h: '' } : typeof p.h === 'string' && ID_RE.test(p.h) && (p.s === 0 || p.s === 1) ? { h: p.h, s: p.s } : null;
+    ? (p.ok ? ([0, 1, 2, 3].includes(p.s) ? { to: p.to, ok: true, s: p.s } : null) : { to: p.to, ok: false, b: [1, 2, 3, 4].includes(p.b) ? p.b : 3 }) : null;
+  if (type === 'bus') return p.h === '' ? { h: '' } : typeof p.h === 'string' && ID_RE.test(p.h) && [0, 1, 2, 3].includes(p.s) ? { h: p.h, s: p.s } : null; // 자리는 넷 (js/vehicles.js paxSeats)
   // s: 앉은 자리 번호 (놀이기구 의자, 벤치)
   if (type === 'act') return ACTS.includes(p.a) ? { a: p.a, s: Number.isInteger(p.s) && p.s >= 0 && p.s < 64 ? p.s : -1 } : null;
   if (type === 'fish') return WORD_RE.test(p.f) ? { f: p.f } : null;

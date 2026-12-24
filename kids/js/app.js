@@ -1495,12 +1495,13 @@ function setActivity(a, s = -1) {
 }
 
 // ---------- 관광버스 함께 타기 (2026-12-24, 목사님 결정. 건의함: 관광버스에 친구도 같이 타기) ----------
-// 관광버스를 운전하는 아이의 버스에 마을 친구가 둘까지 함께 탄다. 두 아이가 모두 좋다고 해야 탄다:
+// 관광버스를 운전하는 아이의 버스에 마을 친구가 넷까지 함께 탄다. 두 아이가 모두 좋다고 해야 탄다:
 // 타고 싶은 아이가 묻고(bj) 운전하는 아이가 '태워 주기'를 누르거나, 운전하는 아이가 부르고(bi) 친구가 '탈래요'를 누른다.
 // 함께 탄 아이는 언제든 '내리기'로 내리고, 운전하는 아이는 친구 목록에서 '내려 주기'를 누르거나 버스에서 내리면 모두 내린다.
 // 버스 자리와 움직임은 js/world.js(boardBus, syncBus), 소식 모양은 js/net.js(bi, bj, bjr, bus)
 const busCalled = new Map(); // 내가 운전할 때 부른 친구 id → 부른 때 (1분 안에 '탈래요'로 대답하면 바로 태운다)
 const busHold = new Map(); // 내가 운전할 때 막 자리를 내준 친구 id → { s, at } (그 친구가 탔다고 알리기 전까지 자리를 잡아 둔다)
+const BUS_SEATS = 4; // js/vehicles.js 관광버스 paxSeats 수, js/net.js의 자리 번호(0~3)와 같다
 let busWant = null, busNear = '', busWalkAt = 0;
 const myBus = () => !!(village && village.busOf('me'));
 function busSeat() {
@@ -1508,7 +1509,7 @@ function busSeat() {
   for (const [id, x] of busHold) if (now - x.at > 8000) busHold.delete(id);
   const used = new Set(village.busRiders('me').map((r) => r.s));
   for (const x of busHold.values()) used.add(x.s);
-  return [0, 1].find((s) => !used.has(s));
+  return Array.from({ length: BUS_SEATS }, (_, i) => i).find((s) => !used.has(s));
 }
 const nameOf = (id) => (state.people.get(id) || {}).name || '친구';
 // 운전하는 아이의 대답 (ok면 자리 번호)
@@ -1521,22 +1522,40 @@ function busAnswer(id, ok, b = 3) {
     net.send('bjr', { to: id, ok: true, s });
   } else net.send('bjr', { to: id, ok: false, b });
 }
-let busCard = null;
-function showBusCard(text, yes, onYes, onNo) {
-  if (busCard) busCard.remove();
-  let done = false;
-  const close = (ans) => { if (busCard === card) { card.remove(); busCard = null; } if (done) return; done = true; if (ans) onYes(); else if (onNo) onNo(); };
-  const card = h('div', { class: 'invite-card dm-card', role: 'status' },
+// 태워 달라는 카드와 태워 준다는 카드. 여럿이 한꺼번에 물으면 온 차례대로 하나씩 띄운다 (늦게 온 카드가 앞 카드를 덮지 않게).
+// 온 지 20초가 지나면 '다음에'로 답한다 (물어본 아이는 30초까지 기다린다). key: 친구 id (같은 친구의 카드는 하나만)
+const busCards = [];
+function showBusCard(key, text, yes, onYes, onNo) {
+  if (busCards.some((c) => c.key === key)) return;
+  const item = { key, onYes, onNo };
+  const more = h('small', { class: 'note', hidden: true });
+  item.more = more;
+  item.el = h('div', { class: 'invite-card dm-card', role: 'status' },
     h('div', { class: 'dm-ic', 'aria-hidden': 'true' }, '🚌'),
     h('div', { class: 'inv-main' },
-      h('p', {}, text),
+      h('p', {}, text), more,
       h('div', { class: 'row' },
-        h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => close(false) }, '다음에'),
-        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => close(true) }, yes))));
-  busCard = card;
-  sfx.invite();
-  document.body.append(card);
-  setTimeout(() => close(false), 15000);
+        h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => endBusCard(item, false) }, '다음에'),
+        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => endBusCard(item, true) }, yes))));
+  item.timer = setTimeout(() => endBusCard(item, false), 20000);
+  busCards.push(item);
+  drawBusCards();
+}
+function endBusCard(item, ans, quiet) {
+  const i = busCards.indexOf(item);
+  if (i < 0) return;
+  busCards.splice(i, 1);
+  clearTimeout(item.timer);
+  item.el.remove();
+  if (!quiet) { if (ans) item.onYes(); else if (item.onNo) item.onNo(); }
+  drawBusCards();
+}
+function drawBusCards() {
+  const c = busCards[0];
+  if (!c) return;
+  if (!c.el.isConnected) { sfx.invite(); document.body.append(c.el); }
+  c.more.hidden = busCards.length < 2;
+  c.more.textContent = `기다리는 친구가 ${busCards.length - 1}명 더 있어요.`;
 }
 function busNet(type, id, p, name) {
   const me = state.me && state.me.id;
@@ -1554,7 +1573,7 @@ function busNet(type, id, p, name) {
   }
   if (type === 'bi') { // 운전하는 친구가 나를 불렀다
     if (village.aboard || village.ride || village.mode !== 'play' || village.atHome) return;
-    showBusCard([h('b', {}, name), `${josa(name, '이가', '가').slice(name.length)} 관광버스에 태워 준대요!`], '탈래요', () => {
+    showBusCard(id, [h('b', {}, name), `${josa(name, '이가', '가').slice(name.length)} 관광버스에 태워 준대요!`], '탈래요', () => {
       busWant = { id, at: Date.now() };
       if (net) net.send('bj', { to: id, y: 1 });
     });
@@ -1565,7 +1584,7 @@ function busNet(type, id, p, name) {
     if (busSeat() === undefined) { busAnswer(id, false, 1); return; }
     const called = busCalled.get(id);
     if (p.y && called && Date.now() - called < 60000) { busCalled.delete(id); busAnswer(id, true); return; }
-    showBusCard([h('b', {}, name), `${josa(name, '이가', '가').slice(name.length)} 내 관광버스에 타고 싶대요!`], '태워 주기', () => busAnswer(id, true), () => busAnswer(id, false, 3));
+    showBusCard(id, [h('b', {}, name), `${josa(name, '이가', '가').slice(name.length)} 내 관광버스에 타고 싶대요!`], '태워 주기', () => busAnswer(id, true), () => busAnswer(id, false, 3));
     return;
   }
   if (type === 'bjr') { // 운전하는 친구의 대답
@@ -1585,7 +1604,7 @@ function busNet(type, id, p, name) {
 // 타고 싶다고 묻기 (가까이 있는 친구 버스, 또는 친구 목록에서)
 function askBus(id) {
   if (!net || !village.busOf(id)) { toast('친구가 관광버스를 타고 있을 때 함께 탈 수 있어요.', 2400); return; }
-  if (village.busRiders(id).length >= 2) { toast(`${josa(nameOf(id), '의', '의')} 관광버스 자리가 꽉 찼어요.`, 2400); return; }
+  if (village.busRiders(id).length >= BUS_SEATS) { toast(`${josa(nameOf(id), '의', '의')} 관광버스 자리가 꽉 찼어요.`, 2400); return; }
   busWant = { id, at: Date.now() };
   net.send('bj', { to: id, y: 0 });
   sfx.pop();
@@ -1594,7 +1613,7 @@ function askBus(id) {
 // 운전하는 아이: 친구 부르기와 내려 주기
 function callBus(id) {
   if (!net || !myBus()) return;
-  if (busSeat() === undefined) { toast('관광버스 자리가 꽉 찼어요. 친구는 둘까지 탈 수 있어요.', 2600); return; }
+  if (busSeat() === undefined) { toast('관광버스 자리가 꽉 찼어요. 친구는 넷까지 탈 수 있어요.', 2600); return; }
   busCalled.set(id, Date.now());
   net.send('bi', { to: id });
   sfx.pop();
@@ -1615,6 +1634,8 @@ function onBus(on, why) {
 function busLeft(id) {
   busCalled.delete(id); busHold.delete(id);
   if (busWant && busWant.id === id) busWant = null;
+  const c = busCards.find((x) => x.key === id);
+  if (c) endBusCard(c, false, true); // 나간 친구의 카드는 치운다
 }
 // 가까이(5m 안) 있는 친구 관광버스: '타기' 단추가 '버스 타기'로 바뀐다
 setInterval(() => {
@@ -1624,7 +1645,7 @@ setInterval(() => {
     const q = village.player.root.position;
     let best = 5;
     for (const r of village.remotes.values()) {
-      if (!village.busOf(r.id) || village.busRiders(r.id).length >= 2) continue;
+      if (!village.busOf(r.id) || village.busRiders(r.id).length >= BUS_SEATS) continue;
       const d = Math.hypot(r.av.root.position.x - q.x, r.av.root.position.z - q.z);
       if (d < best) { best = d; near = r.id; }
     }
@@ -2722,7 +2743,7 @@ function showNews() {
   news.unshift(['gym1222', "새 소식! 진숲 언덕 옆에 진숲 체육관이 생겼어요. 러닝머신, 역기, 아령, 오래 매달리기, 권투 연습을 해 봐요. 비 오는 날에도 달릴 수 있어요!"]);
   if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
   news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
-  if (state.features.race) news.unshift(['busfriends1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 둘까지 타고, 버스가 조금 길어졌어요."]);
+  if (state.features.race) news.unshift(['busfour1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 넷까지 타고, 버스가 더 넓어졌어요."]);
   news.unshift(['shadow1224', "새 소식! 이제 마을을 멀리 바라볼 때도 먼 나무와 집에 그림자가 생겨요."]);
   if (state.features.race) news.unshift(['bus1223', "새 소식! 관광버스가 조금 넓어졌어요. 이제 운전석에 앉아도 몸이 버스 밖으로 삐져나오지 않아요."]);
   if (state.features.race) news.unshift(['vsell1222', "새 소식! 안 타는 탈것을 되팔 수 있어요. 열매 상점 탈것 칸에서 '되팔기'를 누르면 살 때 낸 열매의 절반을 돌려받아요."]);
