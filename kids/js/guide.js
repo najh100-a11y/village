@@ -350,7 +350,7 @@ export function createGuide(o) {
     if (F.store) {
       const a = mkW(MK_OFFICE.x, MK_OFFICE.z), b = mkW(MK_WARE.x, MK_WARE.z), D = v.storeIsle && v.storeIsle.data;
       add({ id: 'mk_office', isle: 'market', cat: 'town', icon: '🏪', name: '장터 사무소', short: '빈터를 골라 내 가게 차리기', x: a.x, z: a.z, lbl: 's', need: 'store',
-        lines: ['빈터를 골라 열매 30개를 투자하면 내 가게를 차릴 수 있어요. 채소 가게, 주스 가게, 간식 가게, 꽃집, 소품 가게가 있어요.', '거둔 채소와 꽃으로 물건을 만들어 진열하면 손님이 와서 사 가요. 하루에 열매 10개까지 벌어요.', '벽지와 진열장, 화분으로 꾸미고 더 투자해서 넓혀요.'],
+        lines: ['빈터를 골라 열매 30개를 투자하면 내 가게를 차릴 수 있어요. 채소 가게, 주스 가게, 간식 가게, 꽃집, 소품 가게가 있어요.', '거둔 채소와 꽃으로 물건을 만들어 진열하면 손님이 와서 사 가요. 가게 앞에 기다리는 손님은 직접 맞아 물건을 드리고 거스름돈을 줘요. 하루에 열매 10개까지 벌어요.', '벽지와 진열장, 화분으로 꾸미고 더 투자해서 넓혀요. 가게를 접으면 투자한 열매의 절반을 돌려받아요.', '친구 가게에서 처음 산 물건은 장터 도감에 모여요. 모두 스무 가지예요.'],
         go: { t: 'door', id: 'mk_office' } });
       add({ id: 'mk_ware', isle: 'market', cat: 'town', icon: '📦', name: '도매상', short: '가게 물건 만들 재료 사기', x: b.x, z: b.z, lbl: 's', need: 'store',
         lines: ['가게 물건을 만들 재료를 열매로 사요. 직접 기른 채소와 꽃이 있으면 사지 않아도 돼요.'], go: { t: 'door', id: 'mk_ware' } });

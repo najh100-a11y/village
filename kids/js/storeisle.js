@@ -21,7 +21,7 @@ function mk(geo, mat, x = 0, y = 0, z = 0) {
 const box = (w, h, d, mat, x, y, z, sz = 1) => mk(new THREE.BoxGeometry(w, h, d, 1, 1, sz), mat, x, y, z);
 const cyl = (rt, rb, h, mat, x, y, z, seg = 12) => mk(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z);
 const ball = (r, mat, x, y, z, seg = 10) => mk(new THREE.SphereGeometry(r, seg, Math.max(6, seg - 2)), mat, x, y, z);
-const G = (...kids) => { const g = new THREE.Group(); g.add(...kids.filter(Boolean)); return g; };
+const G = (...kids) => { const g = new THREE.Group(), L = kids.filter(Boolean); if (L.length) g.add(...L); return g; };
 const at = (o, x, y, z, ry = 0, s = 1) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
 
 // ---------- 벽지와 바닥 무늬 ----------
@@ -333,10 +333,25 @@ export function buildStoreIsle(v, { signMesh } = {}) {
     guests.push(g); plan(g);
   }
   function gone(i) { const [g] = guests.splice(i, 1); scene.remove(g.av.root); g.av.dispose(); }
+  // 내 가게 앞에서 주인을 기다리는 손님 (손님맞이, 2026-12-25). 서버가 정한 손님(mine.guest)이 있을 때만 서 있고, 맞고 나면 다음 손님으로 바뀐다
+  let host = null;
+  const dropHost = () => { if (host) { scene.remove(host.av.root); host.av.dispose(); host = null; } };
+  function tickHost(d, near) {
+    const m = data && data.mine, g = m && m.guest, key = near && g ? `${m.lot}:${g.i}` : '';
+    if (host && host.key !== key) dropHost();
+    if (!key) return;
+    if (!host) {
+      const q = LOTS[m.lot - 1], av = new Avatar(randomAvatar()), b = new THREE.Sprite(bag), w = mkW(q.x + 1.15, q.z + 0.95);
+      av.root.position.set(w.x, 0, w.z); av.root.rotation.y = Math.PI * 0.92; b.scale.set(0.9, 0.9, 1); b.position.y = 2.5; av.root.add(b);
+      scene.add(av.root); host = { key, av, b, t: 0 };
+    }
+    host.t += d; host.b.position.y = 2.5 + Math.sin(host.t * 3) * 0.08; host.av.update(d, false);
+  }
   let every = 0;
   v.tickers = v.tickers || [];
   v.tickers.push((dt) => {
     const d = Math.min(dt || 0.016, 0.1), p = v.player && !v.atHome ? v.player.root.position : null, near = !!p && Math.hypot(p.x - MK.x, p.z - MK.z) < 42;
+    tickHost(d, near);
     if (!near) { while (guests.length) gone(0); every = 0; return; }
     every -= d;
     if (every <= 0) { every = 4 + Math.random() * 4; const n = hasGoods().length; if (openNow() && n && guests.length < Math.min(4, 1 + n)) spawn(); }

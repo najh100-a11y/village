@@ -17,7 +17,7 @@ export const OFFICE = { x: -12.4, z: 19.6, hw: 2.8, hd: 1.5 }; // 장터 사무�
 export const WARE = { x: 12.4, z: 19.6, hw: 2.8, hd: 1.5 }; // 도매상
 export const GRID = [[4, 3], [6, 5], [8, 6]]; // 단계마다 바닥 칸 (가로, 앞뒤)
 export const LEVEL_NAME = ['작은 좌판', '아담한 가게', '커다란 가게'];
-export const CONF = { on: true, cap: 10, cost: [30, 50, 80], room: [12, 20, 32], kinds: [2, 3, 4], grid: GRID, open: 9, close: 19, batch: 4, rekind: 10, paper: 6, friend_day: 3 };
+export const CONF = { on: true, cap: 10, cost: [30, 50, 80], room: [12, 20, 32], kinds: [2, 3, 4], grid: GRID, open: 9, close: 19, batch: 4, rekind: 10, paper: 6, friend_day: 3, serve: [3, 4, 5], back: 50 }; // serve: 단계마다 하루에 직접 맞는 손님, back: 되팔 때 돌려받는 몫(%)
 
 export const KINDS = {
   veg: { name: '채소 가게', icon: '🥕', col: '#6DBE5A', desc: '거둔 채소와 과일을 보기 좋게 담아 팔아요.' },
@@ -86,4 +86,6 @@ export function canPlace(items, level, e, skip = -1) {
   if (!w || e.x < 0 || e.y < 0 || e.x + w > gx || e.y + d > gy) return false;
   return !items.some((o, i) => { if (i === skip || FIXTURES[o.k].layer !== L) return false; const [ow, od] = fixSize(o.k, o.r); return e.x < o.x + ow && o.x < e.x + w && e.y < o.y + od && o.y < e.y + d; });
 }
+// 손님 얼굴 (이름은 서버 kids__store_who가 정한다)
+export const GUEST_FACE = { '이웃 마을 할머니': '👵', '여행 온 가족': '👨‍👩‍👧', '무역 배 선원': '⚓', '산 너머 화가': '🧑‍🎨', '바닷가 마을 삼촌': '🧔', '소풍 온 형제': '👦', '옆 마을 빵 굽는 분': '🧑‍🍳', '자전거 탄 누나': '🚴‍♀️', '사진 찍는 아저씨': '📷', '꽃을 좋아하는 이모': '👩', '우체부 아저씨': '📮', '쌍둥이 자매': '👭' };
 export const storeName = (s) => `${s.name || '친구'}네 ${KINDS[s.kind].name}`;

@@ -214,6 +214,8 @@ const MESSAGES = {
   NO_STORE: '가게를 찾지 못했어요.',
   STORE_MAX: '벌써 가장 큰 가게예요.',
   STOCK_LEFT: '진열한 물건을 다 판 다음에 바꿀 수 있어요.',
+  NO_GUEST: '지금은 기다리는 손님이 없어요.',
+  GUEST_CHANGED: '그사이 손님이 바뀌었어요. 다시 맞아 봐요.',
   NEED_LEVEL: '가게를 더 넓히면 할 수 있어요.',
   SHELF_FULL: '진열장이 가득 찼어요. 손님이 사 가면 더 만들어요.',
   HAVE_MAX: '같은 가구는 여섯 개까지 살 수 있어요.',
