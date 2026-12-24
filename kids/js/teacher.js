@@ -832,7 +832,7 @@ function renderField() {
 // 마을 일터: 진숲 목공소, 진숲 전력, 마을 살림 통장, 품삯과 하루 일 수와 세금 (서버 kids_t_works*. 2026-12-08)
 let worksData = null;
 const WORKS_CHOICES = { wage: [1, 2, 3, 4, 5], cap: [0, 3], tax: [0, 5, 10, 15, 20] }; // cap (2026-12-09): 0 일 쉬기, 그 밖은 제한 없이 일하기
-const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장', car: '진숲 자동차', build: '진숲 건설', ship: '진숲 조선소', bake: '진숲 빵집' };
+const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장', car: '진숲 자동차', build: '진숲 건설', ship: '진숲 조선소', bake: '진숲 빵집', oil: '진숲 정유' };
 const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값', export: '수출 대금', div: '주주 배당' };
 function renderWorks() {
   const box = $('#worksBox');
@@ -851,6 +851,15 @@ function renderWorks() {
     });
     return el;
   };
+  const fuelSel = (key, label, list, cur, fmt) => { // 기름 켜고 끄기와 값 (서버 kids_t_fuel_set. 2026-12-25)
+    const el = h('select', { 'aria-label': label }, list.map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => {
+      el.disabled = true;
+      try { worksData = await call('kids_t_fuel_set', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; }
+      renderWorks();
+    });
+    return el;
+  };
   const jobs = w.jobs || [], p = w.power || {}, rep = jobs.filter((j) => j.kind === 'repair').length, kn = (...k) => jobs.filter((j) => k.includes(j.kind)).length;
   const md = (d) => { const [, m, dd] = String(d).split('-'); return `${Number(m)}월 ${Number(dd)}일`; };
   box.replaceChildren(
@@ -861,12 +870,15 @@ function renderWorks() {
     h('div', { class: 'village-row' },
       h('div', {}, h('h3', { style: 'margin:0' }, '품삯과 세금'), h('p', { class: 'note' }, `한 번 일하면 품삯 열매 ${c.wage}개. ${c.cap ? '한 아이는 한 일에서 한 단계만 하고, 다른 일은 하루에 얼마든지 해요(2026-12-09부터 하루 횟수 제한 없음)' : '지금은 마을 일을 쉬어요'}. 상점 세율은 ${c.tax}%예요.`)),
       h('div', { class: 'reward-sels' }, sel('wage', '한 번 일한 품삯', (x) => `품삯 ${x}개`), sel('cap', '마을 일', (x) => (x ? '일하기' : '일 쉬기')), sel('tax', '상점 세율', (x) => `세율 ${x}%`))),
-    h('p', { class: 'note' }, `통장: ${w.accounts.map((a) => `${WORKS_ACC[a.id]} 열매 ${n1(a.cash)}개`).join(', ')}. 지금 고칠 곳 ${rep}곳, 닦거나 점검할 것 ${kn('clean', 'snow', 'inspect')}개, 메울 길 ${kn('pave')}곳, 조립할 차 ${kn('assemble')}대, 손볼 배 ${kn('boatfix', 'scrape')}척, 지을 배 ${kn('shipbuild')}척, 수출 가구 ${kn('furniture')}점, 수출 빵 상자 ${kn('bakeorder')}개. 배터리 ${n1(p.battery)}/${c.battery}칸. 회사들이 나눔 통장에 낸 열매 모두 ${w.nanum || 0}개.`),
+    w.fuel ? h('div', { class: 'village-row' },
+      h('div', {}, h('h3', { style: 'margin:0' }, '⛽ 기름과 주유소'), h('p', { class: 'note' }, w.fuel.on === false ? '지금은 기름 없이도 오토바이와 자동차가 달려요.' : `오토바이와 자동차는 6km를 달리면 기름이 떨어지고, 그 뒤로는 걷는 빠르기로 가요. 열매 ${w.fuel.price}개에 반 통을 넣어요. 자전거와 등에 타는 동물, 경주에는 기름이 들지 않아요. 주유소에 남은 기름은 ${w.fuel.stock}통이고, 진숲 정유소에서 원유를 한 번 나누면 ${w.fuel.batch}통이 차요. 원유 배는 월요일과 목요일 아침에 들어와요.`)),
+      h('div', { class: 'reward-sels' }, fuelSel('on', '기름', [1, 0], w.fuel.on === false ? 0 : 1, (x) => (x ? '기름 쓰기' : '기름 없이')), fuelSel('price', '반 통 값', [1, 2, 3], w.fuel.price, (x) => `반 통 열매 ${x}개`))) : null,
+    h('p', { class: 'note' }, `통장: ${w.accounts.map((a) => `${WORKS_ACC[a.id] || a.id} 열매 ${n1(a.cash)}개`).join(', ')}. 지금 고칠 곳 ${rep}곳, 닦거나 점검할 것 ${kn('clean', 'snow', 'inspect')}개, 메울 길 ${kn('pave')}곳, 조립할 차 ${kn('assemble')}대, 손볼 배 ${kn('boatfix', 'scrape')}척, 지을 배 ${kn('shipbuild')}척, 수출 가구 ${kn('furniture')}점, 수출 빵 상자 ${kn('bakeorder')}개. 배터리 ${n1(p.battery)}/${c.battery}칸. 회사들이 나눔 통장에 낸 열매 모두 ${w.nanum || 0}개.`),
     h('p', { class: 'note' }, w.weather_hours > 0 ? `대구 날씨를 잘 받고 있어요 (지난 24시간 가운데 ${w.weather_hours}시간).` : '⚠️ 지난 24시간 동안 대구 날씨를 받지 못했어요. 고장과 전기는 날씨가 오면 이어서 셈해요.'),
     h('p', { class: 'note' }, `다른 나라 수출 주문(2026-12-08): 주일을 빼고 하루 1~2번, 아침 8시~저녁 7시 사이 어느 시간에 지어낸 나라가 자동차(2~3대, 재료 값 3개), 배(1척, 5개), 가구(2~3점, 2개), 빵 상자(2~3상자, 1개)를 주문해요. 하나하나가 그 회사의 세 단계 일감이 되고, 하나가 다 만들어지면 회사가 수출 대금(재료 값 + 품삯 × 3 + 회사 몫 자동차 4·배 8·가구 2·빵 2, 지금 품삯이면 자동차 ${3 + c.wage * 3 + 4}개, 배 ${5 + c.wage * 3 + 8}개, 가구 ${2 + c.wage * 3 + 2}개, 빵 상자 ${1 + c.wage * 3 + 2}개)을 받아요. 이틀 뒤 밤 11시까지(주일은 세지 않아요) 다 못 만들면 남은 것은 취소돼요. 자동차는 공장 조립 칸 둘을 쓰고(셋째 칸은 열매 상점 탈것 주문용), 배는 조선소 비탈길, 가구는 목공소, 빵은 빵집에서 만들어요.`),
     (w.exports || []).length ? h('table', { class: 'bank-kids' },
       h('thead', {}, h('tr', {}, ...['수출 주문', '만든 수', '기한·결과'].map((x) => h('th', {}, x)))),
-      h('tbody', {}, w.exports.map((e) => h('tr', {}, h('td', {}, `${e.country}: ${({ car: '자동차', ship: '배', furniture: '가구', bread: '빵 상자' })[e.product] || e.product}`),
+      h('tbody', {}, w.exports.map((e) => h('tr', {}, h('td', {}, `${e.country}: ${({ car: '자동차', ship: '배', furniture: '가구', bread: '빵 상자', fuel: '연료' })[e.product] || e.product}`),
         h('td', {}, `${e.done}/${e.need}${(e.makers || []).length ? ` (${e.makers.join(', ')})` : ''}`),
         h('td', {}, e.closed ? (e.result === 'done' ? '다 보냄' : '기한 지나 취소') : `${new Date(e.due).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric' })}까지`)))))
       : h('p', { class: 'note' }, '지금 열린 수출 주문이 없어요.'),

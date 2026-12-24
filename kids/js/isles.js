@@ -57,6 +57,22 @@ export const DISTRICTS = [
   { id: 'hill', name: '진숲 언덕', I: HILL_ISLE, gate: { x: Math.cos(HL_A) * 95.6, z: Math.sin(HL_A) * 95.6 } },
 ];
 export const districtById = (id) => DISTRICTS.find((d) => d.id === id);
+// ---------- 문으로만 가는 섬 (2026-12-25) ----------
+// 목사님: "새로운 지역에 건설해야겠네? … 마치 차원이 달라지듯 화면 전환이 이루어져야". 큰 섬에 땅을 더 붙이지 않고, 북쪽 먼바다에 작은 섬을 따로 둔다.
+// 걸어서도 배로도 갈 수 없고, 둘레 길 바깥(town 각도)에 선 문을 지나면 화면이 바뀌며 섬 남쪽 문 안에 선다. 짓는 것은 js/outisles.js.
+// town: 시내 쪽 문의 각도(동쪽 0도, 남쪽 90도), map: 마을 지도 '전체'에서 보여 줄 자리(바다 빈 곳)
+const outIsle = (o) => ({ ...o, out: true, I: { x: o.x, z: o.z, r: o.r, walk: o.r - 2.2, seed: o.seed }, gate: { x: o.x, z: o.z + o.r - 4.2 } });
+export const OUT_ISLES = [
+  outIsle({ id: 'oil', name: '진숲 정유소', x: -70, z: -285, r: 20, seed: 37, town: 350, map: { x: 108, z: 22 } }),
+];
+export const OUT_Z = -230; // 이보다 북쪽은 따로 떨어진 섬의 바다
+export const outById = (id) => OUT_ISLES.find((d) => d.id === id);
+export const zoneById = (id) => districtById(id) || outById(id);
+// 섬 바닷가 모양: 동그라미에 물결을 조금 (바닷가에서 잰 거리, 땅 안이 음수)
+export function outF(o, x, z) {
+  const dx = x - o.x, dz = z - o.z, a = Math.atan2(dz, dx);
+  return Math.hypot(dx, dz) - o.r - 0.55 * Math.sin(3 * a + o.seed) - 0.35 * Math.sin(7 * a + o.seed * 2);
+}
 // 예전 섬 가운데 (예전 좌표로 적힌 꾸미기를 새 자리로 옮길 때: fromOld)
 const OLD_ISLE = { pool: OLD_POOL, park: { x: 0, z: 62.5 }, board: { x: -56, z: -4 }, hide: { x: 0, z: -72.5 }, nbr: { x: Math.cos(NB_A) * 69, z: Math.sin(NB_A) * 69 }, race: { x: 84.5, z: -66 } };
 export function fromOld(id, x, z) { const o = OLD_ISLE[id], d = districtById(id); return [x - o.x + d.I.x, z - o.z + d.I.z]; }
@@ -117,7 +133,10 @@ function gridAt(G, x, z) {
   return (L[k] * (1 - u) + L[k + 1] * u) * (1 - v) + (L[k + GW] * (1 - u) + L[k + GW + 1] * u) * v;
 }
 const LGRID = makeGrid(GRID_BOX, false);
-export function landF(x, z) { return gridAt(LGRID, x, z); }
+export function landF(x, z) {
+  if (z < OUT_Z) { let f = 60; for (const o of OUT_ISLES) f = Math.min(f, outF(o, x, z)); return f; }
+  return gridAt(LGRID, x, z);
+}
 // 마을 들판을 짓기 전 땅 모양 (처음 부를 때 한 번 셈한다)
 let OLD_GRID = null;
 export function landOldF(x, z) { if (!OLD_GRID) OLD_GRID = makeGrid(LAND_BOX, true); return gridAt(OLD_GRID, x, z); }
@@ -298,6 +317,7 @@ export function flatBlock(x, z, m = 0) {
 
 // 어느 구역에 있는지 ('main'은 시내와 그 밖의 땅)
 export function regionOf(x, z) {
+  if (z < OUT_Z) { for (const o of OUT_ISLES) if (Math.hypot(x - o.x, z - o.z) <= o.r + 8) return o.id; return 'main'; }
   for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
   if (onJetty(x, z, 0.3)) return 'pool';
   if (beachD(x, z) <= SWIMBEACH.r + 1) return 'pool'; // 진숲 해수욕장은 바닷가 마을 옆

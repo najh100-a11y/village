@@ -14,20 +14,22 @@ import { fromCode, iconOf } from './weather.js';
 import { COMPANY, KIND, CAUSE, AUTO, spotInfo, COUNTRY, PRODUCT, houseOf } from './works-data.js';
 import { firmOf } from './firms-data.js';
 import { stageGame, stagesOf } from './jobstages.js';
+import { FRACTIONS } from './oil-data.js';
 
 const ACC_KIND = {
-  village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', power: '마을 전기 값', fee: '고친 값 (벤치·다리·길·배)' },
+  village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', power: '마을 전기 값', fee: '고친 값과 마을 기름 값' },
   wood: { seed: '처음 밑천', sale: '나무 가구 판 값', export: '가구 수출 대금', stuff: '수출 가구 나무 값', fee: '고친 값 (마을 살림에서)', wage: '일꾼 품삯', power: '목공소 전기 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   power: { seed: '처음 밑천', power: '전기 판 값', wage: '일꾼 품삯', fix: '바깥 기술자 점검 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   air: { seed: '처음 밑천', rent: '비행기 빌려준 값', sale: '비행기 판 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   car: { seed: '처음 밑천', sale: '탈것과 부품 판 값', export: '자동차 수출 대금', stuff: '수출 자동차 부품 값, 되산 탈것 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   build: { seed: '처음 밑천', sale: '집 모양·집 넓히기 판 값', fee: '길 메운 값 (마을 살림에서)', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   ship: { seed: '처음 밑천', fee: '배 고친 값과 무역 배 운임', export: '배 수출 대금', stuff: '수출 배 나무와 돛 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
+  oil: { seed: '처음 밑천', sale: '주유소에서 기름 판 값', fee: '마을 배와 농기계 기름 값 (마을 살림에서)', export: '연료 수출 대금', stuff: '원유 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   bake: { seed: '처음 밑천', sale: '빵 판 값', export: '빵 수출 대금', stuff: '밀가루와 재료 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
 };
 // 고칠 곳이 어느 회사 일인지
 const accOf = (spot) => firmOf(spot) || (/^(pv|wt)/.test(spot) ? 'power' : /^bk/.test(spot) ? 'bake' : 'wood');
-const FIRMS = ['car', 'build', 'ship'];
+const FIRMS = ['car', 'build', 'ship', 'oil']; // 진숲 정유는 2026-12-25
 const n1 = (x) => { const v = Math.round((Number(x) || 0) * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + n1(Math.abs(x));
 const md = (d) => { const [, m, dd] = String(d).split('-'); return `${Number(m)}/${Number(dd)}`; };
@@ -45,6 +47,7 @@ const VERSE = {
   rest: ['엿새 동안은 힘써 네 모든 일을 행할 것이나 제 칠일은 너의 하나님 여호와의 안식일인즉 너나 네 아들이나 네 딸이나 네 남종이나 네 여종이나 네 육축이나 네 문안에 유하는 객이라도 아무 일도 하지 말라', '출애굽기 20장 9~10절'],
   skill: ['네가 자기 사업에 근실한 사람을 보았느냐 이러한 사람은 왕 앞에 설 것이요 천한 자 앞에 서지 아니하리라', '잠언 22장 29절'],
   rock: ['그러므로 누구든지 나의 이 말을 듣고 행하는 자는 그 집을 반석 위에 지은 지혜로운 사람 같으리니', '마태복음 7장 24절'],
+  lamp: ['슬기 있는 자들은 그릇에 기름을 담아 등과 함께 가져갔더니', '마태복음 25장 4절'],
   ark: ['너는 잣나무로 너를 위하여 방주를 짓되 그 안에 간들을 막고 역청으로 그 안팎에 칠하라', '창세기 6장 14절'],
 };
 // 이름 끝이 숫자면 읽는 소리로 조사를 고른다 (일·칠·팔은 ㄹ받침, 삼·육·십은 받침, 이·사·오·구는 받침 없음)
@@ -69,6 +72,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     if (Number.isInteger(r.fruits)) onFruits(r.fruits);
     if (v.worksIsle) v.worksIsle.update(r);
     if (v.firmsIsle) v.firmsIsle.update(hasFirms() ? r : { jobs: [] });
+    if (v.oilIsle) v.oilIsle.update(r);
   }
   async function load() {
     if (!enabled()) return null;
@@ -178,7 +182,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       h('div', {}, h('b', {}, ex ? `${ex.country}에 보낼 ${PRODUCT[ex.product].name}` : info.name), h('span', {}, ex ? `${info.name} · ${K.verb} · ${ago(nowMs() - j.at)}` : `${CAUSE[j.cause] || ''} · ${ago(nowMs() - j.at)}`),
         h('span', { class: 'wk-stage' }, stageLine(j))), act);
   }
-  const JOB_TITLE = { wood: '🔨 고칠 곳과 만들 가구', power: '🧽 닦고 점검할 것', car: '🔩 조립할 자동차', build: '🚧 메울 길', ship: '⚓ 손볼 배와 지을 배', bake: '📦 수출할 빵 상자' };
+  const JOB_TITLE = { wood: '🔨 고칠 곳과 만들 가구', power: '🧽 닦고 점검할 것', car: '🔩 조립할 자동차', build: '🚧 메울 길', ship: '⚓ 손볼 배와 지을 배', bake: '📦 수출할 빵 상자', oil: '🛢️ 나눌 원유' };
   const JOB_EMPTY = {
     wood: '지금은 고칠 곳이 없어요. 바람이 세게 불거나 아침이 되면 생겨요.',
     power: '지금은 닦거나 점검할 것이 없어요.',
@@ -186,6 +190,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     bake: '지금은 수출할 빵 주문이 없어요. 다른 나라에서 빵 주문이 오면 빵집 오븐에서 구워요.',
     build: '지금은 패인 길이 없어요. 큰비가 오거나, 얼었던 땅이 녹거나, 화요일·금요일 아침이 되면 생겨요.',
     ship: '지금은 손볼 배가 없어요. 센 바람이 불거나 수요일 아침이 되면 생겨요.',
+    oil: '지금은 나눌 원유가 없어요. 월요일과 목요일 아침에 원유 실은 배가 들어오거나, 주유소 기름이 모자라면 생겨요.',
   };
   // ---------- 다른 나라 수출 주문 ----------
   const exportOf = (j) => (j && j.export ? ((data && data.exports) || []).find((e) => e.id === j.export) || null : null);
@@ -294,6 +299,13 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       h('p', {}, '배 밑바닥에는 따개비 같은 바다 생물과 작은 생물, 바다풀이 붙어 자라요. 이것을 생물 부착(바이오파울링)이라고 해요. 붙은 것이 많을수록 배 겉이 거칠어져 물의 저항이 커지고, 배가 연료를 더 많이 써요. 다른 바다로 생물을 옮겨 퍼뜨리기도 해요.'),
       h('p', { class: 'note' }, '자료: 국제해사기구(IMO) GloFouling 「The issue」, 우즈홀 해양연구소(WHOI) 「Barnacles and Biofilms」'),
       verse('ark'));
+    if (id === 'oil') return h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
+      h('p', {}, '땅속에서 퍼 올린 기름을 원유라고 해요. 아주 먼 옛날 바다에 살던 작은 생물이 모래와 진흙 밑에 묻히고, 수백만 년 넘게 뜨거운 열과 무거운 힘을 받아 원유가 되었대요.'),
+      h('p', {}, '원유는 그대로 쓰지 못해요. 뜨겁게 데워 높은 증류탑에 넣으면 끓는 온도가 낮은 것은 김이 되어 위로 올라가고, 높은 것은 아래에 남아요. 그래서 층마다 다른 기름을 꺼낼 수 있어요.'),
+      h('ol', { class: 'oil-layers' }, FRACTIONS.map(([name, icon, use]) => h('li', {}, h('b', {}, `${icon} ${name}`), ` ${use}`))),
+      h('p', {}, '진숲 정유가 나눈 기름은 마을 배와 농기계에 쓰고, 나머지는 진숲 주유소에서 팔아요. 땅속 원유는 다시 채워지는 데 아주 오래 걸려요. 가까운 곳은 걷거나 자전거를 타면 기름을 아낄 수 있어요.'),
+      h('p', { class: 'note' }, '자료: 미국 에너지정보청(EIA) 「Refining crude oil」, 「Energy Kids: Oil and petroleum」'),
+      verse('lamp'));
     if (id === 'power') return h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
       h('p', {}, '태양광 판은 햇빛이 셀수록 전기를 많이 만들어요. 먼지가 앉거나 눈이 덮이면 전기를 덜 만들어서 닦아 줘야 해요. 비가 오면 비가 먼지를 씻어 줘요.'),
       h('p', {}, '풍력 발전기는 바람이 너무 약하면 서 있고, 너무 세면 부서지지 않게 스스로 멈춰요. 우리 마을 발전기는 순간 바람이 초속 20m를 넘으면 멈춰요.'),
@@ -302,6 +314,17 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       h('p', {}, `열매 상점에서 물건을 사면 물건값의 ${conf().tax}%가 세금으로 마을 살림 통장에 들어가요. 마을 살림은 그 열매로 마을이 쓰는 전기 값과 벤치·나무 다리, 길, 배를 고친 값을 내요.`),
       h('p', {}, '우리나라에서 물건을 살 때 내는 부가가치세의 세율도 10%예요. 세금은 모두가 함께 쓰는 길, 다리, 전기 같은 것을 돌보는 데 쓰여요.'),
       h('p', { class: 'note' }, '친구가 내는 값은 그대로예요. 낸 값 가운데 일부가 마을 살림으로 나뉘어 가는 거예요.'));
+  }
+  // 주유소에 남은 기름
+  function fuelSec() {
+    const f = data && data.fuel;
+    if (!f) return null;
+    const k = Math.max(0, Math.min(1, f.stock / 24));
+    return h('section', { class: 'bank-sec' }, h('h3', {}, '⛽ 주유소에 남은 기름'),
+      h('p', { class: 'big-n' }, `${f.stock}통`),
+      h('div', { class: 'bar' }, h('b', { style: `width:${Math.round(k * 100)}%;background:linear-gradient(90deg,#F6D55C,#F08A3C)` })),
+      h('p', { class: 'note' }, `원유를 한 번 나누면 ${f.batch}통이 차요. ${f.low}통 아래로 줄면 증류탑에 일이 생겨요. 다 떨어지면 다른 마을에서 비싸게 사 와요.`),
+      h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('gas'); } }, '⛽ 진숲 주유소로 가기')));
   }
   function companyView() {
     const out = [tabs(), h('div', { class: 'bank-top' }, h('span', { class: 'pill' }, `🍎 가진 열매 ${data.fruits}개`))];
@@ -312,6 +335,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     else if (tab === 'car') out.push(h('p', { class: 'wk-lead' }, '탈것과 부품을 만들어 팔고, 주문이 오면 자동차를 조립해요.'), exportsSec('car'), jobsSec('car'), ledger('car'), lessons('car'));
     else if (tab === 'build') out.push(h('p', { class: 'wk-lead' }, '집 모양과 집 넓히기를 팔고, 마을 길의 패인 곳을 메워요.'), jobsSec('build'), ledger('build'), lessons('build'));
     else if (tab === 'bake') out.push(h('p', { class: 'wk-lead' }, '빵을 구워 팔아요. 방앗간에서는 아이들이 밀을 빻아요.'), h('div', { class: 'row' }, h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('bakery'); } }, '🥖 진숲 빵집으로 가기')), exportsSec('bake'), jobsSec('bake'), ledger('bake'), lessons('bake'));
+    else if (tab === 'oil') out.push(h('p', { class: 'wk-lead' }, '배로 들여온 원유를 데워 나누고, 진숲 주유소에서 기름을 팔아요.'), fuelSec(), exportsSec('oil'), jobsSec('oil'), ledger('oil'), lessons('oil'));
     else if (tab === 'ship') out.push(h('p', { class: 'wk-lead' }, '배를 고치고 따개비를 떼어 내고, 무역 배 짐을 실어 날라요. 다른 나라 주문이 오면 새 배도 지어요.'), exportsSec('ship'), jobsSec('ship'), ledger('ship'), lessons('ship'));
     else out.push(h('p', { class: 'wk-lead' }, '마을 살림은 마을 모두의 통장이에요.'), ledger('village'), lessons('village'));
     if (demo) out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoStorm() }, '🌬️ 체험판에서만: 센 바람이 불게 하기')));
@@ -341,7 +365,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   function openCompany(id, house = null) {
     tab = id;
     atHouse = house;
-    const HOUSE = { power: '⚡ 진숲 전력 관리소', wood: '🪚 진숲 목공소', car: '🚗 진숲 자동차 공장', build: '🏗️ 진숲 건설 사무실', ship: '⚓ 진숲 조선소', bake: '🥖 진숲 빵집 통장' };
+    const HOUSE = { power: '⚡ 진숲 전력 관리소', wood: '🪚 진숲 목공소', car: '🚗 진숲 자동차 공장', build: '🏗️ 진숲 건설 사무실', ship: '⚓ 진숲 조선소', bake: '🥖 진숲 빵집 통장', oil: '🛢️ 진숲 정유' };
     show(HOUSE[house] || (id === 'air' ? '🛩️ 진숲 비행장 통장' : '🏢 마을 일터'), companyView);
   }
 
@@ -403,6 +427,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
         fin ? h('p', { class: 'bank-good' }, `${crew.length ? `${crew.join(', ')} 친구가 한 단계씩 함께 했어요. ` : ''}${ex ? `${exLine} ${co}에 수출 대금 열매 ${n1(ex.price)}개가 들어왔어요.` : ''}`)
           : h('p', { class: 'bank-good' }, `남은 ${r.steps - r.step}단계는 다른 친구가 해요. 마을 친구에게 알려 줘요!`),
         h('p', {}, `${pj(co, '이', '가')} 품삯 열매 ${r.wage}개를 줬어요. 다른 일도 얼마든지 할 수 있어요.`),
+        fin && !ex && j.kind === 'refine' && r.fuel ? h('p', { class: 'bank-good' }, `⛽ 진숲 주유소에 기름이 찼어요. 이제 ${r.fuel.stock}통 있어요.`) : null,
         verse(j.account === 'car' ? 'skill' : 'heart'),
         h('div', { class: 'row' },
           h('button', { class: 'btn btn-soft', type: 'button', onclick: () => { tab = j.account; view = companyView; redraw(); } }, '다른 일 보기'),
@@ -424,7 +449,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   function onDoor(id) {
     if (id === 'co_wood') { openCompany('wood', 'wood'); return true; }
     if (id === 'co_power') { openCompany('power', 'power'); return true; }
-    if (/^co_(car|build|ship)$/.test(String(id))) { if (!hasFirms()) return false; openCompany(id.slice(3), id.slice(3)); return true; }
+    if (/^co_(car|build|ship|oil)$/.test(String(id))) { if (!hasFirms()) return false; openCompany(id.slice(3), id.slice(3)); return true; }
     if (String(id).startsWith('job_')) { openJob(id.slice(4)); return true; }
     return false;
   }
@@ -442,9 +467,9 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     if (!list.length && !mine) return null;
     const nk = (...ks) => list.filter((j) => ks.includes(j.kind)).length;
     const rep = nk('repair'), cl = nk('clean', 'snow'), ins = nk('inspect'), pv = nk('pave'), asm = nk('assemble'), bt = nk('boatfix', 'scrape');
-    const sb = nk('shipbuild'), fu = nk('furniture'), bo = nk('bakeorder'), exn = list.filter((j) => j.export).length;
+    const sb = nk('shipbuild'), fu = nk('furniture'), bo = nk('bakeorder'), rf = nk('refine'), exn = list.filter((j) => j.export).length;
     const parts = [exn ? `🌏 수출 일 ${exn}개` : '', rep ? `고칠 곳 ${rep}곳` : '', cl ? `닦을 판 ${cl}장` : '', ins ? `점검 ${ins}대` : '', pv ? `메울 길 ${pv}곳` : '', asm ? `조립할 차 ${asm}대` : '', bt ? `손볼 배 ${bt}척` : '',
-      sb ? `지을 배 ${sb}척` : '', fu ? `만들 가구 ${fu}점` : '', bo ? `구울 빵 상자 ${bo}개` : ''].filter(Boolean);
+      sb ? `지을 배 ${sb}척` : '', fu ? `만들 가구 ${fu}점` : '', bo ? `구울 빵 상자 ${bo}개` : '', rf ? `나눌 원유 ${rf}통` : ''].filter(Boolean);
     const first = list.find((j) => j.kind !== 'inspect');
     return { icon: '🔨', title: '마을 일자리', sub: paused() ? '지금은 마을 일을 쉬어요' : parts.length ? `${parts.join(', ')} · 품삯 열매 ${c.wage}개` : '지금은 일이 없어요',
       done: paused() || !list.length, state: paused() ? '쉬어요' : list.length ? '일 있음' : '없음',

@@ -8,7 +8,7 @@ import { mergeStatic } from './merge.js';
 import {
   WK_ROT, wkW, WOOD_SHOP, LUMBER, POWER_HOUSE, PANEL, PANELS, TURBINES, TOWER_H, ROTOR_R, AV_BENCHES, OLD_BENCHES, WOOD_SPOTS, KIND, spotInfo,
 } from './works-data.js';
-import { isFirmSpot } from './firms-data.js';
+import { isFirmSpot, isOilSpot } from './firms-data.js';
 import { hasPack, put as putModel } from './models.js'; // Kenney 동화 마을 조각 (2026-12-09). 꾸러미가 없으면 예전 모양
 import { townHouse, palette } from './townkit.js';
 
@@ -39,7 +39,7 @@ export function tagSprite(kind) {
   if (!tagCache.has(kind)) {
     const K = kind === 'export' ? { icon: '🌏', tag: '수출' } : KIND[kind] || KIND.repair; // 다른 나라 수출 주문 (2026-12-08)
     const col = { repair: '#E8714F', clean: '#B58A4A', snow: '#5FA8D8', inspect: '#E2A23A', pave: '#E2A23A', assemble: '#3D7DDB', boatfix: '#E8714F', scrape: '#3E8E7E',
-      shipbuild: '#2F5F8A', furniture: '#B07F4E', bakeorder: '#C8823E', export: '#2E9E6B' }[kind] || '#E8714F';
+      shipbuild: '#2F5F8A', furniture: '#B07F4E', bakeorder: '#C8823E', refine: '#F08A3C', export: '#2E9E6B' }[kind] || '#E8714F';
     const { t } = canvasTex(256, 112, (ctx, w, h) => {
       ctx.fillStyle = '#FFFDF7'; rrect(ctx, 6, 6, w - 12, h - 24, 26); ctx.fill();
       ctx.lineWidth = 8; ctx.strokeStyle = col; ctx.stroke();
@@ -408,7 +408,7 @@ export function buildWorksIsle(v, { signMesh } = {}) {
   let lastData = null;
   function update(data) {
     lastData = data;
-    const jobs = ((data && data.jobs) || []).filter((j) => !isFirmSpot(j.spot)); // 새 회사 셋의 일은 firmsisle.js가 그린다
+    const jobs = ((data && data.jobs) || []).filter((j) => !isFirmSpot(j.spot) && !isOilSpot(j.spot)); // 새 회사 셋의 일은 firmsisle.js가 그린다
     const open = new Map(jobs.map((j) => [j.spot, j]));
     for (const [spot, m] of markers) {
       const j = open.get(spot);

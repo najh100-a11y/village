@@ -6,6 +6,7 @@
 // 고장 자리 이름(spot)은 서버(sql/2026-12-08-works.sql kids__works_spots)와 같아야 한다.
 import { AVENUES } from './isles.js';
 import { firmSpot } from './firms-data.js';
+import { oilSpot } from './oil-data.js';
 
 const A = (205 * Math.PI) / 180, CA = Math.cos(A), SA = Math.sin(A);
 export const WK_ROT = -A; // 일터 묶음의 rotation.y (묶음의 x축이 s, z축이 t)
@@ -65,6 +66,7 @@ export const COMPANY = {
   build: { name: '진숲 건설', icon: '🏗️', short: '건설' },
   ship: { name: '진숲 조선소', icon: '⚓', short: '조선소' },
   bake: { name: '진숲 빵집', icon: '🥖', short: '빵집' },
+  oil: { name: '진숲 정유', icon: '🛢️', short: '정유' }, // 2026-12-25
   village: { name: '마을 살림', icon: '🏛️', short: '마을 살림' },
 };
 export const KIND = {
@@ -80,11 +82,13 @@ export const KIND = {
   shipbuild: { verb: '배 짓기', icon: '🚢', tag: '새 배', done: '지었어요', when: '지으면' },
   furniture: { verb: '가구 만들기', icon: '🪑', tag: '가구', done: '만들었어요', when: '만들면' },
   bakeorder: { verb: '빵 굽기', icon: '📦', tag: '빵 상자', done: '구워 담았어요', when: '구워 담으면' },
+  // 진숲 정유 (2026-12-25, sql/2026-12-25-oil.sql)
+  refine: { verb: '기름 나누기', icon: '🛢️', tag: '정유', done: '나눠 담았어요', when: '나눠 담으면' },
 };
 export const CAUSE = {
   wind: '센 바람에 부서졌어요', old: '오래 써서 낡았어요', dust: '먼지가 앉았어요', snow: '눈이 덮였어요', check: '월요일 정기 점검이에요',
   rain: '큰비에 길이 패었어요', thaw: '얼었던 땅이 녹으면서 길이 패었어요', order: '자동차 주문이 들어왔어요', barnacle: '배 밑바닥에 따개비가 붙었어요',
-  export: '다른 나라에서 수출 주문이 들어왔어요',
+  export: '다른 나라에서 수출 주문이 들어왔어요', crude: '원유를 실은 배가 들어왔어요', low: '주유소 기름이 모자라요',
 };
 export const AUTO = { rain: '비가 먼지를 씻었어요', melt: '눈이 녹았어요', outside: '바깥 기술자가 점검했어요 (전력 회사가 열매 4개를 냈어요)', late: '기한이 지나 수출 주문이 끝났어요' };
 
@@ -105,6 +109,7 @@ export const PRODUCT = {
   ship: { name: '배', unit: '척', icon: '🚢', account: 'ship', kind: 'shipbuild', story: '섬과 섬을 오갈 배가 필요하대요' },
   furniture: { name: '가구', unit: '점', icon: '🪑', account: 'wood', kind: 'furniture', story: '새 도서관에 놓을 의자와 책상이 필요하대요' },
   bread: { name: '빵 상자', unit: '상자', icon: '📦', account: 'bake', kind: 'bakeorder', story: '나라 잔치에 나눠 먹을 빵이 필요하대요' },
+  fuel: { name: '연료', unit: '통', icon: '🛢️', account: 'oil', kind: 'refine', story: '겨울에 난로를 피울 기름이 필요하대요' },
 };
 // 수출 일감을 하는 곳: 목공소 작업대(wf), 빵집 오븐(bk)은 회사 건물 안에서, 새 배(sb_new)는 조선소 비탈길에서
 export const EXPORT_HOUSE = { wf: { door: 'co_wood', name: '진숲 목공소' }, bk: { door: 'bakery', name: '진숲 빵집' } };
@@ -115,7 +120,7 @@ export const WOOD_ITEMS = ['h_bed', 'h_desk', 'h_chair', 'h_shelf', 'h_table', '
 
 // 자리 이름 → { name, x, z (고장 표시), door: {x, z} (서서 일하는 곳), bench (벤치 번호, 마을이 정한다) }
 export function spotInfo(spot) {
-  const f = firmSpot(spot);
+  const f = firmSpot(spot) || oilSpot(spot);
   if (f) return f;
   const b = AV_BENCHES.find((q) => q.spot === spot);
   if (b) return { name: b.name, x: b.x, z: b.z, ry: b.ry, bench: true };

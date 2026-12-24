@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, waterDY, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { regionOf, clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY } from './isles.js';
+import { regionOf, clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY, OUT_ISLES, outById } from './isles.js';
 import { Portals, crossed, arrival, FAR } from './portals.js';
 import { installBend, setBend, bendOff, keepBend, bendDrop, bendHit, tessellate, BEND_K } from './bend.js';
 import { dressPet, undress } from './petwear.js';
@@ -51,10 +51,16 @@ import { buildTurtleSpot } from './turtle.js';
 import { airRoadPoints } from './air-data.js';
 import { onWorks } from './works-data.js';
 import { onFirms } from './firms-data.js';
+import { onOil, isEngine } from './oil-data.js';
+import { buildOilIsle, oilRoadPoints } from './oilisle.js';
+import { buildOutIsles } from './outisles.js';
 import { BOARD_ISLE, HIDE_ISLE, NBR_ISLE } from './isles.js';
 import { attachRide, detachRide, spinRide, vehSpeed, isMountId, planSeats } from './vehicles.js';
 import { Xmas, XMAS_ON, xmasTick } from './xmas.js';
 // 내 집(따로 된 장면) 근처 좌표인지: 마을 친구와 동물은 늘 마을 좌표라서 좌표로 가른다
+const EMPTY_SPEED = 5.2; // 기름이 떨어진 차 (걷는 빠르기)
+// 문으로만 가는 섬의 시내 쪽 문 앞 (나무와 꽃을 심지 않는다)
+const nearOutDoor = (x, z, pad = 0) => OUT_ISLES.some((o) => { const a = (o.town * Math.PI) / 180; return segDist(x, z, Math.cos(a) * 33, Math.sin(a) * 33, Math.cos(a) * 38.6, Math.sin(a) * 38.6) < 3.6 + pad; });
 const nearHome = (p) => Math.abs(p.x - HOME_O.x) < 200 && Math.abs(p.z - HOME_O.z) < 200;
 
 const PR = 0.42; // 사람 충돌 반지름
@@ -506,6 +512,8 @@ export class Village {
     this.firmsIsle = buildFirmsIsle(this, { signMesh }); // 진숲 자동차 공장(비행장 가는 큰길 가), 진숲 건설(이웃 마을과 놀이동산 사이), 진숲 조선소(무역 항구 끝), 마을 물가판
     this.foodIsle = buildFoodIsle(this, { signMesh }); // 진숲 방앗간(들판 북동쪽 풍차)과 진숲 빵집(광장 남동쪽)
     this.airIsle = buildAirIsle(this, { signMesh }); // 진숲 비행장 (북서쪽 큰길 끝, 활주로·격납고·관제탑)
+    buildOutIsles(this); // 문으로만 가는 섬의 땅과 바다 (북쪽 먼바다, 2026-12-25)
+    this.oilIsle = buildOilIsle(this, { signMesh }); // 진숲 정유소 섬과 둘레 길 가 진숲 주유소 (2026-12-25)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
@@ -835,7 +843,7 @@ export class Village {
       const an = ((k + 0.5) / 30) * Math.PI * 2;
       if (nearCross(an, 0.16)) continue;
       const x = Math.cos(an) * 34.6, z = Math.sin(an) * 34.6;
-      if (landF(x, z) > -3.2) continue;
+      if (landF(x, z) > -3.2 || onOil(x, z, 0.8) || nearOutDoor(x, z)) continue;
       const t = new THREE.Group();
       t.add(m(tGeo, trunk, 0, 0.65, 0));
       const c = m(cGeo, leaf[k % 2], 0, 1.95, 0);
@@ -979,7 +987,7 @@ export class Village {
     const ND = DISTRICTS.filter((d) => NEW_DISTRICTS.includes(d.id)), NA = AVENUES.filter((a) => NEW_DISTRICTS.includes(a.id));
     // 마을 일터(2026-12-08)와 새 회사 셋(자동차 공장, 건설 사무실과 공사 마당) 자리도 같은 방법으로 비운다
     // 진숲 쉼터(2026-12-15) 데크와 둘레, 진숲 노래방과 네컷 사진관(2026-12-16) 자리도 같은 방법으로 비운다
-    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad) || onSing(x, z, 1.4 + pad) || onPhoto(x, z, 1.4 + pad) || onGym(x, z, 1.4 + pad);
+    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad) || onSing(x, z, 1.4 + pad) || onPhoto(x, z, 1.4 + pad) || onGym(x, z, 1.4 + pad) || onOil(x, z, 0.8 + pad) || nearOutDoor(x, z, pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
@@ -3658,6 +3666,7 @@ export class Village {
   }
   isRunning() { return !this.hungry && !!(this.running || this.shiftRun || (this.stick && this.stick.run)); } // 배고프면 달리지 못한다 (2026-12-08)
   setHungry(on) { this.hungry = !!on; }
+  setFuelOut(on) { this.fuelOut = !!on; } // 기름이 떨어지면 오토바이와 자동차가 걷는 빠르기로 간다 (2026-12-25)
   setRunning(on) { this.running = !!on; }
   // jump: 구역 문으로 옮겨 왔다. 친구 화면에서도 미끄러지지 않고 바로 옮겨 선다
   reportStop(jump) {
@@ -4081,14 +4090,20 @@ export class Village {
     const top = Math.min(s.top, H * 0.3), bottom = Math.min(s.bottom, H * 0.3), left = Math.min(s.left, W * 0.3), right = Math.min(s.right, W * 0.3);
     return { W, H, top, bottom, left, right, w: W - left - right, h: H - top - bottom };
   }
+  // 마을 전체 보기가 담을 곳: 문으로만 가는 섬에 있으면 그 섬만 (2026-12-25)
+  mapArea() {
+    const p = this.player && !this.atHome ? this.player.root.position : null, o = p && p.z < -200 ? OUT_ISLES.find((q) => q.id === regionOf(p.x, p.z)) : null;
+    return o ? { x: o.x, z: o.z - 1, half: { w: o.r + 6, h: o.r + 8 } } : { x: MAP_CENTER.x, z: MAP_CENTER.z, half: WORLD_HALF };
+  }
   mapFit(yaw, el) {
     const r = this.safeRect();
     const tv0 = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 0.95;
     const tv = tv0 * (r.h / r.H);
     const th = tv0 * this.camera.aspect * (r.w / r.W);
     const c = Math.abs(Math.cos(yaw)), sn = Math.abs(Math.sin(yaw));
-    const hw = WORLD_HALF.w * c + WORLD_HALF.h * sn; // 화면 가로 방향 반 너비
-    const hh = WORLD_HALF.w * sn + WORLD_HALF.h * c; // 화면 안쪽 방향 반 길이
+    const HF = this.mapArea().half;
+    const hw = HF.w * c + HF.h * sn; // 화면 가로 방향 반 너비
+    const hh = HF.w * sn + HF.h * c; // 화면 안쪽 방향 반 길이
     return Math.max(hh * (Math.sin(el) / tv + Math.cos(el)), hw / th + hh * Math.cos(el));
   }
   // 위아래 각도: 실제 높이각이 8도~84도 안에 있도록 더한다
@@ -4143,9 +4158,10 @@ export class Village {
       m = THREE.MathUtils.smoothstep(v.zoom, from, MAP_ZOOM);
       el += (Math.max(el, 1.2) - el) * m;
       d = len * from + (Math.max(len * from, this.mapFit(yaw, el)) - len * from) * m;
-      lx += (MAP_CENTER.x - lx) * m;
+      const MA = this.mapArea();
+      lx += (MA.x - lx) * m;
       ly += (0 - ly) * m;
-      lz += (MAP_CENTER.z - lz) * m;
+      lz += (MA.z - lz) * m;
     }
     if (lookOut) { lookOut.set(lx, ly, lz); this.mapT = m; }
     return out.set(lx + Math.sin(yaw) * Math.cos(el) * d, ly + Math.sin(el) * d, lz + Math.cos(yaw) * Math.cos(el) * d);
@@ -5037,6 +5053,7 @@ export class Village {
     // 진숲 언덕과 체육관: 기슭 둘레, 계단 네 줄, 등산로, 꼭대기, 체육관 앞마당
     for (const [x, z] of hillRoadPoints()) add(x, z);
     for (const [x, z] of swimBeachPoints()) add(x, z); // 진숲 해수욕장
+    for (const [x, z] of oilRoadPoints()) add(x, z); // 진숲 정유소 섬과 주유소 (2026-12-25)
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
@@ -5738,7 +5755,7 @@ export class Village {
     if (len > 0.001) {
       const run = this.isRunning();
       // 물속에서는 천천히 (튜브는 더 천천히), 탈것을 타면 탈것 빠르기
-      const top = (inPool(p.x, p.z) ? (this.stroke === 'tube' ? (run ? 3.6 : 2.6) : run ? 4.6 : 3.2) : this.ride ? vehSpeed(this.ride) : (run ? RUN_SPEED : WALK_SPEED)) * (this.hungry && !this.ride ? HUNGRY_SPEED : 1);
+      const top = (inPool(p.x, p.z) ? (this.stroke === 'tube' ? (run ? 3.6 : 2.6) : run ? 4.6 : 3.2) : this.ride ? (this.fuelOut && isEngine(this.ride) ? Math.min(vehSpeed(this.ride), EMPTY_SPEED) : vehSpeed(this.ride)) : (run ? RUN_SPEED : WALK_SPEED)) * (this.hungry && !this.ride ? HUNGRY_SPEED : 1);
       // 발을 떼며 부드럽게 빨라지고, 돌 때는 몸이 먼저 돌며 둥글게 돈다 (2026-12-24). 길 찾아 걷는 때는 길을 벗어나지 않게 곧게 간다
       const free = !!this.keys.size, want = top * (this.keys.has('stick') && this.stick && !run ? this.stick.m : 1);
       if (free) {
@@ -5804,6 +5821,7 @@ export class Village {
       const steer = Math.max(-1, Math.min(1, wrapAng(pl.root.rotation.y - yaw0) / Math.max(dt, 1e-3) / 3));
       spinRide(pl, moved, steer, dt);
       if (this.on.onRideMove) this.on.onRideMove(this.ride, moved / Math.max(dt, 1e-3) / vehSpeed(this.ride)); // 엔진 소리 (2026-12-09)
+      if (moved > 0 && moved < 2 && !this.atHome && isEngine(this.ride) && this.on.onDrive) this.on.onDrive(moved); // 기름: 달린 거리 (2026-12-25)
     }
     pl.update(dt, moving && !this.ride, run && moving ? 2.0 : 1.2);
     // 발소리 (2026-12-09): 한 걸음마다 한 번. 탈것을 탔거나 헤엄치거나 뛰어오른 동안에는 없다

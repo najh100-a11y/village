@@ -5,7 +5,7 @@
 // 화면을 덮는 장막은 js/app.js(warpCurtain), 옮기는 일은 js/world.js(startWarp)가 한다.
 import * as THREE from './three.module.min.js';
 import { toon } from './avatar.js';
-import { DISTRICTS, RING_ROAD, RACE_ISLE, RB_U } from './isles.js';
+import { DISTRICTS, OUT_ISLES, zoneById, RING_ROAD, RACE_ISLE, RB_U } from './isles.js';
 import { mergeStatic } from './merge.js';
 
 export const FAR = 26; // 고른 곳이 이보다 멀면 걷지 않고 화면을 바꿔 옮겨 간다 (걸어서 5초쯤)
@@ -20,6 +20,7 @@ export const ZONES = {
   field: { name: '마을 들판', icon: '🌾', col: '#E2B64A' },
   air: { name: '진숲 비행장', icon: '✈️', col: '#8FB8F0' },
   hill: { name: '진숲 언덕', icon: '⛰️', col: '#8CCB7A' },
+  oil: { name: '진숲 정유소', icon: '🛢️', col: '#F0A23C' }, // 문으로만 가는 섬 (2026-12-25)
 };
 // 문을 열고 들어가는 집 (구역은 아니지만 화면이 바뀌는 모습은 같다)
 export const PLACES = {
@@ -37,25 +38,36 @@ const OWN = {
 };
 
 // 문마다: 가운데 자리, 바깥(시내에서 멀어지는) 방향 u, 이 방향으로 지나면 열리는 쪽 dir, 가는 곳
-export const DOORS = DISTRICTS.flatMap((d) => {
-  const L = Math.hypot(d.gate.x, d.gate.z), ux = d.gate.x / L, uz = d.gate.z / L, D = L - 0.6;
+const townDir = (d) => { // 시내 가운데에서 그 구역 큰길(따로 떨어진 섬은 시내 쪽 문)로 가는 방향
+  if (d.out) { const a = (d.town * Math.PI) / 180; return { ux: Math.cos(a), uz: Math.sin(a) }; }
+  const L = Math.hypot(d.gate.x, d.gate.z); return { ux: d.gate.x / L, uz: d.gate.z / L, L };
+};
+export const DOORS = [...DISTRICTS.flatMap((d) => {
+  const { ux, uz, L } = townDir(d), D = L - 0.6;
   return [
     { id: d.id, side: 'town', to: d.id, x: ux * T_AT, z: uz * T_AT, ux, uz, dir: 1 },
     { id: d.id, side: 'far', to: 'main', x: ux * D, z: uz * D, ux, uz, dir: -1, ...(OWN[d.id] || {}) },
   ];
-});
+}), ...OUT_ISLES.flatMap((d) => { // 문으로만 가는 섬: 두 문 모두 꽃 달린 둥근 문이다 (섬 쪽 문은 남쪽 바닷가, u는 섬 안쪽)
+  const { ux, uz } = townDir(d);
+  return [
+    { id: d.id, side: 'town', to: d.id, x: ux * T_AT, z: uz * T_AT, ux, uz, dir: 1, arch: true },
+    { id: d.id, side: 'far', to: 'main', x: d.gate.x, z: d.gate.z, ux: 0, uz: -1, dir: -1, arch: true },
+  ];
+})];
 // 옮겨 가서 설 자리와 바라볼 쪽: 구역은 문 안쪽 3.4, 시내는 그 구역 큰길 앞 둘레 길 안쪽
 export function arrival(to, from = '') {
   if (to === 'main') {
-    const d = DISTRICTS.find((o) => o.id === from);
+    const d = zoneById(from);
     if (!d) return { x: 0, z: 4.5, yaw: Math.PI }; // 말씀 광장 남쪽 (마을에 들어올 때 서는 곳)
-    const L = Math.hypot(d.gate.x, d.gate.z), r = RING_ROAD.r - RING_ROAD.hw - 0.4, ux = d.gate.x / L, uz = d.gate.z / L;
+    const r = RING_ROAD.r - RING_ROAD.hw - 0.4, { ux, uz } = townDir(d);
     return { x: ux * r, z: uz * r, yaw: Math.atan2(-ux, -uz) };
   }
-  const d = DISTRICTS.find((o) => o.id === to);
+  const d = zoneById(to);
   if (!d) return null;
   const O = OWN[to], g = O || d.gate, dx = d.I.x - g.x, dz = d.I.z - g.z, l = Math.hypot(dx, dz) || 1;
-  return (O && O.at) || { x: g.x + (dx / l) * 3.4, z: g.z + (dz / l) * 3.4, yaw: Math.atan2(dx, dz) };
+  const w = d.out ? 6 : 3.4; // 문으로만 가는 섬은 문에 가리지 않게 조금 더 안쪽
+  return (O && O.at) || { x: g.x + (dx / l) * w, z: g.z + (dz / l) * w, yaw: Math.atan2(dx, dz) };
 }
 // p0에서 p1로 가며 지난 문 (없으면 null)
 export function crossed(p0, p1) {
@@ -117,7 +129,7 @@ export class Portals {
     for (const d of DOORS) {
       const Z = ZONES[d.id], to = ZONES[d.to], yaw = Math.atan2(d.ux, d.uz);
       const g = new THREE.Group();
-      const named = d.side === 'far'; // 구역 쪽은 이름 문(world.js buildGates)이나 제 문에 장막만 드리운다
+      const named = d.side === 'far' && !d.arch; // 구역 쪽은 이름 문(world.js buildGates)이나 제 문에 장막만 드리운다
       if (!named) {
         const top = toon(Z.col), R = HALF + 0.12, SIDE = 1.9, K = 0.86;
         for (const sx of [-1, 1]) {

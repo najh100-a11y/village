@@ -81,4 +81,5 @@ export function firmSpot(spot) {
   return null;
 }
 export const isFirmSpot = (spot) => /^(rd|cf)\d|^sb_/.test(String(spot));
-export const firmOf = (spot) => (/^rd/.test(spot) ? 'build' : /^cf/.test(spot) ? 'car' : /^sb_/.test(spot) ? 'ship' : null);
+export const isOilSpot = (spot) => /^oi\d/.test(String(spot)); // 진숲 정유 (js/oilisle.js가 그린다, 2026-12-25)
+export const firmOf = (spot) => (/^rd/.test(spot) ? 'build' : /^cf/.test(spot) ? 'car' : /^sb_/.test(spot) ? 'ship' : isOilSpot(spot) ? 'oil' : null);

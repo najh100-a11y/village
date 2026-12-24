@@ -441,7 +441,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, booth: true, steps: 2 }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1953,7 +1953,7 @@ export class DemoBackend {
     return { wage: n(v.works_wage, 2, 1, 5), cap: n(v.works_cap, 3, 0, 5), tax: n(v.works_tax, 10, 0, 20), fee: 3, demand: 100, per: 20, battery: 200, wood_use: 10, give: 10, outside: 4 };
   }
   worksDb() {
-    if (this.db.works) return this.stepsDemo(this.exportDemo(this.bakeDemo(this.firmsDemo(this.db.works))));
+    if (this.db.works) return this.stepsDemo(this.oilDemo(this.exportDemo(this.bakeDemo(this.firmsDemo(this.db.works)))));
     const now = Date.now(), H = 3600000, D = 86400000, day = (k) => iso(new Date(now - k * D));
     const breaks = [
       { id: 1, spot: 'bn_field', account: 'wood', kind: 'repair', cause: 'wind', at: now - 3 * H },
@@ -1979,6 +1979,7 @@ export class DemoBackend {
     this.firmsDemo(this.db.works);
     this.bakeDemo(this.db.works);
     this.exportDemo(this.db.works);
+    this.oilDemo(this.db.works);
     this.stepsDemo(this.db.works);
     return this.db.works;
   }
@@ -2013,7 +2014,8 @@ export class DemoBackend {
   exportItem(product) {
     const w = this.worksConf().wage * 3; // 수출 대금 = 재료 값 + 세 단계 품삯 + 회사 몫
     return { car: { account: 'car', kind: 'assemble', price: 3 + w + 4, stuff: 3, spots: ['cf1', 'cf2'] }, ship: { account: 'ship', kind: 'shipbuild', price: 5 + w + 8, stuff: 5, spots: ['sb_new'] },
-      furniture: { account: 'wood', kind: 'furniture', price: 2 + w + 2, stuff: 2, spots: ['wf1', 'wf2', 'wf3'] }, bread: { account: 'bake', kind: 'bakeorder', price: 1 + w + 2, stuff: 1, spots: ['bk1', 'bk2', 'bk3'] } }[product];
+      furniture: { account: 'wood', kind: 'furniture', price: 2 + w + 2, stuff: 2, spots: ['wf1', 'wf2', 'wf3'] }, bread: { account: 'bake', kind: 'bakeorder', price: 1 + w + 2, stuff: 1, spots: ['bk1', 'bk2', 'bk3'] },
+      fuel: { account: 'oil', kind: 'refine', price: 2 + w + 3, stuff: 2, spots: ['oi2', 'oi3'] } }[product];
   }
   exportPlace(W, e) {
     if (e.closed) return;
@@ -2059,6 +2061,61 @@ export class DemoBackend {
     W.bake = true;
     return W;
   }
+  // 진숲 정유 (서버 sql/2026-12-25-oil.sql과 같다): 밑천 30개, 원유 한 통, 연료 수출 주문 하나. 예전 체험판 기록에도 한 번 더한다
+  oilDemo(W) {
+    if (W.oil) return W;
+    W.ledger.push({ account: 'oil', day: iso(new Date()), kind: 'seed', amount: 30 });
+    W.breaks.push({ id: W.nextId++, spot: 'oi1', account: 'oil', kind: 'refine', cause: 'crude', at: Date.now() - 4 * 3600000, step: 0, steps: 3 });
+    const it = this.exportItem('fuel'), due = Math.max(...(W.exports || []).map((e) => e.due), Date.now() + 2 * 86400000);
+    W.exports.push({ id: Math.max(0, ...W.exports.map((e) => e.id)) + 1, country: '구름다리 나라', product: 'fuel', account: 'oil', need: 2, price: it.price, stuff: it.stuff, at: Date.now() - 900000, due, closed: null, result: null });
+    this.exportPlace(W, W.exports[W.exports.length - 1]);
+    W.fuel = 12;
+    W.oil = true;
+    return W;
+  }
+  fuelConf() {
+    const v = this.villageConf();
+    return { on: v.fuel_on !== 0, price: [1, 2, 3].includes(v.fuel_price) ? v.fuel_price : 1, cap: 6000, per: 3000, batch: 12, low: 5, max: 99, crude: 1, buyin: 0.5, stock: this.worksDb().fuel || 0 };
+  }
+  fuelOf(me) { // 체험판에서는 주유소를 바로 써 볼 수 있게 처음 기름을 3분의 1만 담아 둔다 (서버는 가득)
+    this.db.fuel = this.db.fuel || {};
+    return this.db.fuel[me] || (this.db.fuel[me] = { m: 2000, at: Date.now(), bought: 0 });
+  }
+  fuelJson(me) { return { ...this.fuelConf(), m: Math.round(this.fuelOf(me).m * 10) / 10, fruits: this.child(me).fruits }; }
+  kids_fuel({ p_token, p_m = 0 }) {
+    const me = this.session(p_token, 'child'), F = this.fuelOf(me), m = Math.max(0, p_m || 0);
+    if (m > 0 && this.fuelConf().on) { F.m = Math.max(0, F.m - Math.min(m, ((Date.now() - F.at) / 1000) * 16 + 200)); F.at = Date.now(); }
+    return this.fuelJson(me);
+  }
+  kids_fuel_buy({ p_token, p_n }) {
+    const me = this.session(p_token, 'child'), F = this.fuelOf(me), c = this.fuelConf(), W = this.worksDb(), td = iso(new Date());
+    if (!c.on) fail('FUEL_OFF');
+    if (!Number.isInteger(p_n) || p_n < 1 || p_n > 4) fail('BAD_ITEM');
+    if (F.m >= c.cap * 0.97) fail('TANK_FULL');
+    const n = Math.min(p_n, Math.ceil((c.cap - F.m) / c.per)), price = n * c.price, ch = this.child(me);
+    if (ch.fruits < price) fail('NO_FRUIT');
+    ch.fruits -= price;
+    F.m = Math.min(c.cap, F.m + n * c.per); F.at = Date.now(); F.bought += n;
+    const tax = (price * this.worksConf().tax) / 100;
+    if (tax > 0) W.ledger.push({ account: 'village', day: td, kind: 'tax', amount: tax, item: 'fuel', child: me });
+    W.ledger.push({ account: 'oil', day: td, kind: 'sale', amount: Math.round((price - tax) * 100) / 100, qty: n, item: 'fuel', child: me });
+    const short = Math.max(0, n - (W.fuel || 0));
+    W.fuel = Math.max(0, (W.fuel || 0) - n);
+    if (short > 0) W.ledger.push({ account: 'oil', day: td, kind: 'stuff', amount: -c.buyin * short, qty: short, item: 'fuel' });
+    if (W.fuel < c.low && !W.breaks.some((b) => b.account === 'oil' && !b.done && !b.export)) {
+      const sp = ['oi1', 'oi2', 'oi3'].find((q) => !W.breaks.some((b) => b.spot === q && !b.done));
+      if (sp) W.breaks.push({ id: W.nextId++, spot: sp, account: 'oil', kind: 'refine', cause: 'low', at: Date.now(), step: 0, steps: 3 });
+    }
+    return { ...this.fuelJson(me), bought: n, paid: price };
+  }
+  kids_t_fuel_set({ p_token, p_on = null, p_price = null }) {
+    this.session(p_token, 'teacher');
+    if ((p_on != null && ![0, 1].includes(p_on)) || (p_price != null && ![1, 2, 3].includes(p_price))) fail('BAD_WORKS');
+    const v = this.villageConf();
+    if (p_on != null) v.fuel_on = p_on;
+    if (p_price != null) v.fuel_price = p_price;
+    return this.kids_t_works({ p_token });
+  }
   // 상점에서 산 것의 세금과 목공소 매출 (서버의 kids_shop_log 트리거와 같다)
   worksLedger() {
     const W = this.worksDb(), c = this.worksConf(), out = W.ledger.slice();
@@ -2079,7 +2136,7 @@ export class DemoBackend {
     const L = this.worksLedger();
     const r2 = (x) => Math.round(x * 100) / 100, wk = iso(new Date(now - 7 * 86400000));
     const nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || null;
-    const accounts = ['village', 'wood', 'power', 'air', 'car', 'build', 'ship', 'bake'].map((a) => {
+    const accounts = ['village', 'wood', 'power', 'air', 'car', 'build', 'ship', 'bake', 'oil'].map((a) => {
       const rows = L.filter((x) => x.account === a), by = {};
       for (const x of rows) if (x.day > wk) { const o = by[x.day] || (by[x.day] = { day: x.day, in: 0, out: 0, give: 0 }); if (x.amount > 0 && x.kind !== 'seed') o.in += x.amount; else if (x.amount < 0 && x.kind !== 'give') o.out -= x.amount; if (x.kind === 'give') o.give -= x.amount; }
       const today = {};
@@ -2093,6 +2150,7 @@ export class DemoBackend {
         step: b.step || 0, steps: b.steps || 3, crew: this.stepCrew(W, b.id), me: !!me && (W.steps || []).some((x) => x.break === b.id && x.child === me) })),
       done: doneToday.sort((p, q) => q.done - p.done).map((b) => ({ spot: b.spot, kind: b.kind, by: b.by ? nameOf(b.by) : null, auto: b.auto || null, export: b.export || null, at: b.done, crew: this.stepCrew(W, b.id) })),
       exports: this.exportsJson(W),
+      fuel: this.fuelConf(),
       mine: me ? (W.steps || []).filter((x) => x.child === me && iso(new Date(x.at)) === td).length : 0,
       power: { battery: W.battery, today: { solar: 0, wind: 0, hours: 0 }, days: W.days.slice(-7) },
       weather: null,
@@ -2119,7 +2177,11 @@ export class DemoBackend {
     if (fin) {
       Object.assign(b, { done: Date.now(), by: me, wage: c.wage });
       const fee = c.wage * b.steps + 1; // 세 단계 품삯과 회사 몫 1
-      if (['repair', 'pave', 'boatfix', 'scrape'].includes(b.kind)) W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -fee, item: b.spot }, { account: b.account, day: td, kind: 'fee', amount: fee, item: b.spot });
+      if (b.kind === 'refine' && !b.export) { // 마을에서 쓸 기름: 주유소에 기름이 차고, 정유는 원유 값을 쓴다
+        W.fuel = Math.min(99, (W.fuel || 0) + this.fuelConf().batch);
+        W.ledger.push({ account: 'oil', day: td, kind: 'stuff', amount: -1, qty: 1, item: 'crude' });
+      }
+      if (['repair', 'pave', 'boatfix', 'scrape'].includes(b.kind) || (b.kind === 'refine' && !b.export)) W.ledger.push({ account: 'village', day: td, kind: 'fee', amount: -fee, item: b.spot }, { account: b.account, day: td, kind: 'fee', amount: fee, item: b.spot });
       if (b.export) { // 수출 일감: 수출 대금과 재료 값, 다 만들면 주문을 닫는다
         const e = (W.exports || []).find((x) => x.id === b.export);
         if (e) {

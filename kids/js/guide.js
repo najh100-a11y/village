@@ -4,7 +4,8 @@
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
 import { ZONES } from './portals.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById } from './isles.js';
+import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
+import { OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GAS, gasW } from './oil-data.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
@@ -50,11 +51,12 @@ const VIEWS = [
   { id: 'field', name: '마을 들판과 일터', tab: '들판', box: [-102, -66, 74, 74], r: 2.2 }, // 2026-12-08 일터(목공소, 전력)까지
   { id: 'air', name: '진숲 비행장', tab: '비행장', box: [-88.5, -114, 58, 58], r: 1.9 },
   { id: 'hill', name: '진숲 언덕과 체육관', tab: '언덕', box: [6, -133, 58, 58], r: 1.9 },
+  ...OUT_ISLES.map((o) => ({ id: o.id, name: o.name, tab: o.name.replace('진숲 ', ''), box: [o.x - o.r - 7, o.z - o.r - 8, (o.r + 7) * 2, (o.r + 7) * 2], r: 1.6, out: true })), // 문으로만 가는 섬 (2026-12-25)
   { id: 'all', name: '전체', tab: '전체', box: [-110, -128, 243, 226], r: 5.2 },
 ];
 // '으로'와 '로' (받침이 없거나 ㄹ이면 '로'): 마을로, 공원으로
 const toward = (w) => { const k = (w.charCodeAt(w.length - 1) - 0xac00) % 28; return `${w}${k > 0 && k !== 8 ? '으로' : '로'}`; };
-const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장', field: '마을 들판', air: '진숲 비행장', hill: '진숲 언덕' };
+const ISLE_NAME = { main: '시내', park: '놀이동산', pool: '바닷가 마을', board: '보드게임 공원', hide: '숨바꼭질 숲', nbr: '이웃 마을', race: '레이싱 경기장', field: '마을 들판', air: '진숲 비행장', hill: '진숲 언덕', ...Object.fromEntries(OUT_ISLES.map((o) => [o.id, o.name])) };
 // 보드게임 섬 탁자 (지도에 쓰는 소개)
 const BG_SPOTS = {
   fruit: ['🔔', '같은 과일 다섯 개면 종 치기', ['펼쳐진 카드에 같은 과일이 꼭 다섯 개면 가운데 종을 먼저 쳐요. 다섯 개가 아닌데 치면 다른 사람에게 한 장씩 줘요.', '카드가 없으면 나가고, 마지막까지 남거나 3분 뒤 카드가 가장 많은 사람이 이겨요.']],
@@ -342,6 +344,16 @@ export function createGuide(o) {
         lines: ['마을 들판 북동쪽의 풍차 방앗간이에요. 바람이 세게 불면 날개가 더 빨리 돌아요.', '들판에서 거둔 밀을 맷돌에 빻아 밀가루를 만들어요. 밀가루는 진숲 빵집에서 빵으로 구워요.'],
         go: { t: 'door', id: 'mill' } });
     }
+    // 진숲 정유와 주유소 (2026-12-25)
+    if (F.oil) {
+      const ow = oilW(OIL_OFFICE.x, OIL_OFFICE.z), gw = gasW(0, 0);
+      add({ id: 'co_oil', isle: 'oil', cat: 'town', icon: '🛢️', name: '진숲 정유', short: '원유 나누기, 회사 통장', x: n2(ow.x), z: n2(ow.z), lbl: 's', need: 'works',
+        lines: ['배로 들여온 원유를 데워 가스, 휘발유, 등유, 경유로 나누는 회사예요. 북쪽 먼바다의 작은 섬에 있어서 둘레 길 동쪽 문으로만 가요.', '월요일과 목요일 아침에 원유 실은 배가 들어오거나 주유소 기름이 모자라면 증류탑에 일이 생겨요. 세 친구가 한 단계씩 일하고 품삯을 받아요.'],
+        go: { t: 'door', id: 'co_oil' } });
+      add({ id: 'gas', isle: 'main', cat: 'town', icon: '⛽', name: '진숲 주유소', short: '오토바이와 자동차에 기름 넣기', x: n2(gw.x), z: n2(gw.z), lbl: 'n', need: 'oil',
+        lines: ['오토바이와 자동차는 달린 만큼 기름이 줄어요. 차를 탄 채 지붕 밑으로 들어가 기름을 넣어요.', '기름이 떨어져도 천천히 갈 수 있어요. 자전거와 등에 타는 동물은 기름이 들지 않아요.'],
+        go: { t: 'door', id: 'gas' } });
+    }
     if (F.works || F.trade) add({ id: 'econ_board', isle: 'main', cat: 'town', icon: '📈', name: '마을 물가판', short: '회사들의 오늘 장사, 작물 시세', x: ECON_BOARD.x, z: ECON_BOARD.z, lbl: 'n',
       lines: ['마을 회사들이 오늘 열매를 얼마나 벌고 썼는지, 지난 7일 이익은 어땠는지 한눈에 봐요.', '마을 살림에 들어온 세금과 오늘 값이 내려간 작물도 봐요.'],
       go: { t: 'door', id: 'econ_board' } });
@@ -411,13 +423,30 @@ export function createGuide(o) {
   }
   const unlockTo = (c) => (!c.opens || c.opens.includes('qt') ? 'qt' : c.opens.includes('memory') ? 'memory' : 'library');
 
+  // 문으로만 가는 섬은 아주 먼 바다에 있어서, '전체' 칸에서는 바다 빈 곳(isles.js map)에 옮겨 그린다
+  const mp = (x, z) => { if (view !== 'all' || z > -200) return [x, z]; const q = OUT_ISLES.find((i) => Math.hypot(x - i.x, z - i.z) < i.r + 14); return q ? [x - q.x + q.map.x, z - q.z + q.map.z] : [x, z]; };
+  function outIsleG(q) {
+    const g = sv('g', {}), C = { cx: q.x, cy: q.z }, R = (x0, z0, w, d, fill, more = {}) => sv('rect', { x: n2(q.x + x0), y: n2(q.z + z0), width: w, height: d, fill, ...more });
+    g.append(sv('circle', { ...C, r: q.r + 12, fill: '#8FDDF0' }), sv('circle', { ...C, r: q.r + 5, fill: '#F3E2B4' }), sv('circle', { class: 'gm-land', 'data-isle': q.id, ...C, r: q.r, fill: '#8DCC5F', stroke: '#E6DCC6', 'stroke-width': 0.4 }));
+    if (q.id === 'oil') { // 진숲 정유소 (oil-data.js와 같은 값)
+      const P = PLANT, B = '#8A97A6';
+      g.append(R(-1.3, -26, 2.6, 10, '#B07F4E'), R(P.x0 + 1.4, P.z0, P.x1 - P.x0 - 2.8, P.z1 - P.z0, '#D6D2C8', { rx: 1.5 }), R(-2.2, -1.6, 4.4, q.r - 1.6, '#A9A5B5'));
+      for (const t of [...CRUDE_TANKS.map((k) => [k, '#3B3B42']), ...FUEL_TANKS.map((k) => [k, k.col])]) g.append(sv('circle', { cx: q.x + t[0].x, cy: q.z + t[0].z, r: t[0].r, fill: '#F4F1EA', stroke: t[1], 'stroke-width': 0.5 }));
+      for (const t of TOWERS) g.append(sv('circle', { cx: q.x + t.x, cy: q.z + t.z, r: 1.3, fill: '#F0A23C', stroke: '#fff', 'stroke-width': 0.3 }));
+      g.append(R(OIL_OFFICE.x - OIL_OFFICE.hw, OIL_OFFICE.z - OIL_OFFICE.hd, OIL_OFFICE.hw * 2, OIL_OFFICE.hd * 2, '#FFF6E4', { rx: 0.3, stroke: '#F08A3C', 'stroke-width': 0.35 }), R(RACK.x - RACK.hw, RACK.z - RACK.hd, RACK.hw * 2, RACK.hd * 2, '#F08A3C', { rx: 0.3, stroke: B, 'stroke-width': 0.2 }));
+    }
+    g.append(R(-1.4, q.r - 6, 2.8, 5, '#E3D3AE'));
+    return g;
+  }
   // ---------- 그리기 ----------
   function baseLayer() {
     const g = sv('g', { class: 'gm-base', 'aria-hidden': 'true' });
     g.append(sv('rect', { x: -100, y: -135, width: 250, height: 265, fill: '#5FC3E6' }));
+    for (const q of OUT_ISLES) g.append(sv('rect', { x: q.x - 60, y: q.z - 60, width: 120, height: 120, fill: '#5FC3E6' }), outIsleG(q));
     const [land, sand, shallow] = landPts();
     g.append(sv('polygon', { points: shallow, fill: '#8FDDF0' }));
     g.append(sv('polygon', { points: sand, fill: '#F3E2B4' }));
+    for (const q of OUT_ISLES) { const t = sv('g', { transform: `translate(${q.map.x - q.x} ${q.map.z - q.z})` }); t.append(outIsleG(q)); g.append(t); } // '전체' 칸에서 보이는 자리
     // 나루터와 물수제비 다리 (모래 위, 땅 아래)
     const pier = (u0, u1, w) => [pierPoint(u0, -w), pierPoint(u1, -w), pierPoint(u1, w), pierPoint(u0, w)].map((p) => `${n2(p.x)},${n2(p.z)}`).join(' ');
     g.append(sv('polygon', { points: pier(0, PIER.len, PIER.hw), fill: '#B07F4E' }));
@@ -574,6 +603,7 @@ export function createGuide(o) {
     }
     // 건물과 놀이기구 바닥 (부딪히는 자리를 그대로: 큰 네모와 큰 동그라미). 이웃 마을 집은 아래(nbHouses)에서 따로 그린다. 마을 들판과 비행장은 위에서 따로 그렸다
     for (const ob of v.obstacles || []) {
+      if (ob.z < -200) continue; // 문으로만 가는 섬은 위에서 그렸다
       if (Math.hypot(ob.x - FIELD_ISLE.x, ob.z - FIELD_ISLE.z) < FIELD_ISLE.r) continue;
       if (Math.hypot(ob.x - AIR_ISLE.x, ob.z - AIR_ISLE.z) < AIR_ISLE.r) continue;
       if (Math.hypot(ob.x - HILL.x, ob.z - HILL.z) < HILL_ISLE.r || Math.hypot(ob.x - GYM.x, ob.z - GYM.z) < 9) continue; // 진숲 언덕과 체육관은 위에서 그렸다
@@ -655,14 +685,15 @@ export function createGuide(o) {
         sv('text', { class: 'gm-emo', 'font-size': n2(r * 1.05) }, sp.icon)];
       if (st && st.cls !== 'ok') kids.push(sv('g', { transform: `translate(${n2(r * 0.78)} ${n2(-r * 0.78)})` }, sv('circle', { r: n2(r * 0.46), fill: '#fff' }), sv('text', { class: 'gm-emo', 'font-size': n2(r * 0.56) }, st.cls === 'soon' ? '⏳' : '🔒')));
       if (!all) kids.push(lbl(sp.label || sp.name, sp.lbl, r, sp.mini || sp.small ? R * 0.62 : R * 0.8));
-      g.append(pin(sp, sp.x, sp.z, r, 'place', kids));
+      g.append(pin(sp, ...mp(sp.x, sp.z), r, 'place', kids));
     }
     // 구역 이름 (전체 보기)
     if (all) {
       const at = { main: [-17, -27], park: [0, PARK_ISLE.z + PARK_ISLE.r + 5], pool: [POOL_ISLE.x + 4, POOL_ISLE.z + POOL_ISLE.r + 5], board: [BOARD_ISLE.x, BOARD_ISLE.z + BOARD_ISLE.r + 5],
         hide: [HIDE_ISLE.x, HIDE_ISLE.z - HIDE_ISLE.r - 3], nbr: [NBR_ISLE.x, NBR_ISLE.z + NBR_ISLE.r + 6], race: [RACE_ISLE.x + 14, RACE_ISLE.z - RACE_ISLE.r - 3],
         ...((o.ctx().features || {}).field ? { field: [FIELD_ISLE.x, FIELD_ISLE.z - FIELD_ISLE.r - 3] } : {}),
-        ...((o.ctx().features || {}).air ? { air: [AIR_ISLE.x - 8, AIR_ISLE.z - AIR_ISLE.r - 2] } : {}), hill: [HILL.x, HILL.z - HILL_ISLE.r - 2] };
+        ...((o.ctx().features || {}).air ? { air: [AIR_ISLE.x - 8, AIR_ISLE.z - AIR_ISLE.r - 2] } : {}), hill: [HILL.x, HILL.z - HILL_ISLE.r - 2],
+        ...Object.fromEntries(OUT_ISLES.filter((q) => (o.ctx().features || {})[q.id]).map((q) => [q.id, [q.map.x, q.map.z + q.r + 4]])) };
       for (const [id, [x, z]] of Object.entries(at)) {
         const t = sv('text', { class: 'gm-isle', x: n2(x), y: n2(z), 'text-anchor': 'middle', 'font-size': 4.2, 'stroke-width': 1.1, 'data-isle': id }, ISLE_NAME[id]);
         t.addEventListener('click', () => setView(id));
@@ -676,8 +707,10 @@ export function createGuide(o) {
           const d = districtById(a.id), an = (a.deg * Math.PI) / 180, x = Math.cos(an) * 36.4, z = Math.sin(an) * 36.4 + 0.8;
           note(x, z, `${d ? d.name : '새벽 언덕'} 가는 큰길`, Math.abs(Math.cos(an)) < 0.3 ? 'middle' : Math.cos(an) > 0 ? 'end' : 'start');
         }
+        for (const q of OUT_ISLES) { const an = (q.town * Math.PI) / 180; note(Math.cos(an) * 37.4, Math.sin(an) * 37.4 + 0.8, `${q.name} 가는 문`, Math.cos(an) > 0 ? 'end' : 'start'); }
       } else {
-        const d = districtById(view);
+        const d = districtById(view), q = outById(view);
+        if (q) note(q.gate.x, q.gate.z + 3.4, '시내 가는 문', 'middle', 0.72);
         if (d) {
           const L = Math.hypot(d.gate.x, d.gate.z), x = d.gate.x - (d.gate.x / L) * 3.2, z = d.gate.z - (d.gate.z / L) * 3.2;
           note(x, z, '시내 가는 큰길', Math.abs(d.gate.x / L) < 0.3 ? 'middle' : d.gate.x > d.I.x ? 'start' : 'end', 0.72);
@@ -745,7 +778,7 @@ export function createGuide(o) {
         live.friends.set(id, el);
         layer.insertBefore(el, layer.firstChild);
       }
-      el.setAttribute('transform', `translate(${n2(q.x)} ${n2(q.z)})`);
+      { const [fx, fz] = mp(q.x, q.z); el.setAttribute('transform', `translate(${n2(fx)} ${n2(fz)})`); }
     }
     for (const [id, el] of live.friends) if (!seen.has(id)) { el.remove(); live.friends.delete(id); }
     live.npcs.forEach((el, i) => {
@@ -755,7 +788,8 @@ export function createGuide(o) {
       el.classList.toggle('on', sel === `npc${i}`);
     });
     const me = myPos();
-    live.me.setAttribute('transform', `translate(${n2(me.x)} ${n2(me.z)})`);
+    const [mx, mz] = mp(me.x, me.z);
+    live.me.setAttribute('transform', `translate(${n2(mx)} ${n2(mz)})`);
     if (live.arrow) live.arrow.setAttribute('transform', `rotate(${n2((-me.ry * 180) / Math.PI + 180)})`);
     // 반짝이는 모래 자리
     for (const el of els.svg.querySelectorAll('.gm-pin.dig')) el.classList.toggle('shine', !!(v.beach && v.beach.isActive(+el.dataset.dig)));
@@ -896,6 +930,8 @@ export function createGuide(o) {
       ['레이싱 경기장 (북동쪽 큰길)', (s) => s.isle === 'race'],
       ['마을 들판과 일터 (서북서쪽 큰길)', (s) => s.isle === 'field'],
       ['진숲 비행장 (북서쪽 큰길)', (s) => s.isle === 'air'],
+      ['진숲 언덕과 체육관 (북북동쪽 큰길)', (s) => s.isle === 'hill'],
+      ['진숲 정유소 (둘레 길 동쪽, 무역 항구 옆 문으로)', (s) => s.isle === 'oil'],
     ];
     const row = (sp) => {
       const st = status(sp, c);

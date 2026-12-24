@@ -10,7 +10,7 @@ import { cropIcon } from './trade.js';
 const n1 = (x) => { const v = Math.round((Number(x) || 0) * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 const sign = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + n1(Math.abs(x));
 const md = (d) => { const [, m, dd] = String(d).split('-'); return `${Number(m)}/${Number(dd)}`; };
-const ORDER = ['wood', 'power', 'air', 'car', 'build', 'ship', 'bake'];
+const ORDER = ['wood', 'power', 'air', 'car', 'build', 'ship', 'bake', 'oil'];
 
 export function createEcon({ rpc, getToken, openSheet, close, works, features, onSessionLost, openMarket = () => {}, openCompany = () => {} }) {
   let body = null;
@@ -42,7 +42,7 @@ export function createEcon({ rpc, getToken, openSheet, close, works, features, o
     const out = [h('p', { class: 'wk-lead' }, '마을 회사들이 오늘 열매를 얼마나 벌고 썼는지, 작물 값이 어떤지 한눈에 봐요.')];
     if (wd) {
       const accs = wd.accounts || [], acc = (id) => accs.find((a) => a.id === id);
-      const ids = ORDER.filter((id) => acc(id) && (id !== 'air' || F.air) && (!['car', 'build', 'ship'].includes(id) || F.firms) && (id !== 'bake' || F.bakery));
+      const ids = ORDER.filter((id) => acc(id) && (id !== 'air' || F.air) && (!['car', 'build', 'ship'].includes(id) || F.firms) && (id !== 'bake' || F.bakery) && (id !== 'oil' || F.oil));
       const todayOf = (a) => {
         let inn = 0, outn = 0, give = 0;
         for (const [k, v] of Object.entries(a.today || {})) { if (k === 'seed') continue; if (k === 'give') give -= v; else if (v > 0) inn += v; else outn -= v; }

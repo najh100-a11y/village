@@ -6,6 +6,7 @@
 // wipe(시간 안에 문질러 닦기), taps(나타났다 사라지는 것을 재빨리 누르기).
 import { h } from './ui.js';
 import { sfx } from './sound.js';
+import { FRACTIONS } from './oil-data.js';
 
 const buzz = (ms = 18) => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* 그대로 */ } };
 const shake = (el) => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
@@ -74,6 +75,12 @@ export const STAGES = {
     T({ name: '오븐에서 굽기', art: 'oven', n: 2, zone: 0.18, shrink: 0, speed: 0.4, miss: 2, btn: '🧤 꺼내기', lead: '빵 색이 노릇노릇한 초록 칸에 올 때 꺼내요. 두 판을 구워요.' }),
     P({ name: '상자에 담기', icon: '🍞', theme: 'box', n: 8, life: 1300, lead: '오븐에서 나온 빵이 보이면 재빨리 눌러 상자에 담아요.' }),
   ],
+  // 진숲 정유 (2026-12-25): 배에서 원유를 옮기고, 데워서 나누고, 기름차에 싣는다. 나누는 차례는 끓는 온도가 낮은 것부터 (oil-data.js FRACTIONS)
+  refine: [
+    T({ name: '원유 옮기기', art: 'pump', n: 5, zone: 0.24, speed: 0.75, btn: '🛢️ 펌프 쭉!', lead: '배에 실린 원유를 탱크로 옮겨요. 바늘이 초록 칸에 올 때 펌프를 눌러요. 다섯 번!' }),
+    O({ name: '데워서 나누기', art: 'tower', time: 20, parts: FRACTIONS.map(([name, icon]) => ({ name, icon })), lead: '원유를 데우면 끓는 온도가 낮은 것부터 김이 되어 위로 올라가요. 맨 위 칸부터 아래로 차례대로 꺼내요.' }),
+    H({ name: '기름차에 싣기', btn: '⛽ 꾹 눌러 싣기', fill: '#F2C94C', lead: '나눈 기름을 기름차에 실어요. 꾹 누르고 있다가 초록 칸에서 손을 떼요. 넘치면 다시!' }),
+  ],
 };
 export const stagesOf = (kind) => STAGES[kind] || STAGES.repair;
 
@@ -100,6 +107,15 @@ function art(kind, opt) {
     const dough = h('i', { class: 'bk-dough' + (kind === 'oven' ? ' rise in-oven' : '') });
     const el = h('div', { class: 'bake-stage' }, dough);
     return { el, dough, set: (k) => { if (kind === 'oven') dough.style.filter = `brightness(${1.1 - k * 0.3}) saturate(${1 + k * 0.6})`; else dough.style.transform = `scale(${1 + k * 0.25}, ${1 + k * 0.2})`; } };
+  }
+  if (kind === 'pump') { // 배(왼쪽)에서 탱크(오른쪽)로 원유가 옮겨 간다
+    const el = h('div', { class: 'jg-pump', 'aria-hidden': 'true' }, h('span', { class: 'jp-ship' }, h('i', {}), h('b', {}, '🚢')), h('span', { class: 'jp-pipe' }, h('i', {})), h('span', { class: 'jp-tank' }, h('i', {}), h('b', {}, '원유 탱크')));
+    return { el, set: (k) => { el.style.setProperty('--k', String(k)); el.classList.remove('go'); void el.offsetWidth; if (k > 0) el.classList.add('go'); } };
+  }
+  if (kind === 'tower') { // 증류탑: 위 칸부터 하나씩 불이 켜진다
+    const rows = FRACTIONS.map(([name, icon, use], i) => h('li', { style: `--i:${i}` }, h('b', {}, `${icon} ${name}`), h('small', {}, use)));
+    const el = h('div', { class: 'jg-tower' }, h('span', { class: 'jt-hint' }, '가벼워요'), h('ol', {}, rows), h('span', { class: 'jt-hint' }, '무거워요 🔥'));
+    return { el, set: (k) => { const n = Math.round(k * rows.length); rows.forEach((x, i) => { x.classList.toggle('on', i < n); x.classList.toggle('now', i === n); }); } };
   }
   const big = { car: '🚗', ship: '🚢', furn: '🪑', bolts: '⚙️' }[kind] || '🔧';
   const chips = h('div', { class: 'wb-chips' });
