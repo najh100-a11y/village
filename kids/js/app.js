@@ -20,6 +20,8 @@ import { makeKaraoke } from './karaoke.js';
 import { createPhoto } from './photo.js';
 import { FIREWORKS, FW_IDS, fireworkIcon } from './fireworks.js';
 import { PET_ITEMS, PET_IDS, PET_FOOD, makeAnyPet } from './critters.js';
+import { createPetUI } from './petui.js';
+import { PETWEAR } from './petwear-data.js';
 import { PET_GROUPS, petGroup, shopPets, RIDE_PETS, RIDE_ICON, WILD_KINDS } from './pets-data.js';
 import { HOME_ITEMS, HOME_IDS, ZONE_NAMES, HARVEST, CROP_IDS, VEG_IDS, GRAIN_IDS, CROPS, growStage, canWater, setServerNow, GROUP_NAMES, setBathOn, XMAS_SET, XMAS_IDS, BED_MAX } from './homeitems.js';
 import { itemThumb, avatarThumb, objThumb, renderObj } from './home.js';
@@ -160,6 +162,8 @@ async function boot() {
     onRestPet: (info) => homeUI && homeUI.onRestPet(info),
     onTableDish: (table, slot) => homeUI && homeUI.onTableDish(table, slot), // 식탁에 차린 요리 (2026-12-09)
     onPetCare: (e) => onPetCare(e),
+    onLeash: (it, was, why) => { if (petUI) petUI.onLeash(it, was, why); },
+    onWalked: (it) => { if (petUI) petUI.onWalked(it); },
     onThunder: (v) => sfx.thunder(v),
     onBug: (i, kind) => onBug(i, kind),
     onNet: (on) => setActivity(on ? 'bug' : ''),
@@ -272,6 +276,7 @@ async function boot() {
     beforeStart: () => { if (play3d && play3d.active) play3d.stop(); hideHint(); $('#sayPanel').hidden = true; },
   });
   village.decorateRemote = (r, act, hint) => play3d.decorateRemote(r, act, hint);
+  makePetUI();
   homeUI = createHomeUI({
     village, rpc, getToken: token, getMe: () => state.me, features: () => state.features || {}, sfx, setActivity, message,
     openShop: (t, g) => openShop(t, g), openMaker: (first) => openMaker(first), openSheet, modal, onSessionLost: sessionLost, setFruits,
@@ -284,7 +289,7 @@ async function boot() {
     onShopData: (r) => { shopData = r; },
     nbr: { unseen: () => (nbr ? nbr.unseen() : 0), myNotes: () => nbr && nbr.myNotes(), leaveNote: (g) => nbr && nbr.leaveNote(g), refresh: () => nbr && nbr.load(true) },
     onlineIds: () => [...online], getPerson: (id) => state.people.get(id),
-    myPets: () => myPets(), petName: (id) => petName(id), petSound: (k) => petSound(k),
+    myPets: () => myPets(), petName: (id) => petName(id), petWear: (id) => (petUI ? petUI.wearOf(id) : null), petSound: (k) => petSound(k),
   });
   // 이웃 마을: 아이들 집이 모두 모인 섬 (주인이 없어도 놀러 가고, 다녀간 인사를 남긴다)
   nbr = createNbrUI({
@@ -993,6 +998,7 @@ async function enterVillage(greet) {
     setRewards(state.features.rewards); // 말씀 활동 열매 (선생님이 정한 숫자)
     village.setNanum(state.features.nanum); // 나눔 통장 목표를 채웠으면 열매 은행 옆에 나눔 분수
     showNews(); checkFeedbackReply(); checkGifts(); loadMail(true); checkNotices(); rainCheck();
+    if (petUI) petUI.load().catch(() => {}); // 동물 옷, 친한 정도
     if (state.features.field && field) field.load().catch(() => {}); // 마을 들판 땅 모습
     if (state.features.works && works) works.load().catch(() => {}); // 마을 일터: 고장 난 곳 표시
     if (food) { if (state.features.bakery) food.start(); else food.stop(); } // 배고픔: 마을에서 노는 동안 1분마다
@@ -1214,7 +1220,9 @@ async function startNet() {
       } else if (type === 'jp') {
         village.remoteJump(id);
       } else if (type === 'pc') {
-        village.remotePetCare(id, p.k, p.i);
+        if (p.k.startsWith('t_')) village.remoteTrick(id, p.i, p.k.slice(2)); else village.remotePetCare(id, p.k, p.i);
+      } else if (type === 'lsh') {
+        village.remoteLeash(id, p.i);
       } else if (type === 'dish') {
         dishAt = 0;
         refreshDishes();
@@ -2246,7 +2254,15 @@ function takeMyPets(m, from = m) {
   } else m.pets = from.pet && PET_ITEMS[from.pet] ? [from.pet] : [];
   m.pet = m.pets[0] || null;
 }
-function showMyPets() { village.setPets('me', myPets().map((item) => ({ item, name: petName(item) }))); }
+function showMyPets() { village.setPets('me', myPets().map((item) => ({ item, name: petName(item), wear: petUI ? petUI.wearOf(item) : null }))); }
+// 동물 돌보기 화면: 산책, 재주, 옷 (js/petui.js, 2026-12-24)
+let petUI = null;
+function makePetUI() {
+  petUI = createPetUI({ h, rpc, token, state, toast, josa, sfx, message, village, modal, openSheet, sessionLost, petSound, petCall, myPets, loadShop, buyBtn,
+    net: () => net, shop: () => shopData, setShop: (r) => { shopData = r; setFruits(r.fruits); }, priceOf: (id) => priceOf(id, shopData), showPets: () => { if (state.me) showMyPets(); },
+    refreshRest: () => { if (homeUI && homeUI.refreshRest) homeUI.refreshRest(); }, openWearShop: () => { petTab = 'pw'; openShop('pet'); },
+    hideBar: () => hidePetBar(), drawBar: (els) => drawPetBar(els), keepBar: (sec) => { clearTimeout(petBarTimer); petBarTimer = setTimeout(hidePetBar, sec * 1000); } });
+}
 // 친구가 데리고 다니는 동물 [{item, name}] (예전 서버는 pet, pet_name 한 마리)
 function personPets(p) {
   if (!p) return [];
@@ -2270,16 +2286,22 @@ function showPetBar(item) {
   // 자전거·오토바이·자동차를 타고 있으면 먹이 주기 대신 '태우기'와 '내려서 걷기'를 바꾸는 단추 (2026-12-21)
   const riding = village.ride >= 1 && village.ride <= 4 && myPets().length >= 2;
   const skipped = riding && rideSkipped(it);
-  petBar.replaceChildren(...[
-    h('span', { class: 'pb-name' }, petCall(it)),
+  const more = petUI && petUI.on();
+  const btns = [
     riding ? h('button', { type: 'button', onclick: () => { hidePetBar(); setRidePet(it, skipped); } }, h('span', { 'aria-hidden': 'true' }, skipped ? '🚌' : '🚶'), skipped ? ' 태우기' : ' 내려서 걷기') : null,
     h('button', { type: 'button', onclick: () => doPetCare('hug', it) }, h('span', { 'aria-hidden': 'true' }, '🤗'), ' 안아 주기'),
     riding ? null : h('button', { type: 'button', onclick: () => doPetCare('feed', it) }, h('span', { 'aria-hidden': 'true' }, food.icon), ' 먹이 주기'),
-    h('button', { type: 'button', class: 'pb-x', 'aria-label': '닫기', onclick: hidePetBar }, '×')].filter(Boolean));
+    ...(more ? petUI.barButtons(it, () => showPetBar(it)) : [])].filter(Boolean);
+  const name = h('span', { class: 'pb-name' }, petCall(it)), x = h('button', { type: 'button', class: 'pb-x', 'aria-label': '닫기', onclick: hidePetBar }, '×');
+  drawPetBar(more ? [name, petUI.barHead(it), x, h('div', { class: 'pb-btns' }, btns)] : [name, ...btns, x]);
+}
+function drawPetBar(els) {
+  petBar.classList.toggle('v2', !!(petUI && petUI.on()));
+  petBar.replaceChildren(...els);
   petBar.hidden = false;
   document.body.classList.add('pet-bar-on');
   clearTimeout(petBarTimer);
-  petBarTimer = setTimeout(hidePetBar, 7000);
+  petBarTimer = setTimeout(hidePetBar, petUI && petUI.on() ? 10000 : 7000);
 }
 function hidePetBar() {
   clearTimeout(petBarTimer);
@@ -2302,6 +2324,7 @@ function onPetCare(e) {
   else if (e.phase === 'bite') sfx.munch();
   else if (e.phase === 'done') {
     sfx.success();
+    if (petUI) petUI.bond(e.what, e.item);
     const name = petCall(e.item);
     if (e.what === 'hug') toast(e.kind === 'giraffe' ? `${josa(name, '이', '가')} 긴 목을 숙여 얼굴을 비볐어요! 무척 좋아해요.` : WILD_KINDS.includes(e.kind) ? `${josa(name, '을', '를')} 꼭 안아 줬어요! 커다란 머리를 비비며 좋아해요.` : `${josa(name, '을', '를')} 꼭 안아 줬어요! ${e.kind === 'dog' ? '좋아서 꼬리를 흔들어요.' : '무척 좋아해요.'}`, 2600);
     else toast(`${josa(name, '이', '가')} ${josa(PET_FOOD[e.kind].name, '을', '를')} 맛있게 먹었어요!`, 2600);
@@ -2442,6 +2465,7 @@ function petRow(id, { owned, buy = false, shop = null, back = null }) {
   if (owned && p.swim && state.features.turtle) acts.append(h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); goPlace('turtle_beach'); } }, '🐢 바다 헤엄'));
   if (owned && p.ride && state.features.race) acts.append(h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { modal.close(); rideOn(id); } }, `${RIDE_ICON[p.kind] || '🐾'} 타기`));
   if (owned && state.features.petname) acts.append(h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => openPetName(id) }, petName(id) ? '이름 바꾸기' : '이름 짓기'));
+  if (owned && petUI && petUI.on()) acts.append(h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => petUI.openWear(id) }, '👕 옷 입히기'));
   if (owned && multi) acts.append(
     h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => openPetGift(id, back) }, '🎁 선물하기'),
     h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => askAdopt(id, back) }, '🏡 입양 보내기'));
@@ -2814,6 +2838,7 @@ function showNews() {
   if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
   news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
   news.unshift(['walk1224', '새 소식! 마을을 다니는 방법이 새로워졌어요. 화면을 누른 채 끌면 그쪽으로 걷고, 멀리 끌면 달려요. 오른쪽 \'시점\' 단추로 보는 높이를 바꿔요. 큰길 앞 반짝이는 문을 지나면 화면이 바뀌며 놀이동산이나 바닷가 마을에 바로 닿아요. 마을 지도에서도 \'바로 가기\'를 누를 수 있어요!']);
+  if (state.features.petcare2) news.unshift(['petcare1224', "새 소식! 이제 동물 친구와 산책해요. 열매 상점 동물 칸의 '동물 옷'에서 목줄을 사고, 함께 다니는 동물을 눌러 '산책'을 골라요. 손수건, 모자, 망토, 날개도 입혀 봐요. 날마다 안아 주고 먹이 주고 산책하면 더 친해져서 앉아, 빙글, 폴짝, 데굴, 춤을 차례로 배워요!"]);
   if (state.features.race) news.unshift(['busfour1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 넷까지 타고, 버스가 더 넓어졌어요."]);
   news.unshift(['shadow1224', "새 소식! 이제 마을을 멀리 바라볼 때도 먼 나무와 집에 그림자가 생겨요."]);
   if (state.features.race) news.unshift(['bus1223', "새 소식! 관광버스가 조금 넓어졌어요. 이제 운전석에 앉아도 몸이 버스 밖으로 삐져나오지 않아요."]);
@@ -2942,7 +2967,7 @@ const SHOP_NOTE = {
 };
 const PET_NOTE3 = (all) => `애완동물은 한 번 데려오면 계속 우리 집 친구예요. ${all ? '데려온 친구는 모두 함께 다닐 수 있어요.' : '세 마리까지 함께 다닐 수 있어요.'} 동물 친구는 팔지 않아요. 끝까지 함께 지내기 어려우면 친구에게 선물하거나 다른 마을 새 식구에게 입양 보낼 수 있어요.`;
 // 원래 값과 지금 값 (선생님이 할인을 켜면 지금 값이 싸다)
-function basePrice(id) { if (id === XMAS_SET.id) return XMAS_SET.price; return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
+function basePrice(id) { if (id === XMAS_SET.id) return XMAS_SET.price; return (FIREWORKS[id] || PET_ITEMS[id] || HOME_ITEMS[id] || WARDROBE[id] || PETWEAR[id] || HOUSE_ITEMS[id] || VEHICLES[id] || PARTS[id] || (String(id).startsWith('jr_') && ROPES[id]) || {}).price || 0; }
 function priceOf(id, shop) { const p = shop && shop.prices && shop.prices[id]; return Number.isFinite(p) ? p : basePrice(id); }
 function buyBtn(id, shop, verb, onclick) {
   const p = priceOf(id, shop), b = basePrice(id);
@@ -2956,18 +2981,19 @@ const PET_GROUP_NOTE = {
   cat: '고양이는 살금살금 곁을 따라와요.',
   parrot: '앵무새는 모두 머리 위를 훨훨 날아 따라오고, 내가 한 말을 따라 해요.',
   small: '토끼는 깡충깡충, 병아리는 종종걸음으로 따라와요.',
+  pw: '한 번 사면 우리 집 동물 모두가 함께 써요. 목줄을 사면 동물 친구를 눌러 산책할 수 있고, 옷은 목, 머리, 등에 하나씩 입혀요.',
   wild: "커다란 사자, 호랑이, 반달가슴곰, 티라노사우루스, 기린과 푸른바다거북이에요(열매 100개, 팔면 50개). 함께 다니고, 바다거북 말고는 오른쪽 아래 '타기' 단추나 여기 '타기'로 등에 올라타 마을을 달려요(자전거보다 빠르고 오토바이보다 조금 느려요). 푸른바다거북은 바닷가 마을 '바다거북 나루'에서 등에 타고 바다를 헤엄쳐요. 안아 주면 옆에 서서 머리를 비비고, 먹이는 그릇에서 먹어요.",
 };
 function petShopRows(shop, items, body) {
   const ids = shopPets(!!state.features.breeds);
   if (!state.features.breeds) return ids.map((id) => petRow(id, { owned: items[id] > 0, buy: true, shop, back: 'shop' }));
-  const chips = h('div', { class: 'pet-groups', role: 'tablist', 'aria-label': '동물 종류' }, PET_GROUPS.map(([k, label]) => {
-    const n = ids.filter((id) => petGroup(id) === k && items[id] > 0).length;
+  const chips = h('div', { class: 'pet-groups', role: 'tablist', 'aria-label': '동물 종류' }, PET_GROUPS.filter(([k]) => k !== 'pw' || (petUI && petUI.on())).map(([k, label]) => {
+    const n = k === 'pw' ? Object.keys(PETWEAR).filter((id) => items[id] > 0).length : ids.filter((id) => petGroup(id) === k && items[id] > 0).length;
     return h('button', { class: 'pet-group', type: 'button', role: 'tab', 'aria-selected': String(petTab === k), onclick: () => { petTab = k; drawShop(body, shop); } },
       label, n ? h('small', {}, ` ${n}`) : null);
   }));
   return [chips, h('p', { class: 'pet-group-note' }, PET_GROUP_NOTE[petTab]),
-    ...ids.filter((id) => petGroup(id) === petTab).map((id) => petRow(id, { owned: items[id] > 0, buy: true, shop, back: 'shop' }))];
+    ...petTab === 'pw' ? petUI.shopRows(shop, () => redrawShop()) : ids.filter((id) => petGroup(id) === petTab).map((id) => petRow(id, { owned: items[id] > 0, buy: true, shop, back: 'shop' }))];
 }
 // 집 안 칸: 서버에 집 넓히기가 있으면 방·거실·주방 작은 칸으로 나눈다 (없으면 예전 방 가구만)
 function homeShopRows(shop, items, body) {
@@ -4671,6 +4697,7 @@ function askLogout() {
 }
 
 async function logout() {
+  if (petUI) petUI.reset();
   modal.close();
   if (food) food.stop();
   if (homeUI && village.atHome) { try { await homeUI.exit(); } catch (e) { /* 그대로 나간다 */ } }

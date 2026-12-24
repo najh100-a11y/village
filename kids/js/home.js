@@ -13,6 +13,8 @@ import {
 import { buildShell, wallSkin, lookOf, roofColor } from './houses.js';
 import { PET_ITEMS } from './pets-data.js';
 import { makeAnyPet } from './critters.js';
+import { dressPet, undress, flapWear } from './petwear.js';
+import { cleanWear } from './petwear-data.js';
 import { homeDeco } from './xmas.js';
 
 export const HOME_O = { x: 1000, z: 1000 };
@@ -2420,7 +2422,7 @@ export class HomeSpace {
       const h = houses.filter((x) => !x.used && x.kinds.includes(kind)).sort((a, b) => a.kinds.length - b.kinds.length)[0];
       if (!h) continue;
       h.used = true;
-      want.push({ item: p.item, name: p.name || '', e: h.e });
+      want.push({ item: p.item, name: p.name || '', wear: cleanWear(p.wear), e: h.e });
     }
     // 그대로인 동물은 자리만 고치고, 없어진 동물은 치운다
     const keep = [];
@@ -2428,6 +2430,7 @@ export class HomeSpace {
       const w = want.find((x) => x.item === rp.item);
       if (!w) { this.dropRest(rp); continue; }
       rp.name = w.name;
+      this.dressRest(rp, w.wear);
       rp.houseId = w.e.id;
       this.placeRest(rp, w.e);
       keep.push(rp);
@@ -2441,12 +2444,21 @@ export class HomeSpace {
       root.userData.pick = { type: 'restpet', item: w.item };
       root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       const rp = { item: w.item, name: w.name, houseId: w.e.id, root, parts, kind: def.kind, wake: 0, hop: 0, ph: Math.random() * 6, zz: null };
+      this.dressRest(rp, w.wear);
       (w.e.f === 1 ? this.itemRootUp : this.itemRoot).add(root);
       this.pickRoots.push(root);
       this.placeRest(rp, w.e);
       keep.push(rp);
     }
     this.restPets = keep;
+  }
+  // 쉬는 동물도 입은 옷 그대로 (2026-12-24)
+  dressRest(rp, wear) {
+    const key = JSON.stringify(wear || {});
+    if (rp.wearKey === key) return;
+    rp.wearKey = key;
+    undress(rp.dress);
+    rp.dress = dressPet(rp.parts, PET_ITEMS[rp.item], wear || {});
   }
   placeRest(rp, e) {
     const R = HOME_ITEMS[e.k].rest || [0, 0, 0, 'sit'];
@@ -2476,6 +2488,7 @@ export class HomeSpace {
     for (const rp of this.restPets) {
       const { body, head, legs, tail } = rp.parts;
       const t = this.t + rp.ph;
+      flapWear(rp.dress, t, false);
       rp.wake = Math.max(0, rp.wake - dt);
       rp.hop = Math.max(0, rp.hop - dt * 2.2);
       const awake = rp.wake > 0;

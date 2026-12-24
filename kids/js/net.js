@@ -13,7 +13,7 @@ export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '�
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
 export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!', ring: '따르릉!', toot: '뿌우~!', siren: '삐뽀삐뽀!', quack: '꽥꽥!', tune: '랄랄라~', roar: '어흥!', growl: '으르렁~', rawr: '크아앙!', snort: '킁킁!' };
 export const TRADE_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을']; // 서버 kids__trade_make와 같다
-const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'pbo', 'pbj', 'pbjr', 'nanum', 'trade', 'job', 'fl', 'sw', 'bi', 'bj', 'bjr', 'bus'];
+const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'pbo', 'pbj', 'pbjr', 'nanum', 'trade', 'job', 'fl', 'sw', 'bi', 'bj', 'bjr', 'bus', 'lsh'];
 export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn', 'race', 'photo']; // photo: 진숲 네컷 사진관 (2026-12-17 빠진 것 고침)
 export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly', 'turtle', 'sing', 'photo', 'steps', 'gym', 'bus'];
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -85,7 +85,9 @@ export function clean(type, p) {
   if (type === 'share') return Number.isSafeInteger(p.s) && p.s > 0 ? { s: p.s, e: p.e === 1 ? 1 : 0 } : null;
   if (type === 'jp') return {}; // 폴짝 뛰었다
   // 애완동물 돌보기 (안아 주기, 먹이 주기). i: 돌보는 동물 (예전 화면은 없이 보낸다)
-  if (type === 'pc') return p.k === 'hug' || p.k === 'feed' ? { k: p.k, i: typeof p.i === 'string' && PET_RE.test(p.i) ? p.i : null } : null;
+  // k가 t_로 시작하면 재주 (js/petwear-data.js TRICKS, 2026-12-24)
+  if (type === 'lsh') return p.i === '' || (typeof p.i === 'string' && PET_RE.test(p.i)) ? { i: p.i } : null; // 산책 목줄: 함께 걷는 동물 ('' 마침)
+  if (type === 'pc') return p.k === 'hug' || p.k === 'feed' || /^t_(sit|spin|jump|roll|dance)$/.test(p.k) ? { k: p.k, i: typeof p.i === 'string' && PET_RE.test(p.i) ? p.i : null } : null;
   // 불꽃놀이: 종류와 쏜 자리
   if (type === 'fw') return ['fw_spark', 'fw_flower', 'fw_heart', 'fw_volley'].includes(p.k) && num(p.x) && num(p.z) ? { k: p.k, x: p.x, z: p.z } : null;
   // 열매 은행 나눔 통장: n 나눈 열매(1~50), r 1이면 목표를 채웠다 (분수는 받는 쪽이 서버에서 다시 확인한 뒤에 세운다)
@@ -222,6 +224,7 @@ export class Outbox {
     else {
       if (ev === 'act') { this.queue = this.queue.filter((m) => m[0] !== 'act'); this.lastAct = payload; }
       if (ev === 'bus') { this.queue = this.queue.filter((m) => m[0] !== 'bus'); this.lastBus = payload.h ? payload : null; } // 탄 버스는 새로 들어온 친구에게도
+      if (ev === 'lsh') { this.queue = this.queue.filter((m) => m[0] !== 'lsh'); this.lastLeash = payload.i ? payload : null; }
       this.queue.push([ev, payload]);
       while (this.queue.length > 3) { const k = this.queue.findIndex((m) => m[0] !== 'bus'); this.queue.splice(k < 0 ? 0 : k, 1); } // 버스 타고 내린 소식은 잃지 않게
     }
@@ -232,6 +235,7 @@ export class Outbox {
     if (!this.move) this.move = ['st', null];
     if (this.lastAct && this.lastAct.a && !this.queue.some((m) => m[0] === 'act')) this.queue.push(['act', this.lastAct]);
     if (this.lastBus && !this.queue.some((m) => m[0] === 'bus')) this.queue.push(['bus', this.lastBus]); // 함께 탄 관광버스도
+    if (this.lastLeash && !this.queue.some((m) => m[0] === 'lsh')) this.queue.push(['lsh', this.lastLeash]); // 산책 중인 동물도
     if (this.lastHouse && !this.queue.some((m) => m[0] === 'hm')) this.queue.push(['hm', { ...this.lastHouse, a: 1 }]); // 어느 집에 있는지도
     if (this.lastRoom && !this.queue.some((m) => m[0] === 'hroom')) this.queue.push(['hroom', this.lastRoom]); // 열어 둔 숨바꼭질 방도
     if (this.lastLrope && !this.queue.some((m) => m[0] === 'lrope')) this.queue.push(['lrope', this.lastLrope]); // 열어 둔 긴 줄넘기 방도

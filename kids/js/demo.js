@@ -6,6 +6,7 @@ import { toJpeg } from './images.js';
 import { cleanChat } from './chatfilter.js';
 import { HOME_ITEMS, HOME_IDS, isSeed, CROPS, HARVEST, VEG_IDS, FLOWER_IDS, CROP_IDS, SPACES, BUILD_IDS, WALLS, FLOORS, INDOOR, cleanRooms, migrateLayout, XMAS_SET, BED_MAX } from './homeitems.js';
 import { WARDROBE, WARDROBE_IDS, wearItem } from './wardrobe.js';
+import { PETWEAR, PETWEAR_IDS, PW_SLOTS, BOND_POINTS } from './petwear-data.js';
 import { SELL_BUNDLE, SELL_DAY_DEFAULT, GIFT, GIFT_MSGS, SALES, salePrice } from './economy.js';
 import { TREASURES } from './beach-data.js';
 import { GB_KINDS, inSeason } from './getbol-data.js';
@@ -20,7 +21,7 @@ const BUG_KINDS = ['cabbage_white', 'swallowtail', 'honeybee', 'ladybug', 'grass
   'yellow_butterfly', 'comma_butterfly', 'hoverfly', 'hawkmoth', 'acrida', 'cricket', 'stinkbug', 'tiger_beetle', 'chafer', 'longhorn', 'flower_chafer', 'skimmer', 'damselfly', 'water_strider'];
 const BUG_RARITY = [0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 2, 0, 1, 0, 2, 0, 1, 1, 2, 0, 1, 1, 0, 1, 0]; // js/bugs.js와 같은 차례
 const ITEM_PRICE = { fw_spark: 1, fw_flower: 3, fw_heart: 5, fw_volley: 7, ...Object.fromEntries(PET_IDS.map((id) => [id, PET_ITEMS[id].price])), ...Object.fromEntries(HOME_IDS.map((id) => [id, HOME_ITEMS[id].price])),
-  ...Object.fromEntries(WARDROBE_IDS.map((id) => [id, WARDROBE[id].price])), ...Object.fromEntries(Object.entries(HOUSE_ITEMS).map(([id, it]) => [id, it.price])),
+  ...Object.fromEntries(WARDROBE_IDS.map((id) => [id, WARDROBE[id].price])), ...Object.fromEntries(PETWEAR_IDS.map((id) => [id, PETWEAR[id].price])), ...Object.fromEntries(Object.entries(HOUSE_ITEMS).map(([id, it]) => [id, it.price])),
   ...Object.fromEntries(SHOP_ROPES.map((id) => [id, ROPES[id].price])), ...Object.fromEntries(VEH_IDS.map((id) => [id, VEHICLES[id].price])),
   ...Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].price])), [XMAS_SET.id]: XMAS_SET.price };
 // 집 잠그기: 마지막으로 '마을에 있다'고 알린 뒤 이만큼(밀리초)까지는 마을에 있다고 본다 (서버 kids__home_open과 같다)
@@ -188,13 +189,14 @@ function petsOf(c) {
   if (Array.isArray(c.pets)) return c.pets.filter((x) => ITEM_PRICE[x] && String(x).startsWith('pet_')).slice(0, 100);
   return c.pet ? [c.pet] : [];
 }
-function petsJson(c) { return petsOf(c).map((item) => ({ item, name: ((c && c.pet_names) || {})[item] || null })); }
+function petsJson(c) { return petsOf(c).map((item) => ({ item, name: ((c && c.pet_names) || {})[item] || null, ...wearJson(c, item) })); }
+function wearJson(c, item) { const w = ((c && c.pet_wear) || {})[item]; return w ? { wear: { ...w } } : {}; } // 입은 옷 (서버 kids__pets_json과 같다)
 // 집에서 쉬는 동물: 가진 동물 가운데 데리고 다니지 않는 동물 (서버 kids__rest_pets와 같다)
 function restPets(db, id) {
   const c = db.children.find((x) => x.id === id);
   if (!c) return [];
   const out = petsOf(c), bag = (db.items || {})[id] || {};
-  return Object.keys(bag).filter((k) => k.startsWith('pet_') && bag[k] > 0 && !out.includes(k)).sort().map((item) => ({ item, name: (c.pet_names || {})[item] || null }));
+  return Object.keys(bag).filter((k) => k.startsWith('pet_') && bag[k] > 0 && !out.includes(k)).sort().map((item) => ({ item, name: (c.pet_names || {})[item] || null, ...wearJson(c, item) }));
 }
 function dropPet(c, item) {
   c.pets = petsOf(c).filter((x) => x !== item);
@@ -439,7 +441,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, booth: true, steps: 2 }; }
+  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -1446,8 +1448,9 @@ export class DemoBackend {
     const wear = String(p_item || '').startsWith('av_');
     const house = String(p_item || '').startsWith('hs_');
     const rope = String(p_item || '').startsWith('jr_');
+    const pw = String(p_item || '').startsWith('pw_'); // 동물 옷과 목줄
     const veh = String(p_item || '').startsWith('vh_') || String(p_item || '').startsWith('vp_'); // 탈것과 부품은 한 번만
-    const n = pet || wear || house || rope || veh || p_item === XMAS_SET.id ? 1 : p_n || 1;
+    const n = pet || wear || house || rope || veh || pw || p_item === XMAS_SET.id ? 1 : p_n || 1;
     if (!price || n < 1 || n > 5) fail('BAD_ITEM');
     this.db.items = this.db.items || {};
     const bag = this.db.items[me] || (this.db.items[me] = {});
@@ -1463,7 +1466,7 @@ export class DemoBackend {
       return this.kids_shop({ p_token });
     }
     if (pet && (bag[p_item] || 0) >= 1) fail('HAVE_PET');
-    if ((wear || veh) && (bag[p_item] || 0) >= 1) fail('HAVE_ITEM');
+    if ((wear || veh || pw) && (bag[p_item] || 0) >= 1) fail('HAVE_ITEM');
     if (house && (bag[p_item] || 0) >= 1) fail('HAVE_HOUSE');
     if (rope && (bag[p_item] || 0) >= 1) fail('HAVE_ROPE');
     if (HOME_ITEMS[p_item] && HOME_ITEMS[p_item].bed && (bag[p_item] || 0) + n > BED_MAX) fail('BED_MAX'); // 상자 텃밭은 여섯 개까지
@@ -1472,6 +1475,10 @@ export class DemoBackend {
     if (c.fruits < price * n) fail('NO_FRUIT');
     c.fruits -= price * n;
     bag[p_item] = (bag[p_item] || 0) + n;
+    if (pet) { // 새로 데려온 동물은 처음부터 친해지고, 예전 옷차림도 비운다
+      if ((this.db.petBond || {})[me]) delete this.db.petBond[me][p_item];
+      if (c.pet_wear) { c.pet_wear = { ...c.pet_wear }; delete c.pet_wear[p_item]; }
+    }
     this.db.shopLog = this.db.shopLog || [];
     this.db.shopLog.push({ id: Date.now(), child: me, item: p_item, n, price: price * n, at: nowIso() });
     // 탈것이 팔리면 진숲 자동차 공장에 조립 주문 (서버 kids__works_shop_trg와 같다)
@@ -2585,6 +2592,43 @@ export class DemoBackend {
     to.pet = tl[0] || null;
     this.db.gifts.push({ id: Date.now(), from: me, to: p_to, n: 0, item: p_pet, msg: p_msg, at: nowIso(), seen: false });
     return { ...this.kids_shop({ p_token }), pet_gift_left: this.petGiftLeft(me) };
+  }
+  // ---------- 동물 돌보기: 옷, 친해지기 (서버 sql/2026-12-24-pet-care.sql과 같다) ----------
+  petBonds(me) {
+    const today = iso(new Date()), out = {};
+    for (const [k, b] of Object.entries((this.db.petBond || {})[me] || {})) out[k] = { pts: b.pts, hug: b.hug === today, feed: b.feed === today, walk: b.walk === today };
+    return out;
+  }
+  kids_pet_care({ p_token }) {
+    const me = this.session(p_token, 'child'), bag = (this.db.items || {})[me] || {};
+    return { wear: JSON.parse(JSON.stringify(this.child(me).pet_wear || {})), bond: this.petBonds(me), have: PETWEAR_IDS.filter((id) => bag[id] > 0) };
+  }
+  kids_pet_wear({ p_token, p_pet, p_wear }) {
+    const me = this.session(p_token, 'child'), bag = (this.db.items || {})[me] || {}, c = this.child(me);
+    if (!String(p_pet || '').startsWith('pet_') || !(bag[p_pet] > 0)) fail('NO_PET');
+    if (!p_wear || typeof p_wear !== 'object') fail('BAD_WEAR');
+    const w = {};
+    for (const s of Object.keys(PW_SLOTS)) {
+      const id = p_wear[s] || '';
+      if (!id) continue;
+      if (!PETWEAR[id] || PETWEAR[id].slot !== s) fail('BAD_WEAR');
+      if (!(bag[id] > 0)) fail('NEED_PETWEAR');
+      w[s] = id;
+    }
+    c.pet_wear = { ...(c.pet_wear || {}) };
+    if (Object.keys(w).length) c.pet_wear[p_pet] = w; else delete c.pet_wear[p_pet];
+    return { wear: JSON.parse(JSON.stringify(c.pet_wear)) };
+  }
+  kids_pet_bond({ p_token, p_pet, p_kind }) {
+    const me = this.session(p_token, 'child'), bag = (this.db.items || {})[me] || {}, today = iso(new Date());
+    if (!BOND_POINTS[p_kind]) fail('BAD_KIND');
+    if (!String(p_pet || '').startsWith('pet_') || !(bag[p_pet] > 0)) fail('NO_PET');
+    if (p_kind === 'walk' && !(bag.pw_leash > 0)) fail('NEED_PETWEAR');
+    this.db.petBond = this.db.petBond || {};
+    const all = this.db.petBond[me] || (this.db.petBond[me] = {}), b = all[p_pet] || (all[p_pet] = { pts: 0 });
+    let got = 0;
+    if (b[p_kind] !== today) { b[p_kind] = today; got = BOND_POINTS[p_kind]; b.pts += got; }
+    return { item: p_pet, got, bond: this.petBonds(me) };
   }
   kids_pet_name({ p_token, p_pet, p_name }) {
     const me = this.session(p_token, 'child');

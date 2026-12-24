@@ -117,7 +117,7 @@ export const PET_ITEMS = {
 };
 export const PET_IDS = Object.keys(PET_ITEMS);
 // 상점 동물 칸의 작은 칸 (토끼와 병아리는 함께, 사자·호랑이·곰·티라노·기린·푸른바다거북은 '특별한 친구')
-export const PET_GROUPS = [['dog', '🐶 강아지'], ['cat', '🐱 고양이'], ['parrot', '🦜 앵무새'], ['small', '🐰 토끼·병아리'], ['wild', '🦁 특별한 친구']];
+export const PET_GROUPS = [['dog', '🐶 강아지'], ['cat', '🐱 고양이'], ['parrot', '🦜 앵무새'], ['small', '🐰 토끼·병아리'], ['wild', '🦁 특별한 친구'], ['pw', '👕 동물 옷']];
 // 푸른바다거북도 '특별한 친구' 칸에 있다 (등에 타는 대신 바다에서 헤엄친다)
 export const WILD_KINDS = ['lion', 'tiger', 'bear', 'trex', 'giraffe', 'turtle'];
 // 등에 타는 동물 (탈것 칸 5번으로 탄다. 모양 글자 자리에는 동물 id). 마을 빠르기는 자전거 9와 오토바이 12 사이

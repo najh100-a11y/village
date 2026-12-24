@@ -1537,6 +1537,10 @@ export class Avatar {
       if (show) this.arms[1].rotation.copy(UMB_ARM);
       this.umbShow = show;
     }
+    if (this.leading && !this.held) { // 산책: 목줄 잡은 손을 앞으로 든다 (우산을 쓰면 다른 손으로)
+      const w = this.umbShow ? 0 : 1, a = this.arms[w];
+      a.rotation.set(-0.62 + sw * 0.14 * k * (w ? 1 : -1), 0, w ? 0.34 : -0.34);
+    }
     // 천사 고리는 둥실, 날개는 파닥, 망토는 달리면 펄럭
     if (this.halo) this.halo.position.y = this.halo.userData.bob + Math.sin(t * 2.2) * 0.035;
     const ba = this.backAnim;

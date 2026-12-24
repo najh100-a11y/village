@@ -8,6 +8,7 @@ import { HOUSE_ITEMS } from './houses-data.js';
 import { VEHICLES, PARTS } from './vehicles-data.js';
 import { WARDROBE } from './wardrobe.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
+import { PETWEAR } from './petwear-data.js';
 import { SALES, SELL_DAY_CHOICES, salePrice, GIFT_MSG_TEXT, seoulWhen, BUG_NAMES, REWARD_CHOICES } from './economy.js';
 import { FISH } from './play-data.js';
 import { treasureById } from './beach-data.js';
@@ -448,6 +449,7 @@ function renderVillage() {
     ...Object.fromEntries(Object.entries(HOME_ITEMS).map(([k, it]) => [k, `내 집 ${it.name}`])), [XMAS_SET.id]: `내 집 ${XMAS_SET.name}`,
     ...Object.fromEntries(Object.keys(SPACES).filter((k) => k !== 'room').map((k) => [`home_${k}`, `집 넓히기 공사: ${SPACES[k].name}`])),
     ...Object.fromEntries(Object.entries(WARDROBE).map(([k, it]) => [k, `꾸미기 ${it.name}`])),
+    ...Object.fromEntries(Object.entries(PETWEAR).map(([k, it]) => [k, `동물 ${it.name}`])),
     ...Object.fromEntries(Object.entries(HOUSE_ITEMS).map(([k, it]) => [k, `집 모양 ${it.name}`])),
     ...Object.fromEntries(SHOP_ROPES.map((k) => [k, ROPES[k].name])), ...Object.fromEntries(Object.entries(VEHICLES).map(([k, it]) => [k, `탈것 ${it.name}`])),
     ...Object.fromEntries(Object.entries(PARTS).map(([k, it]) => [k, `탈것 부품 ${it.name}`])) };

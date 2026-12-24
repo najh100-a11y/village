@@ -7,6 +7,8 @@ import { inPool } from './pool.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { groundY } from './isles.js';
 import { UP_Y } from './homeitems.js';
+import { dressPet, undress, flapWear, Leash, collarPoint, fitOf } from './petwear.js';
+import { cleanWear, TRICK } from './petwear-data.js';
 
 const TAU = Math.PI * 2;
 // 부품 색을 꼭짓점 색으로 합쳐 한 번에 그리는 재질 (그림·빛나는 재질은 따로 합친다)
@@ -1181,6 +1183,8 @@ export class Follower {
   }
   dispose() {
     this.leaveSeat();
+    if (this.leash) { this.leash.dispose(); this.leash = null; }
+    undress(this.dress);
     this.root.removeFromParent();
     const i = this.v.pickRoots.indexOf(this.root);
     if (i >= 0) this.v.pickRoots.splice(i, 1);
@@ -1217,6 +1221,108 @@ export class Follower {
     if (!this.tag) this.tag = this.v.makeLabel('', 'kv-tag kv-pet' + (this.ownerId === 'me' ? ' home-ok' : ''));
     this.tag.textContent = this.name;
     this.tag._w = 0; // 이름표 너비를 다시 잰다 (겹침 막기)
+  }
+  // 입은 옷 { n 목, h 머리, b 등 } (2026-12-24, js/petwear.js)
+  setWear(w) {
+    const c = cleanWear(w), key = JSON.stringify(c);
+    if (key === (this.wearKey || '{}')) return;
+    this.wearKey = key;
+    this.wear = c;
+    undress(this.dress);
+    this.dress = dressPet(this, this.def, c);
+    this.wearSeen = null; // 타고 다니는 모습에도 다시 입힌다 (world.updateFollowers)
+  }
+  // ---------- 산책 목줄 (2026-12-24) ----------
+  // 주인 손 옆 조금 앞에서 나란히 걷는다. 줄은 world.tickLeashes가 화면마다 손과 목 사이에 그린다
+  setLeash(on) {
+    if (!!on === !!this.leashed) return;
+    this.leashed = !!on;
+    this.trail = [];
+    this.react = 0; // 반기던 몸짓을 멈추고 바로 나선다
+    this.ov = 0;
+    this.lastO = null;
+    if (!on && this.leash) { this.leash.dispose(); this.leash = null; }
+  }
+  tickLeash(av) {
+    if (!this.leashed) return;
+    const show = !!av && this.root.visible && !this.care && !this.seat && !this.trick;
+    if (!show) { if (this.leash) this.leash.show(false); return; }
+    if (!this.leash) this.leash = new Leash(this.root.parent || this.v.scene);
+    const hand = av.arms[av.umbShow ? 0 : 1];
+    av.root.updateMatrixWorld(true);
+    this.root.updateMatrixWorld(true);
+    hand.localToWorld(this.leash.a.set(0, -0.46, 0.03));
+    collarPoint(this, this.def, this.leash.b);
+    const far = this.leash.a.distanceTo(this.leash.b);
+    this.leash.show(far < 6);
+    if (far < 6) this.leash.set(this.leash.a, this.leash.b, Math.max(far * 1.05, Math.min(1.2 + (this.size || 1) * 0.35, far * 1.22)), groundY(this.root.position.x, this.root.position.z));
+  }
+  // ---------- 재주 (2026-12-24) ----------
+  // k: js/petwear-data.js TRICKS. 화면 쪽을 보고 제자리에서 한다. 돌봄을 받거나 탈것에 타 있으면 하지 않는다
+  startTrick(k) {
+    if (!TRICK[k] || this.care || this.seat || this.trick) return false;
+    this.resetPose();
+    this.trick = { k, t: 0, sec: TRICK[k].sec, note: 0 };
+    this.react = 0;
+    this.hop = 0;
+    this.fly = 0;
+    return true;
+  }
+  endTrick(quiet = false) {
+    if (!this.trick) return;
+    this.trick = null;
+    this.resetPose();
+    this.body.rotation.y = 0;
+    this.body.position.x = 0;
+    this.head.rotation.set(0, 0, 0);
+    if (!quiet) { this.react = 1.2; this.addHeart(); }
+  }
+  tickTrick(dt) {
+    const c = this.trick, b = this.body, k = this.def.kind, t = (c.t += dt), f = Math.min(1, t / c.sec), bird = k === 'parrot' || k === 'chick';
+    const cam = this.v.camera.position, p = this.root.position;
+    this.root.rotation.y = turn(this.root.rotation.y, Math.atan2(cam.x - p.x, cam.z - p.z) + (c.k === 'roll' ? 0.5 : 0.25), dt * 9);
+    const F = fitOf(this.def).back, rad = Math.max(0.1, F.h * 0.95), hc = F.up ? F.y : F.y - F.h; // 몸통 가운데 높이와 반지름
+    const e = (x) => x * x * (3 - 2 * x);
+    b.position.set(0, 0, 0);
+    b.rotation.set(0, 0, 0);
+    let lift = 0;
+    if (c.k === 'sit') {
+      const s = e(Math.min(1, t * 4)) * e(Math.min(1, (c.sec - t) * 4));
+      if (bird || k === 'turtle') b.position.y = -0.05 * s;
+      else { b.rotation.x = -0.42 * s; b.position.y = -0.1 * s; for (const l of this.legs) l.rotation.x = 0.36 * s; }
+      this.head.rotation.x = (bird ? 0 : 0.3) * s;
+      this.head.rotation.z = Math.sin(t * 2.6) * 0.16 * s;
+    } else if (c.k === 'spin') {
+      b.rotation.y = e(f) * TAU * 2;
+      b.position.y = lift = Math.abs(Math.sin(f * Math.PI * 4)) * 0.08;
+      for (const [i, l] of this.legs.entries()) l.rotation.x = Math.sin(t * 22) * 0.35 * (i ? -1 : 1);
+    } else if (c.k === 'jump') {
+      const s = Math.sin(f * Math.PI * 3), up = Math.abs(s);
+      b.position.y = lift = up * (0.42 + 0.1 * Math.floor(f * 3));
+      b.rotation.x = -Math.cos(f * Math.PI * 3) * (Math.floor(f * 3) % 2 ? -1 : 1) * 0.18 * (k === 'parrot' ? 0 : 1);
+      this.legs[0].rotation.x = -0.5 * up; this.legs[1].rotation.x = 0.5 * up;
+    } else if (c.k === 'roll') { // 옆으로 한 바퀴 데굴: 몸통 가운데를 축으로 돌고, 누우면 몸통 굵기만큼 낮아진다
+      const a = e(f) * TAU, fly = k === 'parrot' ? Math.sin(f * Math.PI) * 0.9 : 0, mid = hc + (rad - hc) * (1 - Math.cos(a)) / 2 * (k === 'giraffe' ? 0.75 : 1);
+      b.rotation.z = -a;
+      b.position.set(-Math.sin(a) * hc, mid - Math.cos(a) * hc + fly, 0);
+      lift = fly;
+      const s = Math.sin(f * Math.PI);
+      this.legs[0].rotation.x = -0.35 * s; this.legs[1].rotation.x = 0.35 * s;
+    } else { // 춤: 좌우로 흔들흔들, 사이사이 음표
+      const w = t * 7.2, s = Math.min(1, t * 3, (c.sec - t) * 3);
+      b.rotation.z = Math.sin(w) * 0.17 * s;
+      b.rotation.y = Math.sin(w / 2) * 0.55 * s;
+      b.position.y = lift = Math.abs(Math.sin(w)) * 0.09 * s;
+      this.head.rotation.z = -Math.sin(w) * 0.22 * s;
+      this.legs[0].rotation.x = Math.sin(w) * 0.4 * s; this.legs[1].rotation.x = -Math.sin(w) * 0.4 * s;
+      if ((c.note -= dt) <= 0) { c.note = 0.75; this.addHeart(Math.random() < 0.5 ? '🎵' : '🎶'); }
+    }
+    if (this.wings) { const w = c.k === 'sit' ? 0 : Math.abs(Math.sin(t * (c.k === 'dance' ? 7.2 : 20))) * 0.9; this.wings[0].rotation.z = -0.1 - w; this.wings[1].rotation.z = 0.1 + w; }
+    else if (k === 'dog') this.tail.rotation.y = Math.sin(t * 18) * 0.6;
+    else if (k === 'cat') this.tail.rotation.z = Math.sin(t * 5) * 0.4;
+    else if (WILD_TAIL.includes(k)) this.tail.rotation.y = Math.sin(t * 5) * 0.3;
+    if (t >= c.sec) this.endTrick();
+    return lift * this.root.scale.y;
   }
   // 앵무새는 주인이 한 말을 조금 뒤에 따라 한다
   echo(text) {
@@ -1269,6 +1375,7 @@ export class Follower {
   }
   sitOn(veh, seat, k, order, snap) {
     const r = this.root, par = seat.parent || veh;
+    this.endTrick(true);
     if (this.care) this.endCare(true);
     const from = r.getWorldPosition(new THREE.Vector3()), yaw0 = worldYaw(r);
     const holder = new THREE.Group();
@@ -1329,7 +1436,7 @@ export class Follower {
     this.body.position.y = 0;
     this.body.rotation.x = 0;
     this.body.rotation.z = 0;
-    if (this.def.kind === 'parrot') { this.wings[0].rotation.z = -0.1; this.wings[1].rotation.z = 0.1; }
+    if (this.wings && this.def.kind === 'parrot') { this.wings[0].rotation.z = -0.1; this.wings[1].rotation.z = 0.1; }
   }
   // 탈것에 앉아 있는 모습: 강아지·고양이는 엉덩이를 대고 앉고, 달리면 바람을 맞으며 바깥을 내다보고 꼬리를 흔든다.
   // 앵무새는 날개를 접고 앉아 있다가 빨리 달리면 날개를 살짝 편다. 멈추면 두리번두리번
@@ -1388,6 +1495,7 @@ export class Follower {
   startCare(what, owner) {
     if (!owner || !CARE_SEC[what]) return false;
     this.getOff(true); // 탈것에 타 있었으면 내려서 돌봄을 받는다
+    this.endTrick(true);
     this.endCare(true);
     const k = this.def.kind, o = owner.position, yaw = owner.rotation.y;
     const c = { what, t: 0, dur: CARE_SEC[what], heartT: 0.2, said: false };
@@ -1424,8 +1532,8 @@ export class Follower {
     this.body.rotation.x = 0;
     if (!quiet) { this.hop = 1; this.react = 1.2; this.addHeart(); }
   }
-  addHeart() {
-    const el = this.v.makeLabel('💕', 'kv-heart' + (this.ownerId === 'me' ? ' home-ok' : ''));
+  addHeart(sign = '💕') {
+    const el = this.v.makeLabel(sign, 'kv-heart' + (this.ownerId === 'me' ? ' home-ok' : ''));
     (this.hearts || (this.hearts = [])).push({ el, pos: this.wpos(), life: 1.3 });
   }
   tickCare(dt, owner, wait) {
@@ -1510,11 +1618,24 @@ export class Follower {
     if (this.care) { const lift = this.tickCare(dt, owner, wait); this.tickLabels(dt, lift); return; }
     if (this.seat) { this.tickSeat(dt); return; }
     const o = owner.position;
+    if (this.trick) {
+      if (wait || Math.hypot(o.x - pos.x, o.z - pos.z) > 5 + this.size) this.endTrick(true); // 주인이 멀리 가면 그만하고 따라간다
+      else { const lift = this.tickTrick(dt); this.tickLabels(dt, lift); return; }
+    }
     const yaw = owner.rotation.y;
     // 주인 뒤쪽 자리 (setSlot)
     const bx = -Math.sin(yaw) * this.back + Math.cos(yaw) * this.lat;
     const bz = -Math.cos(yaw) * this.back - Math.sin(yaw) * this.lat;
     let tx = o.x + bx, tz = o.z + bz;
+    const led = this.leashed && !wait;
+    if (led) { // 산책: 주인 손 옆, 반 걸음 앞. 큰 동물은 몸 너비만큼 더 떨어져서
+      const sd = this.handSide || 1, big = Math.max(1, this.size || 1), out = (0.5 + fitOf(this.def).back.w * big) * sd, ahead = 0.95 + 0.12 * big;
+      tx = o.x + Math.sin(yaw) * ahead + Math.cos(yaw) * out;
+      tz = o.z + Math.cos(yaw) * ahead - Math.sin(yaw) * out;
+      const go = this.lastO ? Math.hypot(o.x - this.lastO.x, o.z - this.lastO.z) / Math.max(dt, 1e-3) : 0;
+      this.ov = (this.ov || 0) + (Math.min(16, go) - (this.ov || 0)) * Math.min(1, dt * 10);
+      (this.lastO || (this.lastO = new THREE.Vector3())).copy(o);
+    }
     const fy = v.atHome ? (o.y > 1.3 ? UP_Y : 0) : null; // 내 집 2층에서는 주인을 따라 2층에
     if (!this.placed || (!wait && Math.hypot(tx - pos.x, tz - pos.z) > 14)) {
       // 처음이거나 너무 멀어지면(다른 섬, 놀이기구에서 내림) 주인 곁으로 바로 온다
@@ -1536,12 +1657,12 @@ export class Follower {
     // 주인에게서 제자리(setSlot)보다 꽤 멀어졌을 때만 발자국을 따라간다. 커다란 특별한 친구는 제자리가 주인에게서 2.2보다 멀어서,
     // 예전처럼 2.2로 정해 두면 멈춘 주인 곁에서 제자리와 발자국 사이를 번갈아 가며 부들부들 떨었다 (2026-12-04 고침)
     const trailAt = Math.max(2.2, Math.hypot(this.back, this.lat) + 0.6);
-    if (od > trailAt && tr.length) { tx = tr[0].x; tz = tr[0].z; }
+    if (od > (led ? Math.max(3.4, 2.4 + this.size * 0.5) : trailAt) && tr.length) { tx = tr[0].x; tz = tr[0].z; }
     let moving = false;
     if (this.react > 0) this.react -= dt;
     const d = Math.hypot(tx - pos.x, tz - pos.z);
-    if (!wait && d > 0.45 && this.react <= 0) {
-      const sp = Math.min(16, Math.max(1.6, d * 2.4, (od - (this.far || 1.2)) * 3.4)) /* 탈것을 탄 주인도 따라간다 */ * (this.def.kind === 'chick' ? 0.9 : this.def.kind === 'parrot' ? 1.15 : 1);
+    if (!wait && d > (led && this.ov > 0.6 ? 0.06 : 0.45) && this.react <= 0) {
+      const sp = led ? Math.min(16, this.ov + d * 4.5 + 0.4) : Math.min(16, Math.max(1.6, d * 2.4, (od - (this.far || 1.2)) * 3.4)) /* 탈것을 탄 주인도 따라간다 */ * (this.def.kind === 'chick' ? 0.9 : this.def.kind === 'parrot' ? 1.15 : 1);
       const step = Math.min(d, sp * dt);
       const nx = pos.x + ((tx - pos.x) / d) * step, nz = pos.z + ((tz - pos.z) / d) * step;
       if (!inPool(nx, nz)) {
@@ -1556,7 +1677,7 @@ export class Follower {
       const st = strideOf(this.def.kind, this.root.scale.x);
       this.walk += st ? Math.min(sp * st.rate, st.cap) * dt : dt * sp * (this.def.kind === 'chick' ? 14 : 8);
     }
-    if (!moving) r.rotation.y = turn(r.rotation.y, Math.atan2(o.x - pos.x, o.z - pos.z), dt * 3);
+    if (!moving) r.rotation.y = turn(r.rotation.y, led ? yaw : Math.atan2(o.x - pos.x, o.z - pos.z), dt * 3);
     this.idle = moving ? 0 : this.idle + dt;
     const k = this.def.kind;
     const t = v.time;
@@ -1614,6 +1735,8 @@ export class Follower {
   }
   // 따라 하는 말, 말풍선, 이름표, 하트
   tickLabels(dt, lift) {
+    if (this.dress && this.dress.wings) flapWear(this.dress, this.v.time, this.walk !== this.walk0 || this.fly > 0.4);
+    this.walk0 = this.walk;
     const v = this.v, pos = this.seat ? this.root.getWorldPosition(new THREE.Vector3()) : this.root.position, k = this.def.kind;
     const sz = (this.size || 1) * (this.seat ? this.seat.k : 1); // 탈것에서 작아졌으면 이름표도 그만큼 낮게
     if (this.echoQ) {

@@ -326,7 +326,7 @@ export function createHomeUI(o) {
   function refreshRest() {
     if (!v.atHome || guest || !v.homeSpace) return;
     const out = o.myPets ? o.myPets() : [];
-    v.homeSpace.setRestPets(ownedPets.filter((it) => !out.includes(it)).map((item) => ({ item, name: o.petName ? o.petName(item) : '' })));
+    v.homeSpace.setRestPets(ownedPets.filter((it) => !out.includes(it)).map((item) => ({ item, name: o.petName ? o.petName(item) : '', wear: o.petWear ? o.petWear(item) : null })));
   }
   // 쉬는 동물을 눌렀을 때
   function onRestPet(info) {

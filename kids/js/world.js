@@ -10,6 +10,8 @@ import { Pool, inPool, waterDY, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_
 import { regionOf, clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY } from './isles.js';
 import { Portals, crossed, arrival, FAR } from './portals.js';
 import { installBend, setBend, bendOff, keepBend, bendDrop, bendHit, tessellate, BEND_K } from './bend.js';
+import { dressPet, undress } from './petwear.js';
+import { WALK_GOAL } from './petwear-data.js';
 import { Focus } from './focus.js';
 import { POOL } from './pool.js';
 // 줌: 1이 처음 시점. 마을은 1.6, 놀이기구는 2.0을 넘으면 지도 보기로 바뀌기 시작해 MAP_ZOOM에서 섬 전체가 보인다
@@ -379,6 +381,14 @@ function phaseFor(h) {
   if (h >= 7.5 && h < 17.5) return 'day';
   if (h >= 17.5 && h < 19.3) return 'dusk';
   return 'night';
+}
+
+// 등에 탄 동물(js/vehicles.js makeMount)에게도 같은 옷을 입힌다. 사람이 앉으니 등에는 망토만
+function dressMount(obj, def, wear) {
+  const u = obj && obj.userData;
+  if (!u || !u.mount) return;
+  undress(u.dress);
+  u.dress = dressPet(u.mount, def, wear || {}, { mount: true });
 }
 
 export class Village {
@@ -4534,6 +4544,7 @@ export class Village {
   enterHome(layout, ownerName, house = null, visiting = false, plan = null, back = null) {
     if (!this.homeSpace) this.homeSpace = new HomeSpace(this);
     const H = this.homeSpace;
+    this.leashPet(null, 'home');
     if (this.mode === 'game') this.exitGame();
     if (this.sitting) this.standUp(true);
     if (this.eating) this.cancelEat();
@@ -4752,6 +4763,7 @@ export class Village {
         else if (owner !== 'me') { const r = this.remotes.get(owner); if (r && r.inHouse && this.homeSpace) this.homeSpace.scene.add(f.root); }
       }
       f.setName(w.name || '');
+      f.setWear(w.wear);
       return f;
     });
     if (out.length) this.followers.set(owner, out);
@@ -4787,14 +4799,15 @@ export class Village {
         // 놀이 중이면(놀이기구, 낚시 등) 그 자리에서 기다린다. 벤치에 앉거나 열매를 먹을 때는 곁에 있는다
         hid = !!this.hsMe;
         this.seatPets(this.player, list, this.mode === 'play' && !hid && !this.atHome, dt, this.rideSkip);
-        for (const f of list) f.update(dt, this.player.root, this.mode !== 'play' && !hid);
+        for (const f of list) { f.setLeash(f.item === this.leashItem); f.handSide = this.player.umbShow ? -1 : 1; f.update(dt, this.player.root, this.mode !== 'play' && !hid); }
       } else {
         const r = this.remotes.get(owner);
         if (!r) continue;
         hid = this.hsHidden(r) || this.upHidden(r);
         const waits = !!(r.pin && r.pin.kind !== 'bench' && r.pin.kind !== 'bus'); // 관광버스에 탄 친구의 동물은 버스를 따라 달린다
         this.seatPets(r.av, list, !hid && !r.inHouse && !waits, dt, r.vxSet);
-        for (const f of list) f.update(dt, r.av.root, waits);
+        for (const f of list) { f.setLeash(f.item === r.leash && !r.inHouse && !waits && !(r.av.ride)); f.handSide = r.av.umbShow ? -1 : 1; f.update(dt, r.av.root, waits); }
+        r.av.leading = list.some((f) => f.leashed);
       }
       // 숨바꼭질로 숨은 주인의 애완동물은 같이 숨는다 (곁에서 기다리면 숨은 곳이 들킨다).
       // 주인이 등에 타고 있는 동물(탈것 5번)은 따라다니는 모습을 감추고, 내리면 곁에 다시 나타난다
@@ -4805,7 +4818,11 @@ export class Village {
         const vis = !hid && f.item !== rid;
         if (f.root.visible !== vis) f.root.visible = vis;
         if (!vis && f.tag) f.tag.style.display = 'none';
-        if (f.item === rid) { f.placed = false; if (f.bubble) { f.bubble.el.remove(); f.bubble = null; } }
+        if (f.item === rid) {
+          f.placed = false;
+          if (f.bubble) { f.bubble.el.remove(); f.bubble = null; }
+          if (f.wearSeen !== av.ride.obj) { f.wearSeen = av.ride.obj; dressMount(av.ride.obj, f.def, f.wear); } // 등에 타도 입은 옷 그대로
+        }
       }
       if (hid) continue;
       if (list.length > 1) this.spreadPetTags(list);
@@ -4845,6 +4862,40 @@ export class Village {
       placed.push({ x: t._lx, y, w, h: hh });
     }
   }
+  // ---------- 산책 (2026-12-24, 건의함 156번) ----------
+  // item 동물과 목줄을 잡고 걷는다 (null이면 그만). why: 그만둔 까닭 ('ride' 탈것, 'pool' 물, 'home' 집, 'game' 놀이)
+  leashPet(item, why = '') {
+    const cur = this.leashItem || null, want = item && this.petOf('me', item) ? item : null;
+    if (item && !want) return 'none';
+    if (want) {
+      const p = this.player && this.player.root.position;
+      if (!p || this.mode !== 'play' || this.atHome) return 'home';
+      if (this.ride || this.aboard) return 'ride';
+      if (inPool(p.x, p.z)) return 'pool';
+      if (this.petCare) return 'busy';
+    }
+    if (cur === want) return 'ok';
+    this.leashItem = want;
+    this.leashM = 0;
+    this.leashDone = false;
+    if (this.player) this.player.leading = !!want;
+    if (this.on.onLeash) this.on.onLeash(want, cur, why);
+    return 'ok';
+  }
+  // 친구가 산책을 시작했거나 마쳤다
+  remoteLeash(id, item) { const r = this.remotes.get(id); if (r) r.leash = item || null; }
+  tickLeashes() {
+    if (!this.followers || this.atHome) return;
+    for (const [owner, list] of this.followers) for (const f of list) if (f.leashed) f.tickLeash(owner === 'me' ? this.player : (this.remotes.get(owner) || {}).av);
+  }
+  // 재주 부리기 ('ok', 'none', 'busy')
+  petTrick(item, k) {
+    const f = this.petOf('me', item);
+    if (!f || this.mode !== 'play') return 'none';
+    if (this.petCare || f.care || f.seat || f.trick) return 'busy';
+    return f.startTrick(k) ? 'ok' : 'busy';
+  }
+  remoteTrick(id, item, k) { const f = this.petOf(id, item); if (f) f.startTrick(k); }
   // ---------- 내 애완동물 돌보기: 안아 주기(hug), 먹이 주기(feed) ----------
   // item: 돌볼 동물 (없으면 첫 동물). 돌려주는 값: 'ok', 'none'(애완동물 없음), 'busy'(다른 일 중), 'pool'(물속)
   careForPet(what, item) {
@@ -5201,6 +5252,7 @@ export class Village {
     this.viewChanged();
   }
   enterGame(ctrl) {
+    this.leashPet(null, 'game'); // 놀이를 하면 목줄을 놓는다
     if (this.fp) this.setFirstPerson(false);
     if (this.ride) { this.ride = 0; if (this.player) { detachRide(this.player); resetLimbs(this.player); } if (this.on.onRide) this.on.onRide(0, 'game'); } // 놀이를 하면 탈것에서 내린다
     if (this.game && this.game !== ctrl && this.game.stop) this.game.stop();
@@ -5276,6 +5328,7 @@ export class Village {
     this.easeLoad(raw);
     this.time += dt;
     this.update(dt);
+    this.tickLeashes();
     // 섬 전체를 볼 때는 그림자가 아주 작으니 네 번에 한 번만 다시 그린다 (휴대폰에서 덜 버겁게)
     const sm = this.renderer.shadowMap;
     if ((this.mapS || 0) > 0.9) { this.shadowTick = ((this.shadowTick || 0) + 1) % 4; sm.autoUpdate = false; sm.needsUpdate = this.shadowTick === 0; }
@@ -5736,6 +5789,15 @@ export class Village {
     if (this.sitting) { pl.update(dt, false); return; }
     // 탈것을 탄 채 수영장 물에 들어가면 내린다
     if (this.ride && inPool(p.x, p.z)) this.setRide(0, 'pool');
+    if (this.leashItem) { // 산책: 걸은 거리를 재고, 탈것이나 물에서는 목줄을 놓는다
+      if (this.ride || this.aboard) this.leashPet(null, 'ride');
+      else if (inPool(p.x, p.z)) this.leashPet(null, 'pool');
+      else if (!this.petOf('me', this.leashItem)) this.leashPet(null, 'gone');
+      else if (moving && moved < 1) {
+        this.leashM += moved;
+        if (!this.leashDone && this.leashM >= WALK_GOAL) { this.leashDone = true; if (this.on.onWalked) this.on.onWalked(this.leashItem); }
+      }
+    }
     this.swimTick(pl, p, moving, dt, this);
     const run = this.isRunning();
     if (this.ride) {
