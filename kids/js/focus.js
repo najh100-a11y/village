@@ -1,5 +1,5 @@
 // 진숲 어린이 마을 — 먼 곳은 흐리게 (2026-12-24, 목사님: 원근감이 더 잘 느껴지도록 먼 곳은 흐리게 보이고 가까운 곳에 시야가 모이게)
-// 주민이 선 거리까지는 또렷하게 두고, 그보다 멀수록 차츰 흐리게 덮는다.
+// 아주 먼 곳, 지평선 언저리만 흐리게 덮는다. 처음에는 주민 앞 8m쯤부터 흐렸는데 가까운 건물까지 뿌옇다는 말씀을 듣고 같은 날 25m 너머로 밀어냈다.
 // 1. 마을을 평소처럼 그린 뒤, 흐려지기 시작하는 거리보다 먼 곳에만 투명도 0으로 표시를 남긴다 (색은 그대로).
 // 2. 그 그림을 베껴 2분의 1, 4분의 1 크기로 줄이며 흐린 그림 둘을 만든다. 표시가 없는 가까운 것(주민, 앞 나무)은 섞지 않아 테두리가 번지지 않는다.
 // 3. 거리마다 화면을 덮는 판을 한 장씩 세워 흐린 그림을 조금씩 겹친다. 판도 깊이를 견주므로 판보다 가까운 것 위에는 그려지지 않는다.
@@ -8,11 +8,11 @@ import * as THREE from './three.module.min.js';
 
 // 주민보다 몇 m 더 먼 곳부터 덮나, 어느 그림을(0 조금 흐린 것, 1 많이 흐린 것), 얼마나 진하게
 const LAYERS = [
-  [6.5, 0, 0.45],
-  [9, 0, 0.7],
-  [12, 1, 0.45],
-  [15.5, 1, 0.6],
-  [20, 1, 0.8],
+  [21, 0, 0.35],
+  [24, 0, 0.5],
+  [28, 1, 0.3],
+  [33, 1, 0.4],
+  [40, 1, 0.55],
 ];
 const VERT = 'uniform float z; varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, z, 1.0 ); }';
 const shader = (uniforms, frag, more) => new THREE.ShaderMaterial({ uniforms: { z: { value: 0 }, ...uniforms }, vertexShader: VERT, fragmentShader: frag, depthTest: false, depthWrite: false, toneMapped: false, ...more });
