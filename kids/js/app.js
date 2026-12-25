@@ -185,7 +185,7 @@ async function boot() {
     onSwim: (on) => onSwim(on),
     onRide: (n, why) => onRide(n, why),
     onStick: (k, x, y, dx, dy, run) => drawStick(k, x, y, dx, dy, run), // 걷기 손잡이
-    stickHome: () => { const r = $('#stick').getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, // 손잡이 가운데 (감춰져 있으면 null)
+    stickHome: () => { const r = $('#stick').getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, // 바로 앞 판(9bf453f)의 world.js와 섞여 받은 기기에서도 손잡이가 움직이게 남겨 둔다. 며칠 뒤에 지워도 된다
     onTilt: (i) => { store.set('tilt', String(i)); drawTilt(i); },
     onWarp: (zone, go) => { if (zone === 'market' && store_) store_.load().catch(() => {}); warpCurtain(zone, go); }, // 구역 문: 화면을 덮고 옮긴 뒤 걷는다
     onWarpIn: (zone) => { if (zone === 'market' && store_) store_.load().catch(() => {}); warpCurtain(zone, null); }, // 함께 탄 관광버스가 구역 문을 지났다

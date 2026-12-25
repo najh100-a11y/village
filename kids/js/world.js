@@ -100,7 +100,7 @@ const WALK_SPEED = 5.2, RUN_SPEED = 8.6;
 // 0 낮게(27도, 하늘과 지평선이 크게 보인다), 1 보통(37도), 2 위에서(63도, 땅이 거의 평평하다)
 const TILTS = [{ e: -0.23, d: 0.86, a: 2.2, k: 1 }, { e: -0.055, d: 0.94, a: 3.0, k: 1 }, { e: 0.4, d: 1.0, a: 1.2, k: 0.35 }];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)'); // 기기에서 '동작 줄이기'를 켜면 화면이 저절로 돌지 않는다
-const STICK_R = 56, STICK_ZONE = 96; // 걷기 손잡이 반지름, 손잡이 가운데에서 이만큼 안(화면 왼쪽 아래 구석까지)을 누르면 손잡이를 잡은 것으로 본다 (px)
+const STICK_R = 56; // 걷기 손잡이 반지름 (px). 누르는 자리는 둘레로 40px 더 넓다 (index.html .stick::before)
 const SKY_WHITE = new THREE.Color('#FFFFFF');
 const TILT_HOME = { e: 0, d: 1, a: 3.2, k: 0 };
 // 선베드에 누운 자세: 낮은 등받이에 기대 다리를 뻗고 두 손은 배 위에 모은다.
@@ -4038,12 +4038,12 @@ export class Village {
   bindInput() {
     const el = this.canvas;
     // 손가락마다 하는 일이 정해져 있어서, 한 손으로 걸으면서 다른 손으로 둘러볼 수 있다 (2026-12-25, 목사님과 건의함 161~163번)
-    //   stick: 왼쪽 아래 손잡이를 누른 손가락. 걷는다
-    //   나머지: 밀면 둘러보고(하나든 둘이든, 둘을 비틀어도), 짧게 누르면 그곳으로 가거나 고른다
+    //   손잡이(#stick)를 누른 손가락: 걷는다. 화면(캔버스)이 아니라 손잡이가 직접 받는다
+    //   화면을 누른 손가락: 밀면 둘러보고(하나든 둘이든, 둘을 비틀어도), 짧게 누르면 그곳으로 가거나 고른다
     // 두 손가락을 벌리거나 오므려 크게 보는 것은 놀이 안에서만 된다. 마을과 집에서는 돌리다가 자꾸 커져서 뺐고, 대신 '가까이', '멀리' 단추를 쓴다
     const pointers = new Map();
     let pair = null, axis = '', pull = { x: 0, y: 0 };
-    const looks = () => [...pointers.values()].filter((q) => !q.stick);
+    const looks = () => [...pointers.values()];
     const gameOwnsDrag = () => this.mode === 'game' && this.game && this.game.ownsDrag && this.game.ownsDrag();
     const toGame = (type, e) => { if (this.mode === 'game' && this.game && this.game.onPointer) this.game.onPointer(type, e.clientX, e.clientY, e); };
     // 밀어서 둘러보기. 밖에서는 처음 민 쪽(옆이나 위아래)만 따라서, 옆으로 돌리다가 보는 높이가 바뀌지 않는다
@@ -4055,13 +4055,30 @@ export class Village {
       if (!axis && pull.x + pull.y > 10) axis = pull.y > pull.x * 1.5 ? 'y' : 'x';
       if (axis === 'y') this.addElev(dy * 0.0025); else if (axis === 'x') this.spin(-dx * 0.0085 - turn);
     };
+    const knob = document.getElementById('stick');
+    let hand = null; // 손잡이를 잡은 손가락
+    if (knob) {
+      knob.style.pointerEvents = 'auto'; knob.style.touchAction = 'none'; // 옛 index.html과 섞여 받아도 손잡이가 눌리게 여기서 정한다
+      const free = (e) => { if (e.pointerId === hand) { hand = null; this.endStick(); } };
+      knob.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.endStick();
+        const r = knob.getBoundingClientRect();
+        this.startStick(r.left + r.width / 2, r.top + r.height / 2);
+        if (!this.stick) return;
+        hand = e.pointerId;
+        try { knob.setPointerCapture(hand); } catch (err) { /* 그대로 */ }
+        this.moveStick(e.clientX, e.clientY);
+      });
+      knob.addEventListener('pointermove', (e) => { if (e.pointerId === hand) this.moveStick(e.clientX, e.clientY); });
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) knob.addEventListener(t, free);
+      knob.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
     el.addEventListener('pointerdown', (e) => {
       toGame('down', e);
       if (this.mode === 'game') el.setPointerCapture(e.pointerId);
-      const q = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), stick: false, moved: e.button > 0 };
+      const q = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: e.button > 0 };
       pointers.set(e.pointerId, q);
-      const at = e.pointerType !== 'mouse' && !this.stick && this.stickOk() && this.on.stickHome ? this.on.stickHome() : null;
-      if (at && q.x < at.x + STICK_ZONE && q.y > at.y - STICK_ZONE) { q.stick = true; this.startStick(at.x, at.y); this.moveStick(q.x, q.y); return; }
       const L = looks();
       pair = null;
       if (L.length === 2) { const [a, b] = L, v = this.viewNow(); pair = { d: Math.hypot(a.x - b.x, a.y - b.y), z: v ? v.zoom : 1, a: Math.atan2(b.y - a.y, b.x - a.x) }; a.moved = b.moved = true; }
@@ -4071,7 +4088,6 @@ export class Village {
       const q = pointers.get(e.pointerId);
       if (!q) return;
       toGame('move', e);
-      if (q.stick) { this.moveStick(e.clientX, e.clientY); return; }
       if (!q.moved) { // 조금 떨린 것은 누른 것으로 본다
         if (Math.hypot(e.clientX - q.x0, e.clientY - q.y0) <= 12 || gameOwnsDrag()) return;
         q.moved = true; q.x = e.clientX; q.y = e.clientY;
@@ -4082,6 +4098,7 @@ export class Village {
       const L = looks(), v = this.viewNow();
       if (!v || L.length > 2) return;
       if (L.length === 1) { if (!gameOwnsDrag()) lookBy(dx, dy); return; }
+      if (!pair) return;
       const [a, b] = L, ang = Math.atan2(b.y - a.y, b.x - a.x), da = wrapAng(ang - pair.a);
       pair.a = ang;
       if (this.mode === 'game') { this.setZoom(pair.z * (pair.d / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)))); this.rotating = true; this.spin(-da); } else lookBy(dx / 2, dy / 2, da);
@@ -4090,7 +4107,6 @@ export class Village {
       toGame('up', e);
       const q = pointers.get(e.pointerId);
       if (!pointers.delete(e.pointerId)) return;
-      if (q.stick) { this.endStick(); return; }
       pair = null;
       if (!looks().length) { this.rotating = false; axis = ''; pull = { x: 0, y: 0 }; this.tiltPull = 0; }
       if (e.type === 'pointerup' && !q.moved && !this.stick && performance.now() - q.t < 600) this.tap(e.clientX, e.clientY);
@@ -4171,7 +4187,13 @@ export class Village {
     v.zoom = THREE.MathUtils.clamp(z, this.mode === 'game' ? 0.45 : 0.35, hi);
     this.viewChanged();
   }
-  zoomStep(dir) { const v = this.viewNow(); if (v) this.setZoom(v.zoom * (dir > 0 ? 1.25 : 0.8)); }
+  // '가까이', '멀리' 단추. 마을에서 '멀리'는 걸을 수 있는 데까지만 가고(그 너머는 지도 보기라 손잡이가 사라진다), 지도 보기에서 '가까이'를 누르면 걷던 화면으로 돌아온다
+  zoomStep(dir) {
+    const v = this.viewNow();
+    if (!v) return;
+    if (this.mode !== 'play') { this.setZoom(v.zoom * (dir > 0 ? 1.25 : 0.8)); return; }
+    this.setZoom(this.isMapView() ? (dir > 0 ? MAP_ZOOM : 1) : Math.min(mapFrom(this.mode), v.zoom * (dir > 0 ? 1.25 : 0.8)));
+  }
   // 섬 전체 보기 ↔ 처음 시점
   toggleMap() {
     const v = this.viewNow();
