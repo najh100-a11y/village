@@ -86,6 +86,25 @@ export function canPlace(items, level, e, skip = -1) {
   if (!w || e.x < 0 || e.y < 0 || e.x + w > gx || e.y + d > gy) return false;
   return !items.some((o, i) => { if (i === skip || FIXTURES[o.k].layer !== L) return false; const [ow, od] = fixSize(o.k, o.r); return e.x < o.x + ow && o.x < e.x + w && e.y < o.y + od && o.y < e.y + d; });
 }
-// 손님 얼굴 (이름은 서버 kids__store_who가 정한다)
-export const GUEST_FACE = { '이웃 마을 할머니': '👵', '여행 온 가족': '👨‍👩‍👧', '무역 배 선원': '⚓', '산 너머 화가': '🧑‍🎨', '바닷가 마을 삼촌': '🧔', '소풍 온 형제': '👦', '옆 마을 빵 굽는 분': '🧑‍🍳', '자전거 탄 누나': '🚴‍♀️', '사진 찍는 아저씨': '📷', '꽃을 좋아하는 이모': '👩', '우체부 아저씨': '📮', '쌍둥이 자매': '👭' };
+// 손님 열일곱: 이름과 차례는 서버 kids__store_who와 같아야 한다. 어느 화면에서나 같은 이름은 같은 모습으로 온다.
+// face: 화면 글에 쓰는 얼굴, sc: 키, av: 모습(여럿이 함께 오면 여럿). npc: 섬에 사는 마을 친구라 모습을 js/villagers.js에서 가져온다
+const A = (skin, hair, hairColor, outfit, outfitColor, bottom, bottomColor, shoeColor, hat = 'none', hatColor = 0, more = {}) => ({ skin, eyes: 'smile', eyeColor: 1, brows: 'soft', nose: 'dot', mouth: 'smile', cheek: 'peach', hair, hairColor, outfit, outfitColor, bottom, bottomColor, shoeColor, hat, hatColor, ...more });
+export const GUESTS = {
+  '이웃 마을 할머니': { face: '👵', sc: 1.02, av: [A(1, 'bun', 11, 'cardigan', 9, 'long', 4, 5, 'none', 0, { face: 'glasses' })] },
+  '여행 온 가족': { face: '👨‍👩‍👧', sc: 1.1, av: [A(2, 'buzz', 0, 'polo', 7, 'pants', 4, 5, 'bucket', 13), A(1, 'bob', 1, 'blouse', 10, 'jeans', 0, 3, 'straw', 2), A(1, 'pigtails', 1, 'dress', 2, 'pants', 0, 6, 'ribbon', 0, { small: 0.74 })] },
+  '무역 배 선원': { face: '⚓', sc: 1.14, av: [A(3, 'buzz', 1, 'sailor', 11, 'pants', 1, 4, 'cap', 8, { eyes: 'dot', brows: 'thick', mouth: 'grin' })] },
+  '산 너머 화가': { face: '🧑‍🎨', sc: 1.1, av: [A(1, 'long', 2, 'dots', 5, 'overall', 3, 5, 'beanie', 18, { eyes: 'round', mouth: 'grin' })] },
+  '바닷가 마을 삼촌': { face: '🧔', sc: 1.16, av: [A(3, 'curly', 0, 'tank', 6, 'shorts', 4, 2, 'straw', 2, { eyes: 'dot', brows: 'thick', mouth: 'open' })] },
+  '소풍 온 형제': { face: '👦', sc: 0.98, av: [A(1, 'buzz', 1, 'stripe', 0, 'shorts', 1, 1, 'cap', 0, { back: 'backpack', backColor: 7, eyes: 'big', mouth: 'grin' }), A(1, 'buzz', 1, 'stripe', 6, 'shorts', 1, 0, 'cap', 7, { back: 'backpack', backColor: 0, eyes: 'big', mouth: 'open', small: 0.78 })] },
+  '옆 마을 빵 굽는 분': { face: '🧑‍🍳', sc: 1.12, av: [A(2, 'bun', 2, 'shirt', 11, 'pants', 2, 4, 'chef', 11, { mouth: 'grin', cheek: 'pink' })] },
+  '자전거 탄 누나': { face: '🚴‍♀️', sc: 1.08, av: [A(2, 'ponytail', 1, 'sporty', 5, 'jogger', 2, 0, 'none', 0, { eyes: 'lash', mouth: 'grin' })] },
+  '사진 찍는 아저씨': { face: '📷', sc: 1.14, av: [A(2, 'buzz', 0, 'vest', 19, 'cargo', 14, 5, 'bucket', 19, { face: 'sunglasses', eyes: 'dot' })] },
+  '꽃을 좋아하는 이모': { face: '👩', sc: 1.08, av: [A(0, 'long', 3, 'dress', 20, 'pants', 0, 6, 'flower', 10, { eyes: 'lash', cheek: 'pink' })] },
+  '우체부 아저씨': { face: '📮', sc: 1.12, av: [A(2, 'buzz', 0, 'shirt', 6, 'pants', 1, 4, 'cap', 0, { back: 'backpack', backColor: 13, eyes: 'dot', brows: 'thick' })] },
+  '쌍둥이 자매': { face: '👭', sc: 0.96, av: [A(1, 'braids', 1, 'dress', 17, 'pants', 0, 6, 'ribbon', 9, { eyes: 'sparkle' }), A(1, 'braids', 1, 'dress', 15, 'pants', 0, 0, 'ribbon', 1, { eyes: 'sparkle' })] },
+  봄이: { face: '🌱', npc: true }, 튼튼이: { face: '🌱', npc: true }, 노을이: { face: '🌱', npc: true },
+  하랑: { face: '🌱', av: [{ skin: 1, eyes: 'smile', eyeColor: 0, brows: 'soft', nose: 'button', mouth: 'grin', cheek: 'pink', hair: 'short', hairColor: 1, outfit: 'sporty', outfitColor: 2, bottom: 'jogger', bottomColor: 1, shoeColor: 3 }] }, // 긴 줄넘기 친구 (js/longrope.js와 같은 모습)
+  다온: { face: '🌱', av: [{ skin: 0, eyes: 'big', eyeColor: 1, brows: 'arch', nose: 'dot', mouth: 'cat', cheek: 'peach', hair: 'ponytail', hairColor: 3, outfit: 'stripe', outfitColor: 5, bottom: 'shorts', bottomColor: 4, shoeColor: 1 }] },
+};
+export const GUEST_FACE = Object.fromEntries(Object.entries(GUESTS).map(([k, g]) => [k, g.face]));
 export const storeName = (s) => `${s.name || '친구'}네 ${KINDS[s.kind].name}`;

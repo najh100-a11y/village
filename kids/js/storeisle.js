@@ -4,11 +4,14 @@
 // 단계가 오르면 넓어지고, 옆벽과 창, 깃발 줄, 등이 붙는다.
 import * as THREE from './three.module.min.js';
 import { Avatar, toon } from './avatar.js';
-import { randomAvatar } from './face.js';
 import { mergeStatic } from './merge.js';
 import { outToon } from './outisles.js';
 import { makeTree } from './isles.js';
-import { MK, mkW, CELL, LOTS, ROW_Z, LOT_HW, LOT_D, STREET, OFFICE, WARE, GRID, KINDS, GOODS, FIXTURES, WALLS, FLOORS, CLOTHS, fixSize, storeName } from './store-data.js';
+import { goodModel, heap } from './goods3d.js';
+import { normalizeAvatar } from './face.js';
+import { josa } from './ui.js';
+import { VILLAGERS } from './villagers.js';
+import { MK, mkW, CELL, LOTS, ROW_Z, LOT_HW, LOT_D, STREET, OFFICE, WARE, GRID, KINDS, GOODS, FIXTURES, WALLS, FLOORS, CLOTHS, GUESTS, fixSize, storeName } from './store-data.js';
 
 const FONT = '"Maplestory Bold", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 function mk(geo, mat, x = 0, y = 0, z = 0) {
@@ -67,31 +70,6 @@ const patMat = (kind, i, rx, ry) => {
   t.repeat.set(rx, ry);
   return new THREE.MeshToonMaterial({ map: t, gradientMap: toon('#FFFFFF').gradientMap });
 };
-
-// ---------- 진열한 물건 (바닥이 y 0, 너비 0.24쯤) ----------
-const basket = (col = '#C99862') => G(cyl(0.13, 0.1, 0.1, toon(col), 0, 0.05, 0, 12));
-const heap = (g, col, r, n = 5, y = 0.12) => { for (let k = 0; k < n; k++) { const a = (k / Math.max(1, n - 1)) * 6.283, d = k === n - 1 ? 0 : 0.065; g.add(ball(r, toon(col), Math.cos(a) * d, y + (k === n - 1 ? 0.05 : 0), Math.sin(a) * d, 8)); } return g; };
-const glass = (col, top) => G(cyl(0.075, 0.06, 0.2, toon(col), 0, 0.1, 0, 12), cyl(0.08, 0.08, 0.02, toon('#FFFDF7'), 0, 0.205, 0, 12), (() => { const s = cyl(0.012, 0.012, 0.16, toon('#EF6B6B'), 0.02, 0.27, 0, 6); s.rotation.z = -0.25; return s; })(), ball(0.035, toon(top), -0.045, 0.23, 0.02, 8));
-const bouquet = (col, wrap, n = 5) => { const g = G(mk(new THREE.ConeGeometry(0.1, 0.22, 10, 1, true), toon(wrap, { side: THREE.DoubleSide }), 0, 0.11, 0)); g.children[0].rotation.x = Math.PI; for (let k = 0; k < n; k++) { const a = (k / (n - 1)) * 6.283, d = k === n - 1 ? 0 : 0.06; g.add(ball(0.045, toon(col), Math.cos(a) * d, 0.25 + (k === n - 1 ? 0.03 : 0), Math.sin(a) * d, 8)); } g.add(ball(0.07, toon('#6DBE5A'), 0, 0.19, 0, 8)); return g; };
-const GOOD_MODEL = {
-  g_tomato: () => heap(G(box(0.26, 0.08, 0.2, toon('#D9B27A'), 0, 0.04, 0)), '#E8483C', 0.055),
-  g_potato: () => heap(G(cyl(0.12, 0.11, 0.12, toon('#E9DDC6'), 0, 0.06, 0, 10)), '#C9A06E', 0.055, 4, 0.13),
-  g_strawb: () => heap(basket('#F6E3B8'), '#E8394B', 0.05, 6),
-  g_melon: () => G(ball(0.14, toon('#3E8E4A'), 0, 0.14, 0, 14), ...[0, 1, 2].map((k) => { const t = mk(new THREE.TorusGeometry(0.139, 0.012, 5, 18), toon('#256B34'), 0, 0.14, 0); t.rotation.y = (k * Math.PI) / 3; return t; })),
-  j_tomato: () => glass('#E8604C', '#E8483C'), j_carrot: () => glass('#F49A4C', '#F49A4C'), j_strawb: () => glass('#F28BA8', '#E8394B'), j_melon: () => glass('#F2705C', '#3E8E4A'),
-  s_potato: () => { const g = G(box(0.14, 0.14, 0.08, toon('#EF6B6B'), 0, 0.07, 0)); for (let k = 0; k < 6; k++) g.add(box(0.018, 0.14, 0.018, toon('#F6D55C'), -0.05 + k * 0.02, 0.17 + (k % 3) * 0.012, (k % 2) * 0.02 - 0.01)); return g; },
-  s_corn: () => { const c = mk(new THREE.CapsuleGeometry(0.05, 0.14, 4, 10), toon('#F6C945'), 0, 0.2, 0); return G(c, cyl(0.012, 0.012, 0.12, toon('#C99862'), 0, 0.06, 0, 6), cyl(0.07, 0.07, 0.012, toon('#FFFDF7'), 0, 0.006, 0, 12)); },
-  s_rice: () => G(cyl(0.13, 0.12, 0.02, toon('#FFFDF7'), 0, 0.01, 0, 14), ball(0.05, toon('#F6BFD0'), -0.05, 0.06, 0.03, 9), ball(0.05, toon('#FFFFFF'), 0.055, 0.06, 0.03, 9), ball(0.05, toon('#BFE0A6'), 0, 0.06, -0.05, 9), ball(0.045, toon('#F6D55C'), 0, 0.13, 0, 9)),
-  s_pumpkin: () => G(cyl(0.13, 0.12, 0.02, toon('#FFFDF7'), 0, 0.01, 0, 14), cyl(0.1, 0.1, 0.03, toon('#F2A93C'), 0, 0.035, 0, 14), cyl(0.09, 0.09, 0.03, toon('#E8903A'), 0.01, 0.065, 0, 14)),
-  f_rose: () => bouquet('#D7263D', '#FBE3EA'), f_tulip: () => bouquet('#F2709A', '#CFE9F6'),
-  f_sun: () => { const g = G(cyl(0.08, 0.06, 0.12, toon('#C66A4A'), 0, 0.06, 0, 12), cyl(0.012, 0.012, 0.14, toon('#6DBE5A'), 0, 0.18, 0, 6)); const f = G(); for (let k = 0; k < 8; k++) f.add(ball(0.035, toon('#FFD23F'), Math.cos(k * 0.785) * 0.07, Math.sin(k * 0.785) * 0.07, 0, 6)); f.add(ball(0.05, toon('#8A5A3B'), 0, 0, 0.01, 8)); f.position.set(0, 0.28, 0.02); g.add(f); return g; },
-  f_cosmos: () => { const g = heap(basket('#D9A873'), '#F59AC0', 0.05, 6, 0.14); g.add(mk(new THREE.TorusGeometry(0.12, 0.012, 5, 14, Math.PI), toon('#B07F4E'), 0, 0.1, 0)); return g; },
-  c_lav: () => { const p = ball(0.09, toon('#A48BE0'), 0, 0.08, 0, 10); p.scale.set(1, 0.95, 0.8); return G(p, cyl(0.03, 0.055, 0.06, toon('#A48BE0'), 0, 0.19, 0, 8), cyl(0.04, 0.04, 0.018, toon('#F2C94C'), 0, 0.165, 0, 8)); },
-  c_card: () => { const c = box(0.2, 0.15, 0.012, toon('#FFFDF7'), 0, 0.09, 0); c.rotation.x = -0.25; return G(c, ball(0.03, toon('#F6D55C'), 0, 0.1, 0.03, 8), ...[0, 1, 2, 3, 4].map((k) => ball(0.02, toon('#F6A2C4'), Math.cos(k * 1.257) * 0.045, 0.1 + Math.sin(k * 1.257) * 0.045, 0.028, 6))); },
-  c_basket: () => G(cyl(0.12, 0.09, 0.12, toon('#E2B64A'), 0, 0.06, 0, 14), cyl(0.125, 0.125, 0.025, toon('#C9962E'), 0, 0.12, 0, 14), mk(new THREE.TorusGeometry(0.11, 0.013, 5, 14, Math.PI), toon('#C9962E'), 0, 0.12, 0)),
-  c_wreath: () => { const g = G(); for (let k = 0; k < 9; k++) g.add(ball(0.038, toon(k % 3 ? '#7EA6F2' : '#B9C9F8'), Math.cos(k * 0.698) * 0.085, 0.13 + Math.sin(k * 0.698) * 0.085, 0, 7)); g.add(ball(0.03, toon('#EF6B6B'), 0, 0.045, 0.03, 7)); return g; },
-};
-export const goodModel = (id) => (GOOD_MODEL[id] || GOOD_MODEL.g_tomato)();
 
 // ---------- 가구 (바닥 가운데가 원점, 앞이 +z) ----------
 const WD = '#B07F4E', WL = '#D9A873', DK = '#7A5233', CR = '#FFFDF7';
@@ -261,9 +239,10 @@ export function buildStoreIsle(v, { signMesh } = {}) {
   { const fl = []; for (let i = 0; i < 60; i++) { const s = i % 2 ? 1 : -1, x = s * (3.2 + ((i * 41) % 40) * 0.09), z = 23.2 + ((i * 29) % 16) * 0.1; const w = mkW(x, z); fl.push([w.x, w.z, flags[i % 6]]); } v.addFlowers(fl); }
 
   // ---------- 터 ----------
+  let gotAt = Date.now(), gotNow = Date.now(), newSales = () => {}; // 받은 때와 그때의 서버 시각, 새로 팔린 것 살피기(아래 손님)
   const lots = new Map(); // lot → { key, g, obs, fade }
   let data = null;
-  const drop = (L) => {
+  const dropLot = (L) => {
     scene.remove(L.g);
     L.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     for (const o of L.obs) { const i = v.obstacles.indexOf(o); if (i >= 0) v.obstacles.splice(i, 1); }
@@ -285,7 +264,7 @@ export function buildStoreIsle(v, { signMesh } = {}) {
     const key = s ? JSON.stringify([s.id, s.name, s.kind, s.level, s.look, s.items, s.stock, !!s.full, data && data.sunday]) : 'empty';
     const old = lots.get(q.lot);
     if (old && old.key === key) return;
-    if (old) drop(old);
+    if (old) dropLot(old);
     const B = s ? buildStore(s, { sunday: !!(data && data.sunday) }) : emptyLot(q), w = mkW(q.x, q.z);
     B.g.position.set(w.x, 0, w.z);
     B.g.userData.pick = { type: 'building', id: `st_${q.lot}` };
@@ -305,69 +284,192 @@ export function buildStoreIsle(v, { signMesh } = {}) {
   }
   const doors = new Map();
   for (const q of LOTS) { const w = mkW(q.x, q.z), d = { id: `st_${q.lot}`, name: '', pos: new THREE.Vector3(w.x, 0, w.z + 0.6), group: null }; doors.set(q.lot, d); v.doors.push(d); }
+  // 아직 화면에서 건네지 않은 물건은 진열장에 남겨 둔다 (pend: 터 → { 물건: 수 }). 손님이 가게 앞에 닿아 받을 때 줄어든다
+  const pend = new Map();
+  const drawLot = (q, s) => {
+    const P = s && pend.get(q.lot);
+    if (P) { const stock = { ...(s.stock || {}) }; for (const [k, n] of Object.entries(P)) if (n > 0) stock[k] = (stock[k] || 0) + n; setLot(q, { ...s, stock }); } else setLot(q, s);
+  };
+  const storeAt = (lot) => ((data && data.stores) || []).find((s) => s.lot === lot) || null;
   function update(r) {
     data = r || data;
-    const by = new Map(((data && data.stores) || []).map((s) => [s.lot, s]));
-    for (const q of LOTS) setLot(q, by.get(q.lot) || null);
+    if (r) { gotAt = Date.now(); if (Number.isFinite(r.now)) gotNow = r.now; newSales(); }
+    for (const q of LOTS) drawLot(q, storeAt(q.lot));
   }
   update(null);
 
-  // ---------- 손님 (꾸밈): 문에서 들어와 물건이 있는 가게 앞에 서서 구경하고 돌아간다. 진짜 손님 셈은 서버가 한다 ----------
+  // ---------- 손님 (2026-12-25) ----------
+  // 누가 언제 와서 무엇을 사는지는 서버가 정한다(kids__store_tick). 화면은 그대로 보여 준다:
+  //   사러 오는 손님(buy): 서버가 알려 준 다음 손님(next)이 그때에 맞춰 문에서 걸어와 물건을 받고 열매를 낸다. 갑자기 팔린 것(sold)이 있으면 그 손님이 걸어와 받아 간다.
+  //   사 가는 손님(carry): 내가 장터에 들어오기 전에 오늘 사 간 손님 몇이 산 물건을 들고 다닌다.
+  //   구경하는 손님(look): 사지 않고 둘러본다. 산 것처럼 보이지 않게 말로 알린다.
+  const LOOKS = Object.fromEntries(Object.entries(GUESTS).map(([k, g]) => [k, g.npc ? { ...g, av: [VILLAGERS.find((n) => n.name === k).av] } : g]));
+  const WHO = Object.keys(LOOKS), GATE_Z = 23.4;
   const guests = [], bag = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#FFFDF7'; x.beginPath(); x.arc(48, 44, 38, 0, 7); x.fill(); x.beginPath(); x.moveTo(38, 78); x.lineTo(58, 78); x.lineTo(48, 94); x.fill(); x.font = '44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🛍️', 48, 47); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, depthWrite: false }); })();
-  const openNow = () => { if (!data || data.sunday || (data.conf && data.conf.on === false)) return false; const h = (new Date((data.now || Date.now()) + 9 * 3600000)).getUTCHours(); return h >= 9 && h < 19; };
+  const hooks = { onSale: null }; // js/store.js가 소리를 낸다
+  const srvNow = () => gotNow + (Date.now() - gotAt);
+  const openNow = () => { if (!data || data.sunday || (data.conf && data.conf.on === false)) return false; const h = new Date(srvNow() + 9 * 3600000).getUTCHours(); return h >= 9 && h < 19; };
   const hasGoods = () => ((data && data.stores) || []).filter((s) => Object.values(s.stock || {}).some((q) => q > 0));
-  const plan = (g) => { // 다음 갈 곳: 가게 두세 곳을 들르고 문으로
-    const L = hasGoods(), leave = g.left <= 0 || !L.length, s = leave ? null : L[Math.floor(Math.random() * L.length)], p = g.av.root.position, here = { x: p.x - MK.x, z: p.z - MK.z }, side = (Math.random() - 0.5) * 2;
-    const street = (z) => ROW_Z.reduce((a, r) => (Math.abs(r + 2.3 - z) < Math.abs(a + 2.3 - z) ? r : a), ROW_Z[0]) + 2.3;
-    const out = [];
-    if (here.z < ROW_Z[0] + STREET) out.push([here.x, street(here.z) + side * 0.4], [side, street(here.z) + side * 0.4]);
-    if (leave) { out.push([side * 0.6, 23.4]); g.next = null; } else { const q = LOTS[s.lot - 1], z = q.z + 2.3 + side * 0.4; out.push([side, z], [q.x + side * 0.9, z], [q.x + side * 0.9, q.z + 1.25]); g.next = q; }
-    g.via = out; g.left -= 1;
-  };
-  function spawn() {
-    const av = new Avatar(randomAvatar()), w = mkW((Math.random() - 0.5) * 1.2, 23.4), b = new THREE.Sprite(bag);
-    av.root.position.set(w.x, 0, w.z); av.root.scale.setScalar(0.96 + Math.random() * 0.1);
-    b.scale.set(0.8, 0.8, 1); b.position.y = 2.5; b.visible = false; av.root.add(b);
-    scene.add(av.root);
-    const g = { av, b, left: 2 + Math.floor(Math.random() * 2), wait: 0, via: [], next: null, sp: 1.5 + Math.random() * 0.5 };
-    guests.push(g); plan(g);
+  const pick = (L) => L[Math.floor(Math.random() * L.length)];
+  let nearNow = false, queue = [], every = 0, look = 0;
+  const seen = new Map(); // 터 → 벌써 본 마지막 판매 번호
+
+  // 사람 (여럿이면 나란히). x, z는 장터 가운데에서 잰 자리
+  function person(who, x, z) {
+    const L = LOOKS[who] || LOOKS[WHO[0]], root = new THREE.Group(), n = L.av.length;
+    const avs = L.av.map((a, k) => { const av = new Avatar(normalizeAvatar(a)); av.root.position.set(n > 1 ? (k - (n - 1) / 2) * 1.05 : 0, 0, a.small ? 0.45 : k % 2 ? -0.4 : 0); av.root.scale.setScalar((L.sc || 1) * (a.small || 1)); root.add(av.root); return av; });
+    const w = mkW(x, z);
+    root.position.set(w.x, 0, w.z);
+    scene.add(root);
+    return { who, root, avs, top: 1.95 * (L.sc || 1) + 0.55, tag: v.makeLabel((L.face === '🌱' ? '🌱 ' : '') + who, 'kv-tag kv-npc'), bub: null, coin: null, via: [], wait: 0, step: '', sp: 1.7 + Math.random() * 0.3, held: false };
   }
-  function gone(i) { const [g] = guests.splice(i, 1); scene.remove(g.av.root); g.av.dispose(); }
-  // 내 가게 앞에서 주인을 기다리는 손님 (손님맞이, 2026-12-25). 서버가 정한 손님(mine.guest)이 있을 때만 서 있고, 맞고 나면 다음 손님으로 바뀐다
+  function drop(g) { // 화면에서 치운다
+    scene.remove(g.root); g.avs.forEach((a) => { if (a.held) a.held.obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); a.dispose(); });
+    g.tag.remove(); if (g.bub) g.bub.el.remove(); if (g.coin) g.coin.el.remove(); if (g.sprite) g.root.remove(g.sprite);
+  }
+  const talk = (g, text, life = 2.6) => { if (g.bub) g.bub.el.remove(); g.bub = { el: v.makeLabel(text, 'kv-bubble npc-say'), life }; };
+  const give = (g, good) => { const m = goodModel(good); g.avs[0].hold(m); m.scale.setScalar(1.35); m.rotation.x = -0.15; m.position.set(0, -0.5, 0.14); g.held = true; };
+  const names = (goods) => { const c = {}; for (const k of goods) c[k] = (c[k] || 0) + 1; return Object.entries(c).map(([k, n]) => (GOODS[k] ? GOODS[k].name : '물건') + (n > 1 ? ` ${n}개` : '')); };
+
+  // 길: 앞길을 따라 가운데 길로 나와서 가게 앞이나 문으로
+  const here = (g) => ({ x: g.root.position.x - MK.x, z: g.root.position.z - MK.z });
+  function route(p, q) {
+    const side = (Math.random() - 0.5) * 2, street = (z) => ROW_Z.reduce((a, r) => (Math.abs(r + 2.3 - z) < Math.abs(a + 2.3 - z) ? r : a), ROW_Z[0]) + 2.3, out = [];
+    const from = p.z < ROW_Z[0] + STREET ? street(p.z) : null, to = q ? q.z + 2.3 : null;
+    if (from != null && from !== to) out.push([p.x, from + side * 0.4], [side, from + side * 0.4]); else if (from != null) out.push([p.x, from + side * 0.4]);
+    if (!q) out.push([side * 0.6, GATE_Z]); else { if (from !== to) out.push([side, to + side * 0.4]); out.push([q.x + side * 0.5, to + side * 0.4], [q.x + side * 0.5, q.z + 1.2]); }
+    return out;
+  }
+  const walkLen = (p, via) => via.reduce((a, [x, z]) => ({ d: a.d + Math.hypot(x - a.x, z - a.z), x, z }), { d: 0, x: p.x, z: p.z }).d;
+  const leave = (g) => { g.lot = 0; g.step = 'leave'; g.via = route(here(g), null); };
+  const enter = (who, mode, lot) => { const g = person(who, (Math.random() - 0.5) * 1.2, GATE_Z); Object.assign(g, { mode, lot, step: 'go', via: route(here(g), LOTS[lot - 1]) }); g.root.rotation.y = Math.PI; guests.push(g); return g; };
+  const come = (g, lot) => Object.assign(g, { mode: 'buy', lot, step: 'go', wait: 0, sale: null, said: false, late: 0, via: route(here(g), LOTS[lot - 1]) }); // 벌써 와 있던 손님이 그 가게로 간다
+  const busy = (who) => guests.some((g) => g.who === who) || (host && host.who === who) || queue.some((q) => q.who === who);
+  const nAv = () => guests.reduce((a, g) => a + g.avs.length, 0);
+
+  // 한 손님이 산 것을 묶는다 (손님맞이로 여러 개를 샀으면 한 줄씩 적혀 있다)
+  function groupSales(s) {
+    const by = new Map();
+    for (const l of s.sold || []) { const k = `${l.w}:${l.t}`, o = by.get(k) || { lot: s.lot, who: l.w, t: l.t, n: 0, goods: [], sum: 0 }; o.n = Math.max(o.n, l.n); o.goods.push(l.g); o.sum += l.p; by.set(k, o); }
+    return [...by.values()].sort((a, b) => a.t - b.t);
+  }
+  const hold = (sale, d) => { const P = pend.get(sale.lot) || {}; for (const k of sale.goods) P[k] = (P[k] || 0) + d; if (Object.values(P).some((n) => n > 0)) pend.set(sale.lot, P); else pend.delete(sale.lot); };
+  newSales = () => {
+    for (const s of (data && data.stores) || []) {
+      const L = groupSales(s), last = seen.get(s.lot), key = `${s.id}`;
+      const fresh = last && last.key === key ? L.filter((x) => x.n > last.n) : [];
+      seen.set(s.lot, { key, n: L.reduce((a, x) => Math.max(a, x.n), last && last.key === key ? last.n : 0) });
+      if (!nearNow) continue;
+      for (const sale of fresh) {
+        if (host && data.mine && data.mine.lot === s.lot && host.who === sale.who) { const g = host; host = null; if (g.sprite) { g.root.remove(g.sprite); g.sprite = null; } Object.assign(g, { mode: 'carry', lot: s.lot, sale, step: 'thank', wait: 1.8 }); guests.push(g); give(g, sale.goods[0]); talk(g, '고마워요! 또 올게요.', 2.4); continue; } // 내가 직접 맞은 손님
+        queue = queue.filter((o) => o.who !== sale.who);
+        const w = guests.find((g) => g.who === sale.who);
+        if (w ? w.sale && w.step !== 'leave' : nAv() > 9) continue; // 다른 물건을 받는 중이거나 너무 붐비면 셈만 한다
+        hold(sale, 1);
+        if (!w) enter(sale.who, 'buy', s.lot).sale = sale;
+        else if (w.mode === 'buy' && w.lot === s.lot && w.step === 'go') w.sale = sale; // 기다리던 손님
+        else { come(w, s.lot); w.sale = sale; }
+      }
+    }
+  };
+  function paid(g) { // 물건을 받고 열매를 낸다
+    hold(g.sale, -1); g.done = true;
+    const q = LOTS[g.lot - 1]; if (q) drawLot(q, storeAt(g.lot));
+    give(g, g.sale.goods[0]); g.avs[0].celebrate();
+    if (g.coin) g.coin.el.remove();
+    g.coin = { el: v.makeLabel(`🍎 +${g.sale.sum}`, 'kv-bubble mk-coin'), t: 0 };
+    if (hooks.onSale) hooks.onSale(g.sale, playerDist(g) < 14);
+  }
+  const playerDist = (g) => { const p = v.player && v.player.root.position; return p ? Math.hypot(p.x - g.root.position.x, p.z - g.root.position.z) : 999; };
+  const thanks = (goods) => { const K = GOODS[goods[0]]; return !K || K.eat ? pick(['잘 먹을게요!', '맛있겠다! 고마워요.', '와, 신선해 보여요!']) : pick(['정말 예뻐요!', '집에 놓아야지!', '선물하면 좋아하겠다!']); };
+  // 가게 앞에서 하는 일
+  function act(g) {
+    if (g.step === 'go') {
+      if (g.mode === 'look') { talk(g, pick(['오늘은 구경만 할게요.', '우와, 예쁜 가게다!', '무엇을 파는 가게일까?']), 3); g.step = 'seen'; g.wait = 3.6; return; }
+      if (g.mode === 'carry') { leave(g); return; }
+      if (g.sale) { talk(g, `${names(g.sale.goods).join('랑 ')} 주세요!`, 2.4); g.step = 'ask'; g.wait = 2.2; return; }
+      if (!g.said) { g.said = true; talk(g, '무엇을 살까?', 3); }
+      g.late = (g.late || 0) + 0.5; g.wait = 0.5; // 서버가 셈할 때까지 기다린다
+      if (g.late > 26 && !g.sale) { talk(g, '다음에 또 올게요!', 2.4); g.step = 'seen'; g.wait = 2.2; }
+      return;
+    }
+    if (g.step === 'ask') { paid(g); g.step = 'paid'; g.wait = 1.3; return; }
+    if (g.step === 'paid') { talk(g, thanks(g.sale.goods), 2.4); g.step = 'thank'; g.wait = 2.2; return; }
+    if (g.step === 'thank') { leave(g); return; }
+    if (g.step === 'seen') { const L = g.mode === 'look' && !g.twice ? hasGoods().filter((s) => s.lot !== g.lot) : []; g.twice = true; if (L.length && Math.random() < 0.6) { g.lot = pick(L).lot; g.step = 'go'; g.via = route(here(g), LOTS[g.lot - 1]); } else leave(g); return; }
+    g.off = true;
+  }
+  // 내 가게 앞에서 주인을 기다리는 손님 (손님맞이). 서버가 정한 손님(mine.guest)이 있을 때만 서 있고, 맞고 나면 물건을 들고 돌아간다
   let host = null;
-  const dropHost = () => { if (host) { scene.remove(host.av.root); host.av.dispose(); host = null; } };
-  function tickHost(d, near) {
-    const m = data && data.mine, g = m && m.guest, key = near && g ? `${m.lot}:${g.i}` : '';
-    if (host && host.key !== key) dropHost();
+  function tickHost(d) {
+    const m = data && data.mine, g = m && m.guest, key = nearNow && g ? `${m.lot}:${g.i}:${g.who}` : '';
+    if (host && host.key !== key) { drop(host); host = null; }
     if (!key) return;
     if (!host) {
-      const q = LOTS[m.lot - 1], av = new Avatar(randomAvatar()), b = new THREE.Sprite(bag), w = mkW(q.x + 1.15, q.z + 0.95);
-      av.root.position.set(w.x, 0, w.z); av.root.rotation.y = Math.PI * 0.92; b.scale.set(0.9, 0.9, 1); b.position.y = 2.5; av.root.add(b);
-      scene.add(av.root); host = { key, av, b, t: 0 };
+      const q = LOTS[m.lot - 1]; host = person(g.who, q.x + 1.15, q.z + 0.95);
+      const b = new THREE.Sprite(bag); b.scale.set(0.9, 0.9, 1); host.root.add(b); host.sprite = b; host.root.rotation.y = Math.PI * 0.92; host.key = key; host.t = 0;
     }
-    host.t += d; host.b.position.y = 2.5 + Math.sin(host.t * 3) * 0.08; host.av.update(d, false);
+    host.t += d; host.sprite.position.y = host.top + 0.75 + Math.sin(host.t * 3) * 0.08; host.avs.forEach((a) => a.update(d, false)); labels(host, d);
   }
-  let every = 0;
+  function labels(g, d) {
+    const on = playerDist(g) < 24, top = g.top;
+    if (on) v.placeLabel(g.tag, g.root.position, top); else g.tag.style.display = 'none';
+    if (g.bub) { g.bub.life -= d; if (g.bub.life <= 0) { g.bub.el.remove(); g.bub = null; } else if (on) { g.bub.el.style.opacity = String(Math.min(1, g.bub.life / 0.4)); v.placeLabel(g.bub.el, g.root.position, top + 0.5); } else g.bub.el.style.display = 'none'; }
+    if (g.coin) { g.coin.t += d; if (g.coin.t > 1.8) { g.coin.el.remove(); g.coin = null; } else { g.coin.el.style.opacity = String(Math.min(1, (1.8 - g.coin.t) / 0.5)); v.placeLabel(g.coin.el, g.root.position, top + 0.55 + g.coin.t * 0.7); } }
+  }
+  function clearAll() { guests.splice(0).forEach(drop); if (host) { drop(host); host = null; } queue = []; if (pend.size) { pend.clear(); for (const q of LOTS) drawLot(q, storeAt(q.lot)); } }
+  // 장터에 들어왔을 때: 오늘 사 간 손님 가운데 가장 가까운 때의 셋이 산 물건을 들고 다닌다
+  function arrive() {
+    look = 5 + Math.random() * 6; every = 1;
+    queue = !openNow() ? [] : ((data && data.stores) || []).flatMap(groupSales).sort((a, b) => b.t - a.t).filter((x, i, L) => L.findIndex((y) => y.who === x.who) === i && LOOKS[x.who]).slice(0, 3).map((x, i) => ({ who: x.who, sale: x, at: 1 + i * 7 }));
+  }
   v.tickers = v.tickers || [];
   v.tickers.push((dt) => {
     const d = Math.min(dt || 0.016, 0.1), p = v.player && !v.atHome ? v.player.root.position : null, near = !!p && Math.hypot(p.x - MK.x, p.z - MK.z) < 42;
-    tickHost(d, near);
-    if (!near) { while (guests.length) gone(0); every = 0; return; }
+    if (near !== nearNow) { nearNow = near; if (near) arrive(); else clearAll(); }
+    if (!near) return;
+    tickHost(d);
+    // 사 가는 손님: 가게 앞에서 나와 문으로 간다
+    for (const o of queue) o.at -= d;
+    if (queue.length && queue[0].at <= 0) {
+      const o = queue.shift(), q = LOTS[o.sale.lot - 1], s = storeAt(o.sale.lot);
+      if (q && s && !busy(o.who)) { const g = person(o.who, q.x, q.z + 1.3); Object.assign(g, { mode: 'carry', lot: o.sale.lot, sale: o.sale, step: 'thank', wait: 3.2 }); guests.push(g); give(g, o.sale.goods[0]); talk(g, `${s.name || '친구'}네에서 ${josa(names(o.sale.goods)[0], '을', '를')} 샀어요!`, 4); }
+    }
+    // 사러 오는 손님: 서버가 정한 때에 가게 앞에 닿게 나선다
     every -= d;
-    if (every <= 0) { every = 4 + Math.random() * 4; const n = hasGoods().length; if (openNow() && n && guests.length < Math.min(4, 1 + n)) spawn(); }
+    if (every <= 0) {
+      every = 1;
+      for (const s of (data && data.stores) || []) {
+        if (!s.next || !LOOKS[s.next.w] || guests.some((g) => g.mode === 'buy' && g.lot === s.lot)) continue;
+        const left = (s.next.t - srvNow()) / 1000;
+        if (left < -20 || left > walkLen({ x: 0, z: GATE_Z }, route({ x: 0, z: GATE_Z }, LOTS[s.lot - 1])) / 1.85 + 2) continue;
+        queue = queue.filter((o) => o.who !== s.next.w);
+        const old = guests.find((g) => g.who === s.next.w);
+        if (!old) enter(s.next.w, 'buy', s.lot); else if (!old.sale || old.step === 'leave') come(old, s.lot);
+      }
+    }
+    // 구경하는 손님: 한산할 때만 하나둘
+    look -= d;
+    if (look <= 0) { look = 9 + Math.random() * 8; const L = hasGoods(), free = WHO.filter((w) => !busy(w)); if (openNow() && L.length && !queue.length && nAv() < 3) enter(pick(free), 'look', pick(L).lot); }
     for (let i = guests.length - 1; i >= 0; i--) {
-      const g = guests[i], q = g.av.root.position;
-      if (g.wait > 0) { g.wait -= d; g.av.root.rotation.y += Math.atan2(Math.sin(Math.PI - g.av.root.rotation.y), Math.cos(Math.PI - g.av.root.rotation.y)) * Math.min(1, d * 6); g.b.visible = g.wait < 2.2; g.av.update(d, false); if (g.wait <= 0) { g.b.visible = false; plan(g); } continue; }
-      const to = g.via[0];
-      if (!to) { if (g.next) g.wait = 3.5 + Math.random() * 3; else gone(i); continue; }
-      const dx = MK.x + to[0] - q.x, dz = MK.z + to[1] - q.z, L = Math.hypot(dx, dz);
-      if (L < 0.08) { g.via.shift(); g.av.update(d, false); continue; }
-      const st = Math.min(L, g.sp * d); q.x += (dx / L) * st; q.z += (dz / L) * st;
-      const want = Math.atan2(dx, dz), df = Math.atan2(Math.sin(want - g.av.root.rotation.y), Math.cos(want - g.av.root.rotation.y)); g.av.root.rotation.y += df * Math.min(1, d * 9);
-      g.av.update(d, true, 0.75);
+      const g = guests[i], q = g.root.position, to = g.via[0];
+      let moving = false;
+      if (g.wait > 0) {
+        g.wait -= d;
+        const want = g.step === 'thank' ? 0 : Math.PI, df = Math.atan2(Math.sin(want - g.root.rotation.y), Math.cos(want - g.root.rotation.y)); g.root.rotation.y += df * Math.min(1, d * 6);
+      } else if (to) {
+        const dx = MK.x + to[0] - q.x, dz = MK.z + to[1] - q.z, L = Math.hypot(dx, dz);
+        if (L < 0.08) g.via.shift(); else {
+          const st = Math.min(L, g.sp * d), want = Math.atan2(dx, dz), df = Math.atan2(Math.sin(want - g.root.rotation.y), Math.cos(want - g.root.rotation.y));
+          q.x += (dx / L) * st; q.z += (dz / L) * st; g.root.rotation.y += df * Math.min(1, d * 9); moving = true;
+        }
+      } else act(g);
+      g.avs.forEach((a) => { a.update(d, moving, 0.75); if (g.held && a === g.avs[0]) a.arms[1].rotation.x = -0.95; }); // 산 물건은 앞으로 들어 보인다
+      labels(g, d);
+      if (g.off) { drop(g); guests.splice(i, 1); }
     }
   });
-  return { update, of: (lot) => ((data && data.stores) || []).find((s) => s.lot === lot) || null, get data() { return data; } };
+  return { update, hooks, get guests() { return guests; }, get host() { return host; }, of: storeAt, get data() { return data; } };
 }
 // 길 찾기 점: 줄마다 앞길과 가게 앞, 가운데 길, 마당
 export function storeRoadPoints() {

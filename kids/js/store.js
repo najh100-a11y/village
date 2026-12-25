@@ -15,7 +15,7 @@ const sec = (title, ...k) => h('section', { class: 'bank-sec' }, title ? h('h3',
 const verse = (t, ref) => h('blockquote', { class: 'tithe-verse small' }, h('p', {}, `"${t}"`), h('cite', {}, ref));
 
 export function createStore({ village, rpc, getToken, me = () => null, onFruits = () => {}, onCrops = () => {}, onSessionLost = () => {}, openSheet, enabled = () => true, goPlace = () => {}, onFull = () => {}, say = () => {}, onChange = () => {} }) {
-  let data = null, fetchedAt = 0, busy = false, body = null, view = null, tab = 'home', stopGame = null, ed = null, lastLoad = 0, loading = null;
+  let data = null, soldN = null, fetchedAt = 0, busy = false, body = null, view = null, tab = 'home', stopGame = null, ed = null, lastLoad = 0, loading = null;
   const conf = () => ({ ...CONF, ...((data && data.conf) || {}) });
   const now = () => (data ? data.now + (Date.now() - fetchedAt) : Date.now());
   const list = () => (data && data.stores) || [];
@@ -30,6 +30,16 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     if (r.crops) onCrops(r.crops);
     if (Number.isFinite(r.full)) onFull(r);
     if (village.storeIsle && !ed) village.storeIsle.update(r);
+    tellSold(r);
+  }
+  // 마을 손님이 내 가게에서 사 갔다: 장터 밖에 있어도 알려 준다 (내가 직접 맞은 손님은 그 자리에서 보았으므로 빼고, 처음 받을 때는 지난 것이라 알리지 않는다)
+  function tellSold(r) {
+    const s = r.mine && (r.stores || []).find((x) => x.lot === r.mine.lot), L = (s && s.sold) || [], key = s ? `${s.id}:${s.lot}` : '', top = L.reduce((a, l) => Math.max(a, l.n), 0);
+    if (soldN && soldN.key === key && !r.sold && !ed) {
+      const N = L.filter((l) => l.n > soldN.n && GOODS[l.g]), l = N[0];
+      if (l && !(inMarket() && !modal.isOpen)) toast(N.length > 1 ? `🏪 ${josa(l.w, '이', '가')} 내 가게에 다녀갔어요! 물건 ${N.length}개가 팔렸어요.` : `🏪 ${josa(l.w, '이', '가')} 내 가게에서 ${josa(GOODS[l.g].name, '을', '를')} 샀어요!`, 3600);
+    }
+    soldN = { key, n: Math.max(top, soldN && soldN.key === key ? soldN.n : 0) };
   }
   function load() {
     if (!enabled()) return Promise.resolve();
@@ -37,9 +47,16 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     loading = (async () => { try { apply(await rpc('kids_stores', { p_token: getToken() })); } catch (e) { if (e.code === 'SESSION') onSessionLost(); else throw e; } finally { loading = null; } })();
     return loading;
   }
-  // 장터에 있는 동안 2분마다, 친구가 바꾸면 바로 다시 받는다
+  // 장터에 있는 동안 2분마다, 친구가 바꾸면 바로 다시 받는다. 다음 손님이 올 때(next)가 되면 그때 바로 받아 화면에서 사 가게 한다.
+  // 장터 밖에서는 내 가게가 있을 때만 다음 손님 때와 10분마다 받는다
   const inMarket = () => { const p = village.player && village.player.root.position; return !!p && !village.atHome && Math.hypot(p.x - mkW(0, 0).x, p.z - mkW(0, 0).z) < 45; };
-  setInterval(() => { if (getToken() && enabled() && !busy && !ed && inMarket() && Date.now() - lastLoad > 120000) load().catch(() => {}); }, 6000);
+  setInterval(() => {
+    if (!data || !getToken() || !enabled() || busy || ed || document.hidden) return;
+    const here = inMarket(), m = data.mine, gap = Date.now() - lastLoad;
+    if (gap < 12000 || (!here && !m)) return;
+    if (list().some((s) => (here || s.lot === m.lot) && s.next && now() > s.next.t + 1200) || gap > (here ? 120000 : 600000)) load().then(() => { if (body && body.isConnected && modal.isOpen && !stopGame && !sv) redraw(); }).catch(() => {});
+  }, 2000);
+  if (village.storeIsle) village.storeIsle.hooks.onSale = (sale, near) => { if (near) sfx.fruit(); };
   async function call(fn, args, { done = null } = {}) {
     if (busy) return null;
     busy = true;
@@ -150,6 +167,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     if (data.sunday) return '오늘은 주일이라 손님도 쉬어요. 내일 아침 9시부터 와요.';
     if (!nStock(m)) return '진열한 물건이 없어서 손님이 그냥 지나가요.';
     if (m.today >= c.cap) return '오늘 벌 수 있는 만큼 다 벌었어요. 내일 또 와요.';
+    if (m.next && m.next.t > now()) { const n = Math.ceil((m.next.t - now()) / 60000); return `${josa(m.next.w, '이', '가')} ${n > 1 ? `${n}분쯤 뒤에` : '곧'} 와요! 가게 앞에서 기다리면 만날 수 있어요.`; }
     return hr < c.open ? `아직 이른 아침이에요. ${c.open}시부터 손님이 다니기 시작해요.` : hr >= c.close ? '저녁이라 손님들이 집에 갔어요. 내일 아침 9시부터 와요.' : '지금 손님이 다니는 때예요. 조금 뒤에 금고를 열어 봐요.';
   }
   // ---------- 손님맞이 (2026-12-25): 주인이 직접 물건을 골라 드리고 거스름돈을 준다. 누가 무엇을 달라는지는 서버(kids__store_guest)가 정한다 ----------
@@ -278,7 +296,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     const L = Object.entries(s.stock || {}).filter(([id, q]) => q > 0 && GOODS[id]);
     return [purse(), data.sunday ? sunday() : null, h('p', { class: 'result-big' }, `${KINDS[s.kind].icon} ${storeName(s)}`), note ? h('p', { class: 'bank-good' }, note) : null,
       s.full ? h('p', { class: 'bank-good' }, '오늘은 장사가 다 끝났어요. 내일 다시 와요!') : null,
-      L.length ? h('div', { class: 'good-list' }, ...L.map(([id, q]) => { const g = GOODS[id]; return h('div', { class: 'good' }, h('span', { class: 'good-ic', 'aria-hidden': 'true' }, g.icon), h('div', {}, h('b', {}, g.name), h('span', {}, `${q}개 남음${g.eat ? ' · 먹으면 배가 조금 불러요' : ''}`), dex().has(id) ? null : h('span', { class: 'mk-new' }, '📖 도감에 없는 물건')),
+      L.length ? h('div', { class: 'good-list' }, ...L.map(([id, q]) => { const g = GOODS[id]; return h('div', { class: 'good' }, h('span', { class: 'good-ic', 'aria-hidden': 'true' }, g.icon), h('div', {}, h('b', {}, g.name), h('span', {}, `${q}개 남음${g.eat ? ' · 먹으면 배가 조금 불러요' : ' · 우리 집에 놓을 수 있어요'}`), dex().has(id) ? null : h('span', { class: 'mk-new' }, '📖 도감에 없는 물건')),
         btn(`사기 🍎${g.price}`, 'btn-go btn-small', () => buy(s, id), { disabled: busy || s.full || data.sunday || c.on === false || data.fruits < g.price })); })) : h('p', { class: 'fb-empty' }, '아직 진열한 물건이 없어요. 나중에 다시 와 봐요.'),
       h('p', { class: 'note' }, `내가 낸 열매는 ${s.name || '친구'}의 금고로 들어가요. 한 가게에서 하루에 ${c.friend_day}개까지 살 수 있어요.`), row(btn('장터 그림 보기', 'btn-soft btn-small', () => go(officeView)), btn('닫기', 'btn-plain', close))];
   }
@@ -289,7 +307,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     onChange({ to: s.id, g: id });
     if (fresh) { const D = dex(), full = goodsOf(g.kind).every((x) => D.has(x.id)); confetti(); toast(full ? `📖 ${KINDS[g.kind].name} 물건을 다 모았어요! 도감 ${D.size}/${Object.keys(GOODS).length}` : `📖 장터 도감에 ${josa(g.name, '이', '가')} 들어갔어요! ${D.size}/${Object.keys(GOODS).length}`, 3600); }
     say(g.eat ? `냠냠, ${g.name} 맛있다!` : `${josa(g.name, '이', '가')} 정말 예뻐요!`);
-    go(() => shopView(s.lot, g.eat ? `${g.icon} ${josa(g.name, '을', '를')} 맛있게 먹었어요. 고마워요, ${s.name || '친구'}!` : `${g.icon} ${josa(g.name, '을', '를')} 샀어요. 고마워요, ${s.name || '친구'}!`));
+    go(() => shopView(s.lot, g.eat ? `${g.icon} ${josa(g.name, '을', '를')} 맛있게 먹었어요. 고마워요, ${s.name || '친구'}!` : `${g.icon} ${josa(g.name, '을', '를')} 샀어요. 고마워요, ${s.name || '친구'}! 우리 집에서 '집 꾸미기'를 누르면 놓을 수 있어요.`));
   }
 
   // ---------- 꾸미기 (아래쪽 판: 바닥 그림과 가구 목록. 위쪽으로 진짜 가게가 바로 바뀌어 보인다) ----------
@@ -406,5 +424,5 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     if (p.to && p.to === me() && p.g && GOODS[p.g]) { toast(`🏪 ${josa(name || '친구', '이', '가')} 내 가게에서 ${josa(GOODS[p.g].name, '을', '를')} 샀어요!`, 4200); sfx.fruit(); }
     if (!ed && !busy && (inMarket() || p.to === me())) load().then(() => { if (body && body.isConnected && modal.isOpen && !stopGame) redraw(); }).catch(() => {});
   }
-  return { load, onDoor, promptAct, mission, openMine, onNet, endEdit, get editing() { return !!ed; }, get data() { return data; }, reset: () => { if (ed) { ed.el.remove(); ed.bg.remove(); village.shiftView(0); village.faceView(ed.face || 0); ed = null; document.body.classList.remove('store-editing'); } data = null; if (village.storeIsle) village.storeIsle.update({ stores: [] }); } };
+  return { load, onDoor, promptAct, mission, openMine, onNet, endEdit, get editing() { return !!ed; }, get data() { return data; }, reset: () => { if (ed) { ed.el.remove(); ed.bg.remove(); village.shiftView(0); village.faceView(ed.face || 0); ed = null; document.body.classList.remove('store-editing'); } data = null; soldN = null; if (village.storeIsle) village.storeIsle.update({ stores: [] }); } };
 }

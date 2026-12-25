@@ -2880,6 +2880,7 @@ function showNews() {
   if (state.features.store) news.unshift(['store1225', "새 소식! 진숲 장터가 문을 열었어요. 둘레 길 남동쪽 문을 지나면 빈터가 스물네 곳 있어요. 장터 사무소에서 빈터를 고르고 열매 30개를 투자하면 내 가게를 차릴 수 있어요. 거둔 채소와 꽃으로 물건을 만들어 진열하고, 벽지와 진열장으로 꾸미고, 더 투자해 넓혀요. 손님이 사 가면 하루에 열매 10개까지 벌어요!"]);
   // 2026-12-25: 손님맞이, 장터 도감, 가게 되팔기
   if (state.features.store) news.unshift(['guest1225', '새 소식! 이제 내 가게에서 손님을 직접 맞을 수 있어요. 손님이 달라는 물건을 골라 드리고 거스름돈을 챙겨 주면 금고에 열매가 들어와요. 친구 가게에서 산 물건은 장터 도감에 모여요. 가게를 접고 싶으면 넓히기 칸에서 되팔 수 있어요.']);
+  if (state.features.store) news.unshift(['npcbuy1225', '새 소식! 봄이와 튼튼이, 노을이, 하랑이와 다온이, 이웃 마을 사람들이 진숲 장터에 와서 가게 물건을 사 가요. 가게 앞에서 기다리면 손님이 걸어와 물건을 사는 모습을 볼 수 있어요. 친구네 꽃집과 소품 가게에서 산 꽃과 소품은 이제 우리 집에 놓을 수 있어요!']);
   if (state.features.petcare2) news.unshift(['petcare1224', "새 소식! 이제 동물 친구와 산책해요. 열매 상점 동물 칸의 '동물 옷'에서 목줄을 사고, 함께 다니는 동물을 눌러 '산책'을 골라요. 손수건, 모자, 망토, 날개도 입혀 봐요. 날마다 안아 주고 먹이 주고 산책하면 더 친해져서 앉아, 빙글, 폴짝, 데굴, 춤을 차례로 배워요!"]);
   if (state.features.race) news.unshift(['busfour1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 넷까지 타고, 버스가 더 넓어졌어요."]);
   news.unshift(['shadow1224', "새 소식! 이제 마을을 멀리 바라볼 때도 먼 나무와 집에 그림자가 생겨요."]);
@@ -2924,7 +2925,7 @@ const NEWS_DATES = {
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
   look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16', wet1217: '2026-12-17', umb1217: '2026-12-17', teun1217: '2026-12-17', octo1218: '2026-12-18', arccol1218: '2026-12-18', stamp1221: '2026-12-21', pettag1221: '2026-12-21', ridepet1221: '2026-12-21',
-  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', turn1225: '2026-12-25', bell1225: '2026-12-25', guest1225: '2026-12-25',
+  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', turn1225: '2026-12-25', bell1225: '2026-12-25', guest1225: '2026-12-25', npcbuy1225: '2026-12-25',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2936,6 +2937,7 @@ const NEWS_GO = {
   bell1225: { go: () => bank.open('nanum'), goText: '💝 나눔 통장 보기' },
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   guest1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
+  npcbuy1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   oil1225: { go: () => goPlace('co_oil'), goText: '🛢️ 진숲 정유소로 가기' },
   trade: { go: () => goPlace('harbor'), goText: '⚓ 무역 항구로 가기' },
   tithe: { go: () => goPlace('offering'), goText: '💝 감사 헌금함으로 가기' },
@@ -3046,7 +3048,7 @@ function petShopRows(shop, items, body) {
 function homeShopRows(shop, items, body) {
   const bathOn = !!state.features.bath;
   const petOn = !!state.features.pethouse;
-  const indoor = HOME_IDS.filter((id) => ['room', 'kitchen', 'bath'].includes(HOME_ITEMS[id].zone) && !HOME_ITEMS[id].xmas && (bathOn || !HOME_ITEMS[id].bath) && (petOn || !HOME_ITEMS[id].pethouse));
+  const indoor = HOME_IDS.filter((id) => ['room', 'kitchen', 'bath'].includes(HOME_ITEMS[id].zone) && !HOME_ITEMS[id].xmas && !HOME_ITEMS[id].market && (bathOn || !HOME_ITEMS[id].bath) && (petOn || !HOME_ITEMS[id].pethouse));
   if (!state.features.expand) return indoor.filter((id) => !HOME_ITEMS[id].v2 && !HOME_ITEMS[id].bath).map((id) => homeRow(id, items[id] || 0, shop));
   if ((homeGrp === 'bath' && !bathOn) || (homeGrp === 'pet' && !petOn)) homeGrp = 'bed';
   const chips = h('div', { class: 'pet-groups', role: 'tablist', 'aria-label': '가구 종류' }, Object.entries(GROUP_NAMES).filter(([k]) => (k !== 'bath' || bathOn) && (k !== 'pet' || petOn)).map(([k, label]) => {
@@ -3056,7 +3058,7 @@ function homeShopRows(shop, items, body) {
   }));
   const note = homeGrp === 'kitchen' ? '식탁은 어느 방에나 놓을 수 있고, 냉장고·싱크대·그릇장·오븐은 주방에만 놓아요. 주방은 내 집 공사 터에서 지어요.'
     : homeGrp === 'bath' ? '변기, 세면대, 욕조, 샤워기, 세탁기, 수건걸이는 화장실에만 놓고, 발 매트는 어느 방에나 깔 수 있어요. 화장실은 내 집 공사 터에서 지어요(내 방 뒤).'
-      : homeGrp === 'living' ? '거실 가구는 거실이 아니어도 집 안 어느 방에나 놓을 수 있어요.'
+      : homeGrp === 'living' ? `거실 가구는 거실이 아니어도 집 안 어느 방에나 놓을 수 있어요.${(state.features || {}).store ? ' 꽃병과 리스 같은 소품은 진숲 장터의 친구 가게에서 사요.' : ''}`
         : homeGrp === 'pet' ? '데리고 다니지 않는(집에서 쉬는) 애완동물이 맞는 집에 와서 쉬어요. 캣타워는 고양이, 새장은 앵무새, 동물 쿠션은 앵무새 말고 누구나(사자, 호랑이, 곰, 티라노, 기린도). 강아지 집, 토끼장, 병아리 둥지는 마당 칸에 있어요.'
           : '방 가구는 내 방과 새로 지은 방, 거실, 주방 어디에나 놓을 수 있어요.';
   return [chips, h('p', { class: 'pet-group-note' }, note), ...indoor.filter((id) => HOME_ITEMS[id].grp === homeGrp).map((id) => homeRow(id, items[id] || 0, shop))];
@@ -3339,7 +3341,7 @@ function drawShop(body, shop) {
   else if (shopTab === 'rope') rows = ROPE_IDS.map((id) => ropeRow(id, shop, 'shop'));
   else if (shopTab === 'veh') rows = vehShopRows(shop, body);
   else if (shopTab === 'xmas') rows = xmasShopRows(shop, items);
-  else rows = HOME_IDS.filter((id) => (HOME_ITEMS[id].shop || HOME_ITEMS[id].zone) === shopTab && !HOME_ITEMS[id].xmas && (f.pethouse || !HOME_ITEMS[id].pethouse) && (!HOME_ITEMS[id].shop || (shop.prices && shop.prices[id])))
+  else rows = HOME_IDS.filter((id) => (HOME_ITEMS[id].shop || HOME_ITEMS[id].zone) === shopTab && !HOME_ITEMS[id].xmas && !HOME_ITEMS[id].market && (f.pethouse || !HOME_ITEMS[id].pethouse) && (!HOME_ITEMS[id].shop || (shop.prices && shop.prices[id])))
     .map((id) => homeRow(id, items[id] || 0, shop)); // 상자 텃밭(shop: 'garden')은 서버가 팔 때만 밭 칸 맨 앞에
   // 할인 이벤트(서버 kids__sale_event, 2026-12-10 크리스마스)가 걸려 있으면 이벤트 이름과 끝나는 때를 보인다
   const ev = shop.sale_event && shop.sale_event.pct >= shop.sale ? shop.sale_event : null;

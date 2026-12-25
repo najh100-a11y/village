@@ -96,8 +96,18 @@ export const HOME_ITEMS = {
   s_lily: { zone: 'garden', name: '백합 알뿌리', grown: '백합', kind: 'flower', desc: '나흘이 지나면 하얀 백합이 피어요. 꽃을 따면 사흘 뒤에 또 피어요.', price: 2, w: 1, d: 1 },
   s_daisy: { zone: 'garden', name: '데이지 씨앗', grown: '데이지', kind: 'flower', desc: '하루 반이 지나면 작은 데이지가 피어요. 꽃을 따면 하루 반 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
   s_carnation: { zone: 'garden', name: '카네이션 모종', grown: '카네이션', kind: 'flower', desc: '사흘이 지나면 카네이션이 피어요. 꽃을 따면 이틀 뒤에 또 피어요.', price: 1, w: 1, d: 1 },
+  // 진숲 장터의 친구 가게(꽃집, 소품 가게)에서 산 것 (2026-12-25). 열매 상점에서는 팔지 않는다(market: true, 값 없음). id는 h_ 뒤에 장터 물건 이름(js/store-data.js GOODS)
+  h_f_rose: { zone: 'room', grp: 'living', name: '장미 꽃병', desc: '친구네 꽃집에서 산 장미 한 다발을 꽃병에 꽂았어요.', price: 0, w: 1, d: 1, market: true },
+  h_f_sun: { zone: 'room', grp: 'living', name: '해바라기 화분', desc: '친구네 꽃집에서 산 해바라기예요.', price: 0, w: 1, d: 1, market: true },
+  h_f_tulip: { zone: 'room', grp: 'living', name: '튤립 꽃병', desc: '친구네 꽃집에서 산 튤립 꽃다발을 꽃병에 꽂았어요.', price: 0, w: 1, d: 1, market: true },
+  h_f_cosmos: { zone: 'room', grp: 'living', name: '코스모스 바구니', desc: '친구네 꽃집에서 산 코스모스 바구니예요.', price: 0, w: 1, d: 1, market: true },
+  h_c_lav: { zone: 'room', grp: 'living', name: '라벤더 향주머니', desc: '친구네 소품 가게에서 산 향주머니예요. 라벤더 향이 솔솔 나요.', price: 0, w: 1, d: 1, market: true },
+  h_c_card: { zone: 'room', grp: 'living', name: '말린 꽃 카드', desc: '친구네 소품 가게에서 산 카드예요. 말린 꽃을 붙였어요.', price: 0, w: 1, d: 1, market: true },
+  h_c_basket: { zone: 'room', grp: 'living', name: '밀짚 바구니', desc: '친구네 소품 가게에서 산 바구니예요. 밀짚을 엮어 만들었어요.', price: 0, w: 1, d: 1, market: true },
+  h_c_wreath: { zone: 'room', grp: 'living', name: '수국 리스', desc: '친구네 소품 가게에서 산 수국 리스예요.', price: 0, w: 1, d: 1, market: true },
 };
 export const HOME_IDS = Object.keys(HOME_ITEMS);
+export const MARKET_IDS = HOME_IDS.filter((id) => HOME_ITEMS[id].market); // 장터에서만 사는 것
 // 성탄 꾸미기 세트: 한 번 사면 여덟 가지를 하나씩 받는다 (서버 kids_shop_buy의 hx_set과 같다). 따로 사면 열매 17개
 // 산타 할아버지(noSet, 2026-12-16에 더함)는 세트에 들지 않고 따로 산다
 export const XMAS_IDS = HOME_IDS.filter((id) => HOME_ITEMS[id].xmas);

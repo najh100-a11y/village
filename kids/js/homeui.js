@@ -1103,6 +1103,7 @@ export function createHomeUI(o) {
     else if (e.k === 'h_fishtank') { o.sfx.blub(); v.say('me', '물고기야 안녕!'); }
     else if (e.k === 'h_fireplace') v.say('me', '따뜻해~');
     else if (e.k === 'h_towel') v.say('me', '보송보송!');
+    else if (HOME_ITEMS[e.k] && HOME_ITEMS[e.k].market) v.say('me', { h_f_rose: '장미 향기가 좋아요!', h_f_sun: '해바라기가 활짝 웃어요!', h_f_tulip: '튤립이 참 예뻐요!', h_f_cosmos: '가을 들판 같아요!', h_c_lav: '라벤더 향이 솔솔~', h_c_card: '꽃잎이 아직도 고와요!', h_c_basket: '무엇을 담아 볼까?', h_c_wreath: '동글동글 수국 리스!' }[e.k] || '정말 예뻐요!'); // 장터에서 산 것
     else if (e.k === 'h_oven') v.say('me', '따끈따끈!');
     else if (e.k === 'y_birdhouse') o.sfx.tweet();
     else if (e.k === 'y_gbed') openBedInfo(e);
