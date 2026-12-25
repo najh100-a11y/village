@@ -458,6 +458,7 @@ function bindUi() {
   });
   try { if (!localStorage.getItem('kv.guideSeen')) $('#btnGuide').classList.add('fresh'); } catch (e) { /* 그대로 */ }
   setupPad();
+  setupFold();
   $('#onlineCount').addEventListener('click', () => openFriends());
   $('#btnSound').addEventListener('click', () => { cycleSound(); drawSoundBtn(); toast({ all: '음악과 효과음을 켰어요', sfx: '음악은 끄고 효과음만 들려요', off: '소리를 모두 껐어요' }[soundMode()]); });
   $('#modalClose').addEventListener('click', () => modal.close());
@@ -802,6 +803,34 @@ function measureSafe() {
   if (ctl && ctl.width > ctl.height) s.top = Math.max(s.top, ctl.bottom + 8);
   else if (ctl) s.right = Math.max(s.right, W - ctl.left + 8);
   return s;
+}
+
+// ---------- 오른쪽 단추 줄 숨기기 (2026-12-25, 목사님) ----------
+// 손잡이를 누르면 오늘 미션·알림·마을 지도·시점·가까이와 멀리·마을 전체 단추(컴퓨터와 태블릿은 우산·줄넘기도)가 숨고 손잡이만 가장자리에 남는다.
+// 달리기와 점프는 걷는 데 쓰니 그대로 둔다. 고른 것은 이 기기에 남는다. 숨긴 동안 새 미션이나 알림이 있으면 손잡이에 빨간 점이 뜬다.
+function setupFold() {
+  const box = $('#viewCtl'), b = $('#btnFold');
+  const set = (off) => {
+    document.body.classList.toggle('vc-off', off);
+    b.setAttribute('aria-expanded', off ? 'false' : 'true');
+    b.title = off ? '오른쪽 단추 꺼내기' : '오른쪽 단추 숨기기';
+    b.setAttribute('aria-label', b.title);
+    b.querySelector('span').textContent = off ? '단추' : '숨기기';
+  };
+  const dot = () => {
+    const has = [...box.querySelectorAll('.nb-badge')].some((n) => !n.hidden && !n.classList.contains('all') && !n.closest('.zc').hidden);
+    if (has !== b.classList.contains('has')) b.classList.toggle('has', has);
+  };
+  set(store.get('vc_off') === '1');
+  dot();
+  new MutationObserver(dot).observe(box, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  b.addEventListener('click', () => {
+    const off = !document.body.classList.contains('vc-off');
+    sfx.pop();
+    set(off);
+    store.set('vc_off', off ? '1' : '0');
+    if (off) toast("오른쪽 단추를 숨겼어요. 가장자리의 '단추'를 누르면 다시 나와요.", 2600);
+  });
 }
 
 // ---------- 휴대폰 정돈 ----------
@@ -2909,6 +2938,7 @@ function showNews() {
   // 2026-12-25: 손님맞이, 장터 도감, 가게 되팔기
   if (state.features.store) news.unshift(['guest1225', '새 소식! 이제 내 가게에서 손님을 직접 맞을 수 있어요. 손님이 달라는 물건을 골라 드리고 거스름돈을 챙겨 주면 금고에 열매가 들어와요. 친구 가게에서 산 물건은 장터 도감에 모여요. 가게를 접고 싶으면 넓히기 칸에서 되팔 수 있어요.']);
   if (state.features.career) news.unshift(['career1225', '새 소식! 진숲 직업학교가 문을 열었어요. 목수, 제빵사, 전기 기술자처럼 배우고 싶은 직업을 골라 사흘 동안 배우고 시험을 마치면 자격증을 받아요. 작업복도 입고, 그 회사에서 일하면 숙련될수록 열매를 더 받아요!']);
+  news.unshift(['ctl1225', `새 소식! 오른쪽 단추 줄을 숨길 수 있어요. '오늘 미션' 단추 옆의 '숨기기'를 누르면 화면이 넓어지고, 가장자리의 '단추'를 누르면 다시 나와요.${state.features.air ? " 비행기를 타기 전에는 조종간을 아래로 당기면 올라갈지, 위로 밀면 올라갈지 고를 수 있어요." : ''}`]);
   if (state.features.career) news.unshift(['craft1225', '새 소식! 직업학교 옆에 작업실이 생겼어요. 자격증이 있는 일꾼은 일주일에 하나씩 흔들목마, 딸기 케이크, 모형 자동차 같은 직업 작품을 만들어요. 우리 집에 놓거나 친구에게 선물해요!']);
   if (state.features.store) news.unshift(['npcbuy1225', '새 소식! 봄이와 튼튼이, 노을이, 하랑이와 다온이, 이웃 마을 사람들이 진숲 장터에 와서 가게 물건을 사 가요. 가게 앞에서 기다리면 손님이 걸어와 물건을 사는 모습을 볼 수 있어요. 친구네 꽃집과 소품 가게에서 산 꽃과 소품은 이제 우리 집에 놓을 수 있어요!']);
   if (state.features.petcare2) news.unshift(['petcare1224', "새 소식! 이제 동물 친구와 산책해요. 열매 상점 동물 칸의 '동물 옷'에서 목줄을 사고, 함께 다니는 동물을 눌러 '산책'을 골라요. 손수건, 모자, 망토, 날개도 입혀 봐요. 날마다 안아 주고 먹이 주고 산책하면 더 친해져서 앉아, 빙글, 폴짝, 데굴, 춤을 차례로 배워요!"]);
@@ -2955,7 +2985,7 @@ const NEWS_DATES = {
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
   look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16', wet1217: '2026-12-17', umb1217: '2026-12-17', teun1217: '2026-12-17', octo1218: '2026-12-18', arccol1218: '2026-12-18', stamp1221: '2026-12-21', pettag1221: '2026-12-21', ridepet1221: '2026-12-21',
-  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', look1225: '2026-12-25', bell1225: '2026-12-25', career1225: '2026-12-25', craft1225: '2026-12-25', guest1225: '2026-12-25', npcbuy1225: '2026-12-25',
+  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', look1225: '2026-12-25', bell1225: '2026-12-25', career1225: '2026-12-25', craft1225: '2026-12-25', ctl1225: '2026-12-25', guest1225: '2026-12-25', npcbuy1225: '2026-12-25',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {

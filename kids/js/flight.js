@@ -4,6 +4,7 @@
 // 움직임(놀이용으로 쉽게 만든 셈): 엔진 힘과 공기 저항으로 빠르기가 정해지고, 오르면 느려지고 내려가면 빨라진다.
 // 날개를 기울이면 그쪽으로 돈다. 너무 느리면(실속) 기수가 숙고 떨어진다. 마을 좌표 한 칸을 1m로 본다.
 // 쉬운 비행: 손을 떼면 날개가 저절로 수평으로 돌아오고, 땅 가까이에서 빨리 내려가면 기수를 조금 들어 준다.
+// 조종간 (2026-12-25, 목사님): 진짜 비행기처럼 당기면(아래로) 기수가 들리게 할지, 밀면(위로) 들리게 할지 타기 전에 고른다. 화살표 자판도 같이 바뀐다.
 // 진짜 비행: 도와주는 것이 없고, 실속이 더 세고, 착륙을 더 살살 해야 한다.
 // 땅이나 바다에 부딪혀도 다치는 장면 없이 활주로 끝으로 돌아온다. 수상비행기는 바다에 내릴 수 있다.
 // 곡예: 기수를 계속 들어 하늘에서 한 바퀴(루프), 옆으로 한 바퀴(롤), 거꾸로 3초 날기. 고리 코스: 고리 열 개를 차례로 지나는 시간.
@@ -83,6 +84,8 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
     scene.add(thermalFx);
   }
 
+  const climb = () => (F && F.pull ? '아래로 당기면' : '위로 밀면');
+
   // ---------- 화면: 계기판, 조종간, 속도 막대 ----------
   let hud = null;
   function buildHud() {
@@ -92,9 +95,10 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
     const stat = (k, el, u) => h('span', { class: 'rc-stat' }, h('small', {}, k), el, u ? h('small', { class: 'fl-u' }, u) : null);
     const panel = h('div', { class: 'rc-panel fl-panel' }, h('div', { class: 'rc-stats' }, stat('빠르기', spd, 'km/h'), stat('높이', alt, 'm'), stat('남은 시간', time)), extra);
     ui.setPanel(panel);
-    // 조종간 (왼쪽): 끌어서 위로 하면 기수를 들고(오르기), 아래로 하면 숙이고(내려가기), 옆으로 하면 그쪽으로 기울여 돈다
+    // 조종간 (왼쪽): 위아래로 끌면 기수를 들거나 숙이고(어느 쪽이 오르기인지는 타기 전에 고른 대로), 옆으로 하면 그쪽으로 기울여 돈다
+    const UP = '올라가기', DOWN = '내려가기';
     const knob = h('i', { class: 'fl-knob' });
-    const pad = h('div', { class: 'fl-stick', role: 'application', 'aria-label': '조종간. 위로 끌면 올라가고 아래로 끌면 내려가요. 옆으로 끌면 그쪽으로 돌아요.' }, knob, h('span', { class: 'fl-up' }, '올라가기'), h('span', { class: 'fl-down' }, '내려가기'));
+    const pad = h('div', { class: 'fl-stick', role: 'application', 'aria-label': `조종간. ${F.pull ? '아래로 당기면 올라가고 위로 밀면' : '위로 밀면 올라가고 아래로 당기면'} 내려가요. 옆으로 끌면 그쪽으로 돌아요.` }, knob, h('span', { class: 'fl-up' }, F.pull ? DOWN : UP), h('span', { class: 'fl-down' }, F.pull ? UP : DOWN));
     const at = (e) => {
       const r = pad.getBoundingClientRect(), R = r.width / 2 || 1;
       let x = (e.clientX - (r.left + R)) / (R * 0.8), y = -(e.clientY - (r.top + R)) / (R * 0.8);
@@ -131,7 +135,7 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
     if (F.stallK > 0.05 && !F.onGround) bits.push('⚠️ 너무 느려요! 기수를 숙여요');
     if (F.inThermal) bits.push('🌤️ 상승 기류!');
     if (F.ring && F.ring.next < RINGS.length) bits.push(`⭕ 고리 ${F.ring.next + 1}/${RINGS.length}${F.ring.t0 ? ` · ${fmtRing(performance.now() - F.ring.t0)}` : ''}`);
-    if (F.onGround && F.speed < 1) bits.push(eng ? '엔진을 올리고 조종간을 당기면 날아올라요' : '');
+    if (F.onGround && F.speed < 1) bits.push(eng ? '엔진을 올리고 조종간을 ' + climb() + ' 날아올라요' : '');
     const txt = bits.filter(Boolean).join(' · ');
     if (hud.extra.textContent !== txt) hud.extra.textContent = txt;
     // 다음 고리 방향 화살표 (카메라 기준)
@@ -165,7 +169,7 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
   }
 
   // ---------- 비행 시작 ----------
-  // o: { kind, color, flight: { id, ends (ms, 빌린 비행만) }, mode: 'easy' | 'real', name, onRing(ms), onEnd(result) }
+  // o: { kind, color, flight: { id, ends (ms, 빌린 비행만) }, mode: 'easy' | 'real', stick: 'pull' | 'push', name, onRing(ms), onEnd(result) }
   function start(o) {
     buildSky();
     const spec = PLANES[o.kind] || PLANES.trainer;
@@ -175,7 +179,7 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
     pivot.add(model);
     scene.add(pivot);
     F = {
-      o, kind: o.kind, spec, model, pivot, gear: model.userData.gear, mode: o.mode === 'real' ? 'real' : 'easy',
+      o, kind: o.kind, spec, model, pivot, gear: model.userData.gear, mode: o.mode === 'real' ? 'real' : 'easy', pull: o.stick === 'pull',
       pos: V3(), q: new THREE.Quaternion(), speed: 0, throttle: 0, onGround: true, onWater: false, t: 0, stallK: 0,
       endsAt: o.flight && o.flight.ends ? o.flight.ends : null, timeUp: 0, crashes: 0, smoke: false, smokeT: 0,
       ring: null, inThermal: false, thermalGain: 0, air: 0, maxAlt: 0, badges: new Set(), stunt: { pitch: 0, roll: 0, sawUp: false, sawInv: false, idleP: 0, idleR: 0, inv: 0 },
@@ -206,7 +210,7 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
     thermalFx.visible = true;
     setActivity('fly');
     if (spec.engine === false) ui.banner('🪁 견인줄을 풀었어요!', '천천히 내려가며 날아요. 반짝이는 상승 기류를 찾아봐요.', 3800);
-    else ui.banner('🛫 활주로에 섰어요', '엔진을 올리고 빨라지면 조종간을 위로 당겨요.', 3800);
+    else ui.banner('🛫 활주로에 섰어요', `엔진을 올리고 빨라지면 조종간을 ${F.pull ? '아래로 당겨요' : '위로 밀어요'}.`, 3800);
     ui.say(F.mode === 'easy' ? '쉬운 비행 · 손을 떼면 날개가 수평으로 돌아와요' : '진짜 비행 · 살살 다뤄요');
     sfx.whoosh();
   }
@@ -298,7 +302,7 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
   function step(dt) {
     const sp = F.spec, easy = F.mode === 'easy';
     const k = (c) => (keys.has(c) ? 1 : 0);
-    let pitchIn = clamp(stick.y + k('ArrowUp') - k('ArrowDown'), -1, 1);
+    let pitchIn = clamp((stick.y + k('ArrowUp') - k('ArrowDown')) * (F.pull ? -1 : 1), -1, 1); // +면 기수를 든다
     const rollIn = clamp(stick.x + k('ArrowRight') - k('ArrowLeft'), -1, 1);
     const yawIn = k('KeyD') - k('KeyA');
     if (sp.engine !== false) F.throttle = clamp(F.throttle + (k('KeyW') - k('KeyS')) * dt * 0.7, 0, 1);
@@ -314,7 +318,7 @@ export function createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNe
       const yaw = -(rollIn + yawIn * 0.6) * (F.speed > 0.5 ? 1.1 : 0.6) * dt;
       const e = new THREE.Euler().setFromQuaternion(F.q, 'YXZ');
       F.q.setFromEuler(new THREE.Euler(0, e.y + yaw, 0, 'YXZ'));
-      // 쉬운 비행은 충분히 빨라지면 저절로 뜬다 (조종간을 아래로 밀고 있으면 땅에서 달린다)
+      // 쉬운 비행은 충분히 빨라지면 저절로 뜬다 (내려가기 쪽으로 밀고 있으면 땅에서 달린다)
       if ((pitchIn > 0.25 && F.speed >= sp.lift) || (easy && pitchIn >= 0 && F.speed >= sp.lift + 1.5 && F.spec.engine !== false)) {
         F.onGround = false; F.onWater = false;
         F.q.multiply(tmpQ.setFromAxisAngle(X, -0.18));

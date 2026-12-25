@@ -43,11 +43,31 @@ export function planeSvg(kind, color, size = 120) {
   return svg;
 }
 
+// 조종간 그림: 왼쪽에 조종간을 움직이는 쪽, 오른쪽에 위로 드는 비행기
+function stickSvg(way) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, ...kids) => { const e = document.createElementNS(ns, tag); for (const [k, val] of Object.entries(a)) e.setAttribute(k, val); e.append(...kids); return e; };
+  const dy = way === 'pull' ? 9 : -9, y = 31 + dy;
+  const tip = way === 'pull' ? 'M22 52 l-6 -7 h12z' : 'M22 10 l-6 7 h12z';
+  return el('svg', { viewBox: '0 0 92 62', 'aria-hidden': 'true' },
+    el('circle', { cx: 22, cy: 31, r: 20.5, fill: '#DCE9F5', stroke: '#fff', 'stroke-width': 3 }),
+    el('path', { d: tip, fill: '#8AA4BC' }),
+    el('circle', { cx: 22, cy: y - (way === 'pull' ? 5 : -5), r: 9, fill: '#E5484D', stroke: '#fff', 'stroke-width': 2.5 }),
+    el('g', { transform: 'translate(68 32) rotate(-24)' },
+      el('path', { d: 'M-19 0 Q-19 -4.5 -12 -4.5 L10 -5 Q19 -4 20 0 Q19 4 10 4.5 L-12 4.5 Q-19 4 -19 0Z', fill: '#FFFDF7', stroke: '#3B3B42', 'stroke-width': 1.4 }),
+      el('path', { d: 'M-17 -2 L-21 -13 L-15 -13 L-10 -4Z', fill: '#E5484D', stroke: '#3B3B42', 'stroke-width': 1.4 }),
+      el('rect', { x: -7, y: -1, width: 17, height: 3.4, rx: 1.7, fill: '#E5484D', stroke: '#3B3B42', 'stroke-width': 1.2 }),
+      el('path', { d: 'M4 -4.8 Q7 -10 13 -4.8Z', fill: '#BFE3F5', stroke: '#3B3B42', 'stroke-width': 1.2 })));
+}
+
 export function createAir({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, flight, ensureOpen = async () => true, beforeFly = () => {}, onRingDone = () => {}, openBank = null, meName = () => '' }) {
   const v = village;
   let data = null, fetchedAt = 0, busy = false, body = null, view = null, loading = null, board = 'week', lastFlight = null;
   let mode = 'easy';
   try { mode = store.get('air_mode') === 'real' ? 'real' : 'easy'; } catch (e) { /* 그대로 */ }
+  // 조종간 (2026-12-25, 목사님): 'pull' 아래로 당기면 올라가기(진짜 비행기), 'push' 위로 밀면 올라가기. 아직 고르지 않았으면 처음 날기 전에 묻는다
+  let stick = null;
+  { const s = store.get('air_stick'); if (s === 'pull' || s === 'push') stick = s; }
   const conf = () => (data && data.conf) || { rent: RENT.price, minutes: RENT.minutes, open: true, prices: Object.fromEntries(PLANE_IDS.map((id) => [id, PLANES[id].price])) };
   const owned = (id) => ((data && data.owned) || []).find((o) => o.plane === id) || null;
   const has = (b) => ((data && data.badges) || []).includes(b);
@@ -105,6 +125,23 @@ export function createAir({ village, rpc, getToken, onFruits, onSessionLost, ope
         b('easy', '🙂 쉬운 비행', '손을 떼면 날개가 수평으로 돌아오고, 땅에 부딪히기 전에 기수를 들어 줘요.'),
         b('real', '🧭 진짜 비행', '도와주는 것이 없어요. 실속도 세고 착륙도 살살 해야 해요.')));
   }
+  function stickBtns(done) {
+    const b = (id, label, sub) => h('button', { type: 'button', class: 'ar-mode ar-stick' + (stick === id ? ' on' : ''), 'aria-pressed': stick === id ? 'true' : 'false',
+      onclick: () => { stick = id; store.set('air_stick', id); sfx.pop(); done(); } }, stickSvg(id), h('b', {}, label), h('span', {}, sub));
+    return h('div', { class: 'ar-modes' },
+      b('pull', '아래로 당기면 올라가기', '진짜 비행기가 이렇게 움직여요.'),
+      b('push', '위로 밀면 올라가기', '손가락이 가는 쪽으로 비행기가 가요.'));
+  }
+  const stickBox = () => h('section', { class: 'bank-sec' }, h('h3', {}, '조종간은 어떻게 할까요?'), stickBtns(redraw));
+  // 처음 날 때: 열매를 내기 전에 조종간부터 고른다
+  function askStick(next, back) {
+    go(() => [h('div', { class: 'ar-ask' },
+      h('p', { class: 'result-big' }, '🕹️ 조종간을 골라요'),
+      h('p', {}, '비행기를 하늘로 올릴 때 조종간을 어느 쪽으로 움직일까요? 고르면 바로 날아요.'),
+      stickBtns(next),
+      h('p', { class: 'note' }, '화살표 자판도 고른 대로 움직여요. 다음에 날기 전에 격납고에서 바꿀 수 있어요.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => go(back) }, '돌아가기')))]);
+  }
   const resumable = (id) => { const f = data && data.flight; return !!(f && (!id || f.plane === id) && f.how === 'rent' && f.ends && f.ends - nowMs() > 20000); };
   function resumeBox() {
     const f = data && data.flight;
@@ -137,14 +174,15 @@ export function createAir({ village, rpc, getToken, onFruits, onSessionLost, ope
       c.open ? null : h('p', { class: 'bank-warn' }, '지금은 선생님이 비행장을 잠깐 닫았어요. 다음에 날아요.'),
       resumeBox(),
       modeBox(),
+      stickBox(),
       h('section', { class: 'bank-sec' }, h('h3', {}, '비행기'),
         h('p', { class: 'note' }, `빌리면 열매 ${c.rent}개에 ${c.minutes}분 날아요. 사면 언제든 공짜로 마음껏 날아요.`),
         h('div', { class: 'ar-planes' }, ids.map((id) => planeCard(id, id === focus)))),
       h('section', { class: 'bank-sec' }, h('h3', {}, '조종하는 법'),
         h('ul', { class: 'fd-facts' },
-          h('li', {}, '왼쪽 조종간을 끌거나 화살표 자판: 위로 당기면 기수가 들리고, 옆으로 밀면 날개가 기울어 그쪽으로 돌아요.'),
+          h('li', {}, `왼쪽 조종간을 끌거나 화살표 자판: ${stick === 'pull' ? '아래로 당기면' : stick === 'push' ? '위로 밀면' : '고른 쪽으로 움직이면'} 기수가 들리고, 옆으로 밀면 날개가 기울어 그쪽으로 돌아요.`),
           h('li', {}, '오른쪽 엔진 막대나 W·S 자판으로 엔진 힘을 올리고 내려요. A·D 자판은 방향키(러더)예요.'),
-          h('li', {}, "땅에서는 엔진을 올리고 빨라지면 당겨서 떠요. 내릴 때는 엔진을 줄이고 천천히 활주로에 내려요."),
+          h('li', {}, "땅에서는 엔진을 올리고 빨라지면 기수를 들어 떠요. 내릴 때는 엔진을 줄이고 천천히 활주로에 내려요."),
           h('li', {}, "하늘에서 '고리 코스'를 누르면 노란 고리 열 개를 지나는 시간을 재요. 복엽기는 '연기'(스페이스 자판)로 하늘에 그림을 그려요."))),
       h('p', { class: 'note' }, '비행기 값과 빌린 값 가운데 세금은 마을 살림 통장에, 나머지는 진숲 비행장 통장에 들어가요.'),
       closeBtn()];
@@ -206,6 +244,7 @@ export function createAir({ village, rpc, getToken, onFruits, onSessionLost, ope
     if (resumable(id)) { resume(); return; }
     if (!owned(id) && data.fruits < c.rent) { toast(`빌리려면 열매 ${c.rent}개가 있어야 해요.`, 2800); return; }
     if (!(await ensureOpen())) return;
+    if (!stick) { askStick(() => fly(id), () => hangarView(id)); return; }
     busy = true;
     try {
       const r = await rpc('kids_air_fly', { p_token: getToken(), p_plane: id });
@@ -220,6 +259,7 @@ export function createAir({ village, rpc, getToken, onFruits, onSessionLost, ope
   async function resume() {
     if (!data.flight || !flight()) return;
     if (!(await ensureOpen())) return;
+    if (!stick) { const f = data.flight; askStick(() => resume(), () => hangarView(f.plane)); return; }
     takeOff(data.flight);
   }
   function takeOff(f) {
@@ -231,7 +271,7 @@ export function createAir({ village, rpc, getToken, onFruits, onSessionLost, ope
     const ends = f.ends ? Date.now() + (f.ends - nowMs()) : null;
     lastFlight = { id: f.id, plane: f.plane };
     flight().start({
-      kind: f.plane, color: o ? o.color : 0, flight: { id: f.id, ends }, mode, had: (data.badges || []).slice(),
+      kind: f.plane, color: o ? o.color : 0, flight: { id: f.id, ends }, mode, stick, had: (data.badges || []).slice(),
       onRing: (ms) => ringDone(f.id, ms),
       onEnd: (res) => landed(res),
     });
@@ -316,6 +356,7 @@ export function createAir({ village, rpc, getToken, onFruits, onSessionLost, ope
       h('section', { class: 'bank-sec' }, h('h3', {}, '배워요'),
         h('p', {}, '비행기 날개는 앞으로 빠르게 나아가며 공기를 아래로 밀어 내고, 그만큼 공기가 날개를 위로 밀어 올려요. 이 힘을 양력이라고 해요. 빨리 날수록 양력이 커져요.'),
         h('p', {}, '너무 느리게 날거나 기수를 너무 많이 들면 날개 위를 흐르던 공기가 떨어져 나가 양력이 갑자기 줄어요. 이것을 실속이라고 해요. 그래서 조종사는 빠르기를 늘 살펴요.'),
+        h('p', {}, '진짜 비행기에서 조종간을 몸 쪽으로 당기면 꼬리날개에 달린 승강타가 위로 젖혀져요. 그러면 꼬리가 내려가고 기수가 들려요. 앞으로 밀면 거꾸로 기수가 숙어요.'),
         h('p', {}, '비행기는 되도록 바람을 마주 보고 떠요. 맞바람을 받으면 더 짧게 달려도 뜰 수 있어서예요. 바람 자루의 좁은 끝은 바람이 불어 가는 쪽을 가리키고, 바람이 셀수록 곧게 펴져요. 우리 비행장 바람 자루는 대구의 진짜 바람을 따라 움직여요.'),
         h('p', {}, '활주로 끝에 크게 쓰인 숫자는 그쪽으로 달릴 때 비행기가 향하는 방향(나침반 각도)을 10으로 나눈 거예요. 09는 동쪽(90도), 27은 서쪽(270도)을 향해요.'),
         h('p', {}, "라이트 형제는 1903년 12월 17일 미국 노스캐롤라이나주 키티호크 근처에서 엔진 단 비행기로 처음 하늘을 나는 데 성공했어요. 그 비행기 '플라이어'도 복엽기처럼 날개가 위아래 두 장이었어요."),
