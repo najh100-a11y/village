@@ -4,7 +4,7 @@
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
 import { ZONES } from './portals.js';
-import { PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
+import { SCHOOL, PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
 import { mkW, LOTS, LOT_HW, LOT_D, ROW_Z as MK_ROWS, STREET as MK_ST, OFFICE as MK_OFFICE, WARE as MK_WARE, KINDS as MK_KINDS, storeName } from './store-data.js';
 import { OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GAS, gasW } from './oil-data.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
@@ -357,6 +357,10 @@ export function createGuide(o) {
       for (const s of (D && D.stores) || []) { const l = LOTS[s.lot - 1], w = mkW(l.x, l.z - 2.4); add({ id: `st_${s.lot}`, isle: 'market', cat: 'town', icon: MK_KINDS[s.kind].icon, name: storeName(s), label: s.name, short: `장터 ${s.lot}번 터`, x: n2(w.x), z: n2(w.z), lbl: 's', small: true,
         lines: [`${s.name}의 ${MK_KINDS[s.kind].name}예요.`.replace('집예요', '집이에요')], go: { t: 'door', id: `st_${s.lot}` }, goText: '구경하러 가기' }); }
     }
+    // 진숲 직업학교 (2026-12-25)
+    if (F.career) add({ id: 'school', isle: 'main', cat: 'town', icon: '🏫', name: '진숲 직업학교', label: '직업학교', short: '직업을 배우고 자격증 받기', x: SCHOOL.x, z: SCHOOL.z + SCHOOL.d / 2 + 0.7, lbl: 'n',
+      lines: ['진숲 주유소 북쪽에 있는 시계탑 학교예요. 목수, 전기 기술자, 자동차 정비사, 길 닦는 사람, 배 만드는 사람, 제빵사, 정유 기술자 가운데 배우고 싶은 직업을 골라요.', '수업료는 열매 10개예요. 하루에 하나씩 사흘 동안 배우고 시험을 마치면 자격증을 받아요. 직업이 생기면 이름 앞에 직업 그림이 붙고 작업복을 입을 수 있어요. 그 회사에서 일하면 열매를 1개 더 받아요. 주일에는 쉬어요.'],
+      go: { t: 'door', id: 'school' } });
     // 진숲 정유와 주유소 (2026-12-25)
     if (F.oil) {
       const ow = oilW(OIL_OFFICE.x, OIL_OFFICE.z), gw = gasW(0, 0);

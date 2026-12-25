@@ -71,6 +71,23 @@ export function defaultAvatar() {
   };
 }
 
+// 진숲 직업학교 (2026-12-25): 직업(job)과 작업복(work)은 서버가 아바타에 적어 준다. 작업복은 그릴 때만 덧입히므로 아이가 고른 옷은 그대로 남는다
+export const WORKWEAR = {
+  wood: { outfit: 'overall', outfitColor: 4, shoeColor: 5, hat: 'cap', hatColor: 13 },
+  power: { outfit: 'safety', outfitColor: 2, bottom: 'cargo', bottomColor: 1, shoeColor: 4, hat: 'helmet', hatColor: 2 },
+  car: { outfit: 'overall', outfitColor: 7, shoeColor: 4, hat: 'cap', hatColor: 0 },
+  build: { outfit: 'safety', outfitColor: 1, bottom: 'pants', bottomColor: 14, shoeColor: 5, hat: 'helmet', hatColor: 2 },
+  ship: { outfit: 'overall', outfitColor: 8, shoeColor: 4, hat: 'helmet', hatColor: 11 },
+  bake: { outfit: 'shirt', outfitColor: 11, bottom: 'pants', bottomColor: 13, shoeColor: 3, hat: 'chef', hatColor: 11 },
+  oil: { outfit: 'overall', outfitColor: 0, shoeColor: 4, hat: 'helmet', hatColor: 1 },
+};
+// 작업복을 입었으면 옷과 모자를 바꿔 그린다. 옷을 가리는 망토와 긴 겉옷은 벗고 날개나 가방은 그대로 둔다
+export function dressed(av) {
+  const w = av && av.work && WORKWEAR[av.job];
+  if (!w) return av;
+  return { ...av, ...w, back: av.back === 'cape' || av.back === 'mantle' ? 'none' : av.back };
+}
+
 export function normalizeAvatar(a) {
   const d = defaultAvatar();
   if (!a || typeof a !== 'object') return d;
@@ -83,6 +100,7 @@ export function normalizeAvatar(a) {
     const n = Number(a[k]);
     out[k] = Number.isInteger(n) && n >= 0 && n < PALETTE[pal].length ? n : d[k];
   }
+  if (Object.hasOwn(WORKWEAR, a.job)) { out.job = a.job; if (a.work) out.work = 1; }
   return out;
 }
 

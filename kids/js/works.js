@@ -14,10 +14,11 @@ import { fromCode, iconOf } from './weather.js';
 import { COMPANY, KIND, CAUSE, AUTO, spotInfo, COUNTRY, PRODUCT, houseOf } from './works-data.js';
 import { firmOf } from './firms-data.js';
 import { stageGame, stagesOf } from './jobstages.js';
+import { CAREERS, JOB_ICON, LEVELS, levelOf } from './career-data.js';
 import { FRACTIONS } from './oil-data.js';
 
 const ACC_KIND = {
-  village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', power: '마을 전기 값', fee: '고친 값과 마을 기름 값' },
+  village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', school: '직업학교 수업료', wage: '일꾼 자격 수당', power: '마을 전기 값', fee: '고친 값과 마을 기름 값' },
   wood: { seed: '처음 밑천', sale: '나무 가구 판 값', export: '가구 수출 대금', stuff: '수출 가구 나무 값', fee: '고친 값 (마을 살림에서)', wage: '일꾼 품삯', power: '목공소 전기 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   power: { seed: '처음 밑천', power: '전기 판 값', wage: '일꾼 품삯', fix: '바깥 기술자 점검 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   air: { seed: '처음 밑천', rent: '비행기 빌려준 값', sale: '비행기 판 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
@@ -163,6 +164,8 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     const L = stagesOf(j.kind), st = j.step || 0, crew = j.crew || [];
     return `${st}/${j.steps || L.length}단계${L[st] ? ` · 다음: ${L[st].name}` : ''}${crew.length ? ` · 한 친구: ${crew.join(', ')}` : ''}`;
   }
+  // 진숲 직업학교 (2026-12-25): 내 직업의 회사 일이면 자격 수당을 더 받는다
+  const myBonus = (j) => { const k = (data && data.career) || {}; return k.job && k.job === j.account ? k.bonus || 0 : 0; };
   function jobRow(j) {
     const info = spotInfo(j.spot), K = KIND[j.kind] || KIND.repair;
     let act;
@@ -180,7 +183,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     const ex = exportOf(j);
     return h('div', { class: 'wk-job' + (ex ? ' ex' : '') }, h('span', { class: 'wk-ic', 'aria-hidden': 'true' }, ex ? '🌏' : K.icon),
       h('div', {}, h('b', {}, ex ? `${ex.country}에 보낼 ${PRODUCT[ex.product].name}` : info.name), h('span', {}, ex ? `${info.name} · ${K.verb} · ${ago(nowMs() - j.at)}` : `${CAUSE[j.cause] || ''} · ${ago(nowMs() - j.at)}`),
-        h('span', { class: 'wk-stage' }, stageLine(j))), act);
+        h('span', { class: 'wk-stage' }, stageLine(j)), myBonus(j) && !j.me ? h('span', { class: 'wk-own' }, `${JOB_ICON[j.account]} 내 직업의 일 · 수당 +${myBonus(j)}`) : null), act);
   }
   const JOB_TITLE = { wood: '🔨 고칠 곳과 만들 가구', power: '🧽 닦고 점검할 것', car: '🔩 조립할 자동차', build: '🚧 메울 길', ship: '⚓ 손볼 배와 지을 배', bake: '📦 수출할 빵 상자', oil: '🛢️ 나눌 원유' };
   const JOB_EMPTY = {
@@ -390,7 +393,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     else if (paused()) out.push(h('p', { class: 'bank-good' }, '지금은 선생님이 마을 일을 쉬게 했어요.'));
     else {
       out.push(h('p', {}, `${st + 1}단계: ${L[st].name}. ${L[st].lead}`),
-        h('p', { class: 'note' }, `이 단계를 마치면 ${pj((COMPANY[j.account] || COMPANY.wood).name, '이', '가')} 품삯 열매 ${c.wage}개를 줘요. 한 친구는 이 일에서 한 단계만 할 수 있어요. 다른 일은 하루에 얼마든지 할 수 있어요.${ex ? ` 세 단계가 다 끝나면 회사에 수출 대금 열매 ${n1(ex.price)}개가 들어와요.` : ''}`),
+        h('p', { class: 'note' }, `이 단계를 마치면 ${pj((COMPANY[j.account] || COMPANY.wood).name, '이', '가')} 품삯 열매 ${c.wage}개를 줘요.${myBonus(j) ? ` 내 직업의 일이라 자격 수당 ${myBonus(j)}개를 더 받아요.` : ''} 한 친구는 이 일에서 한 단계만 할 수 있어요. 다른 일은 하루에 얼마든지 할 수 있어요.${ex ? ` 세 단계가 다 끝나면 회사에 수출 대금 열매 ${n1(ex.price)}개가 들어와요.` : ''}`),
         h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => startJob(j) }, `${K.icon} ${st + 1}단계 시작`)));
     }
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기')));
@@ -419,14 +422,16 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       const stQ = `'${stName}'${josa(stName, '을', '를').slice(stName.length)}`; // '용골과 늑골'을, '못 박기'를
       const co = (COMPANY[j.account] || COMPANY.wood).name;
       const exLine = ex && fin ? (Number(ex.done) >= Number(ex.need) ? `${ex.country}에 보낼 ${P.name} ${pj(`${ex.need}${P.unit}`, '을', '를')} 다 만들었어요! 배에 실어 보내요. 🚢` : `${ex.country}에 보낼 ${P.name} ${ex.need}${P.unit} 가운데 ${ex.done}${P.unit}째가 다 만들어졌어요.`) : '';
-      if (fin) confetti();
-      toast(fin ? `${ex ? exLine : `${pj(info.name, '을', '를')} 다 ${K.done}!`} 마지막 단계 품삯 열매 ${r.wage}개를 받았어요.` : `${r.step}단계 ${stQ} 마쳤어요! 품삯 열매 ${r.wage}개. 다음 단계는 다른 친구가 해요.`, 3800);
+      const cr = r.career || {}, up = cr.up && CAREERS[cr.acc] ? LEVELS[levelOf(cr.n)] : null, wageLine = r.bonus ? `품삯 열매 ${r.wage - r.bonus}개와 자격 수당 ${r.bonus}개` : `품삯 열매 ${r.wage}개`;
+      if (fin || up) confetti();
+      toast(up ? `${up[1]} 축하해요! 일을 ${cr.n}번 해서 ${josa(up[0], '이', '가')} 되었어요!` : fin ? `${ex ? exLine : `${pj(info.name, '을', '를')} 다 ${K.done}!`} 마지막 단계 ${wageLine}를 받았어요.` : `${r.step}단계 ${stQ} 마쳤어요! ${wageLine}. 다음 단계는 다른 친구가 해요.`, up ? 5200 : 3800);
       onJobDone(j, fin ? (ex ? `🌏 ${ex.country}에 보낼 ${pj(P.name, '을', '를')} 다 ${K.done}` : null) : `${ex ? '🌏' : K.icon} ${ex ? `${ex.country}에 보낼 ${P.name}` : info.name} ${r.step}단계 ${stQ} 마쳤어요`, fin);
       const crew = (((r.done || []).find((d) => d.spot === j.spot) || {}).crew) || [];
       view = () => [h('p', { class: 'result-big' }, fin ? `고마워요! 다 ${K.done}` : `${r.step}단계를 마쳤어요!`),
         fin ? h('p', { class: 'bank-good' }, `${crew.length ? `${crew.join(', ')} 친구가 한 단계씩 함께 했어요. ` : ''}${ex ? `${exLine} ${co}에 수출 대금 열매 ${n1(ex.price)}개가 들어왔어요.` : ''}`)
           : h('p', { class: 'bank-good' }, `남은 ${r.steps - r.step}단계는 다른 친구가 해요. 마을 친구에게 알려 줘요!`),
-        h('p', {}, `${pj(co, '이', '가')} 품삯 열매 ${r.wage}개를 줬어요. 다른 일도 얼마든지 할 수 있어요.`),
+        h('p', {}, `${pj(co, '이', '가')} 품삯 열매 ${r.wage - (r.bonus || 0)}개를 줬어요.${r.bonus ? ` 내 직업의 일이라 마을에서 자격 수당 ${r.bonus}개도 줬어요.` : ''} 다른 일도 얼마든지 할 수 있어요.`),
+        cr.acc && CAREERS[cr.acc] ? h('p', { class: 'bank-good' }, up ? `${up[1]} ${CAREERS[cr.acc].co} 일을 ${cr.n}번 해서 이제 ${josa(up[0], '이에요', '예요')}!` : `${CAREERS[cr.acc].icon} ${CAREERS[cr.acc].name} 경력이 ${cr.n}번으로 늘었어요.`) : null,
         fin && !ex && j.kind === 'refine' && r.fuel ? h('p', { class: 'bank-good' }, `⛽ 진숲 주유소에 기름이 찼어요. 이제 ${r.fuel.stock}통 있어요.`) : null,
         verse(j.account === 'car' ? 'skill' : 'heart'),
         h('div', { class: 'row' },

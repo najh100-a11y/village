@@ -1,6 +1,6 @@
 // 진숲 어린이 마을 — 3D 아바타 만들기
 import * as THREE from './three.module.min.js';
-import { PALETTE, normalizeAvatar, drawFace, colorOf, shade, isLight, FACE_TEX, ONE_PIECE } from './face.js';
+import { PALETTE, normalizeAvatar, dressed, drawFace, colorOf, shade, isLight, FACE_TEX, ONE_PIECE } from './face.js';
 import { mergeStatic } from './merge.js';
 import { makeUmbrella } from './umbrella.js';
 // 우산 든 자세: 오른팔(화면에서 볼 때 오른쪽, arms[1])을 옆으로 들어 어깨 높이에서 대를 잡는다
@@ -416,7 +416,7 @@ function buildHair(style, color) {
 
 // ---------- 모자 ----------
 // 머리 윗부분을 덮는 모자 (머리 모양의 솟은 부분을 감춘다). 상점 안내에도 쓴다
-export const COVER_HATS = new Set(['cap', 'beanie', 'straw', 'bucket', 'chef', 'headwrap']);
+export const COVER_HATS = new Set(['cap', 'beanie', 'straw', 'bucket', 'chef', 'headwrap', 'helmet']);
 function buildHat(style, color) {
   const g = new THREE.Group();
   let covers = false;
@@ -585,6 +585,28 @@ function buildHat(style, color) {
         inner.scale.set(1, 1, 0.3);
         g.add(ear, inner);
       }
+      break;
+    }
+    case 'helmet': { // 안전모 (진숲 직업학교 작업복, 2026-12-25): 둥근 껍데기, 가운데 줄, 앞으로 나온 챙
+      const shell = mesh(sph(R * 1.2, 36, 18, 0, Math.PI * 2, 0, 1.4), m, 0, 0.07, 0);
+      shell.scale.set(1, 0.96, 1.03);
+      shell.rotation.x = 0.05;
+      g.add(shell);
+      for (const [x, w] of [[0, 0.1], [-0.2, 0.05], [0.2, 0.05]]) {
+        const rib = mesh(new THREE.TorusGeometry(R * 1.21, 0.032, 8, 28, Math.PI * 0.9), m, x, 0.09, 0);
+        rib.scale.set(1, x ? 0.92 : 0.98, w / 0.05);
+        rib.rotation.set(0, Math.PI / 2, 0);
+        rib.rotation.order = 'YXZ';
+        g.add(rib);
+      }
+      const rim = mesh(new THREE.CylinderGeometry(R * 1.22, R * 1.25, 0.05, 36), dark, 0, 0.2, 0.01);
+      rim.scale.set(1, 1, 1.03);
+      rim.rotation.x = 0.06;
+      g.add(rim);
+      const brim = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 32), dark, 0, 0.19, 0.5);
+      brim.scale.set(1, 1, 0.62);
+      brim.rotation.x = 0.16;
+      g.add(brim);
       break;
     }
     case 'chef': {
@@ -1188,6 +1210,18 @@ function clothTexture(av) {
       ctx.fillStyle = shade(base, 0.18);
       ctx.fillRect(0, 238, frontX - 18, 18); ctx.fillRect(frontX + 18, 238, 256, 18);
       break;
+    case 'safety': { // 형광 조끼 (진숲 직업학교 작업복, 2026-12-25): 남색 셔츠 위에 빛을 되비추는 은빛 띠
+      ctx.fillStyle = '#30477F';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = base;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(frontX - 30, 0); ctx.lineTo(frontX, 86); ctx.lineTo(frontX + 30, 0); ctx.lineTo(256, 0); ctx.lineTo(256, 256); ctx.lineTo(0, 256); ctx.fill();
+      ctx.fillStyle = '#EEF2F5';
+      for (const y of [128, 180]) ctx.fillRect(0, y, 256, 20);
+      for (const x of [frontX - 46, frontX + 32, 6, 236]) ctx.fillRect(x, 0, 14, 130);
+      ctx.fillStyle = shade(base, 0.25);
+      ctx.fillRect(frontX - 2, 84, 4, 172);
+      break;
+    }
     case 'vest': {
       // 흰 셔츠 위에 조끼
       ctx.fillStyle = '#FFFDF7';
@@ -1358,7 +1392,7 @@ export class Avatar {
   setData(data) {
     const held = this.held;
     this.drop(); // 들고 있던 물건은 지우지 않고 새 팔에 다시 쥐여 준다
-    this.data = normalizeAvatar(data);
+    this.data = dressed(normalizeAvatar(data)); // 작업복(진숲 직업학교)을 입었으면 그 옷으로
     this.clear();
     this.umbrella = null; // clear()가 지웠다. 쓰고 있었으면 새 무늬로 다시 만든다
     this.build();
@@ -1420,7 +1454,7 @@ export class Avatar {
     const bot = one ? null : av.bottom;
     const bottomC = colorOf(av, 'bottomColor');
     // 소매: 멜빵바지는 흰 소매, 세일러복은 흰 반소매, 잠옷은 위아래 같은 무늬, 야구 점퍼는 크림색 소매, 조끼는 안에 입은 흰 셔츠 소매
-    const sleeveMat = av.outfit === 'overall' || av.outfit === 'jumper' ? ctoon('#FFF6E6') : av.outfit === 'sailor' || av.outfit === 'vest' ? ctoon('#FFFDF7') : av.outfit === 'pajama' ? clothMat : plain;
+    const sleeveMat = av.outfit === 'overall' || av.outfit === 'jumper' ? ctoon('#FFF6E6') : av.outfit === 'sailor' || av.outfit === 'vest' ? ctoon('#FFFDF7') : av.outfit === 'pajama' ? clothMat : av.outfit === 'safety' ? ctoon('#30477F') : plain;
     // 다리: 한 벌 옷은 예전 그대로, 따로 입으면 하의에 따라 (반바지·치마는 맨다리)
     let legMat;
     if (one) legMat = ['dress', 'robe', 'shepherd', 'queen'].includes(av.outfit) ? skin : av.outfit === 'pajama' ? clothMat : ctoon(['overall', 'hero'].includes(av.outfit) ? clothC : bottomC);

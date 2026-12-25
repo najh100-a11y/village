@@ -13,6 +13,7 @@ import { GB_KINDS, inSeason } from './getbol-data.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
+import { CAREER_IDS } from './career-data.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
 import { VEHICLES, VEH_IDS, PARTS, PART_IDS, VEH_COLORS, SLOTS } from './vehicles-data.js';
 import { CONF as STORE_CONF, GUEST_FACE as STORE_FACE, GOODS as STORE_GOODS, FIXTURES as STORE_FIX, canPlace as storeCanPlace } from './store-data.js';
@@ -442,7 +443,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
+  kids_features() { return { career: true, dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -2321,7 +2322,90 @@ export class DemoBackend {
       fruits: me ? this.child(me).fruits : null,
     };
   }
-  kids_works({ p_token }) { return this.worksJson(this.session(p_token, 'child')); }
+  kids_works({ p_token }) { const me = this.session(p_token, 'child'); this.careerSupply(me); return { ...this.worksJson(me), career: this.careerMini(me) }; }
+  // ---------- 진숲 직업학교 (서버 sql/2026-12-25-career.sql과 같은 규칙) ----------
+  careerConf() { const v = this.villageConf(), n = (x, d, hi) => (Number.isInteger(x) && x >= 0 && x <= hi ? x : d); return { on: v.career_on !== 0, fee: n(v.career_fee, 10, 50), bonus: n(v.career_bonus, 1, 3), levels: [8, 25] }; }
+  careerDb() {
+    if (!this.db.careers) { // 예시: 마을에 벌써 직업을 가진 친구 둘
+      this.db.careers = {};
+      for (const [id, job, n] of [['c2', 'bake', 9], ['c3', 'wood', 3]]) { const c = this.db.children.find((x) => x.id === id); if (c && c.avatar) { this.db.careers[id] = { job, certs: { [job]: { at: iso(new Date(Date.now() - 6 * 86400000)), n } }, course: null, step: 0, step_on: null, set_on: null }; c.avatar = { ...c.avatar, job }; } }
+    }
+    return this.db.careers;
+  }
+  careerOf(me) { const D = this.careerDb(); return D[me] || (D[me] = { job: null, certs: {}, course: null, step: 0, step_on: null, set_on: null }); }
+  careerMini(me) { const k = this.careerOf(me), c = this.careerConf(); return k.job ? { job: k.job, bonus: c.on ? c.bonus : 0 } : {}; }
+  careerAvatar(me, job, work) { const c = this.child(me); if (!c.avatar) return; const { job: _j, work: _w, ...rest } = c.avatar; c.avatar = job ? { ...rest, job, ...(work ? { work: 1 } : {}) } : rest; }
+  careerJson(me) {
+    const k = this.careerOf(me), td = iso(new Date()), c = this.child(me);
+    return { conf: this.careerConf(), now: Date.now(), sunday: new Date().getDay() === 0, fruits: c.fruits, work: !!(c.avatar && c.avatar.work), job: k.job, certs: JSON.parse(JSON.stringify(k.certs)), course: k.course, step: k.step,
+      today: !!k.course && k.step_on === td, set_today: k.set_on === td, folks: Object.entries(this.careerDb()).filter(([id, x]) => id !== me && x.job).map(([id, x]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: x.job })).filter((f) => f.name) };
+  }
+  // 직업을 가진 아이가 할 일이 없으면 하나 만든다 (서버는 월~토 아침 6시에 한 번)
+  careerSupply(me) {
+    const k = this.careerOf(me), W = this.worksDb();
+    if (!k.job || new Date().getDay() === 0) return;
+    if (W.breaks.some((b) => b.account === k.job && !b.done && !(W.steps || []).some((x) => x.break === b.id && x.child === me))) return;
+    const S = { wood: ['repair', 'old', ['bn_pool', 'bn_park', 'bn_nbr', 'bn_board', 'bn_race', 'bn_cave', 'bn_home']], power: ['clean', 'dust', ['pv1', 'pv2', 'pv3', 'pv4', 'pv5', 'pv6']], build: ['pave', 'old', ['rd1', 'rd2', 'rd3', 'rd4', 'rd5', 'rd6']], ship: ['scrape', 'barnacle', ['sb_boat', 'sb_ship']], oil: ['refine', 'crude', ['oi1', 'oi2', 'oi3']] }[k.job];
+    if (S) { const sp = S[2].find((x) => !W.breaks.some((b) => b.spot === x && !b.done)); if (sp) W.breaks.push({ id: W.nextId++, spot: sp, account: k.job, kind: S[0], cause: S[1], at: Date.now() }); return; }
+    const p = k.job === 'car' ? 'car' : 'bread', it = this.exportItem(p); if ((W.exports || []).filter((e) => !e.closed && e.product === p).length >= 2) return;
+    W.exports.push({ id: 1 + Math.max(0, ...W.exports.map((e) => e.id)), country: '구름다리 나라', product: p, account: it.account, need: 2, price: it.price, stuff: it.stuff, at: Date.now(), due: Date.now() + 2 * 86400000, closed: null, result: null });
+    this.exportFill(W);
+  }
+  kids_career({ p_token }) { return this.careerJson(this.session(p_token, 'child')); }
+  kids_career_join({ p_token, p_job }) {
+    const me = this.session(p_token, 'child'), k = this.careerOf(me), c = this.careerConf();
+    if (!c.on) fail('CAREER_OFF');
+    if (new Date().getDay() === 0) fail('SUNDAY');
+    if (!CAREER_IDS.includes(p_job)) fail('BAD_ITEM');
+    if (k.course) fail('COURSE_ON');
+    if (k.certs[p_job]) fail('HAVE_CERT');
+    this.pay(this.child(me), c.fee);
+    if (c.fee) this.worksDb().ledger.push({ account: 'village', day: iso(new Date()), kind: 'school', amount: c.fee, qty: 1, item: p_job, child: me });
+    Object.assign(k, { course: p_job, step: 0, step_on: null });
+    return this.careerJson(me);
+  }
+  kids_career_lesson({ p_token, p_step }) {
+    const me = this.session(p_token, 'child'), k = this.careerOf(me), td = iso(new Date());
+    if (!this.careerConf().on) fail('CAREER_OFF');
+    if (new Date().getDay() === 0) fail('SUNDAY');
+    if (!k.course) fail('NO_COURSE');
+    if (k.step_on === td) fail('LESSON_DAY');
+    if (p_step !== k.step + 1) fail('COURSE_STEP');
+    if (p_step < 3) { Object.assign(k, { step: p_step, step_on: td }); return { ...this.careerJson(me), learned: p_step }; }
+    const id = k.course, hired = !k.job;
+    k.certs[id] = { at: td, n: 0 };
+    Object.assign(k, { course: null, step: 0, step_on: null, job: k.job || id });
+    if (hired) this.careerAvatar(me, id, true);
+    return { ...this.careerJson(me), learned: 3, cert: id, hired, avatar: this.child(me).avatar };
+  }
+  kids_career_set({ p_token, p_job }) {
+    const me = this.session(p_token, 'child'), k = this.careerOf(me), td = iso(new Date());
+    if (!this.careerConf().on) fail('CAREER_OFF');
+    if (!k.certs[p_job]) fail('NEED_CERT');
+    if (k.job !== p_job) { if (k.set_on === td) fail('CAREER_DAY'); Object.assign(k, { job: p_job, set_on: td }); const a = this.child(me).avatar; this.careerAvatar(me, p_job, !!(a && a.work)); }
+    return { ...this.careerJson(me), avatar: this.child(me).avatar };
+  }
+  kids_career_wear({ p_token, p_on }) {
+    const me = this.session(p_token, 'child'), k = this.careerOf(me);
+    if (!k.job) fail('NEED_CERT');
+    this.careerAvatar(me, k.job, !!p_on);
+    return { ...this.careerJson(me), avatar: this.child(me).avatar };
+  }
+  // 체험판에서만: 하루가 지난 셈 친다 (다음 수업을 바로 볼 수 있게)
+  kids_career_demo_next({ p_token }) { const me = this.session(p_token, 'child'), k = this.careerOf(me); k.step_on = null; k.set_on = null; return this.careerJson(me); }
+  kids_t_career({ p_token }) {
+    this.session(p_token, 'teacher');
+    return { conf: this.careerConf(), kids: Object.entries(this.careerDb()).filter(([, k]) => k.course || Object.keys(k.certs).length).map(([id, k]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: k.job, certs: k.certs, course: k.course, step: k.step })) };
+  }
+  kids_t_career_set({ p_token, p_on = null, p_fee = null, p_bonus = null }) {
+    this.session(p_token, 'teacher');
+    const bad = (x, hi) => x != null && (!Number.isInteger(x) || x < 0 || x > hi), v = this.villageConf();
+    if (bad(p_on, 1) || bad(p_fee, 50) || bad(p_bonus, 3)) fail('BAD_WORKS');
+    if (p_on != null) v.career_on = p_on;
+    if (p_fee != null) v.career_fee = p_fee;
+    if (p_bonus != null) v.career_bonus = p_bonus;
+    return this.kids_t_career({ p_token });
+  }
   kids_job_done({ p_token, p_job, p_step }) {
     const me = this.session(p_token, 'child'), W = this.worksDb(), c = this.worksConf(), td = iso(new Date());
     if (new Date().getDay() === 0) fail('SUNDAY');
@@ -2332,11 +2416,14 @@ export class DemoBackend {
     W.steps = W.steps || [];
     if (W.steps.some((x) => x.break === b.id && x.child === me)) fail('STEP_MINE');
     if (c.cap <= 0) fail('JOB_PAUSED'); // 2026-12-09: 하루 몇 번 제한은 없다 (한 일에서 한 단계만)
-    W.steps.push({ break: b.id, step: b.step, child: me, wage: c.wage, at: Date.now() });
+    const cr = this.careerMini(me), bonus = cr.job === b.account ? cr.bonus : 0, kc = this.careerOf(me).certs[b.account]; // 자기 직업의 일이면 자격 수당
+    W.steps.push({ break: b.id, step: b.step, child: me, wage: c.wage + bonus, at: Date.now() });
+    if (kc) { kc.n = (kc.n || 0) + 1; Object.assign(cr, { acc: b.account, n: kc.n, up: this.careerConf().levels.includes(kc.n) }); }
     b.step++;
     const fin = b.step >= b.steps;
-    this.child(me).fruits += c.wage;
+    this.child(me).fruits += c.wage + bonus;
     W.ledger.push({ account: b.account, day: td, kind: 'wage', amount: -c.wage, item: b.spot, child: me });
+    if (bonus) W.ledger.push({ account: 'village', day: td, kind: 'wage', amount: -bonus, item: 'career', child: me });
     let ex = null;
     if (fin) {
       Object.assign(b, { done: Date.now(), by: me, wage: c.wage });
@@ -2356,7 +2443,7 @@ export class DemoBackend {
       this.exportFill(W);
     }
     if (b.export) { const e = (W.exports || []).find((x) => x.id === b.export); if (e) ex = { id: e.id, country: e.country, product: e.product, price: e.price, done: W.breaks.filter((x) => x.export === e.id && x.by).length, need: e.need }; }
-    return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage, step: b.step, steps: b.steps, finished: fin, export: ex };
+    return { ...this.worksJson(me), job: b.id, spot: b.spot, kind: b.kind, wage: c.wage + bonus, bonus, career: cr, step: b.step, steps: b.steps, finished: fin, export: ex };
   }
   // 체험판에서만: 센 바람이 불어 벤치 하나가 부서진다 (서버는 대구의 진짜 바람으로 정한다)
   kids_works_demo_storm({ p_token }) {
@@ -3255,6 +3342,7 @@ export class DemoBackend {
     }
     c.avatar = p_avatar;
     c.village_name = name;
+    this.careerAvatar(c.id, this.careerOf(c.id).job, !!(p_avatar && p_avatar.work)); // 직업은 서버가 정한다
     return this.kids_me({ p_token });
   }
   kids_verses({ p_token }) {

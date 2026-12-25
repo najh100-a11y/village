@@ -7,7 +7,7 @@ import { Park, RIDE_IDS, resetLimbs } from './park.js';
 import { Critters, Follower, PET_ITEMS, CARE_SEC } from './critters.js';
 import { WeatherFx } from './weatherfx.js';
 import { Pool, inPool, waterDY, SWIM_Y, swimPose, STROKES, LOUNGER, TUBES, TUBE_Y, tubePose, setTube } from './pool.js';
-import { regionOf, clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onGym, MAP_CENTER, HILL, hillY, OUT_ISLES, outById } from './isles.js';
+import { regionOf, clampWalk, WORLD_CENTER, WORLD_HALF, route, PARK_ISLE, pierPoint, landF, landOldF, landLoop, LAND_BOX, RING_ROAD, AVENUES, DISTRICTS, CAVE_HILL, TOWN_R, onRoad, segDist, walkable, WALK_IN, JETTY, HARBOR, onHarbor, NEW_DISTRICTS, POOL_ISLE, groundY, onFlat, onCafe, onSing, onPhoto, onSchool, onGym, MAP_CENTER, HILL, hillY, OUT_ISLES, outById } from './isles.js';
 import { Portals, crossed, arrival, FAR } from './portals.js';
 import { installBend, setBend, bendOff, keepBend, bendDrop, bendHit, tessellate, BEND_K } from './bend.js';
 import { dressPet, undress } from './petwear.js';
@@ -41,6 +41,8 @@ import { Getbol, makeHomi } from './getbol.js';
 import { buildCafe, makeCup } from './cafeisle.js';
 import { buildSingRoom } from './singroom.js';
 import { buildPhotoStudio } from './photoisle.js';
+import { buildSchool } from './schoolisle.js';
+import { JOB_ICON } from './career-data.js';
 import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
 import { buildSwimBeach, swimBeachPoints } from './swimbeach.js';
@@ -522,6 +524,7 @@ export class Village {
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
+    this.school = buildSchool(this, { signMesh }); // 진숲 직업학교 (주유소 북쪽, 2026-12-25)
     this.hillIsle = buildHillIsle(this, { signMesh }); // 진숲 언덕, 말씀 계단, 야곱의 사닥다리 (북북동쪽 큰길 끝, 2026-12-22)
     buildSwimBeach(this, { signMesh }); // 진숲 해수욕장 (놀이동산과 바닷가 마을 사이, 2026-12-22)
     this.gym = buildGym(this, { signMesh }); // 진숲 체육관 (언덕 서쪽 옆, 2026-12-22)
@@ -992,7 +995,7 @@ export class Village {
     const ND = DISTRICTS.filter((d) => NEW_DISTRICTS.includes(d.id)), NA = AVENUES.filter((a) => NEW_DISTRICTS.includes(a.id));
     // 마을 일터(2026-12-08)와 새 회사 셋(자동차 공장, 건설 사무실과 공사 마당) 자리도 같은 방법으로 비운다
     // 진숲 쉼터(2026-12-15) 데크와 둘레, 진숲 노래방과 네컷 사진관(2026-12-16) 자리도 같은 방법으로 비운다
-    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad) || onSing(x, z, 1.4 + pad) || onPhoto(x, z, 1.4 + pad) || onGym(x, z, 1.4 + pad) || onOil(x, z, 0.8 + pad) || nearOutDoor(x, z, pad);
+    const onField = (x, z, pad) => ND.some((d) => Math.hypot(x - d.I.x, z - d.I.z) < d.I.r + 1.9 + pad) || NA.some((a) => segDist(x, z, a.x0, a.z0, a.x1, a.z1) < a.hw + 2.2 + pad) || onWorks(x, z, 0.6 + pad) || onFirms(x, z, 0.6 + pad) || onCafe(x, z, 1.6 + pad) || onSing(x, z, 1.4 + pad) || onPhoto(x, z, 1.4 + pad) || onSchool(x, z, 1.4 + pad) || onGym(x, z, 1.4 + pad) || onOil(x, z, 0.8 + pad) || nearOutDoor(x, z, pad);
     const free = (x, z, pad) => {
       if (landOldF(x, z) > -3.0 - pad * 0.5) return false;
       if (Math.hypot(x, z) < RING_ROAD.r + RING_ROAD.hw + 2.4 + pad) return false;
@@ -3413,6 +3416,7 @@ export class Village {
       this.scene.add(this.player.root);
     } else {
       this.player.setData(data);
+      this.drawMyTag(); // 직업이 바뀌면 이름표의 그림도
     }
   }
 
@@ -3429,7 +3433,7 @@ export class Village {
     this.remotes.set(id, r);
     return r;
   }
-  drawRemoteTag(r) { r.tag.textContent = r.act ? `${r.act} ${r.name}` : r.swim ? `🏊 ${r.name}` : r.name; }
+  drawRemoteTag(r) { const jb = r.av && r.av.data && JOB_ICON[r.av.data.job]; r.tag.textContent = r.act ? `${r.act} ${r.name}` : r.swim ? `🏊 ${r.name}` : jb ? `${jb} ${r.name}` : r.name; } // 직업이 있으면 이름 앞에 직업 그림
   setRemoteActivity(id, icon, act = '', seat = -1) {
     const r = this.remotes.get(id);
     if (!r) return;
@@ -3717,8 +3721,14 @@ export class Village {
   // 내 머리 위 이름표
   setMyName(name, teacher = false) {
     if (!this.myTag) this.myTag = this.makeLabel(name || '', 'kv-tag kv-me home-ok');
-    this.myTag.textContent = name || '';
+    this.myName = name || '';
+    this.drawMyTag();
     this.myTag.classList.toggle('kv-teacher', !!teacher);
+  }
+  drawMyTag() {
+    if (!this.myTag) return;
+    const jb = this.player && this.player.data && JOB_ICON[this.player.data.job];
+    this.myTag.textContent = this.myName ? `${jb ? jb + ' ' : ''}${this.myName}` : '';
   }
   // 내 집 안에 있을 때 친구들에게는 마을 '내 집' 문 앞(이웃 마을에서 들어갔으면 그 집 앞)에 있는 것으로 보인다
   homeSpot() { return this.homeBack || this.homeDoor; }

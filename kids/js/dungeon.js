@@ -164,7 +164,7 @@ export function createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, 
   }
   function makeMe() {
     const mine = getMe ? getMe() : null;
-    me.av = new Avatar(normalizeAvatar({ ...((mine && mine.avatar) || {}), hat: 'none' })); // 투구를 쓰려고 모자는 벗는다
+    me.av = new Avatar(normalizeAvatar({ ...((mine && mine.avatar) || {}), hat: 'none', work: 0 })); // 투구를 쓰려고 모자는 벗는다
     me.dress = dressAvatar(me.av);
     me.av.pose = poseFn(me);
     me.av.root.traverse((m) => { if (m.isMesh) m.castShadow = true; });
@@ -186,7 +186,7 @@ export function createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, 
     if (!id || id === meId()) return null;
     if (remotes.has(id)) return remotes.get(id);
     const p = getPerson ? getPerson(id) : null;
-    const av = new Avatar(normalizeAvatar({ ...((p && p.avatar) || {}), hat: 'none' }));
+    const av = new Avatar(normalizeAvatar({ ...((p && p.avatar) || {}), hat: 'none', work: 0 }));
     cave.scene.add(av.root);
     const r = { id, av, dress: dressAvatar(av), tag: ui.label(nameOf(id)), target: V(), rot: NORTH, act: '', actT: 0, fallen: false, h: 3, dr: 0, d: 0, k: -1, c: 0, robe: 0, bot: R.bots.has(id), at: performance.now() };
     r.tag.classList.add('dg-name');

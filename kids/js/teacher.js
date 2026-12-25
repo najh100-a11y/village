@@ -1,5 +1,6 @@
 // 진숲 어린이 마을 — 선생님 화면
 import { rpc, message, DEMO, store } from './api.js';
+import { CAREERS } from './career-data.js';
 import { h, showImage } from './ui.js';
 import { drawFaceIcon, normalizeAvatar } from './face.js';
 import { HOME_ITEMS, HARVEST, SPACES, XMAS_SET } from './homeitems.js';
@@ -219,7 +220,8 @@ async function refresh() {
     rpc('kids_t_food', { p_token: token }).catch(() => null),
     rpc('kids_t_stocks', { p_token: token }).catch(() => null),
     rpc('kids_t_store', { p_token: token }).catch(() => null),
-  ]).then((r) => { storeData = r[18]; stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
+    rpc('kids_t_career', { p_token: token }).catch(() => null),
+  ]).then((r) => { careerData = r[19]; storeData = r[18]; stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
   signup = su;
   data = o;
   weeks = w || [];
@@ -390,6 +392,7 @@ async function reloadVillage() {
   bankData = await rpc('kids_t_bank', { p_token: token }).catch(() => bankData);
   stockData = await rpc('kids_t_stocks', { p_token: token }).catch(() => stockData);
   storeData = await rpc('kids_t_store', { p_token: token }).catch(() => storeData);
+  careerData = await rpc('kids_t_career', { p_token: token }).catch(() => careerData);
   [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData, seaData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
     rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData), rpc('kids_t_sea', { p_token: token }).catch(() => seaData)]);
@@ -408,6 +411,7 @@ function renderVillage() {
   renderField();
   renderWorks();
   renderStores();
+  renderCareer();
   renderAir();
   renderSea();
   renderFood();
@@ -837,7 +841,7 @@ function renderField() {
 let worksData = null;
 const WORKS_CHOICES = { wage: [1, 2, 3, 4, 5], cap: [0, 3], tax: [0, 5, 10, 15, 20] }; // cap (2026-12-09): 0 일 쉬기, 그 밖은 제한 없이 일하기
 const WORKS_ACC = { village: '마을 살림', wood: '진숲 목공소', power: '진숲 전력', air: '진숲 비행장', car: '진숲 자동차', build: '진숲 건설', ship: '진숲 조선소', bake: '진숲 빵집', oil: '진숲 정유' };
-const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값', export: '수출 대금', div: '주주 배당' };
+const WORKS_KIND = { seed: '처음 밑천', tax: '세금', sale: '판 값', fee: '고친 값·운임', power: '전기 값', wage: '품삯', give: '나눔 통장', fix: '바깥 기술자', rent: '빌려준 값', stuff: '재료 값', export: '수출 대금', div: '주주 배당', school: '직업학교 수업료' };
 function renderWorks() {
   const box = $('#worksBox');
   if (!box) return;
@@ -915,6 +919,28 @@ function renderStores() {
       h('div', { class: 'reward-sels' }, sel('on', '장터', [1, 0], c.on === false ? 0 : 1, (x) => (x ? '열기' : '쉬기')), sel('cap', '하루에 버는 열매', [5, 8, 10, 15, 20], c.cap, (x) => `하루 ${x}개까지`))),
     s.stores.length ? h('table', { class: 'bank-kids wrap1' }, h('thead', {}, h('tr', {}, ...['가게', '투자', '오늘', '7일', '모두', '금고', '물건'].map((x) => h('th', {}, x)))),
       h('tbody', {}, s.stores.map((x) => h('tr', {}, h('td', {}, `${x.name || '이름 없음'}네 ${STORE_KIND[x.kind] || x.kind} (${x.lot}번 터, ${x.level}단계, 꾸밈 ${x.pts}점)`), ...[x.spent, x.today, x.week, x.total, x.till, x.stock].map((n) => h('td', {}, String(n))))))) : h('p', { class: 'note' }, '아직 가게를 차린 아이가 없어요.'));
+}
+
+// 진숲 직업학교: 켜고 끄기, 수업료, 자격 수당, 아이마다 다니는 과정과 자격증 (서버 kids_t_career*. 2026-12-25)
+let careerData = null;
+function renderCareer() {
+  const box = $('#careerBox');
+  if (!box) return;
+  const s = careerData;
+  if (!s || !s.conf) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = s.conf, sel = (key, label, list, cur, fmt) => {
+    const L = list.includes(cur) ? list : [...list, cur].sort((x, y) => x - y), el = h('select', { 'aria-label': label }, L.map((x) => h('option', { value: String(x), selected: x === cur }, fmt(x))));
+    el.addEventListener('change', async () => { el.disabled = true; try { careerData = await call('kids_t_career_set', { [`p_${key}`]: Number(el.value) }); toast(`${label}: ${fmt(Number(el.value))}`); } catch (e) { el.disabled = false; el.value = String(cur); return; } renderCareer(); });
+    return el;
+  };
+  const nm = (id) => (CAREERS[id] ? `${CAREERS[id].icon} ${CAREERS[id].name}` : id || '-');
+  box.replaceChildren(h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🏫 진숲 직업학교'),
+    h('p', { class: 'note' }, `아이가 직업 하나를 골라 수업료 열매 ${c.fee}개를 내면 사흘 동안 하루에 하나씩 배우기, 실습, 시험을 거쳐 자격증을 받아요. 주일에는 쉬어요. 자기 직업의 회사에서 일하면 품삯에 자격 수당 열매 ${c.bonus}개를 더 받는데, 이 수당은 마을 살림 통장이 내고 직업마다 같아요. 수업료는 마을 살림 통장에 들어가요. 자격증이 없는 아이도 예전처럼 마을 일을 할 수 있어요.`)),
+    h('div', { class: 'village-row' }, h('div', {}, h('h3', { style: 'margin:0' }, '수업료와 수당'), h('p', { class: 'note' }, `자격증을 딴 뒤 그 회사 일을 ${c.levels[0]}번 하면 숙련공, ${c.levels[1]}번 하면 장인이 돼요.`)),
+      h('div', { class: 'reward-sels' }, sel('on', '직업학교', [1, 0], c.on === false ? 0 : 1, (x) => (x ? '열기' : '쉬기')), sel('fee', '수업료', [0, 5, 10, 15, 20, 30], c.fee, (x) => `수업료 ${x}개`), sel('bonus', '자격 수당', [0, 1, 2, 3], c.bonus, (x) => (x ? `수당 ${x}개` : '수당 없음')))),
+    s.kids.length ? h('table', { class: 'bank-kids wrap1' }, h('thead', {}, h('tr', {}, ...['아이', '지금 직업', '다니는 과정', '자격증(일한 횟수)'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, s.kids.map((k) => h('tr', {}, h('td', {}, k.name || '이름 없음'), h('td', {}, k.job ? nm(k.job) : '-'), h('td', {}, k.course ? `${nm(k.course)} (${k.step}/3)` : '-'), h('td', {}, Object.entries(k.certs || {}).map(([id, x]) => `${nm(id)} ${x.n || 0}번`).join(', ') || '-'))))) : h('p', { class: 'note' }, '아직 직업학교에 다니는 아이가 없어요.'));
 }
 
 // 진숲 비행장: 빌리는 값과 시간, 열고 닫기, 이번 주 비행, 비행기 가진 아이, 고리 코스 기록 (서버 kids_t_air*. 2026-12-08)
