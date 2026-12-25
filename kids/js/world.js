@@ -99,7 +99,8 @@ const WALK_SPEED = 5.2, RUN_SPEED = 8.6;
 // 밖에서 보는 시점 세 단계 (2026-12-24): e 처음 각도(40도)에 더할 각도, d 거리 배율, a 주민 앞을 더 보는 거리, k 땅이 휘는 세기 배율.
 // 0 낮게(27도, 하늘과 지평선이 크게 보인다), 1 보통(37도), 2 위에서(63도, 땅이 거의 평평하다)
 const TILTS = [{ e: -0.23, d: 0.86, a: 2.2, k: 1 }, { e: -0.055, d: 0.94, a: 3.0, k: 1 }, { e: 0.4, d: 1.0, a: 1.2, k: 0.35 }];
-const STICK_R = 52; // 끌어서 걷기 손잡이 반지름 (px)
+const CALM = matchMedia('(prefers-reduced-motion: reduce)'); // 기기에서 '동작 줄이기'를 켜면 화면이 저절로 돌지 않는다
+const STICK_R = 56, STICK_ZONE = 96; // 걷기 손잡이 반지름, 손잡이 가운데에서 이만큼 안(화면 왼쪽 아래 구석까지)을 누르면 손잡이를 잡은 것으로 본다 (px)
 const SKY_WHITE = new THREE.Color('#FFFFFF');
 const TILT_HOME = { e: 0, d: 1, a: 3.2, k: 0 };
 // 선베드에 누운 자세: 낮은 등받이에 기대 다리를 뻗고 두 손은 배 위에 모은다.
@@ -4036,69 +4037,63 @@ export class Village {
   // ---------- 입력 ----------
   bindInput() {
     const el = this.canvas;
+    // 손가락마다 하는 일이 정해져 있어서, 한 손으로 걸으면서 다른 손으로 둘러볼 수 있다 (2026-12-25, 목사님과 건의함 161~163번)
+    //   stick: 왼쪽 아래 손잡이를 누른 손가락. 걷는다
+    //   나머지: 밀면 둘러보고(하나든 둘이든, 둘을 비틀어도), 짧게 누르면 그곳으로 가거나 고른다
+    // 두 손가락을 벌리거나 오므려 크게 보는 것은 놀이 안에서만 된다. 마을과 집에서는 돌리다가 자꾸 커져서 뺐고, 대신 '가까이', '멀리' 단추를 쓴다
     const pointers = new Map();
-    let down = null, pinch = null, rot = null;
-    // 한 손가락(마우스)으로 끌면 빙글 돌리고, 두 손가락으로 벌리거나 오므리면 가까이·멀리, 비틀면 돌린다
+    let pair = null, axis = '', pull = { x: 0, y: 0 };
+    const looks = () => [...pointers.values()].filter((q) => !q.stick);
     const gameOwnsDrag = () => this.mode === 'game' && this.game && this.game.ownsDrag && this.game.ownsDrag();
     const toGame = (type, e) => { if (this.mode === 'game' && this.game && this.game.onPointer) this.game.onPointer(type, e.clientX, e.clientY, e); };
+    // 밀어서 둘러보기. 밖에서는 처음 민 쪽(옆이나 위아래)만 따라서, 옆으로 돌리다가 보는 높이가 바뀌지 않는다
+    const lookBy = (dx, dy, turn = 0) => {
+      if (this.isMapView()) return; // 지도 보기는 늘 북쪽이 위
+      this.rotating = true;
+      if (!this.roaming()) { this.spin(-dx * 0.0085 - turn); this.addElev(dy * 0.006); return; }
+      pull.x += Math.abs(dx) + Math.abs(turn) * 120; pull.y += Math.abs(dy);
+      if (!axis && pull.x + pull.y > 10) axis = pull.y > pull.x * 1.5 ? 'y' : 'x';
+      if (axis === 'y') this.addElev(dy * 0.0025); else if (axis === 'x') this.spin(-dx * 0.0085 - turn);
+    };
     el.addEventListener('pointerdown', (e) => {
       toGame('down', e);
       if (this.mode === 'game') el.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), rot: e.button === 2 || !this.stickOk() };
-      if (pointers.size === 2) {
-        const [a, b] = [...pointers.values()];
-        const v = this.viewNow();
-        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: v ? v.zoom : 1, a: Math.atan2(b.y - a.y, b.x - a.x) };
-        down = null;
-        rot = null;
-        this.endStick();
-      }
+      const q = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), stick: false, moved: e.button > 0 };
+      pointers.set(e.pointerId, q);
+      const at = e.pointerType !== 'mouse' && !this.stick && this.stickOk() && this.on.stickHome ? this.on.stickHome() : null;
+      if (at && q.x < at.x + STICK_ZONE && q.y > at.y - STICK_ZONE) { q.stick = true; this.startStick(at.x, at.y); this.moveStick(q.x, q.y); return; }
+      const L = looks();
+      pair = null;
+      if (L.length === 2) { const [a, b] = L, v = this.viewNow(); pair = { d: Math.hypot(a.x - b.x, a.y - b.y), z: v ? v.zoom : 1, a: Math.atan2(b.y - a.y, b.x - a.x) }; a.moved = b.moved = true; }
     });
-    el.addEventListener('contextmenu', (e) => e.preventDefault()); // 오른쪽 단추로 끌면 둘러본다
+    el.addEventListener('contextmenu', (e) => e.preventDefault()); // 오른쪽 단추로 끌어도 둘러본다
     el.addEventListener('pointermove', (e) => {
-      if (!pointers.has(e.pointerId)) return;
+      const q = pointers.get(e.pointerId);
+      if (!q) return;
       toGame('move', e);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const v = this.viewNow();
-      if (!v) return;
-      if (pinch && pointers.size === 2) {
-        const [a, b] = [...pointers.values()];
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
-        this.setZoom(pinch.z * (pinch.d / Math.max(1, d)));
-        const my = (a.y + b.y) / 2; // 두 손가락을 함께 위아래로 끌면 시점 높이
-        if (pinch.my != null && this.roaming()) this.addElev((my - pinch.my) * 0.003);
-        pinch.my = my;
-        const ang = Math.atan2(b.y - a.y, b.x - a.x);
-        let da = ang - pinch.a;
-        if (da > Math.PI) da -= Math.PI * 2;
-        if (da < -Math.PI) da += Math.PI * 2;
-        v.yaw -= da;
-        pinch.a = ang;
-        this.rotating = true;
-        this.viewChanged();
-      } else if (pointers.size === 1 && down) {
-        if (!rot && !this.stick && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12 && !gameOwnsDrag()) { if (down.rot) rot = { x: e.clientX, y: e.clientY }; else this.startStick(down.x, down.y); }
-        if (this.stick) this.moveStick(e.clientX, e.clientY);
-        else if (rot) {
-          v.yaw -= (e.clientX - rot.x) * 0.0085;
-          this.addElev((e.clientY - rot.y) * 0.006);
-          rot = { x: e.clientX, y: e.clientY };
-          this.rotating = true;
-          this.viewChanged();
-        }
+      if (q.stick) { this.moveStick(e.clientX, e.clientY); return; }
+      if (!q.moved) { // 조금 떨린 것은 누른 것으로 본다
+        if (Math.hypot(e.clientX - q.x0, e.clientY - q.y0) <= 12 || gameOwnsDrag()) return;
+        q.moved = true; q.x = e.clientX; q.y = e.clientY;
+        return;
       }
+      const dx = e.clientX - q.x, dy = e.clientY - q.y;
+      q.x = e.clientX; q.y = e.clientY;
+      const L = looks(), v = this.viewNow();
+      if (!v || L.length > 2) return;
+      if (L.length === 1) { if (!gameOwnsDrag()) lookBy(dx, dy); return; }
+      const [a, b] = L, ang = Math.atan2(b.y - a.y, b.x - a.x), da = wrapAng(ang - pair.a);
+      pair.a = ang;
+      if (this.mode === 'game') { this.setZoom(pair.z * (pair.d / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)))); this.rotating = true; this.spin(-da); } else lookBy(dx / 2, dy / 2, da);
     });
     const up = (e) => {
       toGame('up', e);
-      pointers.delete(e.pointerId);
-      if (pointers.size < 2) pinch = null;
-      if (down && e.type === 'pointerup' && !rot && !this.stick) {
-        const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-        if (moved < 12 && performance.now() - down.t < 600) this.tap(e.clientX, e.clientY);
-      }
-      this.endStick();
-      if (!pointers.size) { down = null; rot = null; this.rotating = false; }
+      const q = pointers.get(e.pointerId);
+      if (!pointers.delete(e.pointerId)) return;
+      if (q.stick) { this.endStick(); return; }
+      pair = null;
+      if (!looks().length) { this.rotating = false; axis = ''; pull = { x: 0, y: 0 }; this.tiltPull = 0; }
+      if (e.type === 'pointerup' && !q.moved && !this.stick && performance.now() - q.t < 600) this.tap(e.clientX, e.clientY);
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
@@ -4137,9 +4132,9 @@ export class Village {
     window.addEventListener('keydown', (e) => { if (e.key === 'Shift') this.shiftRun = true; });
   }
 
-  // ---------- 끌어서 걷기 (2026-12-24) ----------
-  // 화면 아무 데나 누른 채 끌면 그 자리에 둥근 손잡이가 생기고, 끈 쪽으로 걷는다. 조금 끌면 천천히, 테두리 밖까지 끌면 달린다.
-  // 짧게 누르면 예전처럼 그곳으로 걸어가거나 물건을 고른다. 둘러보기(돌리기)는 두 손가락이나 마우스 오른쪽 단추로 한다
+  // ---------- 걷기 손잡이 ----------
+  // 손가락 기기의 왼쪽 아래에 붙박이로 있다. 누른 채 민 쪽으로 걷는다. 조금 밀면 천천히, 테두리 밖까지 밀면 달린다. 멀리 밀어도 손잡이는 따라오지 않는다.
+  // 12월 24일에는 화면 아무 데나 끌면 그 자리에 손잡이가 생겼는데, 둘러보기가 두 손가락으로 밀려나 불편해서 12월 25일에 고정했다
   stickOk() { return this.mode === 'play' && !this.paused && !!this.player && !document.body.classList.contains('home-editing') && !document.body.classList.contains('home-looking') && !(this.mapT > 0.05); }
   startStick(x, y) {
     if (!this.stickOk()) return;
@@ -4155,7 +4150,6 @@ export class Village {
     st.m = d < 9 ? 0 : Math.min(1, 0.35 + (0.65 * (d - 9)) / (R - 9));
     st.x = dx / d; st.y = dy / d;
     st.run = d > R * 1.45;
-    if (d > R * 2.1) { st.x0 = x - st.x * R * 2.1; st.y0 = y - st.y * R * 2.1; } // 멀리 끌면 손잡이가 따라온다
     if (st.m > 0) { this.keys.add('stick'); this.target = null; } else this.keys.delete('stick');
     if (this.on.onStick) this.on.onStick('move', st.x0, st.y0, st.x * Math.min(d, R), st.y * Math.min(d, R), st.run && !this.hungry);
   }
@@ -4227,10 +4221,29 @@ export class Village {
   }
   // ---------- 밖에서 보는 시점 (2026-12-24) ----------
   // 동물 마을 게임처럼 밖에서는 남쪽에서 북쪽을 보고, 위아래는 세 단계로 고른다 (TILTS).
-  // 옆으로는 시점 돌리기 단추(자판 Z·X)로 45도씩 돌린다 (2026-12-25, 건의함 158·159번. 목사님 결정). 돌린 방향(turnBase)은 걸어도, 문을 지나도 그대로고 '처음 시점'으로 되돌린다.
-  // 두 손가락으로 비틀거나 마우스 오른쪽 단추로 끌면 잠깐 둘러보고, 걷기 시작하면 돌려 둔 방향으로 돌아온다. 집 안에서는 예전처럼 돌려 본다
+  // 옆으로는 화면을 밀어서 마음대로 돌린다(자판 Z·X는 45도씩). 돌린 방향(turnBase)은 걸어도, 문을 지나도 그대로고 '처음 시점'으로 되돌린다 (2026-12-25)
   roaming() { return this.mode === 'play' && !this.atHome; }
-  // 시점 돌리기: dir 1이면 오른쪽을, -1이면 왼쪽을 본다. 비틀어 둔 화면이면 가장 가까운 눈금에서 한 칸
+  // 화면을 밀어서 돌린다
+  spin(d) {
+    const v = this.viewNow();
+    if (!v || !d) return;
+    v.yaw += d;
+    if (this.roaming()) { v.yaw = this.turnBase = wrapAng(v.yaw); this.turnGoal = null; }
+    this.viewChanged();
+  }
+  // 걸으면 화면이 주민이 가는 쪽으로 부드럽게 따라 돈다 (2026-12-25, 목사님 생각). 옆으로 갈수록 빨리 돌고, 앞으로 갈 때와 화면 쪽으로 걸어 나올 때는 거의 돌지 않는다.
+  // 손으로 둘러보는 동안과 그 뒤 2초는 따라 돌지 않는다. 조금 걷다 마는 것에는 움직이지 않게 천천히 시작한다
+  followTick(dt, moving, head) {
+    this.followHold = this.rotating ? 2 : Math.max(0, (this.followHold || 0) - dt);
+    const on = moving && this.roaming() && !this.followHold && this.turnGoal == null && !(this.mapT > 0.05) && !CALM.matches;
+    this.followK = on ? Math.min(1, (this.followK || 0) + dt * 1.2) : 0;
+    if (!on) return;
+    const v = this.view.play, d = wrapAng(head - v.yaw - Math.PI), was = this.isDefaultView();
+    if (Math.abs(d) < 0.05) return;
+    v.yaw = this.turnBase = wrapAng(v.yaw + Math.sin(d) * dt * this.followK * (this.ride ? 1.3 : this.keys.size ? 0.6 : 1.1)); // 손잡이를 옆으로만 밀면 빙 돌게 되므로 천천히, 누른 곳으로 걸어갈 때는 조금 빨리
+    if (was !== this.isDefaultView()) this.viewChanged();
+  }
+  // 자판으로 돌리기: dir 1이면 오른쪽을, -1이면 왼쪽을 본다. 밀어서 돌려 둔 화면이면 가장 가까운 눈금에서 한 칸
   turnView(dir) {
     if (!this.roaming() || !this.player) return;
     const s = Math.PI / 4, v = this.view.play, from = this.turnGoal != null ? this.turnGoal : v.yaw;
@@ -5421,9 +5434,8 @@ export class Village {
     this.game = ctrl;
     this.mode = 'game';
     this.endStick();
-    this.spd = 0; this.headYaw = null; this.lean = 0; this.goT = -1;
+    this.spd = 0; this.headYaw = null; this.lean = 0;
     if (this.player) this.player.root.rotation.z = 0;
-    if (this.striding) { this.striding = false; if (this.on.onStride) this.on.onStride(false); }
     this.view.game = { yaw: 0, elev: 0, zoom: 1 };
     this.viewChanged();
     this.target = null;
@@ -5468,7 +5480,8 @@ export class Village {
 
   setPaused(p) {
     this.paused = p;
-    if (!p) this.clock.getDelta();
+    if (p) this.endStick(); // 손잡이를 잡은 채 창을 열면 걸음을 멈춘다
+    else this.clock.getDelta();
   }
 
   loop() {
@@ -5926,12 +5939,6 @@ export class Village {
         }
       }
       if (moving && this.on.onMove) this.on.onMove();
-      const base = this.turnBase || 0;
-      if (moving && !this.atHome && !this.rotating && this.turnGoal == null && this.view.play.yaw !== base) { // 둘러보던 화면은 걷기 시작하면 돌려 둔 방향(처음에는 북쪽)으로
-        const y = wrapAng(this.view.play.yaw - base);
-        this.view.play.yaw = Math.abs(y) < 0.01 ? base : base + y * Math.exp(-dt * 2.6);
-        if (this.view.play.yaw === base) this.viewChanged();
-      }
     } else if (this.spd > 0.5 && this.headYaw != null) {
       // 손을 떼면 한 걸음 미끄러지듯 멈춘다 (탈것은 조금 더)
       this.spd *= Math.exp(-dt * (this.ride ? 4.2 : 13));
@@ -5941,6 +5948,7 @@ export class Village {
       this.resolve(p);
       moved = this.ride ? b4 : 0;
     } else { this.spd = 0; this.headYaw = null; }
+    this.followTick(dt, moving, pl.root.rotation.y);
     this.strideTick(dt, moving, pl, p, yaw0);
     // 도착해서 앉거나 누웠으면 그 자리 높이를 그대로 둔다 (물 높이 맞추기를 건너뛴다)
     if (this.sitting) { pl.update(dt, false); return; }
@@ -6001,15 +6009,11 @@ export class Village {
   }
 
   // 걷는 모습 다듬기 (2026-12-24): 돌 때 몸이 안쪽으로 살짝 기울고, 달리면 발밑에 흙먼지가 폴폴 난다.
-  // 걷는 동안에는 화면 단추가 물러나도록 알린다 (on.onStride)
   strideTick(dt, moving, pl, p, yaw0) {
     const turnV = wrapAng(pl.root.rotation.y - yaw0) / Math.max(dt, 1e-3);
     const lean = moving && !this.swim && !this.atHome ? Math.max(-0.13, Math.min(0.13, -turnV * (this.ride ? 0.05 : 0.022) * Math.min(1, (this.spd || 0) / 6))) : 0;
     this.lean = (this.lean || 0) + (lean - (this.lean || 0)) * Math.min(1, dt * 9);
     pl.root.rotation.z = Math.abs(this.lean) < 0.002 ? 0 : this.lean;
-    this.goT = moving ? Math.min(2, Math.max(0, this.goT || 0) + dt) : Math.max(-2, Math.min(0, this.goT || 0) - dt);
-    const on = this.striding ? this.goT > -0.35 : this.goT > 0.45;
-    if (on !== !!this.striding) { this.striding = on; if (this.on.onStride) this.on.onStride(on); }
     // 흙먼지
     if (moving && !this.ride && !this.swim && !this.atHome && this.isRunning() && groundY(p.x, p.z) > -0.05) {
       this.dustT = (this.dustT || 0) - dt;

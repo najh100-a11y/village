@@ -184,8 +184,8 @@ async function boot() {
     onTubeBump: () => sfx.boing(),
     onSwim: (on) => onSwim(on),
     onRide: (n, why) => onRide(n, why),
-    onStick: (k, x, y, dx, dy, run) => drawStick(k, x, y, dx, dy, run), // 끌어서 걷기 손잡이
-    onStride: (on) => document.body.classList.toggle('strolling', on), // 걷는 동안 화면 단추가 물러난다
+    onStick: (k, x, y, dx, dy, run) => drawStick(k, x, y, dx, dy, run), // 걷기 손잡이
+    stickHome: () => { const r = $('#stick').getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, // 손잡이 가운데 (감춰져 있으면 null)
     onTilt: (i) => { store.set('tilt', String(i)); drawTilt(i); },
     onWarp: (zone, go) => { if (zone === 'market' && store_) store_.load().catch(() => {}); warpCurtain(zone, go); }, // 구역 문: 화면을 덮고 옮긴 뒤 걷는다
     onWarpIn: (zone) => { if (zone === 'market' && store_) store_.load().catch(() => {}); warpCurtain(zone, null); }, // 함께 탄 관광버스가 구역 문을 지났다
@@ -437,8 +437,6 @@ function bindUi() {
   $('#btnZoomOut').addEventListener('click', () => village.zoomStep(1));
   $('#btnMap').addEventListener('click', () => village.toggleMap());
   $('#btnTilt').addEventListener('click', () => { sfx.pop(); village.nextTilt(); toast(['낮은 시점이에요. 하늘과 지평선이 보여요.', '보통 시점이에요.', '위에서 내려다보는 시점이에요.'][village.tilt], 1500); });
-  $('#btnTurnL').addEventListener('click', () => { sfx.pop(); village.turnView(-1); });
-  $('#btnTurnR').addEventListener('click', () => { sfx.pop(); village.turnView(1); });
   $('#btnGuide').addEventListener('click', () => {
     $('#btnGuide').classList.remove('fresh');
     try { localStorage.setItem('kv.guideSeen', '1'); } catch (e) { /* 그대로 */ }
@@ -896,6 +894,7 @@ function setupPad() {
   });
   $('#btnRope').addEventListener('contextmenu', (e) => e.preventDefault());
   setupTidy();
+  setupSecondTap();
   const jump = $('#btnJump');
   jump.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -907,6 +906,22 @@ function setupPad() {
   jump.addEventListener('pointercancel', up);
   jump.addEventListener('pointerleave', up);
   jump.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+// 걷기 손잡이를 잡은 채 다른 손가락으로 단추를 누를 때: 브라우저는 두 번째 손가락에 click을 만들어 주지 않아서 대신 누른다
+function setupSecondTap() {
+  const held = new Map();
+  let last = null;
+  const btnAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest('button'); };
+  document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !e.isPrimary && village && village.stick) { const b = e.target.closest('button'); if (b) held.set(e.pointerId, b); } }, true);
+  document.addEventListener('pointerup', (e) => {
+    const b = held.get(e.pointerId);
+    if (!held.delete(e.pointerId) || b.disabled || btnAt(e) !== b) return;
+    b.click();
+    last = { b, t: performance.now() };
+  }, true);
+  document.addEventListener('pointercancel', (e) => held.delete(e.pointerId), true);
+  // 어떤 브라우저가 click도 따로 만들어 주면 두 번 눌리지 않게 그것은 버린다
+  document.addEventListener('click', (e) => { if (e.isTrusted && last && last.b.contains(e.target) && performance.now() - last.t < 500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
 // 새벽 동굴: 하나님의 전신갑주를 입고 들어가는 동굴 (놀이 마당처럼 그날 말씀 활동을 해야 열린다)
 async function openDungeon() {
@@ -1038,7 +1053,7 @@ async function enterVillage(greet) {
   drawClock();
   village.setTilt(/^[012]$/.test(String(store.get('tilt'))) ? +store.get('tilt') : 1);
   if (greet) {
-    if (document.documentElement.classList.contains('touch')) $('#hint').textContent = document.body.classList.contains('tidy') ? '화면을 누른 채 끌면 걸어요 · 멀리 끌면 달려요' : '화면을 누른 채 끌면 걸어요 · 멀리 끌면 달려요 · 가고 싶은 곳을 눌러도 가요';
+    if (document.documentElement.classList.contains('touch')) $('#hint').textContent = document.body.classList.contains('tidy') ? '왼쪽 아래 손잡이로 걸어요 · 화면을 밀면 둘러봐요' : '왼쪽 아래 손잡이로 걸어요 · 화면을 밀면 둘러봐요 · 가고 싶은 곳을 눌러도 가요';
     $('#hint').hidden = false;
     $('#hint').classList.remove('gone');
     hintShown = true;
@@ -1573,7 +1588,7 @@ function warpCurtain(zone, go, name = '') {
 // 덮일 때까지 기다린다 (집에 들어가고 나올 때). 부른 쪽이 곧바로 장면을 바꾸면 그 뒤에 저절로 걷힌다
 function coverScreen(zone, name = '') { return new Promise((ok) => warpCurtain(zone, ok, name)); }
 
-// ---------- 끌어서 걷기 손잡이, 시점 단추, 시계 (2026-12-24) ----------
+// ---------- 걷기 손잡이, 시점 단추, 시계 (2026-12-24) ----------
 function drawStick(k, x, y, dx = 0, dy = 0, run = false) {
   const el = $('#stick');
   if (k === 'end') { el.classList.remove('on', 'run'); el.style.left = el.style.top = ''; el.firstElementChild.style.transform = ''; return; }
@@ -2872,11 +2887,11 @@ function showNews() {
   news.unshift(['gym1222', "새 소식! 진숲 언덕 옆에 진숲 체육관이 생겼어요. 러닝머신, 역기, 아령, 오래 매달리기, 권투 연습을 해 봐요. 비 오는 날에도 달릴 수 있어요!"]);
   if (state.features.bakery) news.unshift(['menu1222', "새 소식! 진숲 빵집에 빵 말고 다른 먹을거리가 생겼어요. 주먹밥, 호박죽, 과일 샌드위치를 골라 먹어요. 주먹밥은 열매 1개예요!"]);
   news.unshift(['beach1222', "새 소식! 놀이동산과 바닷가 마을 사이에 진숲 해수욕장이 생겼어요. 모래밭을 지나 바다로 걸어 들어가 헤엄치고 튜브도 타요."]);
-  news.unshift(['walk1224', '새 소식! 마을을 다니는 방법이 새로워졌어요. 화면을 누른 채 끌면 그쪽으로 걷고, 멀리 끌면 달려요. 오른쪽 \'시점\' 단추로 보는 높이를 바꿔요. 큰길 앞 반짝이는 문을 지나면 화면이 바뀌며 놀이동산이나 바닷가 마을에 바로 닿아요. 마을 지도에서도 \'바로 가기\'를 누를 수 있어요!']);
+  news.unshift(['walk1224', '새 소식! 마을을 다니는 방법이 새로워졌어요. 왼쪽 아래 손잡이를 밀면 그쪽으로 걷고, 멀리 밀면 달려요. 오른쪽 \'시점\' 단추로 보는 높이를 바꿔요. 큰길 앞 반짝이는 문을 지나면 화면이 바뀌며 놀이동산이나 바닷가 마을에 바로 닿아요. 마을 지도에서도 \'바로 가기\'를 누를 수 있어요!']);
   if (state.features.story) news.unshift(['story1224', "새 소식! 열매 상점 꾸미기 칸에 '성경 이야기 옷'이 왔어요. 시편 23편 1절을 암송해 도장을 받으면 다윗의 목동 옷과 두건, 수금을 살 수 있고, 여호수아 1장 9절 도장을 받으면 에스더의 예복과 면류관, 긴 겉옷을 살 수 있어요!"]);
   if (state.features.oil) news.unshift(['oil1225', "새 소식! 진숲 정유 회사가 생겼어요. 무역 항구 옆 문을 지나면 작은 섬에 정유소가 있어요. 배로 온 원유를 데워 휘발유와 경유로 나누는 일을 해 봐요. 이제 오토바이와 자동차는 달린 만큼 기름이 줄어요. 둘레 길 가 진숲 주유소에서 열매 1개로 반 통을 넣어요. 처음에는 모두 가득 차 있어요!"]);
   if (state.features.bank && Array.isArray(state.features.nanum) && state.features.nanum.includes('fountain') && !state.features.nanum.includes('belltower')) news.unshift(['bell1225', "새 소식! 함께 모은 열매로 나눔 분수를 다 지었어요. 모두 고마워요! 나눔 통장의 새 목표는 나눔 종탑이에요. 열매 은행의 나눔 통장에 함께 모으면 내 집 앞 잔디밭에 종탑이 서고, 줄을 당기면 마을에 있는 친구 모두에게 종소리가 들려요."]);
-  news.unshift(['turn1225', "새 소식! 마을에서 옆도 볼 수 있어요. 오른쪽 '시점' 아래의 '왼쪽', '오른쪽' 단추를 누르면 화면이 한 칸씩 돌아가요. 걸어도 그대로 있고, '처음 시점'을 누르면 원래대로 돌아와요. 건의함에 보내 준 바람이에요!"]);
+  news.unshift(['look1225', "새 소식! 둘러보기가 쉬워졌어요. 화면을 손가락으로 밀면 그쪽으로 돌아가요. 걷기 손잡이는 왼쪽 아래에 가만히 있어서, 한 손으로 걸으면서 다른 손으로 둘러볼 수 있어요. 크게 보려면 '가까이' 단추를 눌러요. 건의함에 보내 준 바람이에요!"]);
   if (state.features.store) news.unshift(['store1225', "새 소식! 진숲 장터가 문을 열었어요. 둘레 길 남동쪽 문을 지나면 빈터가 스물네 곳 있어요. 장터 사무소에서 빈터를 고르고 열매 30개를 투자하면 내 가게를 차릴 수 있어요. 거둔 채소와 꽃으로 물건을 만들어 진열하고, 벽지와 진열장으로 꾸미고, 더 투자해 넓혀요. 손님이 사 가면 하루에 열매 10개까지 벌어요!"]);
   // 2026-12-25: 손님맞이, 장터 도감, 가게 되팔기
   if (state.features.store) news.unshift(['guest1225', '새 소식! 이제 내 가게에서 손님을 직접 맞을 수 있어요. 손님이 달라는 물건을 골라 드리고 거스름돈을 챙겨 주면 금고에 열매가 들어와요. 친구 가게에서 산 물건은 장터 도감에 모여요. 가게를 접고 싶으면 넓히기 칸에서 되팔 수 있어요.']);
@@ -2925,7 +2940,7 @@ const NEWS_DATES = {
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
   look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16', wet1217: '2026-12-17', umb1217: '2026-12-17', teun1217: '2026-12-17', octo1218: '2026-12-18', arccol1218: '2026-12-18', stamp1221: '2026-12-21', pettag1221: '2026-12-21', ridepet1221: '2026-12-21',
-  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', turn1225: '2026-12-25', bell1225: '2026-12-25', guest1225: '2026-12-25', npcbuy1225: '2026-12-25',
+  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', look1225: '2026-12-25', bell1225: '2026-12-25', guest1225: '2026-12-25', npcbuy1225: '2026-12-25',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
