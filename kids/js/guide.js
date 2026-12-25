@@ -4,7 +4,7 @@
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
 import { h } from './ui.js';
 import { ZONES } from './portals.js';
-import { SCHOOL, PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
+import { SCHOOL, CRAFTSHOP, PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
 import { mkW, LOTS, LOT_HW, LOT_D, ROW_Z as MK_ROWS, STREET as MK_ST, OFFICE as MK_OFFICE, WARE as MK_WARE, KINDS as MK_KINDS, storeName } from './store-data.js';
 import { OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GAS, gasW } from './oil-data.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
@@ -359,8 +359,11 @@ export function createGuide(o) {
     }
     // 진숲 직업학교 (2026-12-25)
     if (F.career) add({ id: 'school', isle: 'main', cat: 'town', icon: '🏫', name: '진숲 직업학교', label: '직업학교', short: '직업을 배우고 자격증 받기', x: SCHOOL.x, z: SCHOOL.z + SCHOOL.d / 2 + 0.7, lbl: 'n',
-      lines: ['진숲 주유소 북쪽에 있는 시계탑 학교예요. 목수, 전기 기술자, 자동차 정비사, 길 닦는 사람, 배 만드는 사람, 제빵사, 정유 기술자 가운데 배우고 싶은 직업을 골라요.', '수업료는 열매 10개예요. 하루에 하나씩 사흘 동안 배우고 시험을 마치면 자격증을 받아요. 직업이 생기면 이름 앞에 직업 그림이 붙고 작업복을 입을 수 있어요. 그 회사에서 일하면 열매를 1개 더 받아요. 주일에는 쉬어요.'],
+      lines: ['진숲 주유소 북쪽에 있는 시계탑 학교예요. 목수, 전기 기술자, 자동차 정비사, 길 닦는 사람, 배 만드는 사람, 제빵사, 정유 기술자 가운데 배우고 싶은 직업을 골라요.', '수업료는 열매 10개예요. 하루에 하나씩 사흘 동안 배우고 시험을 마치면 자격증을 받아요. 직업이 생기면 이름 앞에 직업 그림이 붙고 작업복을 입을 수 있어요. 그 회사에서 일하면 열매를 더 받는데, 견습생은 1개, 숙련공은 2개, 장인은 3개예요. 주일에는 쉬어요.'],
       go: { t: 'door', id: 'school' } });
+    if (F.career) add({ id: 'craft', isle: 'main', cat: 'town', icon: '🧰', name: '작업실', label: '작업실', short: '자격증으로 직업 작품 만들기', x: CRAFTSHOP.x, z: CRAFTSHOP.z + 1.6, lbl: 'e',
+      lines: ['진숲 직업학교 바로 옆이에요. 자격증을 딴 일꾼은 일주일에 하나씩 자기 직업의 작품을 만들어요. 목수는 흔들목마, 제빵사는 딸기 케이크, 배 만드는 사람은 모형 돛단배를 만들어요.', '숙련공과 장인이 되면 만들 수 있는 작품이 하나씩 늘어요. 만든 작품은 우리 집에 놓거나 친구에게 선물해요. 집에서 작품을 누르면 만든 사람 이름이 나와요.'],
+      go: { t: 'door', id: 'craft' } });
     // 진숲 정유와 주유소 (2026-12-25)
     if (F.oil) {
       const ow = oilW(OIL_OFFICE.x, OIL_OFFICE.z), gw = gasW(0, 0);

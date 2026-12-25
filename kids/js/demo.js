@@ -13,7 +13,7 @@ import { GB_KINDS, inSeason } from './getbol-data.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
-import { CAREER_IDS } from './career-data.js';
+import { CAREER_IDS, levelOf } from './career-data.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
 import { VEHICLES, VEH_IDS, PARTS, PART_IDS, VEH_COLORS, SLOTS } from './vehicles-data.js';
 import { CONF as STORE_CONF, GUEST_FACE as STORE_FACE, GOODS as STORE_GOODS, FIXTURES as STORE_FIX, canPlace as storeCanPlace } from './store-data.js';
@@ -2333,11 +2333,12 @@ export class DemoBackend {
     return this.db.careers;
   }
   careerOf(me) { const D = this.careerDb(); return D[me] || (D[me] = { job: null, certs: {}, course: null, step: 0, step_on: null, set_on: null }); }
-  careerMini(me) { const k = this.careerOf(me), c = this.careerConf(); return k.job ? { job: k.job, bonus: c.on ? c.bonus : 0 } : {}; }
-  careerAvatar(me, job, work) { const c = this.child(me); if (!c.avatar) return; const { job: _j, work: _w, ...rest } = c.avatar; c.avatar = job ? { ...rest, job, ...(work ? { work: 1 } : {}) } : rest; }
+  careerMini(me) { const k = this.careerOf(me), c = this.careerConf(); return k.job ? { job: k.job, bonus: c.on && c.bonus ? c.bonus + this.careerLv(me, k.job) : 0 } : {}; }
+  careerLv(me, job) { return levelOf(((this.careerOf(me).certs || {})[job] || {}).n || 0); }
+  careerAvatar(me, job, work) { const c = this.child(me); if (!c.avatar) return; const { job: _j, work: _w, jl: _l, ...rest } = c.avatar; c.avatar = job ? { ...rest, job, ...(work ? { work: 1 } : {}), ...(this.careerLv(me, job) === 2 ? { jl: 2 } : {}) } : rest; }
   careerJson(me) {
     const k = this.careerOf(me), td = iso(new Date()), c = this.child(me);
-    return { conf: this.careerConf(), now: Date.now(), sunday: new Date().getDay() === 0, fruits: c.fruits, work: !!(c.avatar && c.avatar.work), job: k.job, certs: JSON.parse(JSON.stringify(k.certs)), course: k.course, step: k.step,
+    return { conf: this.careerConf(), now: Date.now(), sunday: new Date().getDay() === 0, fruits: c.fruits, work: !!(c.avatar && c.avatar.work), craft: this.craftJson(me), bonus: this.careerMini(me).bonus || 0, job: k.job, certs: JSON.parse(JSON.stringify(k.certs)), course: k.course, step: k.step,
       today: !!k.course && k.step_on === td, set_today: k.set_on === td, folks: Object.entries(this.careerDb()).filter(([id, x]) => id !== me && x.job).map(([id, x]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: x.job })).filter((f) => f.name) };
   }
   // 직업을 가진 아이가 할 일이 없으면 하나 만든다 (서버는 월~토 아침 6시에 한 번)
@@ -2392,10 +2393,47 @@ export class DemoBackend {
     return { ...this.careerJson(me), avatar: this.child(me).avatar };
   }
   // 체험판에서만: 하루가 지난 셈 친다 (다음 수업을 바로 볼 수 있게)
-  kids_career_demo_next({ p_token }) { const me = this.session(p_token, 'child'), k = this.careerOf(me); k.step_on = null; k.set_on = null; return this.careerJson(me); }
+  kids_career_demo_next({ p_token }) { const me = this.session(p_token, 'child'), k = this.careerOf(me); k.step_on = null; k.set_on = null; for (const w of this.db.crafts || []) if (w.maker === me) w.week = ''; return this.careerJson(me); }
+  // 체험판에서만: 다음 등급이 될 만큼 일한 셈 친다
+  kids_career_demo_rank({ p_token }) { const me = this.session(p_token, 'child'), k = this.careerOf(me), c = k.job && k.certs[k.job]; if (!c) fail('NEED_CERT'); c.n = this.careerConf().levels[Math.min(1, levelOf(c.n || 0))]; const a = this.child(me).avatar; this.careerAvatar(me, k.job, !!(a && a.work)); return { ...this.careerJson(me), avatar: this.child(me).avatar }; }
+  // ---------- 직업 작품 (서버 sql/2026-12-25-craft.sql과 같은 규칙) ----------
+  craftWeek() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); }
+  nameOf(id) { return (this.db.children.find((c) => c.id === id) || {}).village_name || '친구'; }
+  craftNames(id) { const o = {}; for (const w of this.db.crafts || []) if (w.owner === id) (o[w.item] || (o[w.item] = [])).push(this.nameOf(w.maker)); return o; }
+  craftJson(me) {
+    const L = (this.db.crafts || []).slice().sort((a, b) => b.id - a.id);
+    return { used: L.some((w) => w.maker === me && w.week === this.craftWeek()), mine: L.filter((w) => w.maker === me).map((w) => ({ id: w.id, item: w.item, at: w.at, to: w.owner === me ? null : this.nameOf(w.owner) })),
+      got: L.filter((w) => w.owner === me && w.maker !== me).map((w) => ({ id: w.id, item: w.item, from: this.nameOf(w.maker) })) };
+  }
+  kids_craft_make({ p_token, p_item }) {
+    const me = this.session(p_token, 'child'), k = this.careerOf(me), it = HOME_ITEMS[p_item];
+    if (!this.careerConf().on) fail('CAREER_OFF');
+    if (new Date().getDay() === 0) fail('SUNDAY');
+    if (!k.job) fail('NEED_CERT');
+    if (!it || it.craft !== k.job) fail('CRAFT_JOB');
+    if (this.careerLv(me, k.job) < it.lv) fail('CRAFT_LEVEL');
+    const L = this.db.crafts || (this.db.crafts = []), wk = this.craftWeek();
+    if (L.some((w) => w.maker === me && w.week === wk)) fail('CRAFT_WEEK');
+    const id = 1 + L.reduce((m, w) => Math.max(m, w.id), 0), I = this.db.items || (this.db.items = {}), bag = I[me] || (I[me] = {});
+    L.push({ id, maker: me, owner: me, item: p_item, week: wk, at: iso(new Date()), seen: true });
+    bag[p_item] = (bag[p_item] || 0) + 1;
+    return { ...this.careerJson(me), made: id };
+  }
+  kids_craft_give({ p_token, p_id, p_to, p_msg }) {
+    const me = this.session(p_token, 'child'), w = (this.db.crafts || []).find((x) => x.id === p_id && x.maker === me && x.owner === me), to = this.db.children.find((c) => c.id === p_to && c.village_name);
+    if (!to || p_to === me) fail('NOT_FOUND');
+    if (!GIFT_MSGS[p_msg]) fail('BAD_GIFT');
+    if (!w) fail('CRAFT_GONE');
+    const I = this.db.items, bag = I[me] || {}, put = ((this.db.homes || {})[me] || []).filter((e) => e.k === w.item).length;
+    if (!(bag[w.item] > 0)) fail('CRAFT_GONE');
+    if (bag[w.item] <= put) fail('CRAFT_PLACED');
+    bag[w.item]--; const tb = I[p_to] || (I[p_to] = {}); tb[w.item] = (tb[w.item] || 0) + 1;
+    Object.assign(w, { owner: p_to, msg: p_msg, seen: false });
+    return { ...this.careerJson(me), gave: w.item };
+  }
   kids_t_career({ p_token }) {
     this.session(p_token, 'teacher');
-    return { conf: this.careerConf(), kids: Object.entries(this.careerDb()).filter(([, k]) => k.course || Object.keys(k.certs).length).map(([id, k]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: k.job, certs: k.certs, course: k.course, step: k.step })) };
+    return { conf: this.careerConf(), kids: Object.entries(this.careerDb()).filter(([, k]) => k.course || Object.keys(k.certs).length).map(([id, k]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: k.job, certs: k.certs, course: k.course, step: k.step, crafts: (this.db.crafts || []).filter((w) => w.maker === id).length })) };
   }
   kids_t_career_set({ p_token, p_on = null, p_fee = null, p_bonus = null }) {
     this.session(p_token, 'teacher');
@@ -2418,7 +2456,7 @@ export class DemoBackend {
     if (c.cap <= 0) fail('JOB_PAUSED'); // 2026-12-09: 하루 몇 번 제한은 없다 (한 일에서 한 단계만)
     const cr = this.careerMini(me), bonus = cr.job === b.account ? cr.bonus : 0, kc = this.careerOf(me).certs[b.account]; // 자기 직업의 일이면 자격 수당
     W.steps.push({ break: b.id, step: b.step, child: me, wage: c.wage + bonus, at: Date.now() });
-    if (kc) { kc.n = (kc.n || 0) + 1; Object.assign(cr, { acc: b.account, n: kc.n, up: this.careerConf().levels.includes(kc.n) }); }
+    if (kc) { kc.n = (kc.n || 0) + 1; Object.assign(cr, { acc: b.account, n: kc.n, up: this.careerConf().levels.includes(kc.n) }); if (cr.up && cr.job === b.account) { const a = this.child(me).avatar; this.careerAvatar(me, b.account, !!(a && a.work)); Object.assign(cr, { bonus: this.careerMini(me).bonus, avatar: this.child(me).avatar }); } }
     b.step++;
     const fin = b.step >= b.steps;
     this.child(me).fruits += c.wage + bonus;
@@ -2835,7 +2873,8 @@ export class DemoBackend {
     const me = this.session(p_token, 'child');
     const list = (this.db.gifts || []).filter((g) => g.to === me && !g.seen);
     list.forEach((g) => { g.seen = true; });
-    return { gifts: list.map((g) => ({ from: g.from, name: (this.db.children.find((c) => c.id === g.from) || {}).village_name || (g.msg === 'xmas' ? '선생님' : '친구'), n: g.n, msg: g.msg, item: g.item || null, at: g.at })),
+    const cf = (this.db.crafts || []).filter((w) => w.owner === me && !w.seen); cf.forEach((w) => { w.seen = true; });
+    return { crafts: cf.map((w) => ({ name: this.nameOf(w.maker), item: w.item, msg: w.msg })), gifts: list.map((g) => ({ from: g.from, name: (this.db.children.find((c) => c.id === g.from) || {}).village_name || (g.msg === 'xmas' ? '선생님' : '친구'), n: g.n, msg: g.msg, item: g.item || null, at: g.at })),
       fruits: this.child(me).fruits };
   }
   kids_item_use({ p_token, p_item }) {
@@ -3006,7 +3045,7 @@ export class DemoBackend {
     return { layout: JSON.parse(JSON.stringify(this.db.homes[me] || [])), items: this.homeItems(me), fruits: this.child(me).fruits, crops: this.cropsOf(me), now: Date.now(),
       rooms: roomsOut(pl), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, houses: this.housesOf(me), sale, locked: !!(this.db.homeLock || {})[me],
       build: Object.fromEntries([...BUILD_IDS, 'up'].map((k) => [k, salePrice(SPACES[k].price, sale)])), build_base: Object.fromEntries([...BUILD_IDS, 'up'].map((k) => [k, SPACES[k].price])),
-      rest_pets: restPets(this.db, me) };
+      rest_pets: restPets(this.db, me), crafts: this.craftNames(me) };
   }
   // 집 넓히기 공사 (서버 kids_home_build와 같다)
   kids_home_build({ p_token, p_space }) {
@@ -3181,7 +3220,7 @@ export class DemoBackend {
     const locked = !!(this.db.homeLock || {})[p_child];
     if (n) return { name: n.village_name, avatar: n.avatar, layout: [...sampleHome().layout, ...(n.up ? SAMPLE_UP : [])], now: Date.now(), rooms: n.up ? ['up'] : [], style: {}, look: { ...n.look }, locked };
     const pl = this.homePlan(p_child);
-    return { name: c.village_name, avatar: c.avatar, layout: JSON.parse(JSON.stringify((this.db.homes || {})[p_child] || [])), now: Date.now(), rooms: roomsOut(pl), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, locked, rest_pets: restPets(this.db, p_child) };
+    return { name: c.village_name, avatar: c.avatar, crafts: this.craftNames(p_child), layout: JSON.parse(JSON.stringify((this.db.homes || {})[p_child] || [])), now: Date.now(), rooms: roomsOut(pl), style: JSON.parse(JSON.stringify(pl.style)), look: { ...(pl.look || {}) }, locked, rest_pets: restPets(this.db, p_child) };
   }
   // ---------- 집 잠그기 (서버 kids_home_lock, kids_here, kids__home_open과 같다) ----------
   // 체험판의 예시 이웃 '솔이'(n2)는 집을 잠가 두고 마을에 없다

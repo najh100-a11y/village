@@ -4,7 +4,7 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeColored } from './merge.js';
-import { SCHOOL } from './isles.js';
+import { SCHOOL, CRAFTSHOP } from './isles.js';
 import { CAREER_IDS, CAREERS } from './career-data.js';
 
 function mk(geo, mat, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; }
@@ -131,5 +131,31 @@ export function buildSchool(v, { signMesh }) {
   v.spot('school', '진숲 직업학교', g, { x: S.x, z: S.z, rot: S.rot, door: PF + 0.95, hw: W / 2 + 0.05, hd: F + 0.45 });
   v.addObstacleCircle(S.x + gx, S.z + gz, 0.62);
   v.addObstacleBox(S.x + wx, S.z + wz, 0.7, 0.36, 0);
+  buildCraftShop(v, signMesh);
   return { tick };
+}
+
+// 작업실: 학교 동쪽의 지붕 있는 작업장. 뒷벽에 연장 걸이, 작업대 위에 만들던 작품 (문 id 'craft')
+function buildCraftShop(v, signMesh) {
+  const S = CRAFTSHOP, g = new THREE.Group(), hw = S.w / 2, hd = S.d / 2, wood = '#8A5A3B', post = '#A9754F', roof = '#E0A24A', trim = '#FFF6E6';
+  box(g, S.w + 0.2, 0.08, S.d + 0.3, '#D8CDBD', 0, 0.04, 0);
+  box(g, S.w - 0.1, 1.95, 0.1, '#C8935E', 0, 1.0, -hd + 0.1); for (let i = 1; i < 5; i++) box(g, S.w - 0.1, 0.03, 0.11, wood, 0, i * 0.4, -hd + 0.105);
+  for (const s of [-1, 1]) { box(g, 0.13, 2.05, 0.13, post, s * (hw - 0.08), 1.03, hd - 0.1); box(g, 0.13, 2.4, 0.13, post, s * (hw - 0.08), 1.2, -hd + 0.1); }
+  // 뒤가 높은 지붕과 줄무늬 차양
+  const r = box(g, S.w + 0.4, 0.1, S.d + 0.55, roof, 0, 2.3, 0.04); r.rotation.x = 0.15;
+  for (let i = 0; i < 9; i++) box(g, (S.w + 0.4) / 9, 0.2, 0.05, i % 2 ? trim : '#E8604C', -(S.w + 0.4) / 2 + ((i + 0.5) * (S.w + 0.4)) / 9, 2.03, hd + 0.31);
+  // 연장 걸이: 톱, 망치, 스패너
+  box(g, 1.7, 0.7, 0.04, '#6B4A35', 0, 1.45, -hd + 0.18);
+  box(g, 0.42, 0.13, 0.02, '#D5DBE0', -0.5, 1.5, -hd + 0.22); box(g, 0.13, 0.17, 0.05, '#E8604C', -0.76, 1.5, -hd + 0.22);
+  box(g, 0.05, 0.36, 0.04, '#D9AE78', -0.02, 1.42, -hd + 0.22); box(g, 0.22, 0.1, 0.07, '#7E8794', -0.02, 1.62, -hd + 0.23);
+  box(g, 0.06, 0.34, 0.03, '#B9C0C6', 0.45, 1.44, -hd + 0.22); const w0 = mk(new THREE.TorusGeometry(0.08, 0.03, 6, 14, 4.6), toon('#B9C0C6'), 0.45, 1.67, -hd + 0.22); w0.rotation.z = 2.4; g.add(w0);
+  // 작업대와 만들던 것
+  box(g, 1.9, 0.1, 0.72, '#D9AE78', 0, 0.8, -0.18); for (const a of [-1, 1]) for (const b of [-1, 1]) box(g, 0.1, 0.74, 0.1, wood, a * 0.84, 0.41, -0.18 + b * 0.27); box(g, 1.6, 0.06, 0.5, wood, 0, 0.3, -0.18);
+  box(g, 0.3, 0.2, 0.3, '#C99862', -0.5, 0.43, -0.18); box(g, 0.36, 0.16, 0.3, '#5FA9E0', 0.35, 0.41, -0.18);
+  cyl(g, 0.17, 0.17, 0.02, trim, 0.55, 0.86, -0.12, 20); cyl(g, 0.14, 0.14, 0.12, '#F2D9A8', 0.55, 0.93, -0.12, 20); cyl(g, 0.145, 0.145, 0.04, '#FFFFFF', 0.55, 1.0, -0.12, 20); for (let i = 0; i < 5; i++) ball(g, 0.03, '#E8394B', 0.55 + Math.cos(i * 1.257) * 0.09, 1.04, -0.12 + Math.sin(i * 1.257) * 0.09, 8);
+  box(g, 0.42, 0.08, 0.2, '#E8483C', -0.45, 0.95, -0.1); box(g, 0.24, 0.08, 0.17, '#CFE9F6', -0.47, 1.03, -0.1); for (const a of [-0.14, 0.14]) for (const s of [-1, 1]) { const q = cyl(g, 0.055, 0.055, 0.04, '#3A3A40', -0.45 + a, 0.905, -0.1 + s * 0.1, 12); q.rotation.x = Math.PI / 2; }
+  lit(ball(g, 0.1, v.glow('#FFE9B8'), 0, 1.95, 0.1, 12)); cyl(g, 0.012, 0.012, 0.28, wood, 0, 2.15, 0.1, 6);
+  mergeColored(g, VC);
+  const sg = signMesh('작업실', 1.15, { bg: '#FFF9EC', fg: '#8A4B1F', border: '#E0A24A' }); sg.position.set(0, 2.42, hd + 0.3); g.add(sg);
+  v.spot('craft', '작업실', g, { x: S.x, z: S.z, rot: 0, door: hd + 0.75, hw: hw + 0.05, hd: hd });
 }

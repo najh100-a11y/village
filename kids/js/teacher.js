@@ -936,11 +936,11 @@ function renderCareer() {
   };
   const nm = (id) => (CAREERS[id] ? `${CAREERS[id].icon} ${CAREERS[id].name}` : id || '-');
   box.replaceChildren(h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🏫 진숲 직업학교'),
-    h('p', { class: 'note' }, `아이가 직업 하나를 골라 수업료 열매 ${c.fee}개를 내면 사흘 동안 하루에 하나씩 배우기, 실습, 시험을 거쳐 자격증을 받아요. 주일에는 쉬어요. 자기 직업의 회사에서 일하면 품삯에 자격 수당 열매 ${c.bonus}개를 더 받는데, 이 수당은 마을 살림 통장이 내고 직업마다 같아요. 수업료는 마을 살림 통장에 들어가요. 자격증이 없는 아이도 예전처럼 마을 일을 할 수 있어요.`)),
-    h('div', { class: 'village-row' }, h('div', {}, h('h3', { style: 'margin:0' }, '수업료와 수당'), h('p', { class: 'note' }, `자격증을 딴 뒤 그 회사 일을 ${c.levels[0]}번 하면 숙련공, ${c.levels[1]}번 하면 장인이 돼요.`)),
-      h('div', { class: 'reward-sels' }, sel('on', '직업학교', [1, 0], c.on === false ? 0 : 1, (x) => (x ? '열기' : '쉬기')), sel('fee', '수업료', [0, 5, 10, 15, 20, 30], c.fee, (x) => `수업료 ${x}개`), sel('bonus', '자격 수당', [0, 1, 2, 3], c.bonus, (x) => (x ? `수당 ${x}개` : '수당 없음')))),
-    s.kids.length ? h('table', { class: 'bank-kids wrap1' }, h('thead', {}, h('tr', {}, ...['아이', '지금 직업', '다니는 과정', '자격증(일한 횟수)'].map((x) => h('th', {}, x)))),
-      h('tbody', {}, s.kids.map((k) => h('tr', {}, h('td', {}, k.name || '이름 없음'), h('td', {}, k.job ? nm(k.job) : '-'), h('td', {}, k.course ? `${nm(k.course)} (${k.step}/3)` : '-'), h('td', {}, Object.entries(k.certs || {}).map(([id, x]) => `${nm(id)} ${x.n || 0}번`).join(', ') || '-'))))) : h('p', { class: 'note' }, '아직 직업학교에 다니는 아이가 없어요.'));
+    h('p', { class: 'note' }, `아이가 직업 하나를 골라 수업료 열매 ${c.fee}개를 내면 사흘 동안 하루에 하나씩 배우기, 실습, 시험을 거쳐 자격증을 받아요. 주일에는 쉬어요. 자기 직업의 회사에서 일하면 품삯에 자격 수당을 더 받는데, 견습생 ${c.bonus}개${c.bonus ? `, 숙련공 ${c.bonus + 1}개, 장인 ${c.bonus + 2}개` : ''}이고 직업마다 같아요. 수당은 마을 살림 통장이 내고, 살림이 열매 30개 아래로 내려가면 통장에서 빼지 않아요. 수업료는 마을 살림 통장에 들어가요. 자격증이 없는 아이도 예전처럼 마을 일을 할 수 있어요.`)),
+    h('div', { class: 'village-row' }, h('div', {}, h('h3', { style: 'margin:0' }, '수업료와 수당'), h('p', { class: 'note' }, `자격증을 딴 뒤 그 회사 일을 ${c.levels[0]}번 하면 숙련공, ${c.levels[1]}번 하면 장인이 돼요. 자격증이 있는 아이는 작업실에서 일주일에 하나씩 직업 작품을 만들어 집에 놓거나 친구에게 선물해요.`)),
+      h('div', { class: 'reward-sels' }, sel('on', '직업학교', [1, 0], c.on === false ? 0 : 1, (x) => (x ? '열기' : '쉬기')), sel('fee', '수업료', [0, 5, 10, 15, 20, 30], c.fee, (x) => `수업료 ${x}개`), sel('bonus', '자격 수당', [0, 1, 2, 3], c.bonus, (x) => (x ? `수당 ${x}·${x + 1}·${x + 2}개` : '수당 없음')))),
+    s.kids.length ? h('table', { class: 'bank-kids wrap1' }, h('thead', {}, h('tr', {}, ...['아이', '지금 직업', '다니는 과정', '자격증(일한 횟수)', '만든 작품'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, s.kids.map((k) => h('tr', {}, h('td', {}, k.name || '이름 없음'), h('td', {}, k.job ? nm(k.job) : '-'), h('td', {}, k.course ? `${nm(k.course)} (${k.step}/3)` : '-'), h('td', {}, Object.entries(k.certs || {}).map(([id, x]) => `${nm(id)} ${x.n || 0}번`).join(', ') || '-'), h('td', {}, k.crafts ? `${k.crafts}점` : '-'))))) : h('p', { class: 'note' }, '아직 직업학교에 다니는 아이가 없어요.'));
 }
 
 // 진숲 비행장: 빌리는 값과 시간, 열고 닫기, 이번 주 비행, 비행기 가진 아이, 고리 코스 기록 (서버 kids_t_air*. 2026-12-08)

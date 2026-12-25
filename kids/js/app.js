@@ -322,6 +322,7 @@ async function boot() {
   // 마을 일터: 진숲 목공소, 진숲 전력, 마을 살림 장부, 고장 난 곳 고치기 (숫자와 규칙은 모두 서버가 정한다)
   works = createWorks({
     village, rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet, demo: DEMO, goPlace: (id) => goPlace(id),
+    onAvatar: (av) => career && career.showAvatar(av), // 등급이 오르면 이름표를 새로 그린다
     enabled: () => !!(state.features || {}).works,
     hasAir: () => !!(state.features || {}).air,
     hasFirms: () => !!(state.features || {}).firms, // 진숲 자동차, 진숲 건설, 진숲 조선소 (2026-12-08)
@@ -380,6 +381,10 @@ async function boot() {
   career = createCareer({
     rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet, demo: DEMO, enabled: () => !!(state.features || {}).career, goPlace: (id) => goPlace(id),
     onAvatar: (av) => { if (!state.me) return; state.me.avatar = av; village.setPlayer(av); village.setMyName(state.me.village_name, state.me.teacher); if (net) net.send('av', {}); updateHud(); },
+    msgs: GIFT_MSGS,
+    friends: () => [...state.people.values()].filter((q) => q.id !== (state.me && state.me.id) && q.name).map((q) => ({ id: q.id, name: q.name, avatar: q.avatar, online: online.has(q.id) })).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, 'ko')),
+    onCraft: (id) => { village.celebrate(); logLine(state.me.village_name, `🧰 ${josa(HOME_ITEMS[id].name, '을', '를')} 만들었어요`, true); },
+    onGift: (to, id, msg) => { if (net) net.send('gift', { to, n: 0, m: msg, p: id }); village.celebrate(); },
     onCert: (id) => { village.celebrate(); logLine(state.me.village_name, `📜 ${CAREERS[id].name} 자격증을 받았어요`, true); if (works) works.load().catch(() => {}); },
   });
   // 📈 마을 물가판: 회사들의 오늘 장사와 지난 7일 이익, 마을 세금, 오늘 작물 시세 (숫자는 서버가 셈한 것 그대로)
@@ -2903,7 +2908,8 @@ function showNews() {
   if (state.features.store) news.unshift(['store1225', "새 소식! 진숲 장터가 문을 열었어요. 둘레 길 남동쪽 문을 지나면 빈터가 스물네 곳 있어요. 장터 사무소에서 빈터를 고르고 열매 30개를 투자하면 내 가게를 차릴 수 있어요. 거둔 채소와 꽃으로 물건을 만들어 진열하고, 벽지와 진열장으로 꾸미고, 더 투자해 넓혀요. 손님이 사 가면 하루에 열매 10개까지 벌어요!"]);
   // 2026-12-25: 손님맞이, 장터 도감, 가게 되팔기
   if (state.features.store) news.unshift(['guest1225', '새 소식! 이제 내 가게에서 손님을 직접 맞을 수 있어요. 손님이 달라는 물건을 골라 드리고 거스름돈을 챙겨 주면 금고에 열매가 들어와요. 친구 가게에서 산 물건은 장터 도감에 모여요. 가게를 접고 싶으면 넓히기 칸에서 되팔 수 있어요.']);
-  if (state.features.career) news.unshift(['career1225', '새 소식! 진숲 직업학교가 문을 열었어요. 목수, 제빵사, 전기 기술자처럼 배우고 싶은 직업을 골라 사흘 동안 배우고 시험을 마치면 자격증을 받아요. 작업복도 입고, 그 회사에서 일하면 열매를 하나 더 받아요!']);
+  if (state.features.career) news.unshift(['career1225', '새 소식! 진숲 직업학교가 문을 열었어요. 목수, 제빵사, 전기 기술자처럼 배우고 싶은 직업을 골라 사흘 동안 배우고 시험을 마치면 자격증을 받아요. 작업복도 입고, 그 회사에서 일하면 숙련될수록 열매를 더 받아요!']);
+  if (state.features.career) news.unshift(['craft1225', '새 소식! 직업학교 옆에 작업실이 생겼어요. 자격증이 있는 일꾼은 일주일에 하나씩 흔들목마, 딸기 케이크, 모형 자동차 같은 직업 작품을 만들어요. 우리 집에 놓거나 친구에게 선물해요!']);
   if (state.features.store) news.unshift(['npcbuy1225', '새 소식! 봄이와 튼튼이, 노을이, 하랑이와 다온이, 이웃 마을 사람들이 진숲 장터에 와서 가게 물건을 사 가요. 가게 앞에서 기다리면 손님이 걸어와 물건을 사는 모습을 볼 수 있어요. 친구네 꽃집과 소품 가게에서 산 꽃과 소품은 이제 우리 집에 놓을 수 있어요!']);
   if (state.features.petcare2) news.unshift(['petcare1224', "새 소식! 이제 동물 친구와 산책해요. 열매 상점 동물 칸의 '동물 옷'에서 목줄을 사고, 함께 다니는 동물을 눌러 '산책'을 골라요. 손수건, 모자, 망토, 날개도 입혀 봐요. 날마다 안아 주고 먹이 주고 산책하면 더 친해져서 앉아, 빙글, 폴짝, 데굴, 춤을 차례로 배워요!"]);
   if (state.features.race) news.unshift(['busfour1224', "새 소식! 관광버스에 마을 친구도 함께 탈 수 있어요. 친구 관광버스 가까이에서 '버스 타기'를 누르고 친구가 태워 주면 타요. 버스를 운전할 때는 '친구' 목록에서 '태워 주기'로 부를 수 있어요. 친구는 넷까지 타고, 버스가 더 넓어졌어요."]);
@@ -2949,7 +2955,7 @@ const NEWS_DATES = {
   petsall: '2026-12-05', bank: '2026-12-06', city: '2026-12-06',
   farm3: '2026-12-08', trade: '2026-12-08', market: '2026-12-08', rainfarm: '2026-12-08', notice: '2026-12-08', tithe: '2026-12-08', field: '2026-12-08', works: '2026-12-08', air: '2026-12-08', turtle: '2026-12-08', firms: '2026-12-08', quick: '2026-12-08', bakery: '2026-12-08', export: '2026-12-08', steps: '2026-12-08',
   look1209: '2026-12-09', sfx1209: '2026-12-09', clay1209: '2026-12-09', mission1209: '2026-12-09', engine1209: '2026-12-09', homedish1209: '2026-12-09', snack1209: '2026-12-09', work1209: '2026-12-09', bread1209: '2026-12-09', homeeat1209: '2026-12-09', sea1210: '2026-12-10', farm1214: '2026-12-14', ride1214: '2026-12-14', gbed1215: '2026-12-15', getbol1215: '2026-12-15', cafe1215: '2026-12-15', up1215: '2026-12-15', sing1215: '2026-12-15', santa1216: '2026-12-16', shelf1216: '2026-12-16', lamp1216: '2026-12-16', hood1216: '2026-12-16', light1216: '2026-12-16', booth1216: '2026-12-16', wet1217: '2026-12-17', umb1217: '2026-12-17', teun1217: '2026-12-17', octo1218: '2026-12-18', arccol1218: '2026-12-18', stamp1221: '2026-12-21', pettag1221: '2026-12-21', ridepet1221: '2026-12-21',
-  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', look1225: '2026-12-25', bell1225: '2026-12-25', career1225: '2026-12-25', guest1225: '2026-12-25', npcbuy1225: '2026-12-25',
+  walk1224: '2026-12-24', story1224: '2026-12-24', petcare1224: '2026-12-24', busfour1224: '2026-12-24', shadow1224: '2026-12-24', oil1225: '2026-12-25', store1225: '2026-12-25', look1225: '2026-12-25', bell1225: '2026-12-25', career1225: '2026-12-25', craft1225: '2026-12-25', guest1225: '2026-12-25', npcbuy1225: '2026-12-25',
 };
 // 그곳으로 걸어간다 (집 안이나 친구 집에 있으면 먼저 나온다)
 async function goPlace(id) {
@@ -2962,6 +2968,7 @@ const NEWS_GO = {
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   guest1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   npcbuy1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
+  craft1225: { go: () => goPlace('craft'), goText: '🧰 작업실로 가기' },
   career1225: { go: () => goPlace('school'), goText: '🏫 직업학교로 가기' },
   oil1225: { go: () => goPlace('co_oil'), goText: '🛢️ 진숲 정유소로 가기' },
   trade: { go: () => goPlace('harbor'), goText: '⚓ 무역 항구로 가기' },
@@ -3708,6 +3715,13 @@ async function checkGifts(live = false) {
       // 받은 동물은 서버에서 바로 나를 따라다니게 되어 있다 (세 마리보다 적을 때). 이름과 목록을 새로 받는다
       const shop = await loadShop();
       if (shop) { takeMyPets(state.me, shop); showMyPets(); if (net) net.send('av', {}); redrawPetViews(); }
+    }
+    // 친구가 손수 만든 직업 작품 (2026-12-25)
+    for (const g of r.crafts || []) {
+      const nm = (HOME_ITEMS[g.item] || {}).name;
+      if (!nm) continue;
+      const text = `🎁 ${josa(g.name, '이가', '가')} 손수 만든 ${josa(nm, '을', '를')} 선물했어요! "${GIFT_MSG_TEXT[g.msg] || ''}" 집 꾸미기에서 꺼내 놓을 수 있어요.`;
+      if (live) { sfx.success(); confetti(); toast(text, 5000); logLine(g.name, `🎁 ${nm} 선물`, false); } else notice_(text, 5600);
     }
     for (const g of r.gifts || []) {
       let text, line;
@@ -4518,6 +4532,7 @@ function onEnter(id) {
   if (/^(mk_|st_\d)/.test(String(id))) { if (state.features.store && store_) store_.onDoor(id); else toast('진숲 장터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 장터와 내 가게
   if (id === 'gas') { if (state.features.oil && oil) oil.open(); else toast('진숲 주유소는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 주유소 (둘레 길 북동쪽)
   if (id === 'school') { if (state.features.career && career) career.open(); else toast('진숲 직업학교는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 직업학교
+  if (id === 'craft') { if (state.features.career && career) career.openShop(); return; } // 직업학교 옆 작업실
   if (id === 'econ_board') { if (state.features.works || state.features.trade) econ.open(); else toast('마을 물가판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 마을 물가판 (열매 은행 북쪽)
   if (state.features.works && works && works.onDoor(id)) return; // 마을 일터: 목공소, 전력 관리소, 자동차 공장, 건설 사무실, 조선소, 고칠 곳
   if (/^(co_|job_)/.test(String(id))) { toast('마을 일터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
@@ -4692,6 +4707,7 @@ function quickGroups() {
   if (F.bakery) go.push({ icon: '🌾', name: '진숲 방앗간', sub: '밀 빻기', walk: true, run: () => goPlace('mill') });
   if (F.store && store_) money.push({ icon: '🏪', name: '내 가게', sub: '금고·물건 만들기', run: () => store_.openMine() });
   if (F.career && career) work.push({ icon: '🏫', name: '내 직업', sub: '직업학교·자격증', run: () => career.open() });
+  if (F.career && career) work.push({ icon: '🧰', name: '내 작업실', sub: '직업 작품 만들기', run: () => career.openShop() });
   if (F.career) go.push({ icon: '🏫', name: '진숲 직업학교', sub: '직업 배우기', walk: true, run: () => goPlace('school') });
   if (F.store) go.push({ icon: '🏪', name: '진숲 장터', sub: '가게 차리기·구경', walk: true, run: () => goPlace('mk_office') });
   if (F.oil) go.push({ icon: '⛽', name: '진숲 주유소', sub: '차에 기름 넣기', walk: true, run: () => goPlace('gas') });

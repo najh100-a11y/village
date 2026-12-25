@@ -105,9 +105,32 @@ export const HOME_ITEMS = {
   h_c_card: { zone: 'room', grp: 'living', name: '말린 꽃 카드', desc: '친구네 소품 가게에서 산 카드예요. 말린 꽃을 붙였어요.', price: 0, w: 1, d: 1, market: true },
   h_c_basket: { zone: 'room', grp: 'living', name: '밀짚 바구니', desc: '친구네 소품 가게에서 산 바구니예요. 밀짚을 엮어 만들었어요.', price: 0, w: 1, d: 1, market: true },
   h_c_wreath: { zone: 'room', grp: 'living', name: '수국 리스', desc: '친구네 소품 가게에서 산 수국 리스예요.', price: 0, w: 1, d: 1, market: true },
+  // 직업 작품 (2026-12-25): 자격증을 딴 아이가 작업실에서 일주일에 하나 만든다. 사고팔지 않는다. craft: 직업, lv: 0 견습생, 1 숙련공, 2 장인 (서버 kids__craft_items와 같다)
+  h_j_horse: { zone: 'room', grp: 'living', name: '흔들목마', desc: '나무를 깎고 다듬어 만든 흔들목마예요.', price: 0, w: 1, d: 1, market: true, craft: 'wood', lv: 0 },
+  h_j_train: { zone: 'room', grp: 'living', name: '나무 기차', desc: '나무토막과 통나무를 실은 기차예요. 짐칸이 두 개예요.', price: 0, w: 2, d: 1, market: true, craft: 'wood', lv: 1 },
+  h_j_harp: { zone: 'room', grp: 'living', name: '다윗의 수금', desc: '다윗이 타던 수금을 떠올리며 만든 악기예요. 줄이 일곱이에요.', price: 0, w: 1, d: 1, market: true, craft: 'wood', lv: 2 },
+  h_j_star: { zone: 'room', grp: 'living', name: '별빛 전등', desc: '별 모양 전등이에요. 누르면 켜고 끌 수 있어요.', price: 0, w: 1, d: 1, market: true, craft: 'power', lv: 0, glow: true },
+  y_j_string: { zone: 'yard', name: '반짝이 줄 전구', desc: '마당 기둥 사이에 전구 열일곱 개를 걸었어요. 누르면 켜고 끌 수 있어요.', price: 0, w: 2, d: 1, market: true, craft: 'power', lv: 1, glow: true },
+  h_j_menorah: { zone: 'room', grp: 'living', name: '일곱 등잔 등대', desc: '성막에 있던 등대를 떠올리며 만들었어요. 등잔 일곱에 불이 켜져요.', price: 0, w: 1, d: 1, market: true, craft: 'power', lv: 2, glow: true },
+  h_j_car: { zone: 'room', grp: 'living', name: '모형 자동차', desc: '바퀴와 불빛까지 꼼꼼히 만든 빨간 모형 자동차예요.', price: 0, w: 1, d: 1, market: true, craft: 'car', lv: 0 },
+  h_j_gear: { zone: 'room', grp: 'living', name: '톱니바퀴 장식', desc: '커다란 톱니바퀴가 천천히 도는 벽 장식이에요.', price: 0, w: 1, d: 1, market: true, craft: 'car', lv: 1 },
+  h_j_show: { zone: 'room', grp: 'living', name: '자동차 전시대', desc: '노란 경주차가 전시대 위에서 빙글빙글 돌아요.', price: 0, w: 1, d: 1, market: true, craft: 'car', lv: 2 },
+  y_j_stone: { zone: 'yard', name: '마당 돌길', desc: '납작한 돌을 놓아 만든 길이에요. 밟고 지나갈 수 있어요.', price: 0, w: 1, d: 2, market: true, craft: 'build', lv: 0, floor: true },
+  y_j_wall: { zone: 'yard', name: '벽돌 꽃담', desc: '벽돌을 엇갈리게 쌓고 위에 꽃을 심었어요.', price: 0, w: 2, d: 1, market: true, craft: 'build', lv: 1 },
+  y_j_gate: { zone: 'yard', name: '돌 아치문', desc: '돌을 둥글게 맞물려 쌓은 문이에요. 가운데 금빛 돌이 아치를 잡아 줘요.', price: 0, w: 2, d: 1, market: true, craft: 'build', lv: 2 },
+  h_j_boat: { zone: 'room', grp: 'living', name: '모형 돛단배', desc: '하얀 돛과 살구색 돛을 단 돛단배예요.', price: 0, w: 1, d: 1, market: true, craft: 'ship', lv: 0 },
+  h_j_bottle: { zone: 'room', grp: 'living', name: '병 속의 배', desc: '유리병 안에 작은 배가 떠 있어요.', price: 0, w: 1, d: 1, market: true, craft: 'ship', lv: 1 },
+  h_j_ark: { zone: 'room', grp: 'living', name: '노아의 방주 모형', desc: '기린과 코끼리, 비둘기가 탄 방주예요.', price: 0, w: 2, d: 1, market: true, craft: 'ship', lv: 2 },
+  h_j_cake: { zone: 'room', grp: 'living', name: '딸기 케이크', desc: '하얀 크림에 딸기를 올린 케이크예요. 보기만 해도 배가 불러요.', price: 0, w: 1, d: 1, market: true, craft: 'bake', lv: 0 },
+  h_j_bread: { zone: 'room', grp: 'living', name: '빵 바구니', desc: '갓 구운 빵을 가득 담은 바구니예요.', price: 0, w: 1, d: 1, market: true, craft: 'bake', lv: 1 },
+  h_j_house: { zone: 'room', grp: 'living', name: '과자 집', desc: '과자로 벽을 세우고 하얀 크림 지붕에 사탕을 붙였어요.', price: 0, w: 1, d: 1, market: true, craft: 'bake', lv: 2 },
+  h_j_lamp: { zone: 'room', grp: 'living', name: '기름 등잔', desc: '흙으로 빚은 등잔에 기름을 채웠어요. 누르면 켜고 끌 수 있어요.', price: 0, w: 1, d: 1, market: true, craft: 'oil', lv: 0, glow: true },
+  h_j_drop: { zone: 'room', grp: 'living', name: '기름 방울 시계', desc: '기름은 물과 섞이지 않고 물보다 가벼워요. 분홍 기름이 방울방울 떠올라요.', price: 0, w: 1, d: 1, market: true, craft: 'oil', lv: 1 },
+  h_j_five: { zone: 'room', grp: 'living', name: '슬기로운 다섯 등불', desc: '기름을 넉넉히 준비한 슬기로운 다섯 처녀의 등불이에요. 누르면 켜고 끌 수 있어요.', price: 0, w: 1, d: 1, market: true, craft: 'oil', lv: 2, glow: true },
 };
 export const HOME_IDS = Object.keys(HOME_ITEMS);
-export const MARKET_IDS = HOME_IDS.filter((id) => HOME_ITEMS[id].market); // 장터에서만 사는 것
+export const CRAFT_IDS = HOME_IDS.filter((id) => HOME_ITEMS[id].craft); // 작업실에서만 만드는 직업 작품
+export const MARKET_IDS = HOME_IDS.filter((id) => HOME_ITEMS[id].market && !HOME_ITEMS[id].craft); // 장터에서만 사는 것
 // 성탄 꾸미기 세트: 한 번 사면 여덟 가지를 하나씩 받는다 (서버 kids_shop_buy의 hx_set과 같다). 따로 사면 열매 17개
 // 산타 할아버지(noSet, 2026-12-16에 더함)는 세트에 들지 않고 따로 산다
 export const XMAS_IDS = HOME_IDS.filter((id) => HOME_ITEMS[id].xmas);

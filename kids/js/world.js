@@ -3433,7 +3433,7 @@ export class Village {
     this.remotes.set(id, r);
     return r;
   }
-  drawRemoteTag(r) { const jb = r.av && r.av.data && JOB_ICON[r.av.data.job]; r.tag.textContent = r.act ? `${r.act} ${r.name}` : r.swim ? `🏊 ${r.name}` : jb ? `${jb} ${r.name}` : r.name; } // 직업이 있으면 이름 앞에 직업 그림
+  drawRemoteTag(r) { const jb = r.av && r.av.data && JOB_ICON[r.av.data.job]; r.tag.classList.toggle('kv-master', !!jb && r.av.data.jl === 2); r.tag.textContent = r.act ? `${r.act} ${r.name}` : r.swim ? `🏊 ${r.name}` : jb ? `${jb} ${r.name}` : r.name; } // 직업이 있으면 이름 앞에 직업 그림
   setRemoteActivity(id, icon, act = '', seat = -1) {
     const r = this.remotes.get(id);
     if (!r) return;
@@ -3729,6 +3729,7 @@ export class Village {
     if (!this.myTag) return;
     const jb = this.player && this.player.data && JOB_ICON[this.player.data.job];
     this.myTag.textContent = this.myName ? `${jb ? jb + ' ' : ''}${this.myName}` : '';
+    this.myTag.classList.toggle('kv-master', !!jb && this.player.data.jl === 2); // 장인은 금빛 이름표
   }
   // 내 집 안에 있을 때 친구들에게는 마을 '내 집' 문 앞(이웃 마을에서 들어갔으면 그 집 앞)에 있는 것으로 보인다
   homeSpot() { return this.homeBack || this.homeDoor; }

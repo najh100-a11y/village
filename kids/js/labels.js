@@ -16,7 +16,7 @@ const LABELS = {
   harbor: ['⚓', '무역 항구', B], co_wood: ['🪚', '진숲 목공소', B], co_power: ['⚡', '진숲 전력', B], co_car: ['🚗', '진숲 자동차 공장', B],
   co_build: ['🏗️', '진숲 건설', B], co_ship: ['🛠️', '진숲 조선소', B], mill: ['🌾', '진숲 방앗간', B], field_office: ['🌱', '들판 관리소', B],
   field_tools: ['🧰', '농기구 가게', B], air_tower: ['🛩️', '진숲 비행장', B],
-  school: ['🏫', '진숲 직업학교', G], co_oil: ['🛢️', '진숲 정유', B], gas: ['⛽', '진숲 주유소', B], mk_office: ['🏪', '장터 사무소', G], mk_ware: ['📦', '도매상', B],
+  school: ['🏫', '진숲 직업학교', G], craft: ['🧰', '작업실', G], co_oil: ['🛢️', '진숲 정유', B], gas: ['⛽', '진숲 주유소', B], mk_office: ['🏪', '장터 사무소', G], mk_ware: ['📦', '도매상', B],
 };
 // 여러 문을 한 이름표로: 문 id 앞부분이 같은 것들의 가운데
 const GROUPS = [

@@ -226,7 +226,7 @@ export function createHomeUI(o) {
     if (o.cover) await o.cover('visit', `${r.name || '친구'}네 집`);
     busy = false;
     if (v.atHome) await exit(true);
-    guest = { id, name: r.name || '친구', locked: !!r.locked };
+    guest = { id, name: r.name || '친구', locked: !!r.locked, crafts: r.crafts || {} };
     v.enterHome(r.layout || [], guest.name, id, true, plan(r, r.avatar ? v.autoRoofOf(r.avatar) : null), back);
     if (v.homeSpace) v.homeSpace.setRestPets(Array.isArray(r.rest_pets) ? r.rest_pets : []); // 친구가 집에 두고 다니는 동물
     loadDishes(id);
@@ -1073,6 +1073,8 @@ export function createHomeUI(o) {
   function onHomeItem(id) {
     const e = v.homeSpace && v.homeSpace.entry(id);
     if (!e) return;
+    const CI = HOME_ITEMS[e.k]; // 직업 작품이면 만든 친구 이름을 알려 준다
+    if (CI && CI.craft) { const who = ((guest ? guest.crafts : st && st.crafts) || {})[e.k] || []; if (who.length) toast(`🧰 ${CI.name} · 만든 이: ${[...new Set(who)].join(', ')}`, 2600); }
     if (e.k === 'h_piano') openPianoHere();
     else if (e.k === 'y_fountain') { o.sfx.splash(); v.say('me', '시원해!'); }
     else if (e.k === 'y_swing' && v.sitting && v.sitting.swing) startSwing(id);

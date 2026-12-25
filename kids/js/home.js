@@ -17,6 +17,7 @@ import { dressPet, undress, flapWear } from './petwear.js';
 import { cleanWear } from './petwear-data.js';
 import { homeDeco } from './xmas.js';
 import { homeGood } from './goods3d.js';
+import { buildCraft } from './craft3d.js';
 
 export const HOME_O = { x: 1000, z: 1000 };
 // 앉거나 누울 수 있는 가구: seats(물건 안 자리 x, z), y(뿌리 높이: 앉으면 발, 누우면 엉덩이), front(앞에 서는 곳 z), side(침대 옆),
@@ -187,6 +188,7 @@ function tvMat(on) {
 // glow(c): 밤에 빛나는 재질. 반환: { g, anim } (anim: 움직이는 부분)
 export function buildItem(id, glow) {
   if (HOME_ITEMS[id] && HOME_ITEMS[id].xmas) return homeDeco(id, glow); // 성탄 꾸미기 물건 (js/xmas.js)
+  if (HOME_ITEMS[id] && HOME_ITEMS[id].craft) return buildCraft(id, glow); // 직업 작품 (js/craft3d.js)
   if (HOME_ITEMS[id] && HOME_ITEMS[id].market) return { g: homeGood(id.slice(2)), anim: {} }; // 장터에서 산 꽃과 소품
   const g = new THREE.Group();
   const anim = {};
@@ -1284,7 +1286,7 @@ export function objThumb(key, build, dir = [0.15, 0.45, 1]) {
   return url;
 }
 // 한 번만 쓰는 그림 (탈것 꾸미기 미리 보기처럼 자주 바뀌는 것은 모아 두지 않는다). px: 그림 크기
-export function renderObj(build, dir = [0.15, 0.45, 1], px = 128) {
+export function renderObj(build, dir = [0.15, 0.45, 1], px = 128, pad = 0.03) {
   try {
     ensureThumbR();
     if (px !== 128) thumbR.setSize(px, px, false);
@@ -1293,7 +1295,7 @@ export function renderObj(build, dir = [0.15, 0.45, 1], px = 128) {
     g.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(g);
     const ctr = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3());
-    const r = Math.max(size.x, size.y, size.z) * 0.5 + 0.03;
+    const r = Math.max(size.x, size.y, size.z) * 0.5 + pad;
     const dist = r / Math.tan(THREE.MathUtils.degToRad(15));
     thumbCam.position.copy(ctr).addScaledVector(new THREE.Vector3(...dir).normalize(), dist);
     thumbCam.lookAt(ctr);

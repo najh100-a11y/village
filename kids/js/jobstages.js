@@ -104,6 +104,10 @@ function art(kind, opt) {
     let n = 0;
     return { el, set: (k) => { food.style.transform = `translateY(${k ? -2 : 0}px) rotateX(${(n = k ? n + 1 : 0) * 180}deg)`; food.style.filter = `brightness(${1.12 - k * 0.22}) saturate(${0.8 + k * 0.6})`; } };
   }
+  if (kind === 'craft') { // 직업 작품: 차례대로 할 때마다 흐리던 작품이 또렷해진다 (작업실, 2026-12-25)
+    const el = h('div', { class: 'jg-craft', role: 'img', 'aria-hidden': 'true' }, opt.pic ? h('img', { src: opt.pic, alt: '' }) : h('b', {}, '🧰'));
+    return { el, set: (k) => { el.style.setProperty('--k', String(k)); } };
+  }
   if (kind === 'stitch') { // 천 위의 바늘땀 (내 가게 소품 만들기, 2026-12-25)
     const el = h('div', { class: 'jg-cloth' }, h('i', {}), h('span', { 'aria-hidden': 'true' }, '🪡'));
     return { el, set: (k) => { el.style.setProperty('--k', String(k)); } };

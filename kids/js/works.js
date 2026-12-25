@@ -56,7 +56,7 @@ const DIG = { 0: 'b', 1: 'l', 2: '', 3: 'b', 4: '', 5: '', 6: 'b', 7: 'l', 8: 'l
 const pj = (w, withB, withoutB) => { const ch = String(w).slice(-1); return /[0-9]/.test(ch) ? w + (DIG[ch] ? withB : withoutB) : josa(w, withB, withoutB); };
 const verse = (k) => h('blockquote', { class: 'tithe-verse small' }, h('p', {}, `"${VERSE[k][0]}"`), h('cite', {}, VERSE[k][1]));
 
-export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {}, hasAir = () => false, hasFirms = () => false, hasBakery = () => false, goBakeryExport = () => goPlace('bakery') }) {
+export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {}, hasAir = () => false, hasFirms = () => false, hasBakery = () => false, goBakeryExport = () => goPlace('bakery'), onAvatar = () => {} }) {
   const v = village;
   let data = null, fetchedAt = 0, busy = false, body = null, view = null, loading = null, tab = 'wood', atHouse = null, raf = 0;
   const nowMs = () => (data ? data.now + (Date.now() - fetchedAt) : Date.now());
@@ -423,15 +423,16 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       const co = (COMPANY[j.account] || COMPANY.wood).name;
       const exLine = ex && fin ? (Number(ex.done) >= Number(ex.need) ? `${ex.country}에 보낼 ${P.name} ${pj(`${ex.need}${P.unit}`, '을', '를')} 다 만들었어요! 배에 실어 보내요. 🚢` : `${ex.country}에 보낼 ${P.name} ${ex.need}${P.unit} 가운데 ${ex.done}${P.unit}째가 다 만들어졌어요.`) : '';
       const cr = r.career || {}, up = cr.up && CAREERS[cr.acc] ? LEVELS[levelOf(cr.n)] : null, wageLine = r.bonus ? `품삯 열매 ${r.wage - r.bonus}개와 자격 수당 ${r.bonus}개` : `품삯 열매 ${r.wage}개`;
+      if (cr.avatar) onAvatar(cr.avatar); // 등급이 올랐다 (장인은 금빛 이름표)
       if (fin || up) confetti();
-      toast(up ? `${up[1]} 축하해요! 일을 ${cr.n}번 해서 ${josa(up[0], '이', '가')} 되었어요!` : fin ? `${ex ? exLine : `${pj(info.name, '을', '를')} 다 ${K.done}!`} 마지막 단계 ${wageLine}를 받았어요.` : `${r.step}단계 ${stQ} 마쳤어요! ${wageLine}. 다음 단계는 다른 친구가 해요.`, up ? 5200 : 3800);
+      toast(up ? `${up[1]} 축하해요! 일을 ${cr.n}번 해서 ${josa(up[0], '이', '가')} 되었어요!${cr.bonus ? ` 이제 자격 수당이 ${cr.bonus}개예요.` : ''}` : fin ? `${ex ? exLine : `${pj(info.name, '을', '를')} 다 ${K.done}!`} 마지막 단계 ${wageLine}를 받았어요.` : `${r.step}단계 ${stQ} 마쳤어요! ${wageLine}. 다음 단계는 다른 친구가 해요.`, up ? 5200 : 3800);
       onJobDone(j, fin ? (ex ? `🌏 ${ex.country}에 보낼 ${pj(P.name, '을', '를')} 다 ${K.done}` : null) : `${ex ? '🌏' : K.icon} ${ex ? `${ex.country}에 보낼 ${P.name}` : info.name} ${r.step}단계 ${stQ} 마쳤어요`, fin);
       const crew = (((r.done || []).find((d) => d.spot === j.spot) || {}).crew) || [];
       view = () => [h('p', { class: 'result-big' }, fin ? `고마워요! 다 ${K.done}` : `${r.step}단계를 마쳤어요!`),
         fin ? h('p', { class: 'bank-good' }, `${crew.length ? `${crew.join(', ')} 친구가 한 단계씩 함께 했어요. ` : ''}${ex ? `${exLine} ${co}에 수출 대금 열매 ${n1(ex.price)}개가 들어왔어요.` : ''}`)
           : h('p', { class: 'bank-good' }, `남은 ${r.steps - r.step}단계는 다른 친구가 해요. 마을 친구에게 알려 줘요!`),
         h('p', {}, `${pj(co, '이', '가')} 품삯 열매 ${r.wage - (r.bonus || 0)}개를 줬어요.${r.bonus ? ` 내 직업의 일이라 마을에서 자격 수당 ${r.bonus}개도 줬어요.` : ''} 다른 일도 얼마든지 할 수 있어요.`),
-        cr.acc && CAREERS[cr.acc] ? h('p', { class: 'bank-good' }, up ? `${up[1]} ${CAREERS[cr.acc].co} 일을 ${cr.n}번 해서 이제 ${josa(up[0], '이에요', '예요')}!` : `${CAREERS[cr.acc].icon} ${CAREERS[cr.acc].name} 경력이 ${cr.n}번으로 늘었어요.`) : null,
+        cr.acc && CAREERS[cr.acc] ? h('p', { class: 'bank-good' }, up ? `${up[1]} ${CAREERS[cr.acc].co} 일을 ${cr.n}번 해서 이제 ${josa(up[0], '이에요', '예요')}!${cr.bonus ? ` 다음 일부터 자격 수당을 ${cr.bonus}개 받고, 작업실에서 새 작품을 만들 수 있어요.` : ''}` : `${CAREERS[cr.acc].icon} ${CAREERS[cr.acc].name} 경력이 ${cr.n}번으로 늘었어요.`) : null,
         fin && !ex && j.kind === 'refine' && r.fuel ? h('p', { class: 'bank-good' }, `⛽ 진숲 주유소에 기름이 찼어요. 이제 ${r.fuel.stock}통 있어요.`) : null,
         verse(j.account === 'car' ? 'skill' : 'heart'),
         h('div', { class: 'row' },

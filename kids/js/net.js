@@ -20,6 +20,7 @@ const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const GID_RE = /^[a-z0-9]{8,12}$/;
 const WORD_RE = /^[a-z]{2,12}$/;
 const PET_RE = /^pet_[a-z]{2,10}$/;
+const CRAFT_RE = /^[hy]_j_[a-z]{2,10}$/; // 직업 작품 (2026-12-25)
 
 const LOOK_RE = /^\d{1,2}(\.\d{1,2}){6}$/;
 const VX_RE = /^[a-z]{2,10}(\.[a-z]{2,10}){0,39}$/; // 탈것에 태우지 않는 애완동물 (pet_ 뺀 id를 점으로 이음, 2026-12-21) // 탈것 모양 글자 (자세한 검사는 받은 뒤 parseLook이 한다)
@@ -122,7 +123,7 @@ export function clean(type, p) {
   if (type === 'gift') {
     if (typeof p.to !== 'string' || !ID_RE.test(p.to) || !WORD_RE.test(p.m)) return null;
     if (Number.isInteger(p.n) && p.n >= 1 && p.n <= 10) return { to: p.to, n: p.n, m: p.m };
-    return p.n === 0 && typeof p.p === 'string' && PET_RE.test(p.p) ? { to: p.to, n: 0, m: p.m, p: p.p } : null;
+    return p.n === 0 && typeof p.p === 'string' && (PET_RE.test(p.p) || CRAFT_RE.test(p.p)) ? { to: p.to, n: 0, m: p.m, p: p.p } : null;
   }
   // 집 안에서 움직이기: h 집 주인(빈 글자면 집에서 나감), x·z 집 안 자리, tx·tz 가는 곳,
   // 앉거나 누웠으면 y 높이·ro 방향·l(1 누움), w: 그네를 타면 흔들리는 크기(x·z는 그네 가운데),

@@ -100,7 +100,7 @@ export function normalizeAvatar(a) {
     const n = Number(a[k]);
     out[k] = Number.isInteger(n) && n >= 0 && n < PALETTE[pal].length ? n : d[k];
   }
-  if (Object.hasOwn(WORKWEAR, a.job)) { out.job = a.job; if (a.work) out.work = 1; }
+  if (Object.hasOwn(WORKWEAR, a.job)) { out.job = a.job; if (a.work) out.work = 1; if (a.jl === 2) out.jl = 2; } // jl 2: 장인 (금빛 이름표)
   return out;
 }
 

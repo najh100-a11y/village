@@ -271,7 +271,8 @@ export const PHOTO = { x: -58, z: -17.7, w: 5.6, d: 4.2 };
 export const onPhoto = (x, z, m = 0) => Math.abs(x - PHOTO.x) <= PHOTO.w / 2 + m && Math.abs(z - PHOTO.z) <= PHOTO.d / 2 + m;
 // 진숲 직업학교 (2026-12-25): 진숲 주유소 북쪽, 언덕 가는 큰길 동쪽 풀밭. 남쪽(주유소와 시내 쪽)을 본다. 앞마당(yard)까지 나무와 꽃을 비운다
 export const SCHOOL = { x: 28, z: -45.4, w: 7, d: 4.2, rot: 0, yard: 3.4 };
-export const onSchool = (x, z, m = 0) => Math.abs(x - SCHOOL.x) <= SCHOOL.w / 2 + 0.6 + m && z >= SCHOOL.z - SCHOOL.d / 2 - 0.4 - m && z <= SCHOOL.z + SCHOOL.d / 2 + SCHOOL.yard + m;
+export const CRAFTSHOP = { x: 33.6, z: -44.2, w: 2.7, d: 2.1 }; // 작업실: 학교 동쪽에 붙은 지붕 있는 작업장
+export const onSchool = (x, z, m = 0) => x >= SCHOOL.x - SCHOOL.w / 2 - 0.6 - m && x <= CRAFTSHOP.x + CRAFTSHOP.w / 2 + 0.3 + m && z >= SCHOOL.z - SCHOOL.d / 2 - 0.4 - m && z <= SCHOOL.z + SCHOOL.d / 2 + SCHOOL.yard + m;
 // ---------- 진숲 언덕의 높이 (2026-12-22) ----------
 // H 꼭대기 높이, r0 기슭 반지름, r1 꼭대기 평평한 마당 반지름. 기슭에서 마당까지 고르게 오르고 위아래 끝만 둥글다.
 // 계단 네 줄(deg: 동쪽 0도, 남쪽 90도)은 기슭에서 마당까지 곧게 오르고, 한 줄은 스물네 단이다 (말씀 한 절에 세 단)
