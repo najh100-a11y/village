@@ -1,4 +1,5 @@
 // 진숲 어린이 마을 — 내 집 화면: 들어가고 나가기, 집 꾸미기 판, 밭 돌보기
+import { TD_ON } from './tddate.js';
 import * as THREE from './three.module.min.js';
 import { HOME_O, itemThumb, objThumb } from './home.js';
 import { buildCottage, HOUSE_STYLES, HOUSE_IDS, ROOF_COLORS, lookOf, isFreeHouse, houseItem } from './houses.js';
@@ -1050,7 +1051,7 @@ export function createHomeUI(o) {
       }
       const story = isStory(w.passage);
       o.modal.setBody(h('div', { class: 'mem copy' },
-        h('p', { class: 'copy-intro' }, '필사 도서관에서 읽은 하나님 나라 이야기를 책장에서 다시 꺼내 읽어요.'),
+        h('p', { class: 'copy-intro' }, TD_ON ? '2026년에 필사하며 읽은 하나님 나라 이야기를 책장에서 다시 꺼내 읽어요.' : '필사 도서관에서 읽은 하나님 나라 이야기를 책장에서 다시 꺼내 읽어요.'),
         h('div', { class: 'day-nav' },
           h('button', { class: 'btn btn-plain', type: 'button', disabled: !d.prev, onclick: () => show(d.prev) }, icon('back'), '이전'),
           h('span', { class: 'day-now' }, w.is_current ? '이번 주' : `${dateText(w.week_start)} 주`),
@@ -1146,7 +1147,7 @@ export function createHomeUI(o) {
   function askBuild(id, fromEdit) {
     const sp = SPACES[id], price = buildPrice(id);
     const fruits = o.getFruits ? o.getFruits() : null;
-    if (fruits != null && fruits < price) { toast(`열매가 ${price - fruits}개 더 있어야 ${josa(sp.name, '을', '를')} 지을 수 있어요. 암송, 묵상, 필사로 열매를 모아요!`, 3600); return; }
+    if (fruits != null && fruits < price) { toast(`열매가 ${price - fruits}개 더 있어야 ${josa(sp.name, '을', '를')} 지을 수 있어요. 말씀 활동으로 열매를 모아요!`, 3600); return; }
     o.openSheet('집 넓히기 공사', h('div', { class: 'talk' },
       h('p', { class: 'result-big' }, `${sp.icon} ${sp.name}`),
       h('p', {}, `열매 ${price}개로 ${josa(sp.name, '을', '를')} 지을까요?`),
@@ -1378,7 +1379,7 @@ export function createHomeUI(o) {
   function askHouse(s) {
     const d = HOUSE_STYLES[s], price = housePrice(s);
     const fruits = o.getFruits ? o.getFruits() : null;
-    if (fruits != null && fruits < price) { toast(`열매가 ${price - fruits}개 더 있어야 ${josa(d.name, '을', '를')} 살 수 있어요. 암송, 묵상, 필사로 열매를 모아요!`, 3600); return; }
+    if (fruits != null && fruits < price) { toast(`열매가 ${price - fruits}개 더 있어야 ${josa(d.name, '을', '를')} 살 수 있어요. 말씀 활동으로 열매를 모아요!`, 3600); return; }
     o.openSheet('집 모양 사기', h('div', { class: 'talk' },
       h('p', { class: 'result-big' }, `🏡 ${d.name}`),
       h('p', {}, `열매 ${price}개로 ${josa(d.name, '을', '를')} 살까요? 한 번 사면 계속 내 것이라, 언제든 이 모양으로 바꿀 수 있어요.`),

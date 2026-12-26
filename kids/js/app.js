@@ -5,6 +5,8 @@ import { Maker } from './maker.js';
 import { createMemory } from './memory.js';
 import { createQt } from './qt.js';
 import { createCopy } from './copy.js';
+import { createTongdok } from './tongdok.js';
+import { TD_ON, TD_FROM, tdSync, WORD_ACTS } from './tddate.js';
 import { createNet, PHRASES, EMOTES, SHOUTS, clean, TRADE_TOWNS } from './net.js';
 import { cleanChat, CHAT_MAX } from './chatfilter.js';
 import { createPlayHub } from './play.js';
@@ -76,6 +78,7 @@ let maker = null;
 let memory = null;
 let qt = null;
 let copy = null;
+let tongdok = null; // 통독 등대 창 (2027-01-01부터 필사 대신)
 let net = null;
 let photo = null; // 진숲 네컷 사진관 (2026-12-16)
 let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, econ = null, quick = null, food = null, oil = null, store_ = null, career = null;
@@ -101,6 +104,7 @@ const DONE_TEXT = {
   memory: '이번 주 말씀을 연습했어요',
   qt: '오늘 묵상을 마쳤어요',
   copy: '이번 주 필사를 마쳤어요',
+  tongdok: '통독 이야기를 읽고 등대에 불을 켰어요',
 };
 
 async function boot() {
@@ -226,7 +230,10 @@ async function boot() {
     onLoaded: (vs) => checkStamps(vs),
     onStamped: (id) => markStamped(id), // 연습 결과 화면에서 축하한 도장 (2026-12-21)
   });
-  qt = createQt({ ...common, features: () => state.features || {} });
+  // 통독 등대와 묵상의 숲은 한 창에서 이어진다 (2026-12-26)
+  qt = createQt({ ...common, features: () => state.features || {}, openStory: (day) => { setActivity('tongdok'); tongdok.open(day); } });
+  tongdok = createTongdok({ ...common, onLit: (n) => village.setTdLit(n), openQt: (day) => { setActivity('qt'); qt.open(day); },
+    openOld: () => { setActivity('copy'); copy.open(); } });
   copy = createCopy({ ...common, features: () => state.features || {} });
   const onlineFriends = () => [...online].map((id) => state.people.get(id)).filter(Boolean);
   hub = createPlayHub({
@@ -700,6 +707,12 @@ function showLogin() {
 async function refreshToday() {
   const was = playOpen();
   try { state.today = await rpc('kids_today', { p_token: token() }); } catch (e) { return; }
+  if (tdSync(state.today)) return; // 켜 둔 채 2027년 1월 1일이 되었으면 통독 등대가 있는 마을로 새로 연다
+  if (TD_ON && state.today) {
+    const t = state.today;
+    village.setTdLit(t.tongdok ? t.tongdok.lit : 0, !t.tongdok);
+    if (t.today < '2027-01-03') t.theme = null; // 새해 첫 주의 주제는 필사 이야기 제목이라 통독을 시작한 뒤에는 보이지 않게
+  }
   if (!was && playOpen() && state.todayChecked) {
     toast('놀이 마당이 열렸어요! 남쪽 놀이 마당에서 친구들과 놀아요', 3800);
     setTimeout(() => sfx.fruit(), 600);
@@ -990,7 +1003,8 @@ async function openGame(id) {
   $('#sayPanel').hidden = true;
   GAMES[id]();
 }
-// 놀이 마당을 여는 활동 (서버 kids_today의 opens). 묵상은 날마다, 암송과 필사는 한 주에 한 번이라
+// 놀이 마당을 여는 활동 (서버 kids_today의 opens). 통독을 시작한 2027년 1월 1일부터는 그날 통독 이야기와 묵상을 마쳐야 열리고,
+// 통독이 없는 주일에는 암송 연습으로 열린다. 묵상은 날마다, 암송과 필사는 한 주에 한 번이라
 // 이번 주 암송·필사를 이미 했으면 그날 묵상을 해야 열린다. 옛 서버에는 opens가 없다.
 function opensNow() {
   const t = state.today || {};
@@ -1000,8 +1014,9 @@ function opensNow() {
 function unlockHint() {
   const o = opensNow();
   if (!o) return '오늘 말씀 활동을 하나 마치면';
+  if (o.includes('tongdok')) return '오늘 통독 이야기를 읽고 묵상을 마치면';
   if (o.includes('qt')) return '오늘 묵상을 마치면';
-  return '오늘 암송 연습이나 필사를 하면';
+  return TD_ON ? '오늘 암송 연습을 하면' : '오늘 암송 연습이나 필사를 하면';
 }
 function showLocked() {
   const go = (where) => { modal.close(); village.walkTo(where); };
@@ -1012,6 +1027,15 @@ function showLocked() {
     big = '말씀 활동을 하나 마치면 열려요!';
     lines = ['오늘 암송 연습, 오늘 묵상, 이번 주 필사 가운데 하나만 해도 돼요. 마치고 오면 낚시, 오목, 그림, 요리를 하고 놀이동산 놀이기구도 탈 수 있어요.'];
     buttons = [btn('암송의 집', 'memory'), btn('묵상의 숲', 'qt'), btn('필사 도서관', 'library')];
+  } else if (o.includes('tongdok')) {
+    big = '통독 이야기를 읽고 묵상하면 열려요!';
+    lines = [`오늘 온 교회가 읽는 말씀은 ${state.today.tongdok ? state.today.tongdok.ref : '통독 본문'}이에요. 통독 등대에서 이야기를 읽고 이어서 묵상하면 놀이 마당과 놀이동산이 열려요.`,
+      `이야기를 읽으면 열매 ${REWARD.tongdok}개, 묵상을 마치면 ${REWARD.qt}개를 받아요.`];
+    buttons = [btn('통독 등대로', 'library', true)];
+  } else if (o.includes('qt') && state.today.tongdok) {
+    big = '이제 묵상만 하면 열려요!';
+    lines = [`통독 이야기는 벌써 읽었어요. 그 가운데 한 대목으로 묵상을 마치면 열매 ${REWARD.qt}개를 받고 놀이가 열려요.`];
+    buttons = [btn('묵상의 숲으로', 'qt', true)];
   } else if (o.includes('qt')) {
     big = '오늘 묵상을 하면 열려요!';
     lines = [`묵상은 날마다 하는 거예요. 오늘 묵상을 마치면 열매 ${REWARD.qt}개를 받고, 낚시, 오목, 그림, 요리와 놀이동산 놀이기구가 열려요.`];
@@ -1019,7 +1043,7 @@ function showLocked() {
     buttons = [btn('묵상의 숲으로', 'qt', true), o.includes('memory') ? btn('암송의 집', 'memory') : null, o.includes('copy') ? btn('필사 도서관', 'library') : null];
   } else {
     big = '오늘 말씀 활동을 하면 열려요!';
-    lines = ['오늘은 묵상이 없는 날이에요. 암송 연습이나 필사를 하면 놀이 마당이 열려요.'];
+    lines = [TD_ON ? '주일에는 통독과 묵상을 쉬어요. 이번 주 말씀으로 암송을 연습하면 놀이 마당이 열려요.' : '오늘은 묵상이 없는 날이에요. 암송 연습이나 필사를 하면 놀이 마당이 열려요.'];
     buttons = [o.includes('memory') ? btn('암송의 집', 'memory', true) : null, o.includes('copy') ? btn('필사 도서관', 'library') : null];
   }
   openSheet('놀이 마당', h('div', { class: 'talk' },
@@ -1035,15 +1059,16 @@ function showQtNudge() {
   if (!t || !t.qt || t.qt.done || qtCard || (state.me && state.me.teacher)) return;
   const streak = t.qt_streak || 0;
   const close = () => { if (qtCard === card) { card.remove(); qtCard = null; } };
-  const lead = streak >= 2 ? `묵상 ${streak}일째 이어 가고 있어요! 오늘도 이어 가요.` : '오늘의 묵상이 기다리고 있어요.';
-  const gate = opensNow() && !playOpen() ? ' 묵상을 마치면 놀이 마당이 열려요.' : '';
+  const td = t.tongdok && !t.tongdok.done ? t.tongdok : null; // 아직 통독 이야기를 읽지 않았으면 등대로 먼저
+  const lead = td ? `오늘은 온 교회가 ${josa(td.ref, '을', '를')} 읽는 날이에요.` : streak >= 2 ? `묵상 ${streak}일째 이어 가고 있어요! 오늘도 이어 가요.` : '오늘의 묵상이 기다리고 있어요.';
+  const gate = opensNow() && !playOpen() ? (td ? ' 이어서 묵상까지 마치면 놀이 마당이 열려요.' : ' 묵상을 마치면 놀이 마당이 열려요.') : '';
   const card = h('div', { class: 'invite-card dm-card qt-nudge', role: 'status' },
-    h('div', { class: 'dm-ic', 'aria-hidden': 'true' }, '🌿'),
+    h('div', { class: 'dm-ic', 'aria-hidden': 'true' }, td ? '💡' : '🌿'),
     h('div', { class: 'inv-main' },
-      h('p', {}, h('b', {}, lead), ` '${t.qt.title}' 묵상을 하면 열매 ${REWARD.qt}개를 받아요.${gate}`),
+      h('p', {}, h('b', {}, lead), td ? ` '${td.title}' 이야기를 읽으면 등대에 불이 켜지고 열매 ${REWARD.tongdok}개를 받아요.${gate}` : ` '${t.qt.title}' 묵상을 하면 열매 ${REWARD.qt}개를 받아요.${gate}`),
       h('div', { class: 'row' },
         h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: close }, '나중에'),
-        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => { close(); modal.close(); village.walkTo('qt'); } }, '묵상하러 가기'))));
+        h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => { close(); modal.close(); village.walkTo(td ? 'library' : 'qt'); } }, td ? '이야기 읽으러 가기' : '묵상하러 가기'))));
   qtCard = card;
   document.body.append(card);
   setTimeout(close, 12000);
@@ -1212,6 +1237,7 @@ async function startNet() {
         sfx.pop(true);
         logLine(person.name, p.m, false);
       } else if (type === 'done') {
+        if (p.k === 'tongdok' && state.today && state.today.tongdok) village.setTdLit(++state.today.tongdok.lit); // 친구가 읽으면 등대에 등불 하나 더
         village.remoteCelebrate(id);
         sfx.ding();
         toast(`${josa(person.name, '이가', '가')} ${DONE_TEXT[p.k]}!`, 3200);
@@ -2845,7 +2871,7 @@ function showNews() {
   if (state.features.bath && state.features.expand) news.push(['bath', "새 소식! 집 넓히기에서 화장실을 지을 수 있어요(내 방 뒤). 열매 상점 '집 안' 칸의 화장실에서 변기, 세면대, 욕조, 샤워기, 세탁기를 사서 꾸며 봐요. 욕조에 들어가 앉을 수도 있어요."]);
   if (state.features.hlock) news.push(['hlock', "새 소식! 내 집 문을 잠글 수 있어요. 내 집 아래 '🔓 열림'을 눌러 '비울 때 잠그기'를 고르면, 내가 마을에 없을 때 친구들이 들어오지 못해요."]);
   if (state.features.ropes) news.push(['ropes', "새 소식! 열매 상점에 '줄넘기' 칸이 생겼어요. 하늘·연두·포도색 줄, 사탕 줄, 구슬 줄, 무지개 줄, 야광 줄, 별빛 줄을 사서 줄넘기의 '줄 고르기'로 바꿔 가며 뛰어요."]);
-  if (state.features.jr2) news.push(['jr2','새 소식! 필사 도서관 옆 잔디밭에서 친구들과 긴 줄넘기를 함께 할 수 있어요. 마을 친구 하랑이와 다온이가 줄을 돌려요. 혼자 하는 줄넘기에는 ‘2단!’ 단추가 생겼어요.']);
+  if (state.features.jr2) news.push(['jr2',`새 소식! ${TD_ON ? '통독 등대' : '필사 도서관'} 옆 잔디밭에서 친구들과 긴 줄넘기를 함께 할 수 있어요. 마을 친구 하랑이와 다온이가 줄을 돌려요. 혼자 하는 줄넘기에는 ‘2단!’ 단추가 생겼어요.`]);
   news.push(['jrope', "새 소식! 이제 마을 길 어디서나 줄넘기를 할 수 있어요. 오른쪽 아래 '줄넘기' 단추를 누르고, 줄이 발밑에 올 때 뛰어서 기록을 세워 봐요."]);
   if (state.features.nbr) news.push(['nbr', "새 소식! 시내 남서쪽 큰길 끝에 '이웃 마을'이 있어요. 마을 친구들 집이 모두 모여 있어요. 친구가 마을에 없어도 그 집에 놀러 갈 수 있고, 집 앞 우체통에 인사 스티커를 남길 수 있어요."]);
   if (state.features.hide) news.push(['hide2', "새 소식! 숨바꼭질 숲이 시내만큼 넓어졌어요. 헛간, 뒤집힌 배, 나무 구멍, 옥수수밭처럼 숨을 곳이 47군데나 돼요. 친구가 방을 열면 초대가 없어도 술래 나무를 눌러 바로 들어갈 수 있어요(8명까지)."]);
@@ -2949,6 +2975,14 @@ function showNews() {
   news.unshift(['adopt1222', "새 소식! 이제 동물 친구는 팔지 않아요. 끝까지 함께 지내기 어려우면 가방의 '우리 집 친구'에서 다른 마을 새 식구에게 입양 보낼 수 있어요. 한 식구가 된 친구를 오래오래 아껴 줘요!"]);
   if (state.features.steps) news.unshift(['steps1222', `새 소식! 진숲 언덕 말씀 계단 한 줄을 다 쓰고 꼭대기에 오르면 하루에 한 번 열매 ${state.features.steps}개를 받아요.`]);
   news.unshift(['hill1222', "새 소식! 숨바꼭질 숲과 레이싱 경기장 사이에 진숲 언덕이 생겼어요. 등산로로 걸어 오르거나, 족보·산상수훈·시편·잠언 말씀 계단에서 말씀을 쓰며 올라가요. 꼭대기에는 야곱의 사닥다리가 있어요!"]);
+  // 2026-12-26: 온 교회 통독 (README '통독 등대'). 새해 첫날부터는 필사 소식을 빼고 등대 소식을 맨 앞에
+  if (state.features.tongdok) {
+    if (TD_ON) {
+      const old = ['photo10', 'qtgate', 'rewards1116', 'rewards1130'];
+      for (let i = news.length - 1; i >= 0; i--) if (old.includes(news[i][0])) news.splice(i, 1);
+      news.unshift(['td0101', `새해 새 소식! 필사 도서관이 있던 자리에 통독 등대가 섰어요. 올해는 온 교회가 날마다 같은 말씀을 함께 읽어요. 등대에서 그날 이야기를 읽고 물음에 답하면 등대에 불이 켜지고 열매 ${REWARD.tongdok}개를 받아요. 이어서 묵상까지 마치면 놀이가 열려요. 필사는 쉬어요.`]);
+    } else news.unshift(['td1226', '새 소식! 1월 1일부터 온 교회가 날마다 같은 말씀을 함께 읽어요. 필사 도서관 자리에는 통독 등대가 새로 서고, 거기서 그날 말씀을 이야기로 읽게 돼요. 이번 주 필사는 12월 31일까지 할 수 있어요.']);
+  }
   // 이 기기로 처음 들어왔으면 지난 소식을 한꺼번에 띄우지 않고 마을 지도만 알려 준다
   let firstHere = false;
   try { firstHere = !Object.keys(localStorage).some((k) => k.startsWith('kv.news.')); } catch (e) { firstHere = false; }
@@ -2975,6 +3009,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
+  td1226: '2026-12-26', td0101: TD_FROM,
   hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22', vsell1222: '2026-12-22', bus1223: '2026-12-23',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
   piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
@@ -2994,6 +3029,7 @@ async function goPlace(id) {
 }
 // 소식에서 '가 보기'를 누르면 할 일
 const NEWS_GO = {
+  td0101: { go: () => goPlace('library'), goText: '💡 통독 등대로 가기' },
   bell1225: { go: () => bank.open('nanum'), goText: '💝 나눔 통장 보기' },
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   guest1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
@@ -3414,7 +3450,7 @@ function drawShop(body, shop) {
     h('p', { class: 'shop-fruit' }, `내 열매 🍎 ${shop.fruits}개`),
     tabs, sale,
     h('div', { class: 'shop-list' }, rows),
-    h('p', { class: 'note' }, `${['sell', 'gift'].includes(shopTab) ? '' : '열매는 암송 연습, 묵상, 필사를 하면 모여요. '}${shopTab === 'pet' && f.pets3 ? PET_NOTE3(f.petsall) : shopTab === 'room' && f.expand ? SHOP_NOTE.room2 + (f.bath ? ' 변기, 세면대, 욕조 같은 화장실 물건은 화장실에만 놓아요.' : '') : shopTab === 'veh' && ['w', 's', 'd', 'f', 'h'].includes(vehTab) ? SHOP_NOTE.vpart : SHOP_NOTE[shopTab]}`)].filter(Boolean));
+    h('p', { class: 'note' }, `${['sell', 'gift'].includes(shopTab) ? '' : TD_ON ? '열매는 통독 이야기, 묵상, 암송 연습을 하면 모여요. ' : '열매는 암송 연습, 묵상, 필사를 하면 모여요. '}${shopTab === 'pet' && f.pets3 ? PET_NOTE3(f.petsall) : shopTab === 'room' && f.expand ? SHOP_NOTE.room2 + (f.bath ? ' 변기, 세면대, 욕조 같은 화장실 물건은 화장실에만 놓아요.' : '') : shopTab === 'veh' && ['w', 's', 'd', 'f', 'h'].includes(vehTab) ? SHOP_NOTE.vpart : SHOP_NOTE[shopTab]}`)].filter(Boolean));
 }
 function redrawShop(r) {
   if (r) shopData = r;
@@ -4546,7 +4582,7 @@ function onEnter(id) {
   if (id === 'suggest') return openSuggest();
   if (id === 'memory') return openHouse(() => memory.open(), 'memory');
   if (id === 'qt') return openHouse(() => qt.open(), 'qt');
-  if (id === 'library') return openHouse(() => copy.open(), 'copy');
+  if (id === 'library') return TD_ON ? openHouse(() => tongdok.open(), 'tongdok') : openHouse(() => copy.open(), 'copy');
   // 서버에 아직 없는 놀이는 곧 열린다고만 알린다
   const NEED = { sea: 'sea', skip: 'skip', ark: 'ark' };
   if (GAMES[id] && NEED[id] && !state.features[NEED[id]]) { toast('곧 열려요! 조금만 기다려 줘요.', 2600); return; }
@@ -4583,7 +4619,7 @@ function onEnter(id) {
     openSheet(s[0], h('div', { class: 'talk' },
       h('p', { class: 'result-big' }, '곧 문을 열어요!'),
       h('p', {}, s[1]),
-      h('p', { class: 'note' }, '열매는 말씀 연습, 묵상, 필사를 하면 모을 수 있어요.'),
+      h('p', { class: 'note' }, `열매는 ${josa(WORD_ACTS, '을', '를')} 하면 모을 수 있어요.`),
       h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => modal.close() }, '알겠어요'))), 'talk-sheet');
   }
 }
@@ -4638,10 +4674,12 @@ function onNpc() {
   let go = null;
   if (!playOpen()) {
     const o = opensNow();
-    if (o && o.includes('qt')) lines.push(`묵상은 날마다 하는 거야. 오늘 묵상을 마치면 놀이 마당과 놀이동산이 열려.${o.includes('memory') || o.includes('copy') ? ' 이번 주 암송이나 필사를 처음 하는 날에도 열리고!' : ''}`);
+    if (o && t.tongdok) lines.push(t.tongdok.done ? '통독 이야기는 벌써 읽었구나! 이제 묵상까지 마치면 놀이 마당과 놀이동산이 열려.' : '통독 등대에서 오늘 이야기를 읽고 묵상까지 마치면 놀이 마당과 놀이동산이 열려.');
+    else if (o && o.includes('qt')) lines.push(`묵상은 날마다 하는 거야. 오늘 묵상을 마치면 놀이 마당과 놀이동산이 열려.${o.includes('memory') || o.includes('copy') ? ' 이번 주 암송이나 필사를 처음 하는 날에도 열리고!' : ''}`);
     else lines.push(`${unlockHint()} 놀이 마당과 놀이동산이 열려. 낚시도 하고 바이킹도 탈 수 있어!`);
   }
-  if (t.qt && !t.qt.done) { lines.push(`오늘 묵상은 '${t.qt.title}'이야. 묵상의 숲에 가 볼래?`); go = ['묵상의 숲으로', 'qt']; }
+  if (t.tongdok && !t.tongdok.done) { lines.push(`오늘은 온 교회가 ${josa(t.tongdok.ref, '을', '를')} 함께 읽어. 통독 등대에 가면 '${t.tongdok.title}' 이야기를 들려줄 거야.${t.tongdok.lit ? ` 벌써 ${t.tongdok.lit}명이 등대에 불을 켰어!` : ''}`); go = ['통독 등대로', 'library']; }
+  else if (t.qt && !t.qt.done) { lines.push(`오늘 묵상은 '${t.qt.title}'이야. 묵상의 숲에 가 볼래?`); go = ['묵상의 숲으로', 'qt']; }
   else if (cur && !cur.practiced_today && !cur.passed) { lines.push(`이번 주 말씀은 ${cur.ref}이야. 암송의 집에서 연습해 볼까?`); go = ['암송의 집으로', 'memory']; }
   else if (t.copy && !t.copy.done) { if (state.features.photo10) lines.push('이번 주 이야기를 공책에 손으로 써서 사진을 올리면 열매를 10개나 받을 수 있어!'); lines.push(t.theme ? `이번 주 필사는 '${t.theme}' 이야기야(${t.copy.ref}). 필사 도서관에서 읽고 따라 써 볼래?` : `이번 주 필사는 ${t.copy.ref}이야. 필사 도서관에서 따라 써 볼래?`); go = ['필사 도서관으로', 'library']; }
   else if (t.qt || cur) { lines.push('오늘 할 일을 벌써 다 했구나. 정말 멋지다! 친구들 글에 응원도 보내 봐.'); lines.push('남쪽 큰길을 따라가면 놀이동산이야. 친구랑 회전목마나 바이킹을 타도 좋아. 남동쪽 큰길 끝 바닷가 마을에서 헤엄쳐도 좋고!'); if (state.features.sea) lines.push('바닷가 마을 나루터에서 배를 타고 바다 낚시를 할 수도 있어! 갈매기가 맴도는 곳에 물고기 떼가 있대.'); if (state.features.beach) lines.push('바닷가 마을 모래밭에서 반짝이는 곳을 파면 보물이 나와. 물수제비 터와 노아의 방주도 거기 있어!'); }
@@ -4758,6 +4796,7 @@ async function todayMissions() {
   const t = state.today || {}, cur = memory ? memory.current() : null, F = state.features || {};
   const out = [];
   // 말씀 활동에는 받을 열매 수를 붙인다 (선생님이 정한 숫자, js/economy.js REWARD)
+  if (t.tongdok) out.push({ icon: '💡', title: '오늘 통독', sub: `${t.tongdok.ref} · ${t.tongdok.title}`, done: !!t.tongdok.done, reward: `🍎 ${REWARD.tongdok}개`, go: () => goPlace('library') });
   if (t.qt) out.push({ icon: '🌿', title: '오늘 묵상', sub: t.qt.title, done: !!t.qt.done, reward: `🍎 ${REWARD.qt}개`, go: () => goPlace('qt') });
   if (cur) out.push({ icon: '📖', title: '이번 주 암송', sub: cur.ref, done: !!cur.passed, state: cur.passed ? '도장' : cur.practice_count ? '연습 중' : '아직', reward: REWARD.memory ? `🍎 구절마다 ${REWARD.memory}개` : '', go: () => goPlace('memory') });
   if (t.copy) out.push({ icon: '✏️', title: '이번 주 필사', sub: t.theme || t.copy.ref, done: !!t.copy.done, reward: `🍎 ${REWARD.copy}개`, go: () => goPlace('library') });
@@ -4816,6 +4855,8 @@ function openBoard() {
     t.theme ? h('p', { class: 'board-theme' }, h('span', { class: 'tag' }, '이번 주 이야기'), ' ', t.theme) : null,
     cur ? memory.verseCard(cur) : h('div', { class: 'empty' }, h('p', { class: 'empty-big' }, '이번 주 말씀이 곧 올라와요.')),
     h('div', { class: 'board-todo' },
+      t.tongdok ? h('button', { class: 'todo', type: 'button', onclick: () => { modal.close(); openHouse(() => tongdok.open(), 'tongdok'); } },
+        h('b', {}, '오늘 통독'), h('span', {}, `${t.tongdok.ref} · ${t.tongdok.title}`), h('em', {}, t.tongdok.done ? '읽음' : '아직')) : null,
       t.qt ? h('button', { class: 'todo', type: 'button', onclick: () => { modal.close(); openHouse(() => qt.open()); } },
         h('b', {}, '오늘 묵상'), h('span', {}, `${t.qt.title}${t.qt_streak >= 2 ? ` · ${t.qt_streak}일째` : ''}`), h('em', {}, t.qt.done ? '마침' : '아직')) : null,
       t.copy ? h('button', { class: 'todo', type: 'button', onclick: () => { modal.close(); openHouse(() => copy.open()); } },

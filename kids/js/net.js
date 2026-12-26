@@ -1,5 +1,6 @@
 // 진숲 어린이 마을 — 함께 접속하기
 // 실제: Supabase Realtime (broadcast + presence). 체험판: 같은 브라우저의 다른 탭(BroadcastChannel) + 예시 친구 둘.
+import { TD_ON } from './tddate.js';
 import { cleanChat } from './chatfilter.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, REALTIME_BUDGET } from './config.js';
 import { RIDE_PETS } from './pets-data.js';
@@ -7,7 +8,7 @@ import { VEH_IDS } from './vehicles-data.js';
 
 export const PHRASES = {
   hi: '안녕!', nice: '반가워!', together: '같이 가자!', good: '잘했어!', go: '힘내!', thanks: '고마워!',
-  bless: '축복해!', memory: '암송의 집에서 만나!', qt: '오늘 묵상했어?', copy: '필사 같이 하자!', wait: '잠깐 기다려 줘!', bye: '내일 또 만나!',
+  bless: '축복해!', memory: '암송의 집에서 만나!', qt: '오늘 묵상했어?', copy: TD_ON ? '통독 같이 하자!' : '필사 같이 하자!', wait: '잠깐 기다려 줘!', bye: '내일 또 만나!',
 };
 export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '👋', pray: '🙏', star: '⭐' };
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
@@ -36,7 +37,7 @@ export function clean(type, p) {
   if (type === 'st') return num(p.x) && num(p.z) ? { x: p.x, z: p.z, ...(p.u === 1 ? { u: 1 } : {}), ...(p.w === 1 ? { w: 1 } : {}), ...veh } : null; // w: 1이면 구역 문으로 옮겨 왔다 (2026-12-24)
   if (type === 'say') return PHRASES[p.p] || EMOTES[p.p] || SHOUTS[p.p] ? { p: p.p } : null;
   if (type === 'chat') { const t = typeof p.m === 'string' ? cleanChat(p.m) : ''; return t ? { m: t } : null; }
-  if (type === 'done') return ['memory', 'qt', 'copy'].includes(p.k) ? { k: p.k } : null;
+  if (type === 'done') return ['memory', 'qt', 'copy', 'tongdok'].includes(p.k) ? { k: p.k } : null;
   if (type === 'av') return {};
   if (type === 'inv') return typeof p.to === 'string' && ID_RE.test(p.to) && GID_RE.test(p.g) && GAME_KINDS.includes(p.k)
     && (p.x == null || WORD_RE.test(p.x)) ? { to: p.to, g: p.g, k: p.k, x: p.x || null } : null;

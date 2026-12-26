@@ -3,6 +3,7 @@ import { h, icon, modal, toast, confetti, showImage } from './ui.js';
 import { loadImageFile, toJpeg, jpegUrl } from './images.js';
 import { message } from './api.js';
 import { REWARD } from './economy.js';
+import { TD_ON } from './tddate.js';
 import { guideCard, firstVisit, friendBoard, passageBlock, dayLabel, isStory, copyPhotoStep } from './social.js';
 
 const FONT = '"Maplestory", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -99,6 +100,7 @@ export function createCopy({ rpc, getToken, onFruits, onCelebrate, onDone, onSes
     }
     home();
   }
+  const TITLE = TD_ON ? '지난 필사 이야기' : '필사 도서관'; // 통독을 시작한 뒤에는 읽기만 한다 (통독 등대 창에서 연다)
 
   function guideView(back) {
     modal.setTitle('필사 도서관');
@@ -113,7 +115,7 @@ export function createCopy({ rpc, getToken, onFruits, onCelebrate, onDone, onSes
   }
 
   function home() {
-    modal.setTitle('필사 도서관');
+    modal.setTitle(TITLE);
     if (!data.week) {
       modal.setBody(h('div', { class: 'mem' },
         h('div', { class: 'empty' },
@@ -135,7 +137,7 @@ export function createCopy({ rpc, getToken, onFruits, onCelebrate, onDone, onSes
         h('button', { class: 'btn btn-plain', type: 'button', disabled: !data.prev, onclick: () => load(data.prev) }, icon('back'), '지난주'),
         h('span', { class: 'day-now' }, w.is_current ? `이번 주 · ${weekLabel(w.week_start)}` : weekLabel(w.week_start)),
         h('button', { class: 'btn btn-plain next', type: 'button', disabled: !data.next, onclick: () => load(data.next) }, '다음 주', icon('back'))),
-      reward,
+      TD_ON ? h('p', { class: 'note' }, '올해는 필사를 쉬고 온 교회가 함께 통독해요. 지난 이야기와 그때 남긴 글은 여기서 다시 볼 수 있어요.') : reward,
       story
         ? h('article', { class: 'verse-card story-card' },
           h('div', { class: 'verse-tags' }, h('span', { class: 'tag' }, '하나님 나라 이야기'), mine ? h('span', { class: 'tag tag-red' }, '필사 마침') : null),
@@ -150,16 +152,16 @@ export function createCopy({ rpc, getToken, onFruits, onCelebrate, onDone, onSes
           w.intro ? h('p', { class: 'copy-intro' }, w.intro) : null,
           passageBlock(w.passage),
           h('p', { class: 'verse-ver' }, 'NJHV · 나종현 번역')),
-      h('div', { class: 'mode-pick three' },
+      TD_ON ? null : h('div', { class: 'mode-pick three' },
         h('button', { class: 'mode', type: 'button', onclick: () => trace(0) },
           h('b', {}, '화면에 따라 쓰기'), h('span', {}, '연하게 보이는 글씨 위를 손가락이나 펜으로 따라 써요.')),
         h('button', { class: 'mode', type: 'button', onclick: notebook },
           h('b', {}, '공책에 쓰기'), h('span', {}, story ? '내 공책에 연필로 한 문단씩 쓰고, 다 쓴 문단을 눌러 표시해요.' : '내 공책에 연필로 한 절씩 쓰고, 다 쓴 절을 눌러 표시해요.')),
         h('button', { class: 'mode' + (photo10() ? ' best' : ''), type: 'button', onclick: () => photoPick() },
           h('b', {}, photo10() ? `공책 사진 올리기 · 열매 ${REWARD.photo}개` : '공책 사진 올리기'), h('span', {}, '공책에 손으로 다 쓴 다음, 사진을 찍어 올려요.'))),
-      h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => guideView(home) }, '필사는 어떻게 해요?')),
+      TD_ON ? null : h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => guideView(home) }, '필사는 어떻게 해요?')),
       mine && mine.has_photo ? myPhotoCard() : null,
-      mine ? finishForm(true) : null,
+      mine && !TD_ON ? finishForm(true) : null,
       friendBoard({
         title: w.is_current ? '이번 주 필사를 마친 친구들' : '이 주에 필사를 마친 친구들',
         empty: '아직 아무도 마치지 않았어요. 첫 번째로 마쳐 볼까요?',
@@ -203,7 +205,7 @@ export function createCopy({ rpc, getToken, onFruits, onCelebrate, onDone, onSes
           ? (mine.shared && !mine.hidden ? '선생님이 확인했어요. 친구들도 볼 수 있어요.' : '선생님이 확인했어요. 나만 보기로 해 두었어요.')
           : '선생님이 확인하면 친구들에게도 보여요.'),
         h('div', { class: 'row' },
-          h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => photoPick() }, '다시 올리기'),
+          TD_ON ? null : h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => photoPick() }, '다시 올리기'),
           h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: removePhoto }, '사진 지우기'))));
   }
 
@@ -381,8 +383,8 @@ export function createCopy({ rpc, getToken, onFruits, onCelebrate, onDone, onSes
   }
 
   function open(week) {
-    modal.open('필사 도서관', h('div', { class: 'mem' }), { cls: 'copy-sheet' });
-    if (firstVisit('copy')) guideView(() => load(week));
+    modal.open(TITLE, h('div', { class: 'mem' }), { cls: 'copy-sheet' });
+    if (!TD_ON && firstVisit('copy')) guideView(() => load(week));
     else load(week);
   }
 

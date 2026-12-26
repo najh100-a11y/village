@@ -2,6 +2,7 @@
 // 처음 온 친구도 어디에 무엇이 있고 무엇을 할 수 있는지 한눈에 본다.
 // 땅, 길, 다리, 건물 자리는 마을을 짓는 값(world.js, isles.js, pool.js, park.js)을 그대로 써서 그린다.
 // 장소를 누르면 하는 일과 열매, 지금 열렸는지가 나오고 '여기로 가기'로 그곳까지 걸어간다.
+import { TD_ON } from './tddate.js';
 import { h } from './ui.js';
 import { ZONES } from './portals.js';
 import { SCHOOL, CRAFTSHOP, PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
@@ -73,7 +74,7 @@ const CAT = {
   play: { name: '놀이', color: '#2F86C9' },
   ride: { name: '놀이기구', color: '#CF4F94' },
 };
-const UNLOCK = { qt: '묵상의 숲으로', memory: '암송의 집으로', library: '필사 도서관으로' };
+const UNLOCK = { qt: '묵상의 숲으로', memory: '암송의 집으로', library: TD_ON ? '통독 등대로' : '필사 도서관으로' };
 
 // 땅 모양 (isles.js landLoop): 바닷가 풀밭 끝(0), 모래 끝(5), 얕은 물 끝(12). 처음 한 번 셈해 둔다
 let LAND = null;
@@ -97,11 +98,16 @@ export function createGuide(o) {
       go: { t: 'door', id: 'memory' } });
     add({ id: 'qt', isle: 'main', cat: 'word', icon: '🌿', name: '묵상의 숲', short: '날마다 하는 묵상', x: -17.8, z: 1.1, lbl: 's',
       now: t.qt ? `오늘 묵상: ${t.qt.title}${t.qt.done ? ' (마쳤어요)' : ''}` : '',
-      lines: ['날마다 이번 주 이야기의 성경 말씀 한두 절을 읽고, 읽어요·머물러요·생각해요·기도해요·쉬어요 다섯 단계로 묵상해요.',
-        c.opens && c.opens.includes('qt') && !c.open ? '오늘 묵상을 마치면 놀이 마당과 놀이기구가 열려요.' : null].filter(Boolean),
+      lines: [TD_ON ? '그날 통독 이야기 가운데 한두 절을 골라 읽고, 읽어요·머물러요·생각해요·기도해요·쉬어요 다섯 단계로 묵상해요.' : '날마다 이번 주 이야기의 성경 말씀 한두 절을 읽고, 읽어요·머물러요·생각해요·기도해요·쉬어요 다섯 단계로 묵상해요.',
+        c.opens && c.opens.includes('qt') && !c.open ? (c.opens.includes('tongdok') ? '통독 등대에서 오늘 이야기를 먼저 읽어요. 묵상까지 마치면 놀이 마당과 놀이기구가 열려요.' : '오늘 묵상을 마치면 놀이 마당과 놀이기구가 열려요.') : null].filter(Boolean),
       reward: `하루에 처음 마치면 ${REWARD.qt}개`,
       go: { t: 'door', id: 'qt' } });
-    add({ id: 'library', isle: 'main', cat: 'word', icon: '✏️', name: '필사 도서관', short: '이번 주 이야기 따라 쓰기', x: 11.2, z: -13.4, lbl: 's',
+    if (TD_ON) add({ id: 'library', isle: 'main', cat: 'word', icon: '💡', name: '통독 등대', short: '온 교회가 함께 읽는 오늘 이야기', x: 11.2, z: -13.4, lbl: 's',
+      now: t.tongdok ? `오늘 통독: ${t.tongdok.ref} '${t.tongdok.title}'${t.tongdok.done ? ' (읽었어요)' : ''}` : '',
+      lines: ['온 교회가 그날 읽는 성경 말씀을 이야기로 읽어요. 물음에 답하면 등대에 불이 하나 켜지고, 이어서 그 말씀으로 묵상해요.', '성경책으로 다 읽었다면 등대에 알려 주세요. 주일에는 쉬어요.'],
+      reward: `하루에 처음 읽으면 ${REWARD.tongdok}개${REWARD.tongdok_full ? `, 성경책으로 다 읽으면 ${REWARD.tongdok_full}개 더` : ''}`,
+      go: { t: 'door', id: 'library' } });
+    else add({ id: 'library', isle: 'main', cat: 'word', icon: '✏️', name: '필사 도서관', short: '이번 주 이야기 따라 쓰기', x: 11.2, z: -13.4, lbl: 's',
       now: t.copy ? `이번 주 필사: ${t.theme || t.copy.ref}${t.copy.done ? ' (마쳤어요)' : ''}` : '',
       lines: ['이번 주 하나님 나라 이야기를 읽고 따라 써요.', F.photo10 ? '공책에 손으로 써서 사진을 올릴 수도 있어요.' : null].filter(Boolean),
       reward: F.photo10 ? `한 주에 처음 마치면 ${REWARD.copy}개, 공책 사진을 올리면 그 주 필사 열매가 모두 ${REWARD.photo}개` : `한 주에 처음 마치면 ${REWARD.copy}개`,
@@ -109,8 +115,8 @@ export function createGuide(o) {
     add({ id: 'plaza', isle: 'main', cat: 'town', icon: '🌲', name: '광장', label: '광장', short: '숲지기 솔, 마을 게시판, 건의함', x: 3.4, z: -4.9, lbl: 'e',
       lines: ['마을 한가운데예요. 벤치 두 개에 앉아 쉴 수도 있어요.'],
       subs: [
-        { icon: '🌲', name: '숲지기 솔', text: '오늘 할 일(묵상, 암송, 필사)을 알려 주고 그곳으로 데려다줘요.', go: { t: 'guide' } },
-        { icon: '📋', name: '마을 게시판', text: '이번 주 이야기와 말씀, 오늘 묵상·이번 주 필사·암송을 했는지 한눈에 봐요.', go: { t: 'door', id: 'board' } },
+        { icon: '🌲', name: '숲지기 솔', text: TD_ON ? '오늘 할 일(통독, 묵상, 암송)을 알려 주고 그곳으로 데려다줘요.' : '오늘 할 일(묵상, 암송, 필사)을 알려 주고 그곳으로 데려다줘요.', go: { t: 'guide' } },
+        { icon: '📋', name: '마을 게시판', text: TD_ON ? '이번 주 말씀과 오늘 통독·묵상, 이번 주 암송을 했는지 한눈에 봐요.' : '이번 주 이야기와 말씀, 오늘 묵상·이번 주 필사·암송을 했는지 한눈에 봐요.', go: { t: 'door', id: 'board' } },
         F.feedback ? { icon: '📮', name: '마을 건의함', text: '앱에 바라는 것이나 이상한 곳을 써서 선생님께 보내요. 친구들에게는 보이지 않아요.', go: { t: 'door', id: 'suggest' } } : null,
         XMAS_ON ? { icon: '🎄', name: '크리스마스 트리', text: '트리를 누르면 불빛이 무지개로 반짝이고 찬송 \'기쁘다 구주 오셨네 만백성 맞으라\'가 울려요. 1월 6일까지 있어요.', go: { t: 'point', x: 0, z: -1.9 } } : null,
       ].filter(Boolean) });
@@ -175,7 +181,7 @@ export function createGuide(o) {
       lines: ['이젤에서 연필, 붓, 크레파스, 도장 같은 도구로 그림을 그려요.', '가장 최근 그림 여섯 장이 공방 전시 벽에 걸려요.'],
       go: { t: 'door', id: 'art' } });
     add({ id: 'jrlong', isle: 'main', cat: 'play', icon: '🪢', name: '긴 줄넘기 잔디밭', label: '긴 줄넘기', short: '친구들과 긴 줄 함께 넘기', x: 12.6, z: -5.2, lbl: 'e', need: 'jr2',
-      lines: ['필사 도서관 옆 잔디밭에서 마을 친구 하랑이와 다온이가 긴 줄을 돌려요. 여섯 명까지 줄 안에 나란히 서서 함께 뛰어요.',
+      lines: [TD_ON ? '통독 등대 옆 잔디밭에서 마을 친구 하랑이와 다온이가 긴 줄을 돌려요. 여섯 명까지 줄 안에 나란히 서서 함께 뛰어요.' : '필사 도서관 옆 잔디밭에서 마을 친구 하랑이와 다온이가 긴 줄을 돌려요. 여섯 명까지 줄 안에 나란히 서서 함께 뛰어요.',
         '한 명이라도 걸리면 끝나고, 모두 함께 넘은 수가 모둠 기록이 돼요. 혼자 연습해도 되고, 그날 말씀 활동을 안 해도 할 수 있어요.'],
       go: { t: 'door', id: 'jrlong' } });
     add({ id: 'dungeon', isle: 'main', cat: 'play', icon: '🛡️', name: '새벽 동굴', short: '하나님의 전신갑주 입고 동굴 깨기', x: n2(CAVE.x), z: n2(CAVE.z), lbl: 'e', lock: true, need: 'dungeon',
@@ -441,7 +447,7 @@ export function createGuide(o) {
     if (!sp.lock) return null;
     return c.open ? { cls: 'ok', text: '오늘은 열려 있어요. 지금 놀 수 있어요!' } : { cls: 'lock', text: `🔒 ${c.hint} 열려요` };
   }
-  const unlockTo = (c) => (!c.opens || c.opens.includes('qt') ? 'qt' : c.opens.includes('memory') ? 'memory' : 'library');
+  const unlockTo = (c) => (c.opens && c.opens.includes('tongdok') ? 'library' : !c.opens || c.opens.includes('qt') ? 'qt' : c.opens.includes('memory') ? 'memory' : 'library');
 
   // 문으로만 가는 섬은 아주 먼 바다에 있어서, '전체' 칸에서는 바다 빈 곳(isles.js map)에 옮겨 그린다
   const mp = (x, z) => { if (view !== 'all' || z > -200) return [x, z]; const q = OUT_ISLES.find((i) => Math.hypot(x - i.x, z - i.z) < i.r + 14); return q ? [(x - q.x) * (q.map.k || 1) + q.map.x, (z - q.z) * (q.map.k || 1) + q.map.z] : [x, z]; };
@@ -834,7 +840,7 @@ export function createGuide(o) {
         h('p', {}, "무엇을 할 수 있는지 알려 주고, '여기로 가기'를 누르면 그곳으로 가요. 멀면 화면이 바뀌며 바로 그 앞에 서요."),
         h('p', { class: 'gm-me-line' }, h('i', { class: 'gm-me-dot', 'aria-hidden': 'true' }), me.home ? ' 지금 나는 내 집 안에 있어요.' : ` 지금 나는 ${ISLE_NAME[isleOf(me)]}에 있어요.`),
         h('p', { class: `gm-st ${c.open ? 'ok' : 'lock'}` }, c.open ? '오늘은 놀이 마당과 놀이기구가 열려 있어요!' : `🔒 표시가 있는 놀이는 ${c.hint} 열려요.`),
-        h('p', { class: 'gm-tip' }, '🍎 상점에서 쓰는 열매는 암송의 집, 묵상의 숲, 필사 도서관에서 모아요.'));
+        h('p', { class: 'gm-tip' }, '🍎 상점에서 쓰는 열매는 암송의 집, 묵상의 숲, ' + (TD_ON ? '통독 등대' : '필사 도서관') + '에서 모아요.'));
     }
     const st = status(sp, c);
     const go = sp.go && !(st && st.cls === 'soon');

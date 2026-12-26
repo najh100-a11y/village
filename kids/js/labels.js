@@ -2,13 +2,14 @@
 // 목사님 요청: "특수 건물들에 표지판이 더 크고 잘 보이면 좋겠어. 처음 게임을 해도 직관적으로 알도록"
 // 건물 문 앞 위쪽에 아이콘과 이름이 적힌 큰 이름표를 띄운다. 이름표는 늘 화면을 보고, 가까운 것만 또렷하고 멀어지면 흐려진다.
 // 색: 초록은 말씀과 마을 살림, 주황은 놀이, 파랑은 일터와 회사.
+import { TD_ON } from './tddate.js';
 import * as THREE from './three.module.min.js';
 
 const FONT = '"Maplestory Bold", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const G = '#3E8F4A', O = '#E0702F', B = '#2F6FB8';
 // 문 id: [아이콘, 이름, 색]
 const LABELS = {
-  memory: ['📖', '암송의 집', G], library: ['✍️', '필사 도서관', G], qt: ['🌿', '묵상의 숲', G], home: ['🏠', '내 집', G],
+  memory: ['📖', '암송의 집', G], library: TD_ON ? ['💡', '통독 등대', G] : ['✍️', '필사 도서관', G], qt: ['🌿', '묵상의 숲', G], home: ['🏠', '내 집', G],
   shop: ['🛒', '열매 상점', G], bank: ['🏦', '열매 은행', G], econ_board: ['📊', '마을 물가판', G], bakery: ['🥖', '진숲 빵집', G],
   fish: ['🎣', '연못 낚시터', O], omok: ['⚫', '오목 놀이터', O], cook: ['🍳', '숲속 부엌', O], art: ['🎨', '그림 공방', O],
   dungeon: ['🕯️', '새벽 동굴', O], carousel: ['🎠', '놀이동산', O], race: ['🏁', '레이싱 경기장', O], sea: ['🎣', '바다 낚시 나루터', O],

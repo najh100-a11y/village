@@ -1,6 +1,8 @@
 // 진숲 어린이 마을 — 체험판 (서버 없이 이 브라우저 안에서만 돌아가는 가짜 서버)
 // 실제 서버의 RPC 함수와 같은 이름, 같은 규칙으로 흉내 낸다.
 import PLAN from './plan-data.js';
+import TD from './tongdok-data.js';
+import { TD_ON, TD_FROM } from './tddate.js';
 import { FISH, FRIDGE as FRIDGE_IDS, RECIPES } from './play-data.js';
 import { toJpeg } from './images.js';
 import { cleanChat } from './chatfilter.js';
@@ -94,8 +96,10 @@ function iso(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 // 체험판의 '오늘': 실제 날짜가 계획 기간 밖이면 기간 안으로 옮긴다
+// 통독(2027-01-01부터)을 미리 볼 수 있게, 그날이 되기 전에는 2027년 1월 1일인 것처럼 보여 준다 (주소에 td=off를 붙이면 진짜 오늘)
 function today() {
   const t = iso(new Date());
+  if (TD_ON && t < TD_FROM) return TD_FROM;
   return t < FIRST ? FIRST : t > LAST ? LAST : t;
 }
 // 할인 이벤트와 크리스마스 선물 (서버 sql/2026-12-10-xmas-gift-sale.sql의 kids_config 값, kids__xmas_gift_2026과 같다)
@@ -254,6 +258,7 @@ function syncPlan(db) {
         if (q) Object.assign(q, { title: d.title, ref: d.ref, passage: d.verses, questions: d.questions, prayer: d.prayer, action: d.action, note: d.note || '' });
       }
     }
+    db.qt = db.qt.filter((q) => q.day < TD_FROM || TD.some((x) => x.day === q.day)); // 통독이 없는 날(주일)의 옛 묵상은 뺀다
   } catch (e) { /* 그대로 쓴다 */ }
   return db;
 }
@@ -375,6 +380,7 @@ export class DemoBackend {
     const s = startOfToday(), t = today(), wk = weekOf(t), vId = this.currentVerse();
     const m = vId && c.memory[vId];
     if (this.db.qtEntries.some((e) => e.child === me && e.day === t)) return true;
+    if (this.tdOpen(t)) return false; // 통독이 있는 날은 이야기를 읽고 묵상까지 마쳐야 열린다
     if (m && m.first && m.first >= s) return true;
     if (this.db.copyEntries.some((e) => e.child === me && e.week === wk && e.at >= s)) return true;
     if (this.qtToday()) return false;
@@ -397,6 +403,69 @@ export class DemoBackend {
     return n;
   }
   gate(me) { if (!this.cleared(me)) fail('PLAY_LOCKED'); }
+
+  // ---------- 통독 등대 (서버 sql/2026-12-26-tongdok.sql과 같은 규칙) ----------
+  tdStarted() { return TD_ON && today() >= TD_FROM; }
+  tdDays() { return TD.map((x) => x.day).filter((d) => d <= today()); }
+  tdOpen(day) { return this.tdStarted() && this.tdDays().includes(day); }
+  tdText(day) { return { ...TD.find((x) => x.day === day), ...((this.db.tdEdit || {})[day] || {}) }; }
+  tdReads() {
+    if (!this.db.tdReads) this.db.tdReads = [{ child: 'c2', day: today(), at: nowIso(190), full: true, who: 'family' }, { child: 'c3', day: today(), at: nowIso(80), full: false, who: null }];
+    return this.db.tdReads;
+  }
+  tdRead(me, day) { return this.tdReads().find((r) => r.child === me && r.day === day) || null; }
+  kids_tongdok_day({ p_token, p_day }) {
+    const me = this.session(p_token, 'child'), t = today(), days = this.tdStarted() ? this.tdDays() : [];
+    const day = days.filter((d) => d <= (p_day && p_day < t ? p_day : t)).pop();
+    if (!day) return { td: null, next_start: TD[0].day };
+    const x = this.tdText(day), r = this.tdRead(me, day), i = days.indexOf(day);
+    return {
+      td: { day, ref: x.ref, title: x.title, flow: x.flow, story: x.story, lens: x.lens, quiz: { q: x.quiz.q, o: x.quiz.o }, is_today: day === t, qt: this.publishedDays().includes(day) },
+      prev: i > 0 ? days[i - 1] : null, next: i < days.length - 1 ? days[i + 1] : null,
+      mine: r ? { full: !!r.full, who: r.who, qt: this.db.qtEntries.some((e) => e.child === me && e.day === day) } : null,
+      total: this.tdReads().filter((q) => q.child === me).length,
+      friends: this.tdReads().filter((q) => q.day === day).sort((a, b) => a.at.localeCompare(b.at)).map((q) => { const c = this.child(q.child); return { id: c.id, name: c.village_name, avatar: c.avatar, me: c.id === me, full: !!q.full }; }).filter((f) => f.name),
+    };
+  }
+  kids_tongdok_read({ p_token, p_day, p_answer }) {
+    const me = this.session(p_token, 'child');
+    if (!this.tdOpen(p_day)) fail('NOT_FOUND');
+    if (p_answer !== this.tdText(p_day).quiz.a) return { ok: false };
+    const c = this.child(me), first = !this.tdRead(me, p_day), gained = first ? this.rewards().tongdok : 0;
+    if (first) this.tdReads().push({ child: me, day: p_day, at: nowIso(), full: false, who: null });
+    c.fruits += gained;
+    return { ok: true, first, gained, fruits: c.fruits, lit: this.tdReads().filter((r) => r.day === p_day).length };
+  }
+  kids_tongdok_full({ p_token, p_day, p_who }) {
+    const me = this.session(p_token, 'child'), c = this.child(me), r = this.tdRead(me, p_day);
+    if (!['alone', 'family', 'friend'].includes(p_who)) fail('NOT_FOUND');
+    if (!r) fail('NEED_TONGDOK');
+    const gained = r.full ? 0 : this.rewards().tongdok_full;
+    if (!r.full) { r.full = true; r.who = p_who; c.fruits += gained; }
+    return { gained, fruits: c.fruits };
+  }
+  kids_t_tongdok({ p_token }) {
+    this.session(p_token, 'teacher');
+    return { from: TD_FROM, today: today(), days: TD.map((x) => { const R = this.tdReads().filter((r) => r.day === x.day); const y = this.tdText(x.day);
+      return { day: x.day, ref: y.ref, title: y.title, flow: y.flow, story: y.story, lens: y.lens, quiz: y.quiz, reads: R.length, fulls: R.filter((r) => r.full).length }; }) };
+  }
+  kids_t_tongdok_save({ p_token, p_day, p_title, p_flow, p_story, p_lens }) {
+    this.session(p_token, 'teacher');
+    if (!Array.isArray(p_story) || p_story.length < 1 || p_story.length > 12 || p_story.some((x) => typeof x !== 'string' || !x || x.length > 900)) fail('BAD_PASSAGE');
+    const title = String(p_title || '').trim();
+    if (!title || title.length > 40 || String(p_flow || '').length > 300 || String(p_lens || '').length > 600) fail('TOO_LONG');
+    if (!TD.some((x) => x.day === p_day)) fail('NOT_FOUND');
+    (this.db.tdEdit = this.db.tdEdit || {})[p_day] = { title, flow: String(p_flow || '').trim(), story: p_story, lens: String(p_lens || '').trim() };
+    return this.kids_t_tongdok({ p_token });
+  }
+  kids_t_set_tongdok_rewards({ p_token, p_tongdok = null, p_full = null }) {
+    this.session(p_token, 'teacher');
+    for (const x of [p_tongdok, p_full]) if (x != null && (!Number.isInteger(x) || x < 0 || x > 10)) fail('BAD_REWARD');
+    const v = this.villageConf();
+    if (p_tongdok != null) v.rewards.tongdok = p_tongdok;
+    if (p_full != null) v.rewards.tongdok_full = p_full;
+    return this.kids_t_village({ p_token });
+  }
   publishedDays() {
     return this.db.qt.filter((q) => this.db.weeks.some((w) => w.week_start === q.week_start && w.is_published)).map((q) => q.day).sort();
   }
@@ -438,12 +507,13 @@ export class DemoBackend {
     const n = (x, d, lo, hi) => (Number.isInteger(x) ? Math.max(lo, Math.min(hi, x)) : d);
     const copy = n(r.copy, 5, 1, 30);
     return { qt: n(r.qt, 5, 1, 20), memory: n(r.memory, 2, 1, 10), memory_verses: n(r.memory_verses, 3, 1, 20), memory_perfect: n(r.memory_perfect, 2, 0, 10),
-      copy, photo: Math.max(copy, n(r.photo, 20, 1, 50)), stamp: n(r.stamp, 10, 1, 50) };
+      copy, photo: Math.max(copy, n(r.photo, 20, 1, 50)), stamp: n(r.stamp, 10, 1, 50),
+      tongdok: n(r.tongdok, 2, 0, 10), tongdok_full: n(r.tongdok_full, 2, 0, 10) };
   }
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { career: true, dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
+  kids_features() { return { tongdok: true, career: true, dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -3431,19 +3501,24 @@ export class DemoBackend {
     const v = this.db.verses.find((x) => x.id === vId);
     const c = this.child(me);
     const opens = [];
-    if (this.qtToday()) {
+    const td = this.tdOpen(t) ? this.tdText(t) : null, rd = td && this.tdRead(me, t), copyOn = !!(w && w.copy_ref) && !this.tdStarted();
+    if (td) {
+      if (!rd) opens.push('tongdok');
+      if (!this.db.qtEntries.some((e) => e.child === me && e.day === t)) opens.push('qt');
+    } else if (this.qtToday()) {
       if (!this.db.qtEntries.some((e) => e.child === me && e.day === t)) opens.push('qt');
       if (v && !(c.memory[v.id] && c.memory[v.id].first)) opens.push('memory');
-      if (w && w.copy_ref && !this.db.copyEntries.some((e) => e.child === me && e.week === w.week_start)) opens.push('copy');
+      if (copyOn && !this.db.copyEntries.some((e) => e.child === me && e.week === w.week_start)) opens.push('copy');
     } else {
       if (v) opens.push('memory');
-      if (w && w.copy_ref) opens.push('copy');
+      if (copyOn) opens.push('copy');
     }
     return {
-      today: t, theme: w ? w.theme : null, cleared: this.cleared(me), opens, qt_streak: this.qtStreak(me),
+      today: t, theme: w ? w.theme : null, cleared: this.cleared(me), opens, qt_streak: this.qtStreak(me), td_from: TD_FROM,
+      tongdok: td ? { day: t, ref: td.ref, title: td.title, done: !!rd, full: !!(rd && rd.full), lit: this.tdReads().filter((r) => r.day === t).length } : null,
       verse: v ? { id: v.id, ref: v.ref, practiced: !!(c.memory[v.id] && c.memory[v.id].practice_count) } : null,
       qt: q ? { day: q.day, title: q.title, ref: q.ref, done: this.db.qtEntries.some((e) => e.child === me && e.day === q.day) } : null,
-      copy: w && w.copy_ref ? { week: w.week_start, ref: w.copy_ref, done: this.db.copyEntries.some((e) => e.child === me && e.week === w.week_start) } : null,
+      copy: copyOn ? { week: w.week_start, ref: w.copy_ref, done: this.db.copyEntries.some((e) => e.child === me && e.week === w.week_start) } : null,
     };
   }
   kids_house_memory({ p_token }) {
@@ -3478,7 +3553,8 @@ export class DemoBackend {
     const mine = this.db.qtEntries.find((e) => e.child === me && e.day === day);
     const i = days.indexOf(day);
     return {
-      qt: { day, title: q.title, ref: q.ref, passage: q.passage, questions: q.questions, prayer: q.prayer, action: q.action, note: q.note || '', theme: w.theme, is_today: day === t },
+      qt: { day, title: q.title, ref: q.ref, passage: q.passage, questions: q.questions, prayer: q.prayer, action: q.action, note: q.note || '', is_today: day === t,
+        theme: this.tdOpen(day) ? `통독 ${this.tdText(day).ref}` : w.theme, tongdok: this.tdOpen(day) ? { title: this.tdText(day).title, ref: this.tdText(day).ref, read: !!this.tdRead(me, day) } : null },
       prev: i > 0 ? days[i - 1] : null,
       next: i < days.length - 1 ? days[i + 1] : null,
       mine: mine ? { answer: mine.answer, prayer: mine.prayer, word: mine.word || null, shared: mine.shared, hidden: mine.hidden } : null,
@@ -3491,6 +3567,7 @@ export class DemoBackend {
   kids_qt_save({ p_token, p_day, p_answer, p_prayer, p_shared, p_word }) {
     const me = this.session(p_token, 'child');
     if (!this.publishedDays().includes(p_day) || p_day > today()) fail('NOT_FOUND');
+    if (this.tdOpen(p_day) && !this.tdRead(me, p_day)) fail('NEED_TONGDOK');
     const answer = String(p_answer || '').trim(), prayer = String(p_prayer || '').trim();
     if (!answer) fail('EMPTY_ANSWER');
     const word = String(p_word || '').trim() || null;
@@ -3506,7 +3583,7 @@ export class DemoBackend {
   kids_copy_week({ p_token, p_week }) {
     const me = this.session(p_token, 'child');
     const t = today();
-    const weeks = this.db.weeks.filter((w) => w.is_published && w.copy_ref && w.week_start <= t).map((w) => w.week_start).sort();
+    const weeks = this.db.weeks.filter((w) => w.is_published && w.copy_ref && w.week_start < TD_FROM && w.week_start <= t).map((w) => w.week_start).sort();
     if (!weeks.length) return { week: null, next_start: (this.db.weeks.filter((w) => w.is_published).map((w) => w.week_start).sort()[0]) || null };
     const want = weekOf(p_week && p_week < t ? p_week : t);
     const ws = weeks.filter((x) => x <= want).pop() || weeks[0];
@@ -3527,6 +3604,7 @@ export class DemoBackend {
   }
   kids_copy_photo({ p_token, p_week, p_photo, p_thumb }) {
     const me = this.session(p_token, 'child');
+    if (this.tdStarted()) fail('COPY_CLOSED');
     if (!this.db.weeks.some((w) => w.week_start === p_week && w.is_published && w.copy_ref) || p_week > today()) fail('NOT_FOUND');
     if (!isJpeg(p_photo) || !isJpeg(p_thumb)) fail('BAD_IMAGE');
     if (p_photo.length * 0.75 > 450000 || p_thumb.length * 0.75 > 40000) fail('IMAGE_TOO_BIG');
@@ -3783,6 +3861,7 @@ export class DemoBackend {
   }
   kids_copy_save({ p_token, p_week, p_note, p_shared }) {
     const me = this.session(p_token, 'child');
+    if (this.tdStarted()) fail('COPY_CLOSED');
     if (!this.db.weeks.some((w) => w.week_start === p_week && w.is_published && w.copy_ref) || p_week > today()) fail('NOT_FOUND');
     const note = String(p_note || '').trim();
     if (note.length > 300) fail('TOO_LONG');
@@ -3839,6 +3918,7 @@ export class DemoBackend {
         joined_self: !!c.joined_self, consent_checked: c.consent_checked !== false,
         qt_count: this.db.qtEntries.filter((e) => e.child === c.id).length,
         copy_count: this.db.copyEntries.filter((e) => e.child === c.id).length,
+        td_count: this.tdReads().filter((e) => e.child === c.id).length, td_full: this.tdReads().filter((e) => e.child === c.id && e.full).length,
         memory: Object.entries(c.memory).map(([verse_id, m]) => ({ verse_id, practice_count: m.practice_count, best_score: m.best_score, passed: !!m.passed, auto: !!(m.passed && m.auto), last_practiced_on: m.last })),
       })),
       verses: [...this.db.verses].sort((a, b) => a.sort_order - b.sort_order).map((v) => ({ ...v, is_current: v.id === cur })),
@@ -3881,6 +3961,7 @@ export class DemoBackend {
     this.session(p_token, 'teacher');
     this.db.children = this.db.children.filter((c) => c.id !== p_id);
     this.db.qtEntries = this.db.qtEntries.filter((e) => e.child !== p_id);
+    if (this.db.tdReads) this.db.tdReads = this.db.tdReads.filter((e) => e.child !== p_id);
     this.db.copyEntries = this.db.copyEntries.filter((e) => e.child !== p_id);
     this.db.reactions = this.db.reactions.filter((r) => r.target !== p_id && r.from !== p_id);
     for (const a of this.db.art.filter((x) => x.child === p_id)) { imgDel(this.db, a.img); imgDel(this.db, a.thumb); }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""통독 이야기 원고(2027-*.txt)를 읽어 검사하고 JSON, 서버 SQL, 검토용 글(md)로 바꾼다.
+"""통독 이야기 원고(2027-*.txt)를 읽어 검사하고 서버에 넣을 JSON(2027-01.json)과 js/tongdok-data.js를 만든다.
+서버에는 kids__td_load(jsonb)로 넣는다(sql/2026-12-26-tongdok.sql).
 쓰기: python3 tools/tongdok/build.py 2027-01   (tools/tongdok/2027-01-*.txt를 모두 읽는다)
 원고 꼴: @ 날짜 | 본문 | 제목 / flow / s(문단) / lens / q: 물음 | *맞는 답 | 답 | 답 / qt: 본문 | 제목 / v: 절 | 말씀 / note / ask / pray / act"""
 import sys, re, json, glob, os
@@ -45,3 +46,12 @@ if __name__ == '__main__':
     for x in days:
         n = sum(len(re.sub(r'\s', '', p)) for p in x['story']); print(x['day'], x['ref'], x['title'], '이야기', n, '돋보기', len(x['lens']))
     print(len(days), '일')
+    # 체험판과 선생님 화면이 읽는 js/tongdok-data.js: 지금까지 쓴 달을 모두 모은다
+    months = sorted({re.match(r'(\d{4}-\d{2})-', os.path.basename(f)).group(1) for f in glob.glob(f'{D}/20*-*.txt')})
+    every = [x for m in months for x in load(m)]
+    out = os.path.join(D, '..', '..', 'js', 'tongdok-data.js')
+    open(out, 'w', encoding='utf-8').write('// 진숲 어린이 마을 — 통독 이야기와 그날의 묵상 (tools/tongdok/build.py가 원고에서 만든다. 손으로 고치지 않는다)\n'
+        '// 이야기는 개역한글과 대조했고, 묵상 본문도 개역한글을 보며 쉬운 우리말로 풀어 옮겼다(나종현 번역 NJHV가 아니다). 날짜와 본문 차례, 묵상할 절은 교회 통독 앱(tongdok)의 일정을 따른다.\n'
+        'export default ' + json.dumps(every, ensure_ascii=False, indent=1) + ';\n')
+    json.dump(days, open(f'{D}/{sys.argv[1]}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('js/tongdok-data.js', len(every), '일')

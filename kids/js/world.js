@@ -42,6 +42,8 @@ import { buildCafe, makeCup } from './cafeisle.js';
 import { buildSingRoom } from './singroom.js';
 import { buildPhotoStudio } from './photoisle.js';
 import { buildSchool } from './schoolisle.js';
+import { buildTdHouse, buildTdNotice } from './tdhouse.js';
+import { TD_ON } from './tddate.js';
 import { JOB_ICON } from './career-data.js';
 import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
@@ -1181,7 +1183,7 @@ export class Village {
   }
 
   buildBuildings() {
-    // 말씀 활동을 하는 세 곳(암송의 집, 필사 도서관, 묵상의 숲)은 마을에서 가장 크고 멀리서도 보이는 건물로 짓는다
+    // 말씀 활동을 하는 세 곳(암송의 집, 통독 등대, 묵상의 숲)은 마을에서 가장 크고 멀리서도 보이는 건물로 짓는다
     const pageTex = (lines, sub) => canvasTexture(256, 320, (ctx, w, hh) => {
       ctx.fillStyle = '#FFFBEF'; ctx.fillRect(0, 0, w, hh);
       ctx.strokeStyle = '#E8D7B5'; ctx.lineWidth = 3;
@@ -1300,8 +1302,10 @@ export class Village {
       this.addObstacleBox(-11.0 + Math.cos(0.32) * 3.6 + Math.sin(0.32) * 4.1, -13.4 - Math.sin(0.32) * 3.6 + Math.cos(0.32) * 4.1, 0.85, 0.65, 0.32 - 0.45);
     }
 
-    // 필사 도서관: 기둥과 박공이 있는 2층 도서관, 파란 둥근 지붕 위 금빛 깃펜, 큰 연필 탑, 책 계단
-    {
+    // 통독 등대 (2027-01-01부터, js/tdhouse.js): 필사 도서관을 허문 자리에 선다. 문 id는 그대로 'library'
+    if (TD_ON) this.tdHouse = buildTdHouse(this, { signMesh, prism, openBook, pageTex });
+    // 필사 도서관: 기둥과 박공이 있는 2층 도서관, 파란 둥근 지붕 위 금빛 깃펜, 큰 연필 탑, 책 계단 (2026-12-31까지)
+    else {
       const g = new THREE.Group();
       const wall = toon('#EAF2FF'), blue = toon('#5B8BD9'), white = toon('#FFFDF7'), gold = toon('#F4C542');
       g.add(box(9.0, 0.4, 7.0, toon('#D9D2C2'), 0, 0.2, 0));
@@ -1375,6 +1379,7 @@ export class Village {
       // 책 더미
       ['#EF6461', '#4FA36C', '#4D7DDB', '#F49A4C', '#A07FE3'].forEach((col, i) => g.add(box(1.1 - i * 0.07, 0.26, 0.76, toon(col), -4.2 + (i % 2) * 0.08, 0.53 + i * 0.27, 3.4)));
       this.placeBuilding('library', g, { x: 11.2, z: -13.4, rot: -0.32, hw: 4.5, hd: 3.6, doorZ: 5.1, name: '필사 도서관', fade: 5.8 });
+      buildTdNotice(this, { canvasTexture, font: FONT });
     }
 
     // 열매 상점 (2026-12-09: Kenney 동화 마을 조각으로 다시 지었다. 꾸러미가 없으면 아래 예전 모양)
@@ -2944,6 +2949,8 @@ export class Village {
     };
     this.tickers.push(tick);
   }
+  // 통독 등대: 오늘 통독 이야기를 읽은 아이 수만큼 난간 등불을 켠다 (js/tdhouse.js)
+  setTdLit(n, rest = false) { if (this.tdHouse) this.tdHouse.setLit(n, rest); }
   // ---------- 무역 항구 (2026-12-08) ----------
   // 둘레 길 동쪽 바로 바깥의 나무 부두 마당: 항구 가게(누르면 무역 항구 창), 오늘 시세판, 주문 게시판, 상자와 통.
   // 마당 동쪽 끝에서 잔교가 바다로 뻗고, 잔교 끝 남쪽에 다른 마을 배가 댄다. 먼바다에는 다른 배가 천천히 오간다.

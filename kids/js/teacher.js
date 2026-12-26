@@ -1,4 +1,5 @@
 // 진숲 어린이 마을 — 선생님 화면
+import { TD_FROM } from './tddate.js';
 import { rpc, message, DEMO, store } from './api.js';
 import { CAREERS } from './career-data.js';
 import { h, showImage } from './ui.js';
@@ -221,6 +222,7 @@ async function refresh() {
     rpc('kids_t_stocks', { p_token: token }).catch(() => null),
     rpc('kids_t_store', { p_token: token }).catch(() => null),
     rpc('kids_t_career', { p_token: token }).catch(() => null),
+    loadTongdok(), // 결과는 tdDays에 (아래 r[]의 차례를 바꾸지 않게 맨 끝에)
   ]).then((r) => { careerData = r[19]; storeData = r[18]; stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
   signup = su;
   data = o;
@@ -544,6 +546,10 @@ function renderRewards(v) {
     row('필사', '한 주에 처음 마치면 받아요. 공책에 손으로 써서 사진을 올리면 그 주 필사 열매가 모두 오른쪽 숫자가 되도록 모자란 만큼 더 받아요.',
       pickSel(opts(REWARD_CHOICES.copy, r.copy).filter((x) => x <= r.photo), r.copy, '필사 열매', (x) => `마치면 ${x}개`, set('p_copy')),
       pickSel(opts(REWARD_CHOICES.photo, r.photo).filter((x) => x >= r.copy), r.photo, '공책 사진 열매', (x) => `사진이면 모두 ${x}개`, set('p_photo'))),
+    // 통독 (2027-01-01부터 필사 대신). 0개로 두면 열매 없이 읽는다
+    Number.isInteger(r.tongdok) ? row('통독', '1월 1일부터예요. 통독 등대에서 그날 이야기를 읽고 물음에 답하면 하루에 한 번 받아요. 성경책으로 그날 본문을 다 읽었다고 적으면 한 번 더 받아요.',
+      pickSel(opts(REWARD_CHOICES.tongdok, r.tongdok), r.tongdok, '통독 이야기 열매', (x) => `이야기 ${x}개`, (x) => call('kids_t_set_tongdok_rewards', { p_tongdok: x })),
+      pickSel(opts(REWARD_CHOICES.tongdok_full, r.tongdok_full), r.tongdok_full, '성경책 통독 열매', (x) => `성경책까지 ${x}개 더`, (x) => call('kids_t_set_tongdok_rewards', { p_full: x }))) : null,
     row('선생님 도장', "'말씀 도장'에서 도장을 찍거나, 같은 말씀을 세 번 연습했거나 90점 이상이라 도장이 저절로 찍히면 받아요. 도장을 지우면 그때 받은 열매만큼 다시 빠져요.",
       pickSel(opts(REWARD_CHOICES.stamp, r.stamp), r.stamp, '선생님 도장 열매', (x) => `${x}개`, set('p_stamp'))));
 }
@@ -1118,7 +1124,7 @@ function renderKids() {
         h('div', { class: 'sub' }, `아이디 ${c.login_id}`, c.village_name ? ` · 마을 이름 ${c.village_name}` : ' · 아직 꾸미기 전')),
       h('div', { class: 'stat col3' }, birthLabel(c.birthdate)),
       h('div', { class: 'stat col4' }, h('b', {}, `${passed}/${pub}`), ' 도장 · 연습 ', h('b', {}, String(practiced)), '번 · 묵상 ', h('b', {}, String(c.qt_count || 0)),
-        ' · 필사 ', h('b', {}, String(c.copy_count || 0)), ' · 열매 ', h('b', {}, String(c.fruits))),
+        ...(c.td_count ? [' · 통독 ', h('b', {}, String(c.td_count)), `일${c.td_full ? `(성경책 ${c.td_full}일)` : ''}`] : []), ' · 필사 ', h('b', {}, String(c.copy_count || 0)), ' · 열매 ', h('b', {}, String(c.fruits))),
       h('div', { class: 'stat' }, ago(c.last_seen_at)));
   }));
 }
@@ -1415,7 +1421,7 @@ function renderWeeks() {
   const nowWeek = weekOfIso(todayIso());
   const pub = weeks.filter((w) => w.is_published).length;
   $('#weeksNote').replaceChildren(weeks.length
-    ? h('span', {}, h('b', {}, `${weeks.length}주 가운데 ${pub}주 공개`), '. 주마다 암송 구절, 필사 본문, 날마다 묵상 7개가 한 묶음이에요. 처음 넣어 둔 내용은 Claude가 원문을 바탕으로 옮긴 ',
+    ? h('span', {}, h('b', {}, `${weeks.length}주 가운데 ${pub}주 공개`), '. 주마다 암송 구절, 필사 본문, 날마다 묵상 7개가 한 묶음이에요. 2027년 1월 1일부터는 필사 대신 날마다 통독 이야기가 들어가고, 주일에는 묵상도 쉬어요. 처음 넣어 둔 내용은 Claude가 원문을 바탕으로 옮긴 ',
       h('b', {}, '초안'), '이에요. 한 주씩 펼쳐서 읽고 고친 뒤 ‘검토 끝, 공개하기’를 누르면 그 주가 시작되는 날부터 아이들에게 보여요. 공개하면 그 주의 암송 구절도 함께 공개돼요.')
     : h('span', {}, '아직 주간 계획이 없어요. 오른쪽 위 ‘준비된 13주 계획 불러오기’를 누르면 2026년 11월 1일부터 13주 치 초안이 들어와요. 들어온 내용은 모두 검토 전(비공개) 상태예요.'));
   $('#weekList').replaceChildren(...weeks.map((w) => weekCard(w, w.week_start === nowWeek)));
@@ -1445,9 +1451,10 @@ function weekCard(w, isNow) {
           } }, '검토 끝, 공개하기'))),
     h('div', { class: 'week-sum' },
       h('span', {}, '암송 ', h('b', {}, verse ? verse.ref : '없음'), verse && !verse.is_published ? ' (비공개)' : ''),
-      h('span', {}, '필사 ', h('b', {}, w.copy_ref || '없음')),
+      w.week_start < TD_FROM ? h('span', {}, '필사 ', h('b', {}, w.copy_ref || '없음')) : null,
+      tdOf(w).length ? h('span', {}, '통독 이야기 ', h('b', {}, `${tdOf(w).length}편`), ' · 읽은 아이 ', h('b', {}, String(tdOf(w).reduce((s, x) => s + x.reads, 0))), '번 · 성경책까지 ', h('b', {}, String(tdOf(w).reduce((s, x) => s + x.fulls, 0))), '번') : null,
       h('span', {}, '묵상 ', h('b', {}, `${w.days.length}일`)),
-      h('span', {}, '묵상한 아이 ', h('b', {}, String(w.days.reduce((s, d) => s + d.done_count, 0))), '번 · 필사 마친 아이 ', h('b', {}, String(w.copy_count)), '명')));
+      h('span', {}, '묵상한 아이 ', h('b', {}, String(w.days.reduce((s, d) => s + d.done_count, 0))), '번', ...(w.week_start < TD_FROM ? [' · 필사 마친 아이 ', h('b', {}, String(w.copy_count)), '명'] : []))));
   if (open) card.append(weekEditor(w));
   return card;
 }
@@ -1466,15 +1473,16 @@ function weekEditor(w) {
   const fPassage = h('textarea', {});
   fPassage.value = passageToText(w.copy_passage);
   const verse = data.verses.find((v) => v.id === w.verse_id);
+  const copyOn = w.week_start < TD_FROM; // 통독을 시작한 뒤의 주에는 필사가 없다
   return h('div', { class: 'week-edit' },
-    h('h4', {}, '이번 주 암송과 필사'),
+    h('h4', {}, copyOn ? '이번 주 암송과 필사' : '이번 주 암송'),
     h('div', { class: 'grid2' },
-      h('label', { class: 'field' }, h('span', {}, '주제 (필사 이야기 제목)'), fTheme),
+      h('label', { class: 'field' }, h('span', {}, copyOn ? '주제 (필사 이야기 제목)' : '주제'), fTheme),
       h('label', { class: 'field' }, h('span', {}, '암송 구절'), fVerse)),
     verse ? h('p', { class: 'note' }, h('b', {}, verse.ref), ' ', verse.body, ' — 암송 구절 본문은 ‘암송 구절’ 탭에서 고쳐요.') : null,
-    h('label', { class: 'field' }, h('span', {}, '필사 성경 범위'), fRef),
-    h('label', { class: 'field' }, h('span', {}, '필사 앞 소개 글'), fIntro),
-    h('label', { class: 'field' }, h('span', {}, '필사 본문 (이야기는 한 줄에 한 문단, 성경 본문은 한 줄에 한 절: "1 본문")'), fPassage),
+    copyOn ? h('label', { class: 'field' }, h('span', {}, '필사 성경 범위'), fRef) : null,
+    copyOn ? h('label', { class: 'field' }, h('span', {}, '필사 앞 소개 글'), fIntro) : null,
+    !copyOn ? null : h('label', { class: 'field' }, h('span', {}, '필사 본문 (이야기는 한 줄에 한 문단, 성경 본문은 한 줄에 한 절: "1 본문")'), fPassage),
     err,
     h('div', { class: 'form-actions' }, h('button', { class: 'btn btn-go btn-sm', type: 'button', onclick: async () => {
       let passage;
@@ -1483,14 +1491,40 @@ function weekEditor(w) {
         await call('kids_t_save_week', { p_week: w.week_start, p_theme: fTheme.value, p_verse_id: fVerse.value || null,
           p_copy_ref: fRef.value, p_copy_intro: fIntro.value, p_copy_passage: passage }, err);
       } catch (e) { return; }
-      toast('이번 주 암송·필사를 저장했어요.');
+      toast(copyOn ? '이번 주 암송·필사를 저장했어요.' : '이번 주 암송을 저장했어요.');
       await refresh();
-    } }, '암송·필사 저장')),
-    h('h4', {}, '날마다 묵상'),
-    ...w.days.map((d) => dayEditor(d)));
+    } }, copyOn ? '암송·필사 저장' : '암송 저장')),
+    h('h4', {}, tdOf(w).length ? '날마다 통독 이야기와 묵상' : '날마다 묵상'),
+    ...w.days.flatMap((d) => { const t = tdDays.find((x) => x.day === d.day); return [t ? storyEditor(t) : null, dayEditor(d, !!t)].filter(Boolean); }));
 }
 
-function dayEditor(d) {
+// 통독 이야기 고치기 (서버 kids_t_tongdok, kids_t_tongdok_save. 2026-12-26). 물음과 답은 이야기와 함께 바뀌어야 해서 보여 주기만 한다
+let tdDays = [];
+const tdOf = (w) => { const e = new Date(w.week_start + 'T12:00:00Z'); e.setUTCDate(e.getUTCDate() + 6); const end = e.toISOString().slice(0, 10); return tdDays.filter((x) => x.day >= w.week_start && x.day <= end); };
+async function loadTongdok() { try { tdDays = (await rpc('kids_t_tongdok', { p_token: token })).days || []; } catch (e) { tdDays = []; } }
+function storyEditor(t) {
+  const err = h('p', { class: 'err', role: 'alert' });
+  const fTitle = h('input', { value: t.title, maxlength: 40 });
+  const area = (v, max, cls = 'small') => { const a = h('textarea', { class: cls, maxlength: max }); a.value = v || ''; return a; };
+  const fFlow = area(t.flow, 300), fStory = area(t.story.join('\n\n'), 6000, ''), fLens = area(t.lens, 600);
+  fStory.style.minHeight = '320px';
+  return h('details', { class: 'day-edit td-edit' },
+    h('summary', { class: 'dhead', style: 'cursor:pointer' }, h('span', {}, `${dayName(t.day)} 통독 · ${t.ref} · ${t.title} `), h('span', { class: 'pill' }, `읽은 아이 ${t.reads}명 · 성경책까지 ${t.fulls}명`)),
+    h('label', { class: 'field' }, h('span', {}, '이야기 제목'), fTitle),
+    h('label', { class: 'field' }, h('span', {}, '앞에서 이어지는 한마디'), fFlow),
+    h('label', { class: 'field' }, h('span', {}, '이야기 (문단 사이는 빈 줄로 나눠요)'), fStory),
+    h('label', { class: 'field' }, h('span', {}, '하나님 나라 돋보기'), fLens),
+    h('p', { class: 'note' }, h('b', {}, '물음 '), t.quiz.q, ' ', h('b', {}, '맞는 답 '), t.quiz.o[t.quiz.a], ' (다른 답: ', t.quiz.o.filter((_, i) => i !== t.quiz.a).join(' / '), ')'),
+    err,
+    h('div', { class: 'form-actions' }, h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => {
+      const story = fStory.value.split(/\n\s*\n/).map((x) => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+      try { tdDays = (await call('kids_t_tongdok_save', { p_day: t.day, p_title: fTitle.value, p_flow: fFlow.value, p_story: story, p_lens: fLens.value }, err)).days; } catch (e) { return; }
+      toast(`${dayName(t.day)} 통독 이야기를 저장했어요.`);
+      renderWeeks();
+    } }, '이야기 저장')));
+}
+
+function dayEditor(d, td = false) {
   const err = h('p', { class: 'err', role: 'alert' });
   const fTitle = h('input', { value: d.title, maxlength: 40 });
   const fRef = h('input', { value: d.ref, maxlength: 60 });
@@ -1504,7 +1538,7 @@ function dayEditor(d) {
   const fNote = h('textarea', { class: 'small', maxlength: 600 });
   fNote.value = d.note || '';
   return h('div', { class: 'day-edit' },
-    h('div', { class: 'dhead' }, h('span', {}, dayName(d.day)), h('span', { class: 'pill' }, `묵상한 아이 ${d.done_count}명`)),
+    h('div', { class: 'dhead' }, h('span', {}, `${dayName(d.day)}${td ? ' 묵상' : ''}`), h('span', { class: 'pill' }, `묵상한 아이 ${d.done_count}명`)),
     h('div', { class: 'grid2' },
       h('label', { class: 'field' }, h('span', {}, '제목'), fTitle),
       h('label', { class: 'field' }, h('span', {}, '본문 위치'), fRef)),

@@ -8,6 +8,7 @@
 //           건물마다 전구와 화환(암송의 집 종탑, 필사 도서관 사탕 기둥, 열매 상점 사과의 산타 모자, 묵상의 숲 처마), 소나무 장식, 나무 전구, 눈사람
 //   모든 섬: 가로등 사탕 줄무늬와 화환, 다리 난간 전구, 집집마다 문 화환과 지붕 전구(houses.js), 섬마다 작은 트리나 눈사람
 // 전구는 낮에는 알록달록한 구슬로, 저녁과 밤에는 빛 번짐까지 더해 반짝인다. 그리기 횟수를 줄이려고 같은 재질끼리 하나로 합친다.
+import { TD_ON } from './tddate.js';
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeColored, mergeStatic } from './merge.js';
@@ -878,9 +879,22 @@ export class Xmas {
       p.add(w);
       this.put(h, p, b.m);
     }
-    // 필사 도서관: 박공 전구, 앞 기둥 넷을 감는 사탕 리본, 기둥 사이 초록 줄 장식과 매듭, 둥근 지붕 둘레 전구, 문 화환
+    // 필사 도서관(2026-12-31까지): 박공 전구, 앞 기둥 넷을 감는 사탕 리본, 기둥 사이 초록 줄 장식과 매듭, 둥근 지붕 둘레 전구, 문 화환
     b = this.building('library');
-    if (b) {
+    if (b && TD_ON) {
+      // 통독 등대: 책방 박공 전구, 탑을 감아 오르는 전구 줄, 난간 아래 전구, 문 화환
+      const h = this.host(b.fade), p = part(), F = 3.6;
+      strand(p, V(-3.5, 3.1, F), V(0, 4.86, F), 0.4);
+      strand(p, V(0, 4.86, F), V(3.5, 3.1, F), 0.4);
+      for (let i = 0; i < 46; i++) {
+        const t = i / 45, a = t * Math.PI * 5 + 0.4, y = 4.9 + t * 4.1, r = 2.05 - 0.7 * ((y - 1.1) / 8.2) + 0.1;
+        bulb(p, Math.sin(a) * r, y, -0.9 + Math.cos(a) * r, i % 2 ? WARM : null);
+      }
+      const w = wreath(0.36);
+      w.position.set(0, 2.2, 3.2);
+      p.add(w);
+      this.put(h, p, b.m);
+    } else if (b) {
       const h = this.host(b.fade), p = part();
       strand(p, V(-3.38, 5.24, 4.5), V(0, 6.86, 4.5), 0.4);
       strand(p, V(0, 6.86, 4.5), V(3.38, 5.24, 4.5), 0.4);

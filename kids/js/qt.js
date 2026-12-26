@@ -4,7 +4,7 @@ import { message } from './api.js';
 import { REWARD } from './economy.js';
 import { guideCard, firstVisit, friendBoard, dayLabel } from './social.js';
 
-export function createQt({ rpc, getToken, onFruits, onCelebrate, onDone, onSessionLost, features = () => ({}) }) {
+export function createQt({ rpc, getToken, onFruits, onCelebrate, onDone, onSessionLost, features = () => ({}), openStory = null }) {
   const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   let current = null;
 
@@ -80,6 +80,11 @@ export function createQt({ rpc, getToken, onFruits, onCelebrate, onDone, onSessi
     const t = setInterval(tick, 1000);
   }
 
+  const dayNav = (d, q) => h('div', { class: 'day-nav' },
+    h('button', { class: 'btn btn-plain', type: 'button', disabled: !d.prev, onclick: () => load(d.prev) }, icon('back'), '전날'),
+    h('span', { class: 'day-now' }, q.is_today ? `오늘 · ${dayLabel(q.day)}` : dayLabel(q.day)),
+    h('button', { class: 'btn btn-plain next', type: 'button', disabled: !d.next, onclick: () => load(d.next) }, '다음 날', icon('back')));
+
   function render() {
     const d = current;
     modal.setTitle('묵상의 숲');
@@ -93,6 +98,18 @@ export function createQt({ rpc, getToken, onFruits, onCelebrate, onDone, onSessi
     }
     const q = d.qt;
     const mine = d.mine;
+    // 통독을 시작한 뒤에는 그날 이야기를 먼저 읽고 묵상한다 (서버도 NEED_TONGDOK로 막는다)
+    if (q.tongdok && !q.tongdok.read && !mine) {
+      modal.setBody(h('div', { class: 'mem qt' },
+        dayNav(d, q),
+        h('div', { class: 'empty' },
+          h('p', { class: 'empty-big' }, '먼저 통독 이야기를 읽어요'),
+          h('p', {}, `${q.is_today ? '오늘' : '이날'} 말씀은 ${q.tongdok.ref}, '${q.tongdok.title}' 이야기예요. 이야기를 읽고 나면 그 가운데 한 대목으로 묵상해요.`),
+          openStory ? h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => openStory(q.day) }, '📖 이야기 읽으러 가기')) : null),
+        friendBoard({ title: q.is_today ? '오늘 묵상한 친구들' : '이날 묵상한 친구들', empty: '아직 아무도 묵상하지 않았어요. 첫 번째 친구가 되어 볼까요?',
+          entries: d.friends, kind: 'qt', key: q.day, rpc, getToken, onSessionLost })));
+      return;
+    }
     const serverWord = !!(features() || {}).lectio;
     let word = (mine && mine.word) || localWord(q.day);
     let range = null;
@@ -159,10 +176,7 @@ export function createQt({ rpc, getToken, onFruits, onCelebrate, onDone, onSessi
       await load(q.day);
     });
 
-    const nav = h('div', { class: 'day-nav' },
-      h('button', { class: 'btn btn-plain', type: 'button', disabled: !d.prev, onclick: () => load(d.prev) }, icon('back'), '전날'),
-      h('span', { class: 'day-now' }, q.is_today ? `오늘 · ${dayLabel(q.day)}` : dayLabel(q.day)),
-      h('button', { class: 'btn btn-plain next', type: 'button', disabled: !d.next, onclick: () => load(d.next) }, '다음 날', icon('back')));
+    const nav = dayNav(d, q);
     const step = (n, t, sub) => h('div', { class: 'lx-step' }, h('span', { class: 'lx-n' }, String(n)), h('b', {}, t), sub ? h('span', {}, sub) : null);
     const quietBtn = h('button', { class: 'btn btn-soft', type: 'button' }, '30초 동안 조용히 머물기');
     quietBtn.addEventListener('click', () => quietTimer(quietBtn));
@@ -176,7 +190,8 @@ export function createQt({ rpc, getToken, onFruits, onCelebrate, onDone, onSessi
         h('p', { class: 'qt-ref' }, q.ref),
         step(1, '읽어요', '"하나님, 말씀해 주세요." 기도하고, 천천히 두 번 읽어요.'),
         wp.box,
-        h('p', { class: 'verse-ver' }, 'NJHV · 나종현 번역'),
+        h('p', { class: 'verse-ver' }, q.tongdok ? '성경 말씀을 쉬운 우리말로 풀어 옮겼어요' : 'NJHV · 나종현 번역'),
+        q.tongdok && openStory ? h('div', { class: 'row start' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => openStory(q.day) }, '📖 통독 이야기 다시 읽기')) : null,
         h('div', { class: 'row start' },
           canSpeak ? h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => speak(q) }, icon('speaker'), '들어 보기') : null,
           h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => guideView(render) }, '묵상은 어떻게 해요?'))),
