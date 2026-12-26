@@ -8,6 +8,7 @@ import { h } from './ui.js';
 import { sfx } from './sound.js';
 import { FRACTIONS } from './oil-data.js';
 import { weigh, shape, deco } from './bakestudio.js';
+import { ruler, joint, paint } from './woodstudio.js';
 import { BREADS, ovenSvg, svgBox } from './baker-data.js';
 
 const buzz = (ms = 18) => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* 그대로 */ } };
@@ -82,6 +83,12 @@ export const STAGES = {
     { engine: 'weigh', name: '저울로 재료 재기', items: BREADS.redbean.weigh, lead: '제빵사는 눈대중으로 하지 않고 저울로 재요. 꾹 눌러 담다가 초록 칸에서 손을 떼요.' },
     { engine: 'shape', name: '단팥빵 빚기', steps: BREADS.redbean.shape },
     { engine: 'chain', name: '크림빵을 빚어 굽기', parts: [{ engine: 'shape', steps: BREADS.cream.shape }, T({ art: 'oven', pic: 'cream', n: 3, zone: 0.18, shrink: 0, speed: 0.42, miss: 2, btn: '🧤 꺼내기', lead: '빵 색이 노릇노릇한 초록 칸에 올 때 꺼내요. 세 판을 구워요.' })] },
+  ],
+  // 직업학교 목수 수업 (2026-12-27): 누구나 하는 가구 만들기와 달리 자로 재서 자르고 홈을 맞춘다
+  carpenter: [
+    { engine: 'ruler', name: '재고 자르기', items: [['널빤지', 8], ['다리', 13], ['등받이', 17]], lead: '목수는 먼저 재고 나서 잘라요. 연필을 끌어 자의 눈금에 맞추고 금을 그어요.' },
+    { engine: 'joint', name: '짜맞춤', n: 4, cells: 4, picks: 3, lead: '못을 쓰지 않고 나무끼리 끼워 맞춰요. 홈에 빈틈없이 들어갈 조각을 골라요.' },
+    { engine: 'chain', name: '재고 맞추고 못 박기', parts: [{ engine: 'ruler', items: [['상판', 16]], lead: '상판부터 재서 잘라요.' }, { engine: 'joint', n: 2, cells: 5, picks: 3, lead: '다리를 끼울 홈을 맞춰요.' }, T({ art: 'nails', n: 6, zone: 0.2, speed: 0.85, btn: '🔨 쾅!', lead: '바늘이 초록 칸에 올 때 망치를 내리쳐요. 못 셋에 두 번씩.' })] },
   ],
   // 진숲 정유 (2026-12-25): 배에서 원유를 옮기고, 데워서 나누고, 기름차에 싣는다. 나누는 차례는 끓는 온도가 낮은 것부터 (oil-data.js FRACTIONS)
   refine: [
@@ -394,7 +401,7 @@ function chain(d, win) {
   next();
   return { els: [box], stop: () => { if (g) g.stop(); } };
 }
-const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, chain };
+const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, chain };
 // 놀이 하나만 빌려 쓸 때 (내 가게 물건 만들기 js/store.js): { els, stop }
 export const miniGame = (d, win) => ENGINE[d.engine](d, win);
 

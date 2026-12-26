@@ -11,7 +11,7 @@ import { OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GA
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
-import { wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
+import { BIRD_TREE, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { CAR, carDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { MILL, BAKERY } from './food-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
@@ -370,6 +370,11 @@ export function createGuide(o) {
     if (F.career) add({ id: 'craft', isle: 'main', cat: 'town', icon: '🧰', name: '작업실', label: '작업실', short: '자격증으로 직업 작품 만들기', x: CRAFTSHOP.x, z: CRAFTSHOP.z + 1.6, lbl: 'e',
       lines: ['진숲 직업학교 바로 옆이에요. 자격증을 딴 일꾼은 일주일에 하나씩 자기 직업의 작품을 만들어요. 목수는 흔들목마, 제빵사는 딸기 케이크, 배 만드는 사람은 모형 돛단배를 만들어요.', '숙련공과 장인이 되면 만들 수 있는 작품이 하나씩 늘어요. 만든 작품은 우리 집에 놓거나 친구에게 선물해요. 집에서 작품을 누르면 만든 사람 이름이 나와요.'],
       go: { t: 'door', id: 'craft' } });
+    // 직업마다 그 직업만 하는 일 (2026-12-27)
+    const JW = F.jobwork || [];
+    if (JW.includes('wood')) add({ id: 'bird_tree', isle: 'main', cat: 'town', icon: '🐦', name: '새들의 나무', label: '새들의 나무', short: '목수가 지은 새집 구경하기', x: BIRD_TREE.x, z: BIRD_TREE.z + 2.6, lbl: 's',
+      lines: ['진숲 목공소 바로 옆에 있는 큰 나무예요. 직업이 목수인 친구가 하루에 한 채씩 새집을 지어 가지에 달아요.', '새집을 단 이튿날부터 박새, 곤줄박이, 쇠박새, 진박새가 찾아와 둥지를 짓고 알을 품고 새끼를 길러요. 새집은 이레 동안 걸려 있어요.', '누구나 하루에 한 번 모이를 줄 수 있어요. 친구가 모이를 주면 새집을 지은 아이가 열매 1개를 받아요(한 채에 3개까지).'],
+      go: { t: 'door', id: 'bird_tree' }, goText: '구경하러 가기' });
     // 진숲 정유와 주유소 (2026-12-25)
     if (F.oil) {
       const ow = oilW(OIL_OFFICE.x, OIL_OFFICE.z), gw = gasW(0, 0);

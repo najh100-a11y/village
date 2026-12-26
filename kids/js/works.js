@@ -19,7 +19,7 @@ import { FRACTIONS } from './oil-data.js';
 
 const ACC_KIND = {
   village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', school: '직업학교 수업료', wage: '일꾼 자격 수당', power: '마을 전기 값', fee: '고친 값과 마을 기름 값' },
-  wood: { seed: '처음 밑천', sale: '나무 가구 판 값', export: '가구 수출 대금', stuff: '수출 가구 나무 값', fee: '고친 값 (마을 살림에서)', wage: '일꾼 품삯', power: '목공소 전기 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
+  wood: { seed: '처음 밑천', sale: '나무 가구 판 값', export: '가구 수출 대금', stuff: '가구와 새집 나무 값', fee: '고친 값 (마을 살림에서)', wage: '일꾼 품삯', power: '목공소 전기 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   power: { seed: '처음 밑천', power: '전기 판 값', wage: '일꾼 품삯', fix: '바깥 기술자 점검 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   air: { seed: '처음 밑천', rent: '비행기 빌려준 값', sale: '비행기 판 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   car: { seed: '처음 밑천', sale: '탈것과 부품 판 값', export: '자동차 수출 대금', stuff: '수출 자동차 부품 값, 되산 탈것 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
@@ -55,7 +55,7 @@ const DIG = { 0: 'b', 1: 'l', 2: '', 3: 'b', 4: '', 5: '', 6: 'b', 7: 'l', 8: 'l
 const pj = (w, withB, withoutB) => { const ch = String(w).slice(-1); return /[0-9]/.test(ch) ? w + (DIG[ch] ? withB : withoutB) : josa(w, withB, withoutB); };
 const verse = (k) => h('blockquote', { class: 'tithe-verse small' }, h('p', {}, `"${VERSE[k][0]}"`), h('cite', {}, VERSE[k][1]));
 
-export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {}, hasAir = () => false, hasFirms = () => false, hasBakery = () => false, goBakeryExport = () => goPlace('bakery'), onAvatar = () => {} }) {
+export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, openSheet, enabled = () => true, onJobDone = () => {}, demo = false, goPlace = () => {}, jobSec = () => null, hasAir = () => false, hasFirms = () => false, hasBakery = () => false, goBakeryExport = () => goPlace('bakery'), onAvatar = () => {} }) {
   const v = village;
   let data = null, fetchedAt = 0, busy = false, body = null, view = null, loading = null, tab = 'wood', atHouse = null, raf = 0;
   const nowMs = () => (data ? data.now + (Date.now() - fetchedAt) : Date.now());
@@ -335,6 +335,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     else if (tab === 'oil') out.push(h('p', { class: 'wk-lead' }, '배로 들여온 원유를 데워 나누고, 진숲 주유소에서 기름을 팔아요.'), fuelSec(), exportsSec('oil'), jobsSec('oil'), ledger('oil'), lessons('oil'));
     else if (tab === 'ship') out.push(h('p', { class: 'wk-lead' }, '배를 고치고 따개비를 떼어 내고, 무역 배 짐을 실어 날라요. 다른 나라 주문이 오면 새 배도 지어요.'), exportsSec('ship'), jobsSec('ship'), ledger('ship'), lessons('ship'));
     else out.push(h('p', { class: 'wk-lead' }, '마을 살림은 마을 모두의 통장이에요.'), ledger('village'), lessons('village'));
+    const own = jobSec(tab); if (own) out.splice(3, 0, own); // 그 직업인 아이만 하는 일 (js/jobwork.js, 2026-12-27)
     if (demo) out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoStorm() }, '🌬️ 체험판에서만: 센 바람이 불게 하기')));
     out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => close() }, '닫기')));
     return out;

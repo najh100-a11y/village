@@ -84,7 +84,7 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     if (!C) return null;
     const R = rank(id);
     return sec(`${C.icon} 내 직업은 ${C.name}`, h('p', { class: 'cr-rank' }, h('b', { style: `--c:${C.col}` }, `${R[1]} ${R[0]}`), h('span', {}, C.co)), levelBar(id),
-      C.task ? h('p', { class: 'bank-good' }, h('b', {}, `${C.task[0]} `), C.task[1]) : null,
+      C.task ? h('div', { class: 'bank-good cr-task' }, h('p', {}, h('b', {}, `${C.task[0]} `), C.task[1]), btn(C.task[3], 'btn-go btn-small', () => { close(); goPlace(C.task[2]); })) : null,
       h('p', { class: 'note' }, pays() ? `${C.co}에서 일하면 품삯에 자격 수당 열매 ${pays()[lvOf(id)]}개를 더 받아요. 숙련될수록 늘어요(${payText()}).` : `${C.co}에서 일해요.`),
       row(btn(`🚶 일하러 가기`, 'btn-go', () => { close(); goPlace(C.door); }), btn('🧰 내 작업실', 'btn-go', () => go(shopView)), btn(data.work ? '👕 작업복 벗기' : `🦺 작업복 입기`, 'btn-soft', async () => {
         const on = !data.work, r = await call('kids_career_wear', { p_on: on });
@@ -127,7 +127,7 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     const C = CAREERS[id], c = conf(), busyC = data.course && CAREERS[data.course], poor = data.fruits < c.fee;
     return [h('p', { class: 'result-big' }, `${C.icon} ${C.name}`), h('p', {}, C.does),
       sec('🗓️ 사흘 수업', h('ol', { class: 'store-steps' }, LESSONS.map(([a, i, t]) => h('li', {}, h('b', {}, `${i} ${a}`), h('span', {}, t))))),
-      sec('🎁 자격증을 받으면', h('ul', { class: 'cr-list' }, h('li', {}, `${C.icon} 그림이 내 이름 앞에 붙어요.`), h('li', {}, `${josa(C.wear, '으로', '로')} 된 작업복을 입을 수 있어요.`), c.bonus ? h('li', {}, `${C.co}에서 일할 때마다 열매를 더 받아요. 숙련될수록 늘어서 ${payText()}예요.`) : null, h('li', {}, '작업실에서 일주일에 하나씩 직업 작품을 만들어요. 집에 놓거나 친구에게 선물해요.'), h('li', {}, '장인이 되면 이름표가 금빛으로 빛나요.')),
+      sec('🎁 자격증을 받으면', h('ul', { class: 'cr-list' }, h('li', {}, `${C.icon} 그림이 내 이름 앞에 붙어요.`), h('li', {}, `${josa(C.wear, '으로', '로')} 된 작업복을 입을 수 있어요.`), c.bonus ? h('li', {}, `${C.co}에서 일할 때마다 열매를 더 받아요. 숙련될수록 늘어서 ${payText()}예요.`) : null, C.task ? h('li', {}, `${C.name}만 하는 일이 있어요. `, h('b', {}, `${C.task[0]}. `), C.task[1]) : null, h('li', {}, '작업실에서 일주일에 하나씩 직업 작품을 만들어요. 집에 놓거나 친구에게 선물해요.'), h('li', {}, '장인이 되면 이름표가 금빛으로 빛나요.')),
         h('div', { class: 'cr-crafts' }, craftsOf(id).map((k) => h('figure', { class: 'cr-craft' }, pic(k), h('b', {}, HOME_ITEMS[k].name), h('small', {}, LEVELS[HOME_ITEMS[k].lv][0]))))),
       c.on === false ? h('p', { class: 'bank-good' }, '지금은 선생님이 직업학교를 쉬게 했어요.')
         : busyC ? h('p', { class: 'bank-good' }, `지금 다니는 ${busyC.name} 과정을 마치면 배울 수 있어요.`)

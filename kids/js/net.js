@@ -114,6 +114,7 @@ export function clean(type, p) {
   }
   // 마을 일터: 친구가 일을 마쳤다 (s: 고장 자리. 받는 쪽은 서버에서 다시 받아 그린다)
   // 오늘의 빵 (2026-12-27): 제빵사가 구웠거나(k new, b 빵) 누가 샀다(buy), 맛있어요를 보냈다(yum). 받는 쪽은 서버에서 다시 받는다
+  if (type === 'jw') return ['new', 'cheer'].includes(p.k) && /^(wood|power|car|build|ship|oil)$/.test(p.j) ? { k: p.k, j: p.j, ...(typeof p.i === 'string' && /^[a-z]{2,10}$/.test(p.i) ? { i: p.i } : {}), ...(Number.isInteger(p.w) && p.w > 0 ? { w: p.w } : {}) } : null;
   if (type === 'bk') return ['new', 'buy', 'yum'].includes(p.k) ? { k: p.k, ...(typeof p.b === 'string' && /^[a-z]{3,10}$/.test(p.b) ? { b: p.b } : {}) } : null;
   // 진숲 장터 (2026-12-25): 가게가 바뀌었다. to와 g가 있으면 그 친구 가게에서 물건 g를 샀다
   if (type === 'mkt') return { ...(typeof p.to === 'string' && ID_RE.test(p.to) ? { to: p.to } : {}), ...(typeof p.g === 'string' && /^[a-z]_[a-z]{3,8}$/.test(p.g) ? { g: p.g } : {}) };

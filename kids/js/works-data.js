@@ -28,7 +28,10 @@ export const TURBINES = [{ id: 'wt1', s: 53.6, t: 16.2 }, { id: 'wt2', s: 57.6, 
 export const TOWER_H = 9.2, ROTOR_R = 3.0;
 
 // 나무를 심지 않는 곳 (world.js buildCountry): 일터 건물, 마당, 태양광 판 둘레
+// 새들의 나무 (목수만 하는 일 '마을 새집', 2026-12-27): 목공소와 둘레 길 사이 풀밭. 카메라가 남쪽에서 보므로 새집을 남쪽으로 둘러 단다 (js/birdtree.js)
+export const BIRD_TREE = { x: -36.2, z: -8.2, r: 0.45 };
 const CLEAR = [
+  { s0: 33.8, s1: 38.6, t0: -11.4, t1: -5.2 }, // 새들의 나무 둘레
   { s0: 37.0, s1: 54.6, t0: -8.0, t1: -2.0 },
   { s0: 45.6, s1: 60.2, t0: 2.0, t1: 10.4 },
 ];

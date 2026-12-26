@@ -61,6 +61,8 @@ import { createQuick } from './quick.js';
 import { createFood } from './food.js';
 import { createBaker } from './baker.js';
 import { breadName } from './baker-data.js';
+import { createJobwork } from './jobwork.js';
+import { JOBWORK, jobworkDoor } from './jobwork-data.js';
 import { createOil } from './oil.js';
 import { isEngine } from './oil-data.js';
 import { createStore } from './store.js';
@@ -83,7 +85,7 @@ let copy = null;
 let tongdok = null; // 통독 등대 창 (2027-01-01부터 필사 대신)
 let net = null;
 let photo = null; // 진숲 네컷 사진관 (2026-12-16)
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, econ = null, quick = null, food = null, oil = null, store_ = null, career = null, baker = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, econ = null, quick = null, food = null, oil = null, store_ = null, career = null, baker = null, jobwork = null;
 const online = new Set();
 let hintShown = false;
 
@@ -125,7 +127,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('st_') && store_ ? store_.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', bell: village.bellOn ? '종 치기' : '보기', jrlong: '같이 뛰기', race: '경주하기', gas: '기름 넣기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', swimbeach: '안내 보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기' }[d.id] || '들어가기';
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('st_') && store_ ? store_.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', bell: village.bellOn ? '종 치기' : '보기', jrlong: '같이 뛰기', race: '경주하기', gas: '기름 넣기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', swimbeach: '안내 보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기', bread_stand: '구경하기' }[d.id] || (jobworkDoor(d.id) ? '구경하기' : '들어가기');
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -333,6 +335,7 @@ async function boot() {
     village, rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet, demo: DEMO, goPlace: (id) => goPlace(id),
     onAvatar: (av) => career && career.showAvatar(av), // 등급이 오르면 이름표를 새로 그린다
     enabled: () => !!(state.features || {}).works,
+    jobSec: (id) => (jobwork ? jobwork.jobSec(id) : null),
     hasAir: () => !!(state.features || {}).air,
     hasFirms: () => !!(state.features || {}).firms, // 진숲 자동차, 진숲 건설, 진숲 조선소 (2026-12-08)
     hasBakery: () => !!(state.features || {}).bakery, // 진숲 빵집 통장
@@ -369,6 +372,14 @@ async function boot() {
     onNews: (p) => { if (net) net.send('bk', p); },
     onBaked: (id, deco) => { village.celebrate(); logLine(state.me.village_name, `🥐 ${josa(breadName(id, deco), '을', '를')} 구워 진열대에 올렸어요`, true); },
   });
+  // 🐦 직업마다 그 직업만 하는 일 (목수의 새집부터, 2026-12-27)
+  jobwork = createJobwork({
+    rpc, getToken: token, openSheet, onFruits: setFruits, onAvatar: (av) => career && career.showAvatar(av), onSessionLost: sessionLost, demo: DEMO,
+    enabled: () => (state.features || {}).jobwork || [], goPlace: (id) => goPlace(id), say: (t) => village.say('me', t),
+    shows: () => ({ wood: village.birdTree }),
+    onNews: (p) => { if (net) net.send('jw', p); },
+    onMade: (job, id) => { village.celebrate(); logLine(state.me.village_name, JOBWORK[job].log(id), true); },
+  });
   // 🍞 배고픔과 먹기, 진숲 방앗간, 진숲 빵집 (숫자와 규칙은 서버가 정한다)
   food = createFood({
     baker,
@@ -397,7 +408,7 @@ async function boot() {
   // 🏫 진숲 직업학교 (2026-12-25): 직업과 작업복은 서버가 아바타에 적어 주므로, 바뀐 아바타를 받아 내 모습과 친구 화면을 새로 그린다
   career = createCareer({
     rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet, demo: DEMO, enabled: () => !!(state.features || {}).career, goPlace: (id) => goPlace(id),
-    onAvatar: (av) => { if (!state.me) return; state.me.avatar = av; village.setPlayer(av); village.setMyName(state.me.village_name, state.me.teacher); if (net) net.send('av', {}); updateHud(); },
+    onAvatar: (av) => { if (!state.me) return; const was = (state.me.avatar || {}).job, now = (av || {}).job; if (was !== now) setTimeout(() => { if (jobwork) jobwork.load(); if (baker) baker.load(); }, 0); /* 직업이 바뀌면 그 직업만 하는 일도 바뀐다 */ state.me.avatar = av; village.setPlayer(av); village.setMyName(state.me.village_name, state.me.teacher); if (net) net.send('av', {}); updateHud(); },
     msgs: GIFT_MSGS,
     friends: () => [...state.people.values()].filter((q) => q.id !== (state.me && state.me.id) && q.name).map((q) => ({ id: q.id, name: q.name, avatar: q.avatar, online: online.has(q.id) })).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, 'ko')),
     onCraft: (id) => { village.celebrate(); logLine(state.me.village_name, `🧰 ${josa(HOME_ITEMS[id].name, '을', '를')} 만들었어요`, true); },
@@ -1114,6 +1125,7 @@ async function enterVillage(greet) {
     if (food) { if (state.features.bakery) food.start(); else food.stop(); } // 배고픔: 마을에서 노는 동안 1분마다
     if (oil) oil.load(); // 기름통
     if (baker) baker.load(); // 오늘의 빵 진열대
+    if (jobwork) jobwork.load(); // 직업마다 하는 일: 새들의 나무 같은 것
     if (state.features.store && store_) store_.load().catch(() => {}); // 장터 가게들
     if (state.features.air && air) air.load().catch(() => {}); // 진숲 비행장: 격납고에 내 비행기
     if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
@@ -1307,6 +1319,8 @@ async function startNet() {
         if (works && (state.features || {}).works) setTimeout(() => works.load().catch(() => {}), 800); // 고장 표시를 서버에서 다시 받는다
       } else if (type === 'bk') {
         if (baker) baker.onNet(p, person.name); // 오늘의 빵이 새로 나왔거나 팔렸다
+      } else if (type === 'jw') {
+        if (jobwork) jobwork.onNet(p, person.name); // 친구가 새집 같은 것을 만들었거나 반겨 주었다
       } else if (type === 'mkt') {
         if (store_ && (state.features || {}).store) store_.onNet(p, person.name); // 장터 가게가 바뀌었거나 내 물건을 샀다
       } else if (type === 'trade') {
@@ -2989,6 +3003,7 @@ function showNews() {
   if (state.features.steps) news.unshift(['steps1222', `새 소식! 진숲 언덕 말씀 계단 한 줄을 다 쓰고 꼭대기에 오르면 하루에 한 번 열매 ${state.features.steps}개를 받아요.`]);
   news.unshift(['hill1222', "새 소식! 숨바꼭질 숲과 레이싱 경기장 사이에 진숲 언덕이 생겼어요. 등산로로 걸어 오르거나, 족보·산상수훈·시편·잠언 말씀 계단에서 말씀을 쓰며 올라가요. 꼭대기에는 야곱의 사닥다리가 있어요!"]);
   if (state.features.works) news.unshift(['sunopen1227', "새 소식! 이제 주일에도 마을 일을 하고, 장터 가게에서 물건을 만들고 손님을 맞을 수 있어요. 직업학교와 작업실, 주식 창구도 주일에 열어요."]);
+  if ((state.features.jobwork || []).includes('wood')) news.unshift(['bird1227', "새 소식! 목공소 옆에 '새들의 나무'가 생겼어요. 직업이 목수인 친구는 하루에 한 채씩 새집을 지어요. 자의 눈금을 읽어 나무를 자르고, 홈에 꼭 맞는 조각을 끼우고, 색도 골라 칠해요. 나무에 단 새집에는 이튿날부터 박새나 곤줄박이가 찾아와 알을 품고 새끼를 길러요. 누구나 모이를 줄 수 있어요."]);
   if (state.features.baker) news.unshift(['baker1227', "새 소식! 제빵사만 하는 일이 생겼어요. 직업이 제빵사인 친구는 하루에 한 판씩 '오늘의 빵'을 구워요. 저울로 재료를 재고, 손으로 빚고, 케이크는 크림과 올릴 것을 골라 꾸며요. 구운 빵은 내 이름과 함께 빵집 옆 진열대에 놓이고, 하나 팔릴 때마다 열매 1개를 벌어요. 다른 친구가 구운 빵도 맛보세요!"]);
   // 2026-12-26: 온 교회 통독 (README '통독 등대'). 새해 첫날부터는 필사 소식을 빼고 등대 소식을 맨 앞에
   if (state.features.tongdok) {
@@ -3024,7 +3039,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
-  sunopen1227: '2026-12-27', baker1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
+  sunopen1227: '2026-12-27', baker1227: '2026-12-27', bird1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
   hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22', vsell1222: '2026-12-22', bus1223: '2026-12-23',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
   piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
@@ -3049,6 +3064,7 @@ const NEWS_GO = {
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   guest1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   npcbuy1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
+  bird1227: { go: () => goPlace('bird_tree'), goText: '🐦 새들의 나무 보러 가기' },
   baker1227: { go: () => goPlace('bread_stand'), goText: '🥐 오늘의 빵 보러 가기' },
   craft1225: { go: () => goPlace('craft'), goText: '🧰 작업실로 가기' },
   career1225: { go: () => goPlace('school'), goText: '🏫 직업학교로 가기' },
@@ -4610,6 +4626,7 @@ function onEnter(id) {
   if (String(id).startsWith('harbor') && state.features.trade) return trade.open(id === 'harbor_market' ? 'market' : 'orders'); // 무역 항구, 시세판, 주문 게시판
   if (id === 'offering' && state.features.tithe) return tithe.open(); // 감사 헌금함 (청지기 헌금)
   if (state.features.field && field && field.onDoor(id)) return; // 마을 들판: 땅, 농기구 가게, 들판 관리소
+  if (jobworkDoor(id)) { if (jobwork) jobwork.open(jobworkDoor(id)); return; } // 직업마다 하는 일: 새들의 나무 같은 것
   if (id === 'mill' || id === 'bakery' || id === 'bread_stand') { if (state.features.bakery && food) food.onDoor(id); else toast('진숲 방앗간과 빵집은 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 방앗간(풍차), 진숲 빵집
   if (/^(mk_|st_\d)/.test(String(id))) { if (state.features.store && store_) store_.onDoor(id); else toast('진숲 장터는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 장터와 내 가게
   if (id === 'gas') { if (state.features.oil && oil) oil.open(); else toast('진숲 주유소는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 주유소 (둘레 길 북동쪽)
@@ -4838,6 +4855,7 @@ async function todayMissions() {
   if (F.store && store_) jobs.push(store_.mission().catch(() => null));
   if (F.career && career) jobs.push(career.mission().catch(() => null));
   if (F.baker && baker) jobs.push(baker.mission().catch(() => null));
+  if (F.jobwork && jobwork) jobs.push(jobwork.mission().catch(() => null));
   for (const m of await Promise.all(jobs)) if (m) out.push(m);
   if (F.bakery && food) { const hm = food.mission(); if (hm) out.unshift(hm); } // 배고프면 맨 위에
   return out;
