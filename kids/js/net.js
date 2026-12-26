@@ -14,7 +14,7 @@ export const EMOTES = { heart: '❤️', clap: '👏', smile: '😊', wave: '�
 // 놀이기구를 타며 외치는 말 (말하기 판에는 나오지 않는다)
 export const SHOUTS = { yay: '야호!', beep: '빵빵!', yum: '냠냠!', ring: '따르릉!', toot: '뿌우~!', siren: '삐뽀삐뽀!', quack: '꽥꽥!', tune: '랄랄라~', roar: '어흥!', growl: '으르렁~', rawr: '크아앙!', snort: '킁킁!' };
 export const TRADE_TOWNS = ['바람골 마을', '등대섬 마을', '솔숲 마을', '은빛강 마을', '해오름 마을', '구름언덕 마을', '별빛 마을']; // 서버 kids__trade_make와 같다
-const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'pbo', 'pbj', 'pbjr', 'nanum', 'trade', 'job', 'fl', 'sw', 'bi', 'bj', 'bjr', 'bus', 'lsh', 'mkt'];
+const EVENTS = ['mv', 'st', 'say', 'chat', 'dm', 'done', 'av', 'inv', 'invr', 'act', 'fish', 'art', 'dish', 'ob', 'fw', 'ate', 'bug', 'jp', 'gift', 'hm', 'hinv', 'pc', 'share', 'pn', 'hroom', 'hj', 'hjr', 'lrope', 'lj', 'ljr', 'rroom', 'rj', 'rjr', 'pbo', 'pbj', 'pbjr', 'nanum', 'trade', 'job', 'fl', 'sw', 'bi', 'bj', 'bjr', 'bus', 'lsh', 'mkt', 'bk'];
 export const GAME_KINDS = ['omok', 'cook', 'ark', 'bg_fruit', 'bg_n77', 'bg_code', 'bg_mancala', 'bg_yut', 'bg_dots', 'hide', 'jrteam', 'dgn', 'race', 'photo']; // photo: 진숲 네컷 사진관 (2026-12-17 빠진 것 고침)
 export const ACTS = ['', 'fish', 'omok', 'cook', 'art', 'memory', 'qt', 'copy', 'watch', 'ferris', 'viking', 'carousel', 'bumper', 'bench', 'eat', 'bug', 'home', 'coaster', 'swim', 'sea', 'visit', 'dig', 'skip', 'ark', 'bgame', 'hs', 'hsh', 'jrope', 'jrteam', 'dgn', 'race', 'fly', 'turtle', 'sing', 'photo', 'steps', 'gym', 'bus'];
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -113,6 +113,8 @@ export function clean(type, p) {
       ? { x: p.x, y: p.y, z: p.z, h: p.h, p: p.p, s: p.s } : null;
   }
   // 마을 일터: 친구가 일을 마쳤다 (s: 고장 자리. 받는 쪽은 서버에서 다시 받아 그린다)
+  // 오늘의 빵 (2026-12-27): 제빵사가 구웠거나(k new, b 빵) 누가 샀다(buy), 맛있어요를 보냈다(yum). 받는 쪽은 서버에서 다시 받는다
+  if (type === 'bk') return ['new', 'buy', 'yum'].includes(p.k) ? { k: p.k, ...(typeof p.b === 'string' && /^[a-z]{3,10}$/.test(p.b) ? { b: p.b } : {}) } : null;
   // 진숲 장터 (2026-12-25): 가게가 바뀌었다. to와 g가 있으면 그 친구 가게에서 물건 g를 샀다
   if (type === 'mkt') return { ...(typeof p.to === 'string' && ID_RE.test(p.to) ? { to: p.to } : {}), ...(typeof p.g === 'string' && /^[a-z]_[a-z]{3,8}$/.test(p.g) ? { g: p.g } : {}) };
   if (type === 'job') return typeof p.s === 'string' && /^(bn_[a-z]{3,6}|dock|yard|pv[1-6]|wt[1-3]|rd[1-8]|cf[1-3]|sb_(ship|boat|new)|wf[1-3]|bk[1-3]|oi[1-3])$/.test(p.s) ? { s: p.s } : null;

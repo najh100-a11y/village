@@ -5,7 +5,7 @@
 import { h, modal, toast, confetti, josa } from './ui.js';
 import { sfx } from './sound.js';
 import { message as apiMessage } from './api.js';
-import { MENU, FOOD, FOOD_CONF, BELLY, bellyLevel, flourSvg } from './food-data.js';
+import { MENU, SPECIAL, FOOD, FOOD_CONF, BELLY, bellyLevel, flourSvg } from './food-data.js';
 
 const VERSE = {
   bread: ['오늘날 우리에게 일용할 양식을 주옵시고', '마태복음 6장 11절'],
@@ -20,7 +20,7 @@ const bread = (n = 1) => `🍞`.repeat(Math.max(0, Math.min(n, 5)));
 
 export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {}, onSessionLost, openSheet, enabled = () => true, goPlace = () => {},
   people = () => [], drawFace = () => {}, msgs = {}, onGave = () => {}, say = () => {},
-  exportJobs = () => [], loadWorks = () => Promise.resolve(), openExportJob = () => {}, exportCard = () => null }) {
+  exportJobs = () => [], loadWorks = () => Promise.resolve(), openExportJob = () => {}, exportCard = () => null, baker = null }) {
   let data = null, body = null, busy = false, lastLevel = null, timer = 0, view = null;
   const conf = () => ({ ...FOOD_CONF, ...((data && data.conf) || {}) });
   const foods = () => (data && data.foods) || {};
@@ -108,7 +108,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
 
   // ---------- 먹기 ----------
   const menuOf = () => MENU.filter((id) => (conf().menu || {})[id]); // 서버에 새 먹을거리가 있을 때만
-  const myMenu = () => menuOf().filter((id) => (foods()[id] || 0) > 0);
+  const myMenu = () => [...menuOf(), ...SPECIAL].filter((id) => (foods()[id] || 0) > 0);
   async function eat(id = 'bread') {
     if (busy) return;
     busy = true;
@@ -251,18 +251,23 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
       view = millView;
     } finally { busy = false; redraw(); }
   }
+  const scrollTo0 = () => { const s = document.getElementById('modalBody'); if (s) s.scrollTop = 0; };
   function openMill() { show('🌾 진숲 방앗간', millView); }
 
   // ---------- 빵집: 사기, 굽기 ----------
   let buyN = 1, bakeN = 1, tab = 'buy';
+  const today = () => (baker && baker.on() ? baker : null); // 제빵사가 구운 오늘의 빵 (js/baker.js)
   function bakeryView() {
     const F = foods(), c = conf();
     const exJobs = exportJobs();
     if (tab === 'export' && !exJobs.length) tab = 'buy';
-    const tabs = h('div', { class: 'trade-tabs', role: 'tablist' }, [['buy', menuOf().length ? '🛒 먹을거리 사기' : '🛒 빵 사기'], ['bake', '🔥 빵 굽기'], ...(exJobs.length ? [['export', `🌏 수출 ${exJobs.length}`]] : []), ['learn', '📖 배워요']].map(([id, t]) => h('button', {
+    if (tab === 'today' && !today()) tab = 'buy';
+    const tabs = h('div', { class: 'trade-tabs', role: 'tablist' }, [...(today() ? [['today', '🥐 오늘의 빵']] : []), ['buy', menuOf().length ? '🛒 먹을거리 사기' : '🛒 빵 사기'], ['bake', '🔥 빵 굽기'], ...(exJobs.length ? [['export', `🌏 수출 ${exJobs.length}`]] : []), ['learn', '📖 배워요']].map(([id, t]) => h('button', {
       type: 'button', role: 'tab', class: tab === id ? 'on' : '', 'aria-selected': String(tab === id), onclick: () => { tab = id; redraw(); } }, t)));
     const out = [tabs, stock()];
-    if (tab === 'buy') {
+    if (tab === 'today') {
+      out.push(...today().tabView({ go: (v) => { view = v; redraw(); scrollTo0(); }, home: () => { view = bakeryView; tab = 'today'; redraw(); scrollTo0(); }, redraw }).filter(Boolean));
+    } else if (tab === 'buy') {
       const can = Math.min(5, Math.floor((data.fruits || 0) / c.price));
       out.push(h('section', { class: 'bank-sec' }, h('h3', {}, `🍞 갓 구운 빵 · 하나에 열매 ${c.price}개`),
         h('div', { class: 'gift-nums' }, [1, 2, 3, 4, 5].map((k) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(buyN === k), disabled: k > can, onclick: () => { buyN = k; redraw(); } }, `${bread(1)} ${k}`))),
@@ -388,13 +393,16 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     if (which) tab = which;
     const want = wantTab; wantTab = null;
     show('🥖 진숲 빵집', bakeryView);
-    loadWorks().then(() => { if (want && exportJobs().length) tab = want; if (data) redraw(); }); // 수출 빵 일감은 마을 일터 자료에서 온다
+    // 살 빵이 있거나 제빵사가 아직 굽지 않았으면 '오늘의 빵' 칸부터
+    if (today()) { const b = today(), pick = () => { if (!which && !want && b.hasNew()) tab = 'today'; }; pick(); b.load().then(() => { pick(); if (view === bakeryView) redraw(); }); }
+    loadWorks().then(() => { if (want && exportJobs().length) tab = want; if (data && view === bakeryView) redraw(); }); // 수출 빵 일감은 마을 일터 자료에서 온다
   }
 
   // ---------- 문, 할 일 ----------
   function onDoor(id) {
     if (id === 'mill') { openMill(); return true; }
     if (id === 'bakery') { openBakery(); return true; }
+    if (id === 'bread_stand') { openBakery(today() ? 'today' : null); return true; } // 빵집 옆 진열대
     return false;
   }
   function mission() {
@@ -421,7 +429,7 @@ export function createFood({ village, rpc, getToken, onFruits, onCrops = () => {
     return r;
   }
   if (btn) btn.addEventListener('click', () => openEat());
-  const api = { load, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, snack, fed, level, nextTab: (t) => { wantTab = t; }, get data() { return data; } };
+  const api = { load, apply, start, stop, tick, openEat, openMill, openBakery, onDoor, mission, dishAte, snack, fed, level, nextTab: (t) => { wantTab = t; }, get data() { return data; } };
   if (window.kvDemo) window.kvFood = api; // 체험판 시험용
   return api;
 }

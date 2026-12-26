@@ -84,6 +84,7 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     if (!C) return null;
     const R = rank(id);
     return sec(`${C.icon} 내 직업은 ${C.name}`, h('p', { class: 'cr-rank' }, h('b', { style: `--c:${C.col}` }, `${R[1]} ${R[0]}`), h('span', {}, C.co)), levelBar(id),
+      C.task ? h('p', { class: 'bank-good' }, h('b', {}, `${C.task[0]} `), C.task[1]) : null,
       h('p', { class: 'note' }, pays() ? `${C.co}에서 일하면 품삯에 자격 수당 열매 ${pays()[lvOf(id)]}개를 더 받아요. 숙련될수록 늘어요(${payText()}).` : `${C.co}에서 일해요.`),
       row(btn(`🚶 일하러 가기`, 'btn-go', () => { close(); goPlace(C.door); }), btn('🧰 내 작업실', 'btn-go', () => go(shopView)), btn(data.work ? '👕 작업복 벗기' : `🦺 작업복 입기`, 'btn-soft', async () => {
         const on = !data.work, r = await call('kids_career_wear', { p_on: on });

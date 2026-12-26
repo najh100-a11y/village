@@ -7,6 +7,7 @@ import { mergeStatic } from './merge.js';
 import { MILL, BAKERY } from './food-data.js';
 import { hasPack, put as putModel } from './models.js';
 import { townHouse, palette } from './townkit.js';
+import { createBreadShow } from './bakershow.js';
 
 function mk(geo, mat, x = 0, y = 0, z = 0) {
   const o = new THREE.Mesh(geo, mat);
@@ -135,6 +136,7 @@ export function buildFoodIsle(v, { signMesh } = {}) {
     for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), sm.clone()); p.userData = { t: i / 4, x: cx, z: cz }; scene.add(p); smoke.push(p); }
   }
 
+  const show = createBreadShow(v, { signMesh }); // 빵집 동쪽 잔디밭의 '오늘의 빵' 진열대 (2026-12-27)
   v.tickers = v.tickers || [];
   v.tickers.push((dt) => {
     const d = Math.min(dt || 0.016, 0.1);
@@ -150,5 +152,5 @@ export function buildFoodIsle(v, { signMesh } = {}) {
       p.material.opacity = 0.5 * (1 - t);
     }
   });
-  return { sails };
+  return { sails, show };
 }

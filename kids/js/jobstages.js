@@ -7,6 +7,8 @@
 import { h } from './ui.js';
 import { sfx } from './sound.js';
 import { FRACTIONS } from './oil-data.js';
+import { weigh, shape, deco } from './bakestudio.js';
+import { BREADS, ovenSvg, svgBox } from './baker-data.js';
 
 const buzz = (ms = 18) => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* 그대로 */ } };
 const shake = (el) => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
@@ -75,6 +77,12 @@ export const STAGES = {
     T({ name: '오븐에서 굽기', art: 'oven', n: 2, zone: 0.18, shrink: 0, speed: 0.4, miss: 2, btn: '🧤 꺼내기', lead: '빵 색이 노릇노릇한 초록 칸에 올 때 꺼내요. 두 판을 구워요.' }),
     P({ name: '상자에 담기', icon: '🍞', theme: 'box', n: 8, life: 1300, lead: '오븐에서 나온 빵이 보이면 재빨리 눌러 상자에 담아요.' }),
   ],
+  // 직업학교 제빵사 수업 (2026-12-27): 누구나 하는 빵 굽기와 달리 저울로 재고 손으로 빚는다. 시험은 빚어서 굽기까지
+  baker: [
+    { engine: 'weigh', name: '저울로 재료 재기', items: BREADS.redbean.weigh, lead: '제빵사는 눈대중으로 하지 않고 저울로 재요. 꾹 눌러 담다가 초록 칸에서 손을 떼요.' },
+    { engine: 'shape', name: '단팥빵 빚기', steps: BREADS.redbean.shape },
+    { engine: 'chain', name: '크림빵을 빚어 굽기', parts: [{ engine: 'shape', steps: BREADS.cream.shape }, T({ art: 'oven', pic: 'cream', n: 3, zone: 0.18, shrink: 0, speed: 0.42, miss: 2, btn: '🧤 꺼내기', lead: '빵 색이 노릇노릇한 초록 칸에 올 때 꺼내요. 세 판을 구워요.' })] },
+  ],
   // 진숲 정유 (2026-12-25): 배에서 원유를 옮기고, 데워서 나누고, 기름차에 싣는다. 나누는 차례는 끓는 온도가 낮은 것부터 (oil-data.js FRACTIONS)
   refine: [
     T({ name: '원유 옮기기', art: 'pump', n: 5, zone: 0.24, speed: 0.75, btn: '🛢️ 펌프 쭉!', lead: '배에 실린 원유를 탱크로 옮겨요. 바늘이 초록 칸에 올 때 펌프를 눌러요. 다섯 번!' }),
@@ -115,6 +123,10 @@ function art(kind, opt) {
   if (kind === 'tamp') {
     const el = h('div', { class: 'jg-road' }, h('i', { class: 'jg-bump' }));
     return { el, set: (k) => { el.style.setProperty('--k', String(k)); } };
+  }
+  if (kind === 'oven' && BREADS[opt.pic]) { // 빚은 빵이 오븐 속에서 노릇해진다 (제빵실, 2026-12-27)
+    const s = svgBox(ovenSvg(opt.pic)), el = h('div', { class: 'bake-stage bk-oven' }, s);
+    return { el, set: (k) => { s.style.filter = `sepia(${(k * 0.55).toFixed(2)}) saturate(${(1 + k * 1.1).toFixed(2)}) brightness(${(1.02 - k * 0.2).toFixed(2)})`; } };
   }
   if (kind === 'knead' || kind === 'oven') {
     const dough = h('i', { class: 'bk-dough' + (kind === 'oven' ? ' rise in-oven' : '') });
@@ -370,7 +382,19 @@ function taps(d, win) {
   return { els: [arena, count, msg], stop: clear };
 }
 
-const ENGINE = { timing, order, hold, wipe, taps };
+// 여러 놀이를 이어서 한다 (제빵실: 재기, 빚기, 굽기, 꾸미기). show(i): 지금 몇 번째 놀이인지 알려 준다. 끝나면 놀이마다 돌려준 값 가운데 마지막 것을 win에 준다
+function chain(d, win) {
+  let i = 0, g = null, out;
+  const box = h('div', { class: 'jg-chain' });
+  const next = () => {
+    if (d.show) d.show(i);
+    g = ENGINE[d.parts[i].engine](d.parts[i], (v) => { if (v !== undefined) out = v; g.stop(); i++; if (i < d.parts.length) next(); else win(out); });
+    box.replaceChildren(...g.els);
+  };
+  next();
+  return { els: [box], stop: () => { if (g) g.stop(); } };
+}
+const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, chain };
 // 놀이 하나만 빌려 쓸 때 (내 가게 물건 만들기 js/store.js): { els, stop }
 export const miniGame = (d, win) => ENGINE[d.engine](d, win);
 

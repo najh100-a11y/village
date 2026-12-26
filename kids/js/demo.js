@@ -16,6 +16,7 @@ import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
 import { CAREER_IDS, levelOf } from './career-data.js';
+import { BREADS } from './baker-data.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
 import { VEHICLES, VEH_IDS, PARTS, PART_IDS, VEH_COLORS, SLOTS } from './vehicles-data.js';
 import { CONF as STORE_CONF, GUEST_FACE as STORE_FACE, GOODS as STORE_GOODS, FIXTURES as STORE_FIX, canPlace as storeCanPlace } from './store-data.js';
@@ -517,7 +518,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { tongdok: true, career: true, dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
+  kids_features() { return { tongdok: true, career: true, baker: true, dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -2501,7 +2502,7 @@ export class DemoBackend {
   }
   kids_t_career({ p_token }) {
     this.session(p_token, 'teacher');
-    return { conf: this.careerConf(), kids: Object.entries(this.careerDb()).filter(([, k]) => k.course || Object.keys(k.certs).length).map(([id, k]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: k.job, certs: k.certs, course: k.course, step: k.step, crafts: (this.db.crafts || []).filter((w) => w.maker === id).length })) };
+    return { conf: this.careerConf(), kids: Object.entries(this.careerDb()).filter(([, k]) => k.course || Object.keys(k.certs).length).map(([id, k]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: k.job, certs: k.certs, course: k.course, step: k.step, crafts: (this.db.crafts || []).filter((w) => w.maker === id).length, ...this.breadCount(id) })) };
   }
   kids_t_career_set({ p_token, p_on = null, p_fee = null, p_bonus = null }) {
     this.session(p_token, 'teacher');
@@ -2736,12 +2737,67 @@ export class DemoBackend {
       top: Object.entries(by).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, n]) => ({ name: nm(id), trash: n })),
       all: S.days.reduce((a, d) => a + d.trash, 0), seen };
   }
+  // ---------- 제빵사의 오늘의 빵 (서버 sql/2026-12-27-baker.sql과 같은 규칙) ----------
+  breadMenu(price) { const m = { price: Math.max(1, Math.ceil((3 * price) / 2)), eat: 60 }; return Object.fromEntries(Object.entries(BREADS).map(([id, b]) => [id, { lv: b.lv, deco: !!b.deco, ...m }])); }
+  breadCount(id) { const T = this.breadTrays().filter((t) => t.child === id); return { trays: T.length, sold: T.reduce((a, t) => a + t.n - t.left, 0) }; }
+  breadTrays() {
+    if (!this.db.trays) { // 예시: 제빵사 친구가 어제와 오늘 구운 빵
+      const td = iso(new Date()), yd = iso(new Date(Date.now() - 86400000)); this.careerDb();
+      this.db.trays = this.db.careers.c2 ? [{ id: 1, child: 'c2', bread: 'croissant', deco: null, day: yd, n: 6, left: 2, seen: 4, buys: [] }, { id: 2, child: 'c2', bread: 'cake', deco: 'pink-berry', day: td, n: 6, left: 5, seen: 1, buys: [] }] : [];
+    }
+    return this.db.trays;
+  }
+  bakerJson(me) {
+    const L = this.breadTrays(), k = this.careerOf(me), cc = this.careerConf(), td = iso(new Date()), from = iso(new Date(Date.now() - 86400000)), my = L.filter((t) => t.child === me);
+    return { conf: { on: cc.on, tray: 6, per: 2, pay: 1, days: 2, menu: this.foodConf().special }, can: cc.on && k.job === 'bake', lv: this.careerLv(me, 'bake'), bonus: k.job === 'bake' ? this.careerMini(me).bonus || 0 : 0,
+      baked: my.some((t) => t.day === td), fruits: this.child(me).fruits,
+      trays: L.filter((t) => t.day >= from).sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id).map((t) => ({ id: t.id, bread: t.bread, deco: t.deco, by: this.nameOf(t.child), me: t.child === me, today: t.day === td, n: t.n, left: t.left, got: t.buys.filter((b) => b.child === me).length, yum: t.buys.filter((b) => b.yum).length, yummed: t.buys.some((b) => b.child === me && b.yum) })),
+      mine: { trays: my.length, sold: my.reduce((a, t) => a + t.n - t.left, 0), shared: my.filter((t) => t.day < from).reduce((a, t) => a + t.left, 0), fresh: my.reduce((a, t) => a + Math.max(0, t.n - t.left - t.seen), 0), yum: my.reduce((a, t) => a + t.buys.filter((b) => b.yum).length, 0) } };
+  }
+  kids_baker({ p_token, p_seen = false }) { const me = this.session(p_token, 'child'); if (p_seen) for (const t of this.breadTrays()) if (t.child === me) t.seen = t.n - t.left; return this.bakerJson(me); }
+  kids_baker_bake({ p_token, p_bread, p_deco = null }) {
+    const me = this.session(p_token, 'child'), k = this.careerOf(me), m = this.foodConf().special[p_bread], L = this.breadTrays(), td = iso(new Date());
+    if (!this.careerConf().on) fail('CAREER_OFF');
+    if (!m || m.deco !== (p_deco != null) || (p_deco != null && !/^(white|pink|choco|mint)-(berry|cherry|cookie|star)$/.test(p_deco))) fail('BAD_ITEM');
+    if (k.job !== 'bake') fail('BAKER_ONLY');
+    if (this.careerLv(me, 'bake') < m.lv) fail('CRAFT_LEVEL');
+    if (L.some((t) => t.child === me && t.day === td)) fail('BAKER_DAY');
+    const id = 1 + L.reduce((a, t) => Math.max(a, t.id), 0), G = this.worksDb().ledger, paid = this.careerMini(me).bonus || 0, sum = (a) => this.worksLedger().filter((l) => l.account === a).reduce((s, l) => s + l.amount, 0);
+    L.push({ id, child: me, bread: p_bread, deco: p_deco, day: td, n: 6, left: 6, seen: 0, buys: [] });
+    if (sum('bake') - 6 >= 30) G.push({ account: 'bake', day: td, kind: 'stuff', amount: -6, qty: 6, item: p_bread });
+    if (paid) { this.child(me).fruits += paid; if (sum('village') - paid >= 30) G.push({ account: 'village', day: td, kind: 'wage', amount: -paid, item: 'career', child: me }); }
+    const c = k.certs.bake, lv = this.careerConf().levels; c.n = (c.n || 0) + 1;
+    const a = this.child(me).avatar; this.careerAvatar(me, 'bake', !!(a && a.work));
+    return { ...this.bakerJson(me), made: id, paid, career: { ...this.careerMini(me), acc: 'bake', n: c.n, up: lv.includes(c.n) }, avatar: this.child(me).avatar };
+  }
+  kids_baker_buy({ p_token, p_tray }) {
+    const me = this.session(p_token, 'child'), t = this.breadTrays().find((x) => x.id === p_tray), from = iso(new Date(Date.now() - 86400000)), c = this.foodConf(), kid = this.child(me);
+    if (!t || t.day < from) fail('BAKER_GONE');
+    if (t.child === me) fail('BAKER_SELF');
+    if (t.left < 1) fail('BAKER_SOLD');
+    if (t.buys.filter((b) => b.child === me).length >= 2) fail('BAKER_PER');
+    const price = c.special[t.bread].price, tax = (price * c.tax) / 100, td = iso(new Date()), G = this.worksDb().ledger, by = this.db.children.find((x) => x.id === t.child);
+    if (kid.fruits < price) fail('NO_FRUIT');
+    this.foodAdd(me, t.bread, 1); kid.fruits -= price; t.left--; t.buys.push({ child: me, yum: false });
+    if (tax > 0) G.push({ account: 'village', day: td, kind: 'tax', amount: tax, item: t.bread });
+    G.push({ account: 'bake', day: td, kind: 'sale', amount: price - tax, qty: 1, item: t.bread }, { account: 'bake', day: td, kind: 'wage', amount: -1, item: t.bread, child: t.child });
+    if (by) by.fruits = (by.fruits || 0) + 1;
+    this.foodLog(me, 'buy', 1);
+    return { ...this.bakerJson(me), bought: t.bread, food: this.foodJson(me) };
+  }
+  kids_baker_yum({ p_token, p_tray }) {
+    const me = this.session(p_token, 'child'), t = this.breadTrays().find((x) => x.id === p_tray), b = t && t.buys.find((x) => x.child === me);
+    if (!b) fail('NOT_FOUND');
+    if (!t.buys.some((x) => x.child === me && x.yum)) b.yum = true;
+    return this.bakerJson(me);
+  }
   // ---------- 배고픔과 진숲 방앗간·빵집 (서버 sql/2026-12-08-bakery.sql과 같다) ----------
   foodConf() {
     const v = this.db.foodConf || {}, n = (x, d, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : d);
     return { price: n(v.price, 2, 1, 5), hunger: n(v.on, 1, 0, 1) === 1, minutes: n(v.minutes, 40, 20, 120), mill: 3, bake: 2, eat: 40, dish: 20, hungry: 30, peckish: 60, full: 95,
       stuff: 1, give_day: 5, tax: this.worksConf().tax, snack: 3, snack_day: 10,
-      menu: Object.fromEntries([['riceball', 1], ['porridge', 2], ['sandwich', 3]].map(([id, k]) => [id, { price: Math.max(1, Math.ceil((k * n(v.price, 2, 1, 5)) / 2)), eat: k * 20 }])) };
+      menu: Object.fromEntries([['riceball', 1], ['porridge', 2], ['sandwich', 3]].map(([id, k]) => [id, { price: Math.max(1, Math.ceil((k * n(v.price, 2, 1, 5)) / 2)), eat: k * 20 }])),
+      special: this.breadMenu(n(v.price, 2, 1, 5)) };
   }
   foodsOf(me) {
     const out = {};
@@ -2806,11 +2862,12 @@ export class DemoBackend {
   }
   kids_food_eat({ p_token, p_food }) {
     const me = this.session(p_token, 'child'), c = this.foodConf();
-    if (p_food !== 'bread' && !c.menu[p_food]) fail('BAD_ITEM');
+    const sp = { ...c.menu, ...c.special };
+    if (p_food !== 'bread' && !sp[p_food]) fail('BAD_ITEM');
     if (this.hungerOf(me).belly > c.full) fail('FULL');
     if (!((this.foodsOf(me)[p_food] || 0) > 0)) fail('NO_FOOD');
     this.foodAdd(me, p_food, -1);
-    this.hungerAdd(me, p_food === 'bread' ? c.eat : c.menu[p_food].eat); this.foodLog(me, 'eat', 1);
+    this.hungerAdd(me, p_food === 'bread' ? c.eat : sp[p_food].eat); this.foodLog(me, 'eat', 1);
     return { ...this.foodJson(me), ate: p_food };
   }
   kids_mill({ p_token, p_n }) {

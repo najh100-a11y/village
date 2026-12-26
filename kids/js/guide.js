@@ -346,7 +346,7 @@ export function createGuide(o) {
     {
       const bd = { x: BAKERY.x + Math.sin(BAKERY.rot) * BAKERY.door, z: BAKERY.z + Math.cos(BAKERY.rot) * BAKERY.door };
       add({ id: 'bakery', isle: 'main', cat: 'town', icon: '🥖', name: '진숲 빵집', short: '빵과 주먹밥 사기, 내 밀가루로 굽기', x: n2(bd.x), z: n2(bd.z), lbl: 'w', need: 'bakery',
-        lines: ['마을에서 놀면 배가 조금씩 고파져요. 배가 고프면 천천히 걷고 달리기를 못 해요.', '빵집에서 열매로 빵을 사거나, 방앗간에서 빻은 밀가루를 가져와 반죽하고 오븐에 구워요.', '빵은 먹고, 친구에게 나눠 주고, 무역 항구에 온 다른 마을 배에도 팔아요.'],
+        lines: ['마을에서 놀면 배가 조금씩 고파져요. 배가 고프면 천천히 걷고 달리기를 못 해요.', '빵집에서 열매로 빵을 사거나, 방앗간에서 빻은 밀가루를 가져와 반죽하고 오븐에 구워요.', '빵은 먹고, 친구에게 나눠 주고, 무역 항구에 온 다른 마을 배에도 팔아요.', ...(F.baker ? ["빵집 옆 '오늘의 빵' 진열대에는 제빵사가 된 친구가 구운 특별한 빵과 케이크가 놓여요. 직업학교에서 제빵사 자격증을 따면 나도 하루에 한 판을 구워 내 이름으로 팔 수 있어요."] : [])],
         go: { t: 'door', id: 'bakery' } });
       add({ id: 'mill', isle: 'field', cat: 'town', icon: '🌾', name: '진숲 방앗간', short: '밀을 빻아 밀가루 만들기', x: MILL.x, z: MILL.z, lbl: 'n', need: 'bakery',
         lines: ['마을 들판 북동쪽의 풍차 방앗간이에요. 바람이 세게 불면 날개가 더 빨리 돌아요.', '들판에서 거둔 밀을 맷돌에 빻아 밀가루를 만들어요. 밀가루는 진숲 빵집에서 빵으로 구워요.'],
