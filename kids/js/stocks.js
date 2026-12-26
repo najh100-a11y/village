@@ -7,8 +7,7 @@ import { message } from './api.js';
 import { COMPANY } from './works-data.js';
 
 const WHY = {
-  sunday: '오늘은 주일이라 주식 창구도 쉬어요. 값과 기록은 볼 수 있어요.',
-  hours: '주식 창구는 월요일부터 토요일까지 아침 7시부터 밤 10시까지 열어요. 지금은 값과 기록만 볼 수 있어요.',
+  hours: '주식 창구는 날마다 아침 7시부터 밤 10시까지 열어요. 지금은 값과 기록만 볼 수 있어요.',
   off: '선생님이 주식 창구를 잠시 닫아 두었어요.',
 };
 const NS = [1, 2, 3, 4, 5];
@@ -88,7 +87,7 @@ export function createStocks({ rpc, getToken, onFruits, onSessionLost, redraw, g
     } catch (e) {
       if (e.code === 'SESSION') { onSessionLost(); return null; }
       toast(message(e), 3400);
-      if (['STOCK_LEFT', 'STOCK_CAP', 'STOCK_LOCKED', 'NO_SHARES', 'STOCK_OFF', 'STOCK_SUNDAY', 'STOCK_HOURS'].includes(e.code)) load();
+      if (['STOCK_LEFT', 'STOCK_CAP', 'STOCK_LOCKED', 'NO_SHARES', 'STOCK_OFF', 'STOCK_HOURS'].includes(e.code)) load();
       return null;
     } finally { busy = false; confirm = null; redraw(); }
   }
@@ -121,7 +120,7 @@ export function createStocks({ rpc, getToken, onFruits, onSessionLost, redraw, g
       dv.paid > 0 || Number(dv.carry) > 0 ? h('span', { class: 'pill' }, `💰 받은 배당 ${dv.paid || 0}개${Number(dv.carry) > 0 ? ` (+${fmt1(dv.carry)} 쌓임)` : ''}`) : null);
   }
   function status() {
-    if (data.open) return h('p', { class: 'st-open' }, '🟢 주식 창구가 열려 있어요. 월~토 아침 7시부터 밤 10시까지 사고팔아요.');
+    if (data.open) return h('p', { class: 'st-open' }, '🟢 주식 창구가 열려 있어요. 날마다 아침 7시부터 밤 10시까지 사고팔아요.');
     return h('p', { class: 'st-closed' }, `🔒 ${WHY[data.why] || '지금은 주식 창구가 닫혀 있어요.'}`);
   }
 

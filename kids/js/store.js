@@ -82,7 +82,6 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
   }
   const close = () => { stop(); modal.close(); };
   const purse = (...more) => h('div', { class: 'bank-top' }, h('span', { class: 'pill' }, `🍎 가진 열매 ${data.fruits}개`), ...more);
-  const sunday = () => sec('오늘은 주일이에요', h('p', {}, '주일에는 장터도 쉬고 예배하며 쉬어요. 가게 꾸미기는 할 수 있어요.'));
   const offBox = () => (conf().on === false ? sec('장터가 쉬어요', h('p', {}, '지금은 선생님이 장터를 쉬게 했어요.')) : null);
 
   // ---------- 장터 사무소 ----------
@@ -131,7 +130,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     confetti(); sfx.fruit(); onChange(null);
     say('내 가게를 열었어요!');
     tab = 'make';
-    go(() => [h('p', { class: 'result-big' }, `${storeName(mine())}가 문을 열었어요!`), h('p', { class: 'bank-good' }, '이제 물건을 만들어 진열해 봐요. 물건이 있으면 바로 손님을 맞을 수 있고, 내가 없을 때도 아침 9시에서 저녁 7시 사이에 손님이 와서 사 가요(주일은 쉬어요).'), row(btn('🧺 물건 만들기', 'btn-go', () => go(myView)), btn('가게 구경하기', 'btn-soft', () => { close(); goPlace(`st_${n}`); }))]);
+    go(() => [h('p', { class: 'result-big' }, `${storeName(mine())}가 문을 열었어요!`), h('p', { class: 'bank-good' }, '이제 물건을 만들어 진열해 봐요. 물건이 있으면 바로 손님을 맞을 수 있고, 내가 없을 때도 아침 9시에서 저녁 7시 사이에 손님이 와서 사 가요.'), row(btn('🧺 물건 만들기', 'btn-go', () => go(myView)), btn('가게 구경하기', 'btn-soft', () => { close(); goPlace(`st_${n}`); }))]);
   }
 
   // ---------- 내 가게 ----------
@@ -141,10 +140,10 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
   function myView() {
     const m = mine();
     if (!m) return officeView();
-    if (tab === 'make') return [tabs(), purse(), data.sunday ? sunday() : null, offBox(), ...makeView(m)];
+    if (tab === 'make') return [tabs(), purse(), offBox(), ...makeView(m)];
     if (tab === 'grow') return [tabs(), purse(), ...growView(m)];
     tab = 'home';
-    return [tabs(), purse(), data.sunday ? sunday() : null, offBox(), ...homeView(m)];
+    return [tabs(), purse(), offBox(), ...homeView(m)];
   }
   function stockLine(s) {
     const L = Object.entries(s.stock || {}).filter(([, n]) => n > 0);
@@ -164,7 +163,6 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
   // 저절로 오는 손님이 지금 오는 때인지
   function walkIn(m) {
     const c = conf(), hr = new Date(now() + 9 * 3600000).getUTCHours();
-    if (data.sunday) return '오늘은 주일이라 손님도 쉬어요. 내일 아침 9시부터 와요.';
     if (!nStock(m)) return '진열한 물건이 없어서 손님이 그냥 지나가요.';
     if (m.today >= c.cap) return '오늘 벌 수 있는 만큼 다 벌었어요. 내일 또 와요.';
     if (m.next && m.next.t > now()) { const n = Math.ceil((m.next.t - now()) / 60000); return `${josa(m.next.w, '이', '가')} ${n > 1 ? `${n}분쯤 뒤에` : '곧'} 와요! 가게 앞에서 기다리면 만날 수 있어요.`; }
@@ -173,7 +171,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
   // ---------- 손님맞이 (2026-12-25): 주인이 직접 물건을 골라 드리고 거스름돈을 준다. 누가 무엇을 달라는지는 서버(kids__store_guest)가 정한다 ----------
   function serveBox(m) {
     const c = conf(), max = (c.serve || [3, 4, 5])[m.level - 1], left = Math.max(0, max - (m.served || 0)), g = m.guest;
-    if (data.sunday || c.on === false) return null;
+    if (c.on === false) return null;
     const how = `하루에 손님 ${max}명을 직접 맞아요.${m.level < 3 ? ' 가게를 넓히면 한 명씩 늘어요.' : ''}`;
     return sec('🙋 손님맞이', g ? h('div', { class: 'guest-line' }, h('span', { class: 'guest-face', 'aria-hidden': 'true' }, GUEST_FACE[g.who] || '🙂'), h('div', {}, h('b', {}, `${josa(g.who, '이', '가')} 기다려요!`), h('span', {}, `오늘 맞을 손님 ${left}명`))) : null,
       g ? row(btn('손님 맞이하기', 'btn-go', () => startServe())) : h('p', { class: 'bank-good' }, !left ? '오늘 올 손님을 다 맞았어요. 참 잘했어요!' : m.today >= c.cap ? '오늘 장사는 끝! 내일 또 손님이 와요.' : '물건을 만들어 진열하면 손님이 바로 와요.'),
@@ -238,7 +236,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
       ...goodsOf(m.kind).map((g) => {
         const C = crop(g.crop), have = (data.crops || {})[g.crop] || 0, lack = Math.max(0, g.need - have), n = Math.ceil(lack / C.sell), lock = g.n > know;
         return h('div', { class: 'good' + (lock ? ' lock' : '') }, h('span', { class: 'good-ic', 'aria-hidden': 'true' }, lock ? '🔒' : g.icon), h('div', {}, h('b', {}, g.name), h('span', {}, lock ? `${LEVEL_NAME[g.n - 2]}로 넓히면 배워요` : `하나에 열매 ${g.price}개 · 지금 ${(m.stock || {})[g.id] || 0}개`), lock ? null : h('span', { class: lack ? 'lack' : '' }, `${C.icon} ${C.name} ${g.need}${C.unit}로 ${c.batch}개 (가진 것 ${have}${C.unit})`)),
-          lock ? null : lack ? btn(`재료 사기 🍎${n}`, 'btn-soft btn-small', () => mat(g, n), { disabled: busy || data.fruits < n }) : btn('만들기', 'btn-go btn-small', () => play(g), { disabled: busy || full || data.sunday || c.on === false }));
+          lock ? null : lack ? btn(`재료 사기 🍎${n}`, 'btn-soft btn-small', () => mat(g, n), { disabled: busy || data.fruits < n }) : btn('만들기', 'btn-go btn-small', () => play(g), { disabled: busy || full || c.on === false }));
       }),
       h('p', { class: 'note' }, '재료는 내 밭과 마을 들판에서 거두거나 도매상에서 사요. 직접 기른 재료로 만들면 더 많이 남아요.'), row(btn('닫기', 'btn-plain', close))];
   }
@@ -294,10 +292,10 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
     const s = at(n), c = conf();
     if (!s) return lotView(n);
     const L = Object.entries(s.stock || {}).filter(([id, q]) => q > 0 && GOODS[id]);
-    return [purse(), data.sunday ? sunday() : null, h('p', { class: 'result-big' }, `${KINDS[s.kind].icon} ${storeName(s)}`), note ? h('p', { class: 'bank-good' }, note) : null,
+    return [purse(), h('p', { class: 'result-big' }, `${KINDS[s.kind].icon} ${storeName(s)}`), note ? h('p', { class: 'bank-good' }, note) : null,
       s.full ? h('p', { class: 'bank-good' }, '오늘은 장사가 다 끝났어요. 내일 다시 와요!') : null,
       L.length ? h('div', { class: 'good-list' }, ...L.map(([id, q]) => { const g = GOODS[id]; return h('div', { class: 'good' }, h('span', { class: 'good-ic', 'aria-hidden': 'true' }, g.icon), h('div', {}, h('b', {}, g.name), h('span', {}, `${q}개 남음${g.eat ? ' · 먹으면 배가 조금 불러요' : ' · 우리 집에 놓을 수 있어요'}`), dex().has(id) ? null : h('span', { class: 'mk-new' }, '📖 도감에 없는 물건')),
-        btn(`사기 🍎${g.price}`, 'btn-go btn-small', () => buy(s, id), { disabled: busy || s.full || data.sunday || c.on === false || data.fruits < g.price })); })) : h('p', { class: 'fb-empty' }, '아직 진열한 물건이 없어요. 나중에 다시 와 봐요.'),
+        btn(`사기 🍎${g.price}`, 'btn-go btn-small', () => buy(s, id), { disabled: busy || s.full || c.on === false || data.fruits < g.price })); })) : h('p', { class: 'fb-empty' }, '아직 진열한 물건이 없어요. 나중에 다시 와 봐요.'),
       h('p', { class: 'note' }, `내가 낸 열매는 ${s.name || '친구'}의 금고로 들어가요. 한 가게에서 하루에 ${c.friend_day}개까지 살 수 있어요.`), row(btn('장터 그림 보기', 'btn-soft btn-small', () => go(officeView)), btn('닫기', 'btn-plain', close))];
   }
   async function buy(s, id) {
@@ -414,7 +412,7 @@ export function createStore({ village, rpc, getToken, me = () => null, onFruits 
   async function mission() {
     try { await load(); } catch (e) { return null; }
     const m = mine();
-    if (!m || data.sunday || conf().on === false) return null;
+    if (!m || conf().on === false) return null;
     const n = nStock(m);
     return { icon: '🏪', title: '내 가게', sub: m.guest ? `${josa(m.guest.who, '이', '가')} 가게 앞에서 기다려요` : m.till ? `금고에 열매 ${m.till}개가 있어요` : n ? `물건 ${n}개를 팔고 있어요 · 오늘 ${m.today}개 벌었어요` : '진열장이 비었어요. 물건을 만들어 봐요', done: !m.till && !m.guest && n > 0, state: m.guest ? '손님 맞기' : m.till ? '금고 열기' : n ? '장사 중' : '만들기', go: () => openMine() };
   }

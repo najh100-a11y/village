@@ -709,7 +709,7 @@ export class DemoBackend {
     this.stockTowns(this.db.stocks);
     return this.db.stocks;
   }
-  // 다른 마을: 지난 시간마다 (아침 8시~밤 10시 전, 주일 빼고) 서버와 같은 셈으로 사고판다
+  // 다른 마을: 지난 시간마다 (아침 8시~밤 10시 전) 서버와 같은 셈으로 사고판다
   stockTowns(S) {
     const H = 3600000, last = Math.floor(Date.now() / H) * H - H, c = this.stockConf();
     if (!c.open) { S.simHour = Math.max(S.simHour, last); return; }
@@ -719,7 +719,7 @@ export class DemoBackend {
     for (let t = S.simHour + H; t <= last && n < 30; t += H, n++) {
       const d = new Date(t);
       S.simHour = t;
-      if (d.getDay() === 0 || d.getHours() < 8 || d.getHours() > 21) continue;
+      if (d.getHours() < 8 || d.getHours() > 21) continue;
       for (const id of STOCK_COS) {
         const s = S.cos[id], sd = hs(`stk:${id}:${t}`), f = this.stockFair(s, L);
         const mv = Math.max(-3, Math.min(3, Math.round(((f - s.price) / (s.open * c.step / 100)) * 0.3)));
@@ -2210,7 +2210,7 @@ export class DemoBackend {
   storeRoll(s, h) { let n = 2166136261; for (const ch of `store10:${s.child}:${h}`) n = Math.imul(n ^ ch.codePointAt(0), 16777619) >>> 0; n ^= n >>> 15; return Math.imul(n, 2246822519) >>> 1; }
   storeWhen(s, h) { return h + (Math.floor(this.storeRoll(s, h) / 13) % 590) * 1000; }
   storeWho(r) { const w = Object.keys(STORE_FACE); return w[Math.floor(r / 6000) % w.length]; }
-  storeOpenAt(h) { const c = this.storeConf(), d = new Date(h); return c.on && d.getDay() !== 0 && d.getHours() >= c.open && d.getHours() < c.close; }
+  storeOpenAt(h) { const c = this.storeConf(), d = new Date(h); return c.on && d.getHours() >= c.open && d.getHours() < c.close; }
   storeTick(s) {
     const H = 600000, slot = Math.floor(Date.now() / H) * H, to = Date.now() >= this.storeWhen(s, slot) ? slot + H : slot;
     for (let h = Math.max(s.tick, to - 1440 * H); h < to; h += H) {
@@ -2234,7 +2234,7 @@ export class DemoBackend {
   // 주인을 기다리는 손님 (서버 kids__store_guest와 같은 규칙. 날과 차례로 정해져 새로 고쳐도 같다)
   storeGuest(s) {
     const c = this.storeConf(), td = iso(new Date()), i = s.serve_day === td ? s.serve_n || 0 : 0, left0 = c.cap - (s.day === td ? s.day_sum : 0);
-    if (!c.on || new Date().getDay() === 0 || i >= c.serve[s.level - 1]) return null;
+    if (!c.on || i >= c.serve[s.level - 1]) return null;
     const hash = (t) => { let n = 2166136261; for (const ch of t) n = Math.imul(n ^ ch.codePointAt(0), 16777619) >>> 0; return n; }, r = hash(`guest:${s.child}:${td}:${i}`), P = (g) => STORE_GOODS[g].price;
     const can = (left, not) => Object.keys(s.stock).filter((g) => s.stock[g] > 0 && g !== not && P(g) <= left).sort((x, y) => hash(`${x}:g${r}`) - hash(`${y}:g${r}`));
     const a = can(left0)[0];
@@ -2256,7 +2256,7 @@ export class DemoBackend {
   }
   storeJson(me) {
     const c = this.storeConf(), td = iso(new Date()), S = this.storeDb(), nameOf = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || '친구', m = S.find((s) => s.child === me);
-    return { conf: c, now: Date.now(), sunday: new Date().getDay() === 0, fruits: this.child(me).fruits, crops: this.cropsOf(me),
+    return { conf: c, now: Date.now(), sunday: false, fruits: this.child(me).fruits, crops: this.cropsOf(me),
       stores: S.map((s) => ({ lot: s.lot, id: s.child, name: nameOf(s.child), kind: s.kind, level: s.level, look: { ...s.look }, items: s.items.map((e) => ({ ...e })), stock: Object.fromEntries(Object.entries(s.stock).filter(([, n]) => n > 0)), full: s.day === td && s.day_sum >= c.cap, next: this.storeNext(s), sold: s.log.filter((l) => !l.kid && iso(new Date(l.at)) === td).slice(0, 4).map((l) => ({ n: l.n || 1, w: l.who, g: l.good, p: l.price, t: l.at })) })).sort((a, b) => a.lot - b.lot),
       dex: [...new Set((this.db.storeBuys || []).filter((b) => b.me === me && b.good).map((b) => b.good))],
       mine: m ? { lot: m.lot, own: { ...m.own }, till: m.till, today: m.day === td ? m.day_sum : 0, total: m.total, spent: m.spent, back: Math.floor((m.spent * c.back) / 100), served: m.serve_day === td ? m.serve_n || 0 : 0, guest: this.storeGuest(m), pts: this.storePts(m), visits: this.storeVisits(m), log: m.log.map((l) => ({ ...l })) } : null };
@@ -2276,7 +2276,6 @@ export class DemoBackend {
   }
   // 손님맞이와 되팔기 (서버 sql/2026-12-25-store-guests.sql과 같다)
   kids_store_serve({ p_token, p_i, p_want }) {
-    if (new Date().getDay() === 0) fail('SUNDAY');
     const { me, s } = this.storeOf(p_token), g = this.storeGuest(s), td = iso(new Date());
     if (!g) fail('NO_GUEST');
     if (g.i !== p_i || JSON.stringify(g.want) !== JSON.stringify((p_want || []).map((x) => ({ good: x.good, n: x.n })))) fail('GUEST_CHANGED');
@@ -2300,7 +2299,6 @@ export class DemoBackend {
   kids_store_make({ p_token, p_good }) {
     const { me, s, c } = this.storeOf(p_token), g = STORE_GOODS[p_good], crops = this.cropsOf(me);
     if (!c.on) fail('STORE_OFF');
-    if (new Date().getDay() === 0) fail('SUNDAY');
     if (!g || g.kind !== s.kind) fail('BAD_ITEM');
     if (g.n > c.kinds[s.level - 1]) fail('NEED_LEVEL');
     if (Object.values(s.stock).reduce((a, n) => a + n, 0) + c.batch > c.room[s.level - 1]) fail('SHELF_FULL');
@@ -2326,7 +2324,6 @@ export class DemoBackend {
   kids_store_buy({ p_token, p_owner, p_good }) {
     const me = this.session(p_token, 'child'), s = this.storeDb().find((x) => x.child === p_owner), c = this.storeConf(), g = STORE_GOODS[p_good], td = iso(new Date());
     if (!c.on) fail('STORE_OFF');
-    if (new Date().getDay() === 0) fail('SUNDAY');
     if (!s) fail('NO_STORE');
     if (p_owner === me || !g) fail('BAD_ITEM');
     this.storeTick(s);
@@ -2384,7 +2381,7 @@ export class DemoBackend {
     });
     const doneToday = W.breaks.filter((b) => b.done && iso(new Date(b.done)) === td);
     return {
-      now, today: td, sunday: new Date().getDay() === 0, conf: c, accounts,
+      now, today: td, sunday: false, conf: c, accounts,
       jobs: W.breaks.filter((b) => !b.done).sort((p, q) => p.at - q.at).map((b) => ({ id: b.id, spot: b.spot, kind: b.kind, cause: b.cause, account: b.account, export: b.export || null, at: b.at,
         step: b.step || 0, steps: b.steps || 3, crew: this.stepCrew(W, b.id), me: !!me && (W.steps || []).some((x) => x.break === b.id && x.child === me) })),
       done: doneToday.sort((p, q) => q.done - p.done).map((b) => ({ spot: b.spot, kind: b.kind, by: b.by ? nameOf(b.by) : null, auto: b.auto || null, export: b.export || null, at: b.done, crew: this.stepCrew(W, b.id) })),
@@ -2412,13 +2409,13 @@ export class DemoBackend {
   careerAvatar(me, job, work) { const c = this.child(me); if (!c.avatar) return; const { job: _j, work: _w, jl: _l, ...rest } = c.avatar; c.avatar = job ? { ...rest, job, ...(work ? { work: 1 } : {}), ...(this.careerLv(me, job) === 2 ? { jl: 2 } : {}) } : rest; }
   careerJson(me) {
     const k = this.careerOf(me), td = iso(new Date()), c = this.child(me);
-    return { conf: this.careerConf(), now: Date.now(), sunday: new Date().getDay() === 0, fruits: c.fruits, work: !!(c.avatar && c.avatar.work), craft: this.craftJson(me), bonus: this.careerMini(me).bonus || 0, job: k.job, certs: JSON.parse(JSON.stringify(k.certs)), course: k.course, step: k.step,
+    return { conf: this.careerConf(), now: Date.now(), sunday: false, fruits: c.fruits, work: !!(c.avatar && c.avatar.work), craft: this.craftJson(me), bonus: this.careerMini(me).bonus || 0, job: k.job, certs: JSON.parse(JSON.stringify(k.certs)), course: k.course, step: k.step,
       today: !!k.course && k.step_on === td, set_today: k.set_on === td, folks: Object.entries(this.careerDb()).filter(([id, x]) => id !== me && x.job).map(([id, x]) => ({ name: (this.db.children.find((q) => q.id === id) || {}).village_name, job: x.job })).filter((f) => f.name) };
   }
-  // 직업을 가진 아이가 할 일이 없으면 하나 만든다 (서버는 월~토 아침 6시에 한 번)
+  // 직업을 가진 아이가 할 일이 없으면 하나 만든다 (서버는 아침 6시에 한 번)
   careerSupply(me) {
     const k = this.careerOf(me), W = this.worksDb();
-    if (!k.job || new Date().getDay() === 0) return;
+    if (!k.job) return;
     if (W.breaks.some((b) => b.account === k.job && !b.done && !(W.steps || []).some((x) => x.break === b.id && x.child === me))) return;
     const S = { wood: ['repair', 'old', ['bn_pool', 'bn_park', 'bn_nbr', 'bn_board', 'bn_race', 'bn_cave', 'bn_home']], power: ['clean', 'dust', ['pv1', 'pv2', 'pv3', 'pv4', 'pv5', 'pv6']], build: ['pave', 'old', ['rd1', 'rd2', 'rd3', 'rd4', 'rd5', 'rd6']], ship: ['scrape', 'barnacle', ['sb_boat', 'sb_ship']], oil: ['refine', 'crude', ['oi1', 'oi2', 'oi3']] }[k.job];
     if (S) { const sp = S[2].find((x) => !W.breaks.some((b) => b.spot === x && !b.done)); if (sp) W.breaks.push({ id: W.nextId++, spot: sp, account: k.job, kind: S[0], cause: S[1], at: Date.now() }); return; }
@@ -2430,7 +2427,6 @@ export class DemoBackend {
   kids_career_join({ p_token, p_job }) {
     const me = this.session(p_token, 'child'), k = this.careerOf(me), c = this.careerConf();
     if (!c.on) fail('CAREER_OFF');
-    if (new Date().getDay() === 0) fail('SUNDAY');
     if (!CAREER_IDS.includes(p_job)) fail('BAD_ITEM');
     if (k.course) fail('COURSE_ON');
     if (k.certs[p_job]) fail('HAVE_CERT');
@@ -2442,7 +2438,6 @@ export class DemoBackend {
   kids_career_lesson({ p_token, p_step }) {
     const me = this.session(p_token, 'child'), k = this.careerOf(me), td = iso(new Date());
     if (!this.careerConf().on) fail('CAREER_OFF');
-    if (new Date().getDay() === 0) fail('SUNDAY');
     if (!k.course) fail('NO_COURSE');
     if (k.step_on === td) fail('LESSON_DAY');
     if (p_step !== k.step + 1) fail('COURSE_STEP');
@@ -2482,7 +2477,6 @@ export class DemoBackend {
   kids_craft_make({ p_token, p_item }) {
     const me = this.session(p_token, 'child'), k = this.careerOf(me), it = HOME_ITEMS[p_item];
     if (!this.careerConf().on) fail('CAREER_OFF');
-    if (new Date().getDay() === 0) fail('SUNDAY');
     if (!k.job) fail('NEED_CERT');
     if (!it || it.craft !== k.job) fail('CRAFT_JOB');
     if (this.careerLv(me, k.job) < it.lv) fail('CRAFT_LEVEL');
@@ -2520,7 +2514,6 @@ export class DemoBackend {
   }
   kids_job_done({ p_token, p_job, p_step }) {
     const me = this.session(p_token, 'child'), W = this.worksDb(), c = this.worksConf(), td = iso(new Date());
-    if (new Date().getDay() === 0) fail('SUNDAY');
     const b = W.breaks.find((x) => x.id === p_job) || fail('NO_JOB');
     if (b.done) fail('JOB_DONE');
     b.step = b.step || 0; b.steps = b.steps || 3;

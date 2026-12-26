@@ -60,8 +60,7 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     if (!data) { body.replaceChildren(h('p', { class: 'fb-empty' }, '직업학교가 곧 열려요.')); return; }
     redraw();
   }
-  // 다음 수업은 언제: 토요일이면 주일을 쉬고 월요일
-  const nextDay = (name) => (new Date(data.now + 9 * 3600000).getUTCDay() === 6 ? `내일은 주일이라 쉬고, 월요일에 '${name}' 시간이 있어요.` : `내일은 '${name}' 시간이에요.`);
+  const nextDay = (name) => `내일은 '${name}' 시간이에요.`;
   const steps = (n) => h('ol', { class: 'fd-steps' }, LESSONS.map((L, i) => h('li', { class: i < n ? 'done' : i === n ? 'now' : '' }, L[0])));
   const levelBar = (id) => {
     const n = (cert(id) || {}).n || 0, lv = conf().levels, k = levelOf(n, lv);
@@ -76,9 +75,8 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     if (!C) return null;
     const n = data.step || 0, L = LESSONS[n];
     return sec(`${C.icon} ${C.name} 과정을 다니고 있어요`, steps(n),
-      data.sunday ? h('p', { class: 'bank-good' }, '오늘은 주일이라 학교도 쉬어요. 내일 만나요!')
-        : data.today ? [h('p', { class: 'bank-good' }, `오늘 수업은 마쳤어요. ${nextDay(L[0])}`), demo ? row(btn('⏩ 체험판에서만: 하루 보내기', 'btn-plain btn-small', async () => { if (await call('kids_career_demo_next')) redraw(); })) : null]
-          : [h('p', {}, `오늘은 ${NTH[n]} 날, '${L[0]}' 시간이에요. ${josa(L[2], '이', '가')} 기다려요.`), row(btn(`${L[1]} ${L[0]} 시작`, 'btn-go', () => startLesson()))]);
+      data.today ? [h('p', { class: 'bank-good' }, `오늘 수업은 마쳤어요. ${nextDay(L[0])}`), demo ? row(btn('⏩ 체험판에서만: 하루 보내기', 'btn-plain btn-small', async () => { if (await call('kids_career_demo_next')) redraw(); })) : null]
+        : [h('p', {}, `오늘은 ${NTH[n]} 날, '${L[0]}' 시간이에요. ${josa(L[2], '이', '가')} 기다려요.`), row(btn(`${L[1]} ${L[0]} 시작`, 'btn-go', () => startLesson()))]);
   }
   // 내 직업
   function mySec() {
@@ -131,10 +129,9 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
       sec('🎁 자격증을 받으면', h('ul', { class: 'cr-list' }, h('li', {}, `${C.icon} 그림이 내 이름 앞에 붙어요.`), h('li', {}, `${josa(C.wear, '으로', '로')} 된 작업복을 입을 수 있어요.`), c.bonus ? h('li', {}, `${C.co}에서 일할 때마다 열매를 더 받아요. 숙련될수록 늘어서 ${payText()}예요.`) : null, h('li', {}, '작업실에서 일주일에 하나씩 직업 작품을 만들어요. 집에 놓거나 친구에게 선물해요.'), h('li', {}, '장인이 되면 이름표가 금빛으로 빛나요.')),
         h('div', { class: 'cr-crafts' }, craftsOf(id).map((k) => h('figure', { class: 'cr-craft' }, pic(k), h('b', {}, HOME_ITEMS[k].name), h('small', {}, LEVELS[HOME_ITEMS[k].lv][0]))))),
       c.on === false ? h('p', { class: 'bank-good' }, '지금은 선생님이 직업학교를 쉬게 했어요.')
-        : data.sunday ? h('p', { class: 'bank-good' }, '오늘은 주일이라 학교도 쉬어요. 내일 입학할 수 있어요.')
-          : busyC ? h('p', { class: 'bank-good' }, `지금 다니는 ${busyC.name} 과정을 마치면 배울 수 있어요.`)
-            : h('p', { class: 'note' }, poor ? `수업료는 열매 ${c.fee}개예요. ${c.fee - data.fruits}개를 더 모아서 다시 와요.` : `수업료 열매 ${c.fee}개는 마을 살림에 들어가 마을 길과 벤치를 고치는 데 써요.`),
-      row(btn('다른 직업 보기', 'btn-plain', () => go(homeView)), c.on !== false && !data.sunday && !busyC ? btn(`🎒 열매 ${c.fee}개 내고 입학하기`, 'btn-go', async () => {
+        : busyC ? h('p', { class: 'bank-good' }, `지금 다니는 ${busyC.name} 과정을 마치면 배울 수 있어요.`)
+          : h('p', { class: 'note' }, poor ? `수업료는 열매 ${c.fee}개예요. ${c.fee - data.fruits}개를 더 모아서 다시 와요.` : `수업료 열매 ${c.fee}개는 마을 살림에 들어가 마을 길과 벤치를 고치는 데 써요.`),
+      row(btn('다른 직업 보기', 'btn-plain', () => go(homeView)), c.on !== false && !busyC ? btn(`🎒 열매 ${c.fee}개 내고 입학하기`, 'btn-go', async () => {
         const r = await call('kids_career_join', { p_job: id });
         if (r) { sfx.success(); toast(`${C.name} 과정에 입학했어요! 바로 첫 수업을 들을 수 있어요.`, 3200); go(homeView); } else redraw(false);
       }, { disabled: poor }) : null)];
@@ -214,7 +211,7 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     const back = row(btn('🏫 직업학교', 'btn-soft', () => go(homeView)), btn('닫기', 'btn-plain', close));
     if (!C) return [h('p', { class: 'result-big' }, '🧰 작업실'), h('p', {}, '자격증을 딴 일꾼이 직업 작품을 만드는 곳이에요. 직업학교에서 사흘을 배우고 자격증을 받으면 일주일에 하나씩 만들 수 있어요.'),
       h('div', { class: 'cr-crafts' }, CAREER_IDS.map((j) => craftsOf(j)[0]).map((k) => h('figure', { class: 'cr-craft' }, pic(k), h('b', {}, HOME_ITEMS[k].name), h('small', {}, CAREERS[HOME_ITEMS[k].craft].name)))), gotSec(cf), back];
-    const stopWhy = conf().on === false ? '지금은 선생님이 작업실을 쉬게 했어요.' : data.sunday ? '오늘은 주일이라 작업실도 쉬어요. 내일 만들어요!' : cf.used ? '이번 주 작품은 만들었어요. 월요일에 또 만들 수 있어요.' : '';
+    const stopWhy = conf().on === false ? '지금은 선생님이 작업실을 쉬게 했어요.' : cf.used ? '이번 주 작품은 만들었어요. 월요일에 또 만들 수 있어요.' : '';
     return [h('p', { class: 'result-big' }, `${C.icon} ${C.name}의 작업실`), h('p', {}, '일주일에 하나씩 만들 수 있어요. 상점에서는 팔지 않고, 만든 사람 이름이 남아요.'),
       stopWhy ? h('p', { class: 'bank-good' }, stopWhy) : null,
       demo && cf.used ? row(btn('⏩ 체험판에서만: 다음 주로', 'btn-plain btn-small', async () => { if (await call('kids_career_demo_next')) redraw(); })) : null,
@@ -278,7 +275,7 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
   // 알림판 '오늘 할 일': 다니는 과정이 있거나 이번 주 작품을 아직 만들지 않았을 때만
   async function mission() {
     try { await load(); } catch (e) { return null; }
-    if (!data || data.sunday || conf().on === false) return null;
+    if (!data || conf().on === false) return null;
     if (!data.course) return data.job && data.craft && !data.craft.used ? { icon: '🧰', title: '내 작업실', sub: '이번 주 직업 작품을 만들 수 있어요', done: false, state: '만들기', go: () => goPlace('craft') } : null;
     const C = CAREERS[data.course], n = data.step || 0;
     return { icon: '🏫', title: '직업학교', sub: `${C.name} 과정 ${data.today ? `${NTH[n - 1]} 날 수업을 마쳤어요` : `${NTH[n]} 날 '${LESSONS[n][0]}'`}`, done: !!data.today, state: data.today ? '마침' : '수업', go: () => goPlace('school') };

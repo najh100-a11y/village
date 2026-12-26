@@ -115,7 +115,7 @@ function signTex(text, icon, col, W = 640, H = 132) {
 }
 
 // 가게 한 채 (앞줄 가운데가 원점, 앞이 +z). s: { kind, level, look, items, stock, name, full }. 부딪히는 자리도 함께 돌려준다
-export function buildStore(s, { sunday = false } = {}) {
+export function buildStore(s) {
   const g = new THREE.Group(), obs = [], K = KINDS[s.kind] || KINDS.veg, L = Math.max(1, Math.min(3, s.level || 1));
   const [gx, gy] = GRID[L - 1], W = gx * CELL, D = gy * CELL, look = s.look || {}, cloth = CLOTHS[look.c || 0] || CLOTHS[0], F0 = -0.35; // 앞 가장자리 z
   const H = [1.75, 2.3, 2.75][L - 1], T = 0.14, zc = F0 - D / 2;
@@ -163,7 +163,7 @@ export function buildStore(s, { sunday = false } = {}) {
   }
   if (L === 3) for (const x of [-W / 2 - 0.02, W / 2 + 0.02]) { const p = FIX_MODEL.sd_tree(); p.position.set(x, 0, F0 + 0.36); p.scale.setScalar(0.85); g.add(p); obs.push({ c: 0.22, x, z: F0 + 0.36 }); }
   // 영업 알림판
-  { const has = Object.values(s.stock || {}).some((q) => q > 0), t = sunday ? ['주일 쉼', '#8A97A6'] : s.full ? ['오늘 장사 끝', '#E8604C'] : has ? ['영업 중', '#3E8F4A'] : ['준비 중', '#E2A23A'];
+  { const has = Object.values(s.stock || {}).some((q) => q > 0), t = s.full ? ['오늘 장사 끝', '#E8604C'] : has ? ['영업 중', '#3E8F4A'] : ['준비 중', '#E2A23A'];
     const b = mk(new THREE.BoxGeometry(0.74, 0.3, 0.05), [dark, dark, dark, dark, new THREE.MeshToonMaterial({ map: signTex(t[0], '', t[1], 256, 104), gradientMap: toon('#FFFFFF').gradientMap }), dark], -W / 2 + 0.42, 0.62, F0 + 0.14);
     g.add(b, cyl(0.03, 0.03, 0.56, dark, -W / 2 + 0.42, 0.28, F0 + 0.12, 6)); }
   // 가구와 진열한 물건
@@ -261,11 +261,11 @@ export function buildStoreIsle(v, { signMesh } = {}) {
     return { g, obs: [{ c: 0.1, x: 0, z: -0.6 }] };
   }
   function setLot(q, s) {
-    const key = s ? JSON.stringify([s.id, s.name, s.kind, s.level, s.look, s.items, s.stock, !!s.full, data && data.sunday]) : 'empty';
+    const key = s ? JSON.stringify([s.id, s.name, s.kind, s.level, s.look, s.items, s.stock, !!s.full]) : 'empty';
     const old = lots.get(q.lot);
     if (old && old.key === key) return;
     if (old) dropLot(old);
-    const B = s ? buildStore(s, { sunday: !!(data && data.sunday) }) : emptyLot(q), w = mkW(q.x, q.z);
+    const B = s ? buildStore(s) : emptyLot(q), w = mkW(q.x, q.z);
     B.g.position.set(w.x, 0, w.z);
     B.g.userData.pick = { type: 'building', id: `st_${q.lot}` };
     mergeStatic(B.g);
@@ -308,7 +308,7 @@ export function buildStoreIsle(v, { signMesh } = {}) {
   const guests = [], bag = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#FFFDF7'; x.beginPath(); x.arc(48, 44, 38, 0, 7); x.fill(); x.beginPath(); x.moveTo(38, 78); x.lineTo(58, 78); x.lineTo(48, 94); x.fill(); x.font = '44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🛍️', 48, 47); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, depthWrite: false }); })();
   const hooks = { onSale: null }; // js/store.js가 소리를 낸다
   const srvNow = () => gotNow + (Date.now() - gotAt);
-  const openNow = () => { if (!data || data.sunday || (data.conf && data.conf.on === false)) return false; const h = new Date(srvNow() + 9 * 3600000).getUTCHours(); return h >= 9 && h < 19; };
+  const openNow = () => { if (!data || (data.conf && data.conf.on === false)) return false; const h = new Date(srvNow() + 9 * 3600000).getUTCHours(); return h >= 9 && h < 19; };
   const hasGoods = () => ((data && data.stores) || []).filter((s) => Object.values(s.stock || {}).some((q) => q > 0));
   const pick = (L) => L[Math.floor(Math.random() * L.length)];
   let nearNow = false, queue = [], every = 0, look = 0;

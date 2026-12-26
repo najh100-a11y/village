@@ -1,7 +1,7 @@
 // 진숲 어린이 마을 — 마을 일터: 진숲 목공소, 진숲 전력, 마을 살림 장부, 일자리 (2026-12-08)
 // 규칙과 숫자는 모두 서버(sql/2026-12-08-works.sql)가 정하고 셈한다. 화면은 서버가 돌려준 것을 보여 주기만 한다.
 // 고장은 대구의 진짜 날씨(센 바람, 비, 눈)와 아침 6시 정기 일감으로 생긴다. 아이가 그 자리에 가서 작은 놀이로 고치면
-// 그 회사가 품삯을 준다(하루 몇 번까지). 주일에는 일을 쉰다.
+// 그 회사가 품삯을 준다(하루 몇 번까지). 주일에도 일한다(2026-12-27, 목사님).
 // 일 놀이: 망치질(고치기), 문질러 닦기(먼지, 눈), 세 단계 점검(풍력 발전기, 전력 관리소에서).
 // 2026-12-08 새 회사 셋(sql/2026-12-08-firms.sql): 진숲 자동차(차례대로 조립), 진숲 건설(길 메우기), 진숲 조선소(배 망치질, 따개비 떼기).
 // 2026-12-08 다른 나라 수출 주문(sql/2026-12-08-exports.sql): 자동차, 배, 가구, 빵 상자. 하나 만들 때마다 회사에 수출 대금이 들어온다.
@@ -45,7 +45,6 @@ const VERSE = {
   heart: ['무슨 일을 하든지 마음을 다하여 주께 하듯하고 사람에게 하듯하지 말라', '골로새서 3장 23절'],
   wind: ['안개를 땅끝에서 일으키시며 비를 위하여 번개를 만드시며 바람을 그 곳간에서 내시는도다', '시편 135편 7절'],
   sun: ['하나님이 그 해를 악인과 선인에게 비취게 하시며 비를 의로운 자와 불의한 자에게 내리우심이니라', '마태복음 5장 45절 뒷부분'],
-  rest: ['엿새 동안은 힘써 네 모든 일을 행할 것이나 제 칠일은 너의 하나님 여호와의 안식일인즉 너나 네 아들이나 네 딸이나 네 남종이나 네 여종이나 네 육축이나 네 문안에 유하는 객이라도 아무 일도 하지 말라', '출애굽기 20장 9~10절'],
   skill: ['네가 자기 사업에 근실한 사람을 보았느냐 이러한 사람은 왕 앞에 설 것이요 천한 자 앞에 서지 아니하리라', '잠언 22장 29절'],
   rock: ['그러므로 누구든지 나의 이 말을 듣고 행하는 자는 그 집을 반석 위에 지은 지혜로운 사람 같으리니', '마태복음 7장 24절'],
   lamp: ['슬기 있는 자들은 그릇에 기름을 담아 등과 함께 가져갔더니', '마태복음 25장 4절'],
@@ -125,13 +124,9 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
       onclick: () => { tab = id; view = companyView; shown = null; redraw(); },
     }, `${COMPANY[id].icon} ${COMPANY[id].short}`)));
   }
-  function sundayBox() {
-    return h('section', { class: 'bank-sec wk-sunday' }, h('h3', {}, '오늘은 주일이에요'),
-      h('p', {}, '주일에는 일을 쉬고 예배하며 쉬어요. 고장 난 곳은 내일 고쳐요.'), verse('rest'));
-  }
   function capLine() {
     const c = conf(), mine = (data && data.mine) || 0;
-    return h('p', { class: 'wk-cap' }, data.sunday ? '주일에는 일을 쉬어요' : paused() ? '지금은 선생님이 마을 일을 쉬게 했어요' : `오늘 한 일 ${mine}번 · 한 단계에 품삯 열매 ${c.wage}개 · 한 일은 세 단계를 세 친구가 하나씩, 다른 일은 얼마든지`);
+    return h('p', { class: 'wk-cap' }, paused() ? '지금은 선생님이 마을 일을 쉬게 했어요' : `오늘 한 일 ${mine}번 · 한 단계에 품삯 열매 ${c.wage}개 · 한 일은 세 단계를 세 친구가 하나씩, 다른 일은 얼마든지`);
   }
   // 회사 통장: 가진 열매, 오늘 들어오고 나간 것, 지난 7일
   function ledger(id) {
@@ -171,12 +166,12 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     let act;
     if (j.me) act = h('span', { class: 'wk-mine' }, '내 단계 끝 · 다른 친구 차례'); // 같은 일에서는 한 단계만
     else if (j.kind === 'inspect') {
-      act = atHouse === 'power' && !data.sunday
+      act = atHouse === 'power'
         ? h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: paused(), onclick: () => startJob(j) }, '점검하기')
         : h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('co_power'); } }, '관리소로 가기');
     } else if (houseOf(j.spot)) { // 수출 가구(목공소 안 작업대)와 빵 상자(빵집 오븐): 그 건물에서 한다
       const hs = houseOf(j.spot);
-      act = hs.door === 'co_wood' && atHouse === 'wood' && !data.sunday
+      act = hs.door === 'co_wood' && atHouse === 'wood'
         ? h('button', { class: 'btn btn-go btn-small', type: 'button', disabled: paused(), onclick: () => startJob(j) }, '만들기')
         : h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); if (hs.door === 'bakery') goBakeryExport(); else goPlace(hs.door); } }, `${pj(hs.name, '으로', '로')} 가기`);
     } else act = h('button', { class: 'btn btn-soft btn-small', type: 'button', onclick: () => { close(); goPlace('job_' + j.spot); } }, '가기');
@@ -331,7 +326,6 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   }
   function companyView() {
     const out = [tabs(), h('div', { class: 'bank-top' }, h('span', { class: 'pill' }, `🍎 가진 열매 ${data.fruits}개`))];
-    if (data.sunday) out.push(sundayBox());
     if (tab === 'wood') out.push(h('p', { class: 'wk-lead' }, '나무로 가구를 만들고, 마을의 벤치와 나무 다리를 고쳐요.'), exportsSec('wood'), jobsSec('wood'), ledger('wood'), lessons('wood'));
     else if (tab === 'power') out.push(h('p', { class: 'wk-lead' }, '대구의 진짜 햇빛과 바람으로 전기를 만들어 마을에 팔아요.'), jobsSec('power'), ...powerSec(), ledger('power'), lessons('power'));
     else if (tab === 'air') out.push(h('p', { class: 'wk-lead' }, '비행기를 빌려주고 팔아요.'), ledger('air'), lessons('air'));
@@ -348,7 +342,6 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   // 오늘 미션 창의 '마을 일자리': 모든 회사의 일을 한눈에 (누르면 그곳으로 간다)
   function jobsAllView() {
     const out = [h('div', { class: 'bank-top' }, h('span', { class: 'pill' }, `🍎 가진 열매 ${data.fruits}개`))];
-    if (data.sunday) out.push(sundayBox());
     const ids = ['wood', 'power', ...(hasFirms() ? FIRMS : []), ...(hasBakery() ? ['bake'] : [])];
     const all = jobs();
     out.push(h('p', { class: 'wk-lead' }, '마을 회사들이 일꾼을 찾아요. 가서 일하면 그 회사가 품삯 열매를 줘요.'), exportsSec(),
@@ -388,8 +381,7 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     const L = stagesOf(j.kind), st = j.step || 0, crew = j.crew || [];
     // 세 단계: 누가 했는지, 지금 할 단계
     out.push(h('ol', { class: 'fd-steps jg-steps' }, L.map((x, i) => h('li', { class: i < st ? 'done' : i === st ? 'now' : '' }, x.name, i < st && crew[i] ? h('small', {}, ` (${crew[i]})`) : null))));
-    if (data.sunday) { out.push(sundayBox()); }
-    else if (j.me) out.push(h('p', { class: 'bank-good' }, '이 일에서 내 단계는 끝났어요. 다음 단계는 다른 친구가 해요. 친구에게 알려 줘요!'));
+    if (j.me) out.push(h('p', { class: 'bank-good' }, '이 일에서 내 단계는 끝났어요. 다음 단계는 다른 친구가 해요. 친구에게 알려 줘요!'));
     else if (paused()) out.push(h('p', { class: 'bank-good' }, '지금은 선생님이 마을 일을 쉬게 했어요.'));
     else {
       out.push(h('p', {}, `${st + 1}단계: ${L[st].name}. ${L[st].lead}`),
@@ -400,7 +392,6 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
     return out;
   }
   function startJob(j) {
-    if (data.sunday) { toast(message({ code: 'SUNDAY' }), 2800); return; }
     if (paused()) { toast(message({ code: 'JOB_PAUSED' }), 2800); return; }
     const back = () => { stopRaf(); view = () => preJob(j); redraw(); };
     const ex = exportOf(j), K = KIND[j.kind] || KIND.repair;
@@ -462,13 +453,12 @@ export function createWorks({ village, rpc, getToken, onFruits, onSessionLost, o
   function promptAct(id) {
     if (!String(id).startsWith('job_')) return '들어가기';
     const j = jobOf(id.slice(4));
-    if (data && data.sunday) return '주일 쉼';
     return j ? (j.me ? '보기' : `${(j.step || 0) + 1}단계 ${KIND[j.kind].verb}`) : '보기';
   }
   // 알림판 '오늘 할 일': 마을 일자리
   async function mission() {
     try { await load(); } catch (e) { return null; }
-    if (!data || data.sunday) return null;
+    if (!data) return null;
     const list = jobs().filter((j) => !j.me), c = conf(), mine = data.mine || 0; // 내가 한 단계를 한 일은 빼고
     if (!list.length && !mine) return null;
     const nk = (...ks) => list.filter((j) => ks.includes(j.kind)).length;
