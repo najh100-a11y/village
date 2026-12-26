@@ -39,8 +39,8 @@ export function createMemory({ rpc, getToken, onFruits, onCelebrate, onBoard, on
     } catch (e) { /* 소리를 못 내도 괜찮다 */ }
   }
 
-  // 암송 구절은 개역한글판(대한성서공회) 본문을 고치지 않고 그대로 쓴다
-  const verseVer = (v) => (v.version === 'NJHV' ? 'NJHV · 나종현 번역' : '성경전서 개역한글판 · 대한성서공회')
+  // 암송 구절은 개역개정판(대한성서공회) 본문을 고치지 않고 그대로 쓴다 (2026-12-26부터. 그 전에는 개역한글판)
+  const verseVer = (v) => (v.version === 'NJHV' ? 'NJHV · 나종현 번역' : `성경전서 ${v.version || '개역개정'}판 · 대한성서공회`)
 
   function verseCard(v, { showActions = true } = {}) {
     return h('article', { class: 'verse-card' + (v.passed ? ' is-passed' : '') },

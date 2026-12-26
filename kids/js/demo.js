@@ -258,6 +258,7 @@ function syncPlan(db) {
         if (q) Object.assign(q, { title: d.title, ref: d.ref, passage: d.verses, questions: d.questions, prayer: d.prayer, action: d.action, note: d.note || '' });
       }
     }
+    for (const v of PLAN.verses) { const x = (db.verses || []).find((y) => y.ref === v.ref && y.version === '개역한글'); if (x) Object.assign(x, { body: v.body, version: PLAN.verse_version }); }
     db.qt = db.qt.filter((q) => q.day < TD_FROM || TD.some((x) => x.day === q.day)); // 통독이 없는 날(주일)의 옛 묵상은 뺀다
   } catch (e) { /* 그대로 쓴다 */ }
   return db;
@@ -289,7 +290,7 @@ export class DemoBackend {
   }
   seed() {
     const t = today();
-    const verses = PLAN.verses.map((v, i) => ({ id: `v${i + 1}`, ref: v.ref, body: v.body, version: '개역한글', sort_order: i + 1, is_current: false, is_published: true }));
+    const verses = PLAN.verses.map((v, i) => ({ id: `v${i + 1}`, ref: v.ref, body: v.body, version: PLAN.verse_version, sort_order: i + 1, is_current: false, is_published: true }));
     const vid = (ref) => (verses.find((v) => v.ref === ref) || {}).id || null;
     const weeks = PLAN.weeks.map((w) => ({
       week_start: w.week_start, theme: w.theme, verse_id: vid(w.verse_ref), copy_ref: w.copy.ref, copy_intro: w.copy.intro,
@@ -3977,7 +3978,7 @@ export class DemoBackend {
     if (body.length < 1 || body.length > 1000) fail('BAD_BODY');
     if (!p_id) {
       const id = 'v' + Date.now() + Math.floor(Math.random() * 1000);
-      this.db.verses.push({ id, ref, body, version: '개역한글', sort_order: p_sort ?? 0, is_current: false, is_published: !!p_published });
+      this.db.verses.push({ id, ref, body, version: PLAN.verse_version, sort_order: p_sort ?? 0, is_current: false, is_published: !!p_published });
       return { id };
     }
     const v = this.db.verses.find((x) => x.id === p_id) || fail('NOT_FOUND');

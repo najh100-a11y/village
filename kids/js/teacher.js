@@ -290,7 +290,7 @@ function renderStamp() {
   }));
   const v = verses.find((x) => x.id === stampVerse);
   $('#stampVerse').replaceChildren(h('h3', {}, v.ref), h('p', {}, v.body),
-    h('small', {}, v.version === 'NJHV' ? 'NJHV · 나종현 번역' : '성경전서 개역한글판 · 대한성서공회 (아이가 외우는 동안 함께 보며 확인해요)'));
+    h('small', {}, v.version === 'NJHV' ? 'NJHV · 나종현 번역' : `성경전서 ${v.version || '개역개정'}판 · 대한성서공회 (아이가 외우는 동안 함께 보며 확인해요)`));
   renderStampKids();
 }
 function renderStampKids() {
@@ -1235,11 +1235,11 @@ function verseEditor(v) {
     h('div', { class: 'chips' },
       v.id ? (v.is_published ? h('span', { class: 'pill green' }, '아이들에게 공개') : h('span', { class: 'pill' }, '검토 전 · 비공개')) : h('span', { class: 'pill sun' }, '새 구절'),
       v.is_current ? h('span', { class: 'pill sun' }, '이번 주 말씀') : null,
-      h('span', { class: 'pill' }, v.version === 'NJHV' ? 'NJHV' : '개역한글판')),
+      h('span', { class: 'pill' }, v.version === 'NJHV' ? 'NJHV' : `${v.version || '개역개정'}판`)),
     h('div', { class: 'verse-head' },
       h('label', { class: 'field' }, h('span', {}, '순서'), fSort),
       h('label', { class: 'field' }, h('span', {}, '구절 위치'), fRef)),
-    h('label', { class: 'field' }, h('span', {}, '본문 (개역한글판을 글자 하나 바꾸지 않고 그대로)'), fBody),
+    h('label', { class: 'field' }, h('span', {}, '본문 (개역개정판을 글자 하나 바꾸지 않고 그대로)'), fBody),
     err,
     h('div', { class: 'verse-foot' },
       h('div', { class: 'chips' },
@@ -1276,7 +1276,7 @@ function renderVerses() {
   const drafts = data.verses.filter((v) => !v.is_published).length;
   const cur = data.verses.find((v) => v.is_current);
   $('#draftNote').replaceChildren(
-    drafts ? h('span', {}, h('b', {}, `검토 전 구절 ${drafts}개`), '가 있어요. 암송 구절은 성경전서 개역한글판(대한성서공회) 본문을 그대로 넣었어요. 개역한글판은 저작권료 없이 쓸 수 있지만 출처를 밝히고 본문을 바꾸지 않아야 해요. 구절 위치와 본문이 맞는지 확인한 뒤 ‘검토 끝, 공개하기’를 눌러야 아이들 화면에 보입니다. ') : h('span', {}, '모든 구절을 검토했어요. '),
+    drafts ? h('span', {}, h('b', {}, `검토 전 구절 ${drafts}개`), '가 있어요. 암송 구절은 성경전서 개역개정판(대한성서공회) 본문을 그대로 넣었어요. 출처를 밝히고 본문을 바꾸지 않아야 해요. 구절 위치와 본문이 맞는지 확인한 뒤 ‘검토 끝, 공개하기’를 눌러야 아이들 화면에 보입니다. ') : h('span', {}, '모든 구절을 검토했어요. '),
     cur ? (cur.is_published ? `지금 이번 주 말씀은 ${cur.ref}이에요.` : `이번 주 말씀으로 정한 ${cur.ref}은 아직 비공개라 아이들에게 보이지 않아요.`) : '이번 주 말씀이 아직 정해지지 않았어요.');
   $('#verseList').replaceChildren(...data.verses.map((v) => verseEditor(v)));
 }
