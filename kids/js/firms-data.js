@@ -17,6 +17,11 @@ export const CAR_BAYS = [{ id: 'cf1', lx: -2.7 }, { id: 'cf2', lx: 0.9 }, { id: 
 export const CAR_OFFICE = { lx: -0.9 }; // 사무실 문 (조립 칸 1과 2 사이)
 export const carDoor = (lx) => carW(lx, CAR.hd + 1.25);
 
+// 고친 차 마당 (정비사만 하는 일 '고장 찾기', 2026-12-27): 공장 앞 큰길 건너편 풀밭. 여섯 칸이고 차가 큰길을 등지고 남서쪽을 본다 (js/carlot.js)
+export const CAR_LOT = { lx: -11, lz: 11.6, hw: 6.9, hd: 2.3, n: 6 };
+export const lotSpot = (i) => carW(CAR_LOT.lx + (i - (CAR_LOT.n - 1) / 2) * 2.2, CAR_LOT.lz);
+export const lotDoor = () => carW(CAR_LOT.lx, CAR_LOT.lz + CAR_LOT.hd + 0.7);
+
 // ---------- 진숲 건설 (사무실 정면이 남쪽 +z, 동쪽에 공사 마당) ----------
 export const BUILD = { x: -18.6, z: 34.6, hw: 2.6, hd: 1.8 };
 export const BUILD_YARD = { x0: -15.4, x1: -8.8, z0: 32.6, z1: 40.4 };
@@ -66,6 +71,7 @@ const CLEAR = [
   { x0: BUILD.x - BUILD.hw - 1.4, x1: BUILD_YARD.x1 + 1.0, z0: 31.0, z1: BUILD_YARD.z1 + 1.2 },
 ];
 export function onFirms(x, z, pad = 0) {
+  { const c = Math.cos(CAR.rot), s = Math.sin(CAR.rot), dx = x - CAR.x, dz = z - CAR.z; if (Math.abs(dx * c - dz * s - CAR_LOT.lx) < CAR_LOT.hw + 0.8 + pad && Math.abs(dx * s + dz * c - CAR_LOT.lz) < CAR_LOT.hd + 1.4 + pad) return true; } // 고친 차 마당
   return CLEAR.some((r) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad);
 }
 

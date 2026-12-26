@@ -19,7 +19,7 @@ export function createJobwork({ rpc, getToken, openSheet, shows = () => ({}), on
   const conf = () => ({ pay: 1, paymax: 3, jobs: {}, ...((data && data.conf) || {}) });
   const jobConf = (id) => conf().jobs[id] || { days: 7, menu: {} };
   const works = (id) => ((data && data.works) || []).filter((w) => w.job === id && JOBWORK[id].items[w.item]);
-  const pic = (J, item, look, w, cls = 'bk-pic') => { const s = svgBox(J.svg(item, look, w), cls); s.setAttribute('viewBox', '50 0 210 170'); return s; };
+  const pic = (J, item, look, w, cls = 'bk-pic') => { const s = svgBox(J.svg(item, look, w), cls); s.setAttribute('viewBox', J.view || '50 0 210 170'); return s; };
 
   function apply(r) {
     if (!r || !r.conf) return;
@@ -52,6 +52,9 @@ export function createJobwork({ rpc, getToken, openSheet, shows = () => ({}), on
   }
 
   const I = (J, id) => J.items[id].name;
+  const sample = (J, id) => (typeof J.sample === 'function' ? J.sample(id) : J.sample);
+  // 직업마다 다른 말 (정비사는 만들지 않고 고친다)
+  const word = (J) => ({ did: '만들었어요', start: '만들기 시작', end: '다 만들면', stuff: '재료는', ...J.word });
 
   // ---------- 창 ----------
   const stop = () => { if (stopGame) { stopGame(); stopGame = null; } };
@@ -77,29 +80,29 @@ export function createJobwork({ rpc, getToken, openSheet, shows = () => ({}), on
   }
   function card(w) {
     const J = JOBWORK[job], x = J.extra ? J.extra(w) : '';
-    return h('div', { class: 'bk-tray' }, pic(J, w.item, w.look, w), h('div', { class: 'bk-info' }, h('b', {}, J.full(w.item, w.look)), h('span', {}, w.me ? '내가 만들었어요' : `${w.by || '친구'} ${josa(J.who, '이', '가')} 만들었어요`),
+    return h('div', { class: 'bk-tray' }, pic(J, w.item, w.look, w), h('div', { class: 'bk-info' }, h('b', {}, J.full(w.item, w.look)), h('span', {}, `${w.me ? '내가' : `${w.by || '친구'} ${josa(J.who, '이', '가')}`} ${word(J).did}`),
       h('span', { class: 'jw-state' }, J.state(w)), x ? h('small', {}, x) : null, w.cheers ? h('small', {}, `${J.cheer.label} ${w.cheers}번`) : null),
     h('div', { class: 'bk-act' }, w.cheered ? h('span', { class: 'pill' }, J.cheer.done) : btn(J.cheer.label, 'btn-soft btn-small', () => cheer(w))));
   }
   async function cheer(w) {
     const J = JOBWORK[job], r = await call('kids_jobwork_cheer', { p_work: w.id });
-    if (r) { sfx.pop(); const S = shows()[job]; if (S && S.cheer) S.cheer(w.id); onNews({ k: 'cheer', j: job, w: w.id }); toast(J.cheer.toast(w), 2600); } else await load();
+    if (r) { (sfx[J.cheer.sound] || sfx.pop)(); const S = shows()[job]; if (S && S.cheer) S.cheer(w.id); onNews({ k: 'cheer', j: job, w: w.id }); toast(J.cheer.toast(w), 2600); } else await load();
     redraw(false);
   }
   function makerSec() {
     const J = JOBWORK[job], C = CAREERS[job], m = data.mine || {}, L = jobConf(job);
-    return sec(`${C.icon} 나는 ${C.co} ${C.name}`, m.n ? h('p', { class: 'cr-rank' }, h('b', { style: `--c:${C.col}` }, `지금까지 ${m.n}${J.unit}`), m.cheers ? h('span', {}, `친구들이 ${m.cheers}번 반겨 주었어요`) : null) : null,
+    return sec(`${C.icon} 나는 ${C.name}`, m.n ? h('p', { class: 'cr-rank' }, h('b', { style: `--c:${C.col}` }, `지금까지 ${m.n}${J.unit}`), m.cheers ? h('span', {}, `친구들이 ${m.cheers}번 반겨 주었어요`) : null) : null,
       data.done ? h('p', { class: 'bank-good' }, J.doneToday) : h('p', {}, J.pick),
       data.done ? null : h('div', { class: 'bk-menu' }, Object.entries(J.items).map(([id, I]) => {
         const lv = L.menu[id] === undefined ? I.lv : L.menu[id], lock = data.lv < lv;
-        return h('button', { class: 'bk-pick', type: 'button', disabled: lock, onclick: () => { sfx.pop(); go(() => itemView(id)); } }, pic(J, id, J.sample), h('b', {}, I.name), h('small', {}, lock ? `${LEVELS[lv][1]} ${josa(LEVELS[lv][0], '이', '가')} 되면` : '\u00a0'));
+        return h('button', { class: 'bk-pick', type: 'button', disabled: lock, onclick: () => { sfx.pop(); go(() => itemView(id)); } }, pic(J, id, sample(J, id)), h('b', {}, I.name), h('small', {}, lock ? `${LEVELS[lv][1]} ${josa(LEVELS[lv][0], '이', '가')} 되면` : '\u00a0'));
       })));
   }
   function itemView(id) {
     const J = JOBWORK[job], I = J.items[id];
-    return [h('p', { class: 'result-big' }, `${J.icon} ${I.name}`), h('figure', { class: 'bk-fig' }, pic(J, id, J.sample), h('small', {}, I.about)), h('ol', { class: 'fd-steps' }, J.steps(id).map((x) => h('li', {}, x.name))),
-      h('p', { class: 'note' }, `재료는 ${josa(CAREERS[job].co, '이', '가')} 대요. 다 만들면 자격 수당 열매 ${data.bonus || 0}개를 받아요.`),
-      row(btn('다른 것 고르기', 'btn-plain', () => go(homeView)), btn(`${CAREERS[job].icon} 만들기 시작`, 'btn-go', () => go(() => studioView(id))))];
+    return [h('p', { class: 'result-big' }, `${J.icon} ${I.name}`), h('figure', { class: 'bk-fig' }, pic(J, id, sample(J, id)), h('small', {}, I.about)), h('ol', { class: 'fd-steps' }, J.steps(id).map((x) => h('li', {}, x.name))),
+      h('p', { class: 'note' }, `${word(J).stuff} ${josa(CAREERS[job].co, '이', '가')} 대요. ${word(J).end} 자격 수당 열매 ${data.bonus || 0}개를 받아요.`),
+      row(btn('다른 것 고르기', 'btn-plain', () => go(homeView)), btn(`${CAREERS[job].icon} ${word(J).start}`, 'btn-go', () => go(() => studioView(id))))];
   }
   function studioView(id) {
     const J = JOBWORK[job], P = J.steps(id), strip = h('ol', { class: 'fd-steps bk-strip' }, P.map((x) => h('li', {}, x.name)));
@@ -112,7 +115,7 @@ export function createJobwork({ rpc, getToken, openSheet, shows = () => ({}), on
     const J = JOBWORK[job], r = await call('kids_jobwork_make', { p_job: job, p_item: id, p_look: look });
     if (!r) { await load(); go(homeView); return; }
     const lv = r.career && r.career.up ? r.lv : 0, w = ((data && data.works) || []).find((x) => x.id === r.made);
-    confetti(); sfx.success(); say(`${josa(I(J, id), '을', '를')} 다 만들었어요!`);
+    confetti(); sfx.success(); say(`${josa(I(J, id), '을', '를')} 다 ${word(J).did}!`);
     onMade(job, id, look); onNews({ k: 'new', j: job, i: id });
     go(() => [h('p', { class: 'result-big' }, `${josa(J.full(id, look), '이', '가')} 다 됐어요!`), h('figure', { class: 'bk-fig big' }, pic(J, id, look, w)),
       h('p', { class: 'bank-good' }, `${J.ready}${r.paid ? ` 자격 수당 열매 ${r.paid}개도 받았어요.` : ''}`),

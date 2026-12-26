@@ -9,6 +9,7 @@ import { sfx } from './sound.js';
 import { FRACTIONS } from './oil-data.js';
 import { weigh, shape, deco } from './bakestudio.js';
 import { ruler, joint, paint } from './woodstudio.js';
+import { clinic, nuts, wash, carpaint } from './garagestudio.js';
 import { BREADS, ovenSvg, svgBox } from './baker-data.js';
 
 const buzz = (ms = 18) => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* 그대로 */ } };
@@ -89,6 +90,12 @@ export const STAGES = {
     { engine: 'ruler', name: '재고 자르기', items: [['널빤지', 8], ['다리', 13], ['등받이', 17]], lead: '목수는 먼저 재고 나서 잘라요. 연필을 끌어 자의 눈금에 맞추고 금을 그어요.' },
     { engine: 'joint', name: '짜맞춤', n: 4, cells: 4, picks: 3, lead: '못을 쓰지 않고 나무끼리 끼워 맞춰요. 홈에 빈틈없이 들어갈 조각을 골라요.' },
     { engine: 'chain', name: '재고 맞추고 못 박기', parts: [{ engine: 'ruler', items: [['상판', 16]], lead: '상판부터 재서 잘라요.' }, { engine: 'joint', n: 2, cells: 5, picks: 3, lead: '다리를 끼울 홈을 맞춰요.' }, T({ art: 'nails', n: 6, zone: 0.2, speed: 0.85, btn: '🔨 쾅!', lead: '바늘이 초록 칸에 올 때 망치를 내리쳐요. 못 셋에 두 번씩.' })] },
+  ],
+  // 직업학교 정비사 수업 (2026-12-27): 누구나 하는 조립과 달리 살펴보고 까닭을 찾아 고친다
+  mechanic: [
+    { engine: 'clinic', name: '고장 찾기', n: 2, item: 'open' },
+    { engine: 'nuts', name: '바퀴 끼우기', lead: '너트 다섯 개를 별을 그리듯 건너편으로 옮겨 가며 조여요. 먼저 절반 힘으로 골라요.' },
+    { engine: 'chain', name: '고장 찾아 고치고 세차하기', parts: [{ engine: 'clinic', n: 3, item: 'truck' }, { engine: 'nuts' }, { engine: 'wash', item: 'truck' }] },
   ],
   // 진숲 정유 (2026-12-25): 배에서 원유를 옮기고, 데워서 나누고, 기름차에 싣는다. 나누는 차례는 끓는 온도가 낮은 것부터 (oil-data.js FRACTIONS)
   refine: [
@@ -401,7 +408,7 @@ function chain(d, win) {
   next();
   return { els: [box], stop: () => { if (g) g.stop(); } };
 }
-const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, chain };
+const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, clinic, nuts, wash, carpaint, chain };
 // 놀이 하나만 빌려 쓸 때 (내 가게 물건 만들기 js/store.js): { els, stop }
 export const miniGame = (d, win) => ENGINE[d.engine](d, win);
 

@@ -20,12 +20,12 @@ import { FRACTIONS } from './oil-data.js';
 const ACC_KIND = {
   village: { seed: '처음 살림', tax: '세금 (상점 물건값의 10%)', school: '직업학교 수업료', wage: '일꾼 자격 수당', power: '마을 전기 값', fee: '고친 값과 마을 기름 값' },
   wood: { seed: '처음 밑천', sale: '나무 가구 판 값', export: '가구 수출 대금', stuff: '가구와 새집 나무 값', fee: '고친 값 (마을 살림에서)', wage: '일꾼 품삯', power: '목공소 전기 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
-  power: { seed: '처음 밑천', power: '전기 판 값', wage: '일꾼 품삯', fix: '바깥 기술자 점검 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
+  power: { seed: '처음 밑천', power: '전기 판 값', stuff: '전구와 전선 값', wage: '일꾼 품삯', fix: '바깥 기술자 점검 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   air: { seed: '처음 밑천', rent: '비행기 빌려준 값', sale: '비행기 판 값', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
-  car: { seed: '처음 밑천', sale: '탈것과 부품 판 값', export: '자동차 수출 대금', stuff: '수출 자동차 부품 값, 되산 탈것 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
-  build: { seed: '처음 밑천', sale: '집 모양·집 넓히기 판 값', fee: '길 메운 값 (마을 살림에서)', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
-  ship: { seed: '처음 밑천', fee: '배 고친 값과 무역 배 운임', export: '배 수출 대금', stuff: '수출 배 나무와 돛 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
-  oil: { seed: '처음 밑천', sale: '주유소에서 기름 판 값', fee: '마을 배와 농기계 기름 값 (마을 살림에서)', export: '연료 수출 대금', stuff: '원유 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
+  car: { seed: '처음 밑천', sale: '탈것과 부품 판 값', export: '자동차 수출 대금', stuff: '자동차 부품 값, 되산 탈것 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
+  build: { seed: '처음 밑천', sale: '집 모양·집 넓히기 판 값', fee: '길 메운 값 (마을 살림에서)', stuff: '길에 깔 돌 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
+  ship: { seed: '처음 밑천', fee: '배 고친 값과 무역 배 운임', export: '배 수출 대금', stuff: '배 나무와 돛 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
+  oil: { seed: '처음 밑천', sale: '주유소에서 기름 판 값', fee: '마을 배와 농기계 기름 값 (마을 살림에서)', export: '연료 수출 대금', stuff: '원유 값과 열기구 천 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
   bake: { seed: '처음 밑천', sale: '빵 판 값', export: '빵 수출 대금', stuff: '밀가루와 재료 값', wage: '일꾼 품삯', give: '나눔 통장에 낸 열매', div: '주주에게 준 배당' },
 };
 // 고칠 곳이 어느 회사 일인지

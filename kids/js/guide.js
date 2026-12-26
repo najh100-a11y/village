@@ -12,7 +12,7 @@ import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from 
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
 import { BIRD_TREE, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
-import { CAR, carDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
+import { CAR, carDoor, lotDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { MILL, BAKERY } from './food-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
@@ -372,6 +372,9 @@ export function createGuide(o) {
       go: { t: 'door', id: 'craft' } });
     // 직업마다 그 직업만 하는 일 (2026-12-27)
     const JW = F.jobwork || [];
+    if (JW.includes('car')) { const L = lotDoor(); add({ id: 'car_lot', isle: 'main', cat: 'town', icon: '🔧', name: '고친 차 마당', label: '고친 차 마당', short: '정비사가 고친 차 구경하기', x: L.x, z: L.z, lbl: 's',
+      lines: ['진숲 자동차 공장 앞 큰길 건너편에 있는 마당이에요. 직업이 자동차 정비사인 친구가 하루에 한 대씩 고장 난 차를 고쳐 세워 둬요.', '정비사는 차 주인 말을 듣고 시동과 전조등, 연료 바늘, 브레이크, 와이퍼, 타이어를 살펴 고장 난 곳을 찾아요. 바퀴를 끼우고 세차한 뒤 색과 무늬도 골라요.', '누구나 하루에 한 번 빵빵 인사할 수 있어요. 친구가 인사하면 차를 고친 아이가 열매 1개를 받아요(한 대에 3개까지).'],
+      go: { t: 'door', id: 'car_lot' }, goText: '구경하러 가기' }); }
     if (JW.includes('wood')) add({ id: 'bird_tree', isle: 'main', cat: 'town', icon: '🐦', name: '새들의 나무', label: '새들의 나무', short: '목수가 지은 새집 구경하기', x: BIRD_TREE.x, z: BIRD_TREE.z + 2.6, lbl: 's',
       lines: ['진숲 목공소 바로 옆에 있는 큰 나무예요. 직업이 목수인 친구가 하루에 한 채씩 새집을 지어 가지에 달아요.', '새집을 단 이튿날부터 박새, 곤줄박이, 쇠박새, 진박새가 찾아와 둥지를 짓고 알을 품고 새끼를 길러요. 새집은 이레 동안 걸려 있어요.', '누구나 하루에 한 번 모이를 줄 수 있어요. 친구가 모이를 주면 새집을 지은 아이가 열매 1개를 받아요(한 채에 3개까지).'],
       go: { t: 'door', id: 'bird_tree' }, goText: '구경하러 가기' });
