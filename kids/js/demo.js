@@ -250,6 +250,7 @@ function syncPlan(db) {
   if (!db || db.planVersion === PLAN.version) return db; // 한 번만 (선생님이 고친 내용은 남긴다)
   db.planVersion = PLAN.version;
   try {
+    PLAN.verses.forEach((v, i) => { if (!db.verses.some((y) => y.ref === v.ref)) db.verses.push({ id: `v${i + 1}`, ref: v.ref, body: v.body, version: PLAN.verse_version, sort_order: i + 1, is_current: false, is_published: true }); }); // 새로 넣은 구절
     for (const w of PLAN.weeks) {
       const x = (db.weeks || []).find((y) => y.week_start === w.week_start);
       if (x) Object.assign(x, { theme: w.theme, copy_ref: w.copy.ref, copy_intro: w.copy.intro, copy_passage: w.copy.verses });
