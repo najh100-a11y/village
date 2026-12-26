@@ -11,7 +11,7 @@ import { OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GA
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
-import { BIRD_TREE, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
+import { BIRD_TREE, lightDoor, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { CAR, carDoor, lotDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { MILL, BAKERY } from './food-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
@@ -372,6 +372,9 @@ export function createGuide(o) {
       go: { t: 'door', id: 'craft' } });
     // 직업마다 그 직업만 하는 일 (2026-12-27)
     const JW = F.jobwork || [];
+    if (JW.includes('power')) { const L = lightDoor(); add({ id: 'light_yard', isle: 'main', cat: 'town', icon: '💡', name: '별빛 마당', label: '별빛 마당', short: '전기 기술자가 만든 불빛 구경하기', x: L.x, z: L.z, lbl: 'n',
+      lines: ['진숲 전력 태양광판 뒤 풀밭에 있는 마당이에요. 직업이 전기 기술자인 친구가 하루에 하나씩 불빛 장식을 만들어 세워요.', '끊어진 곳에 전기가 통하는 물건을 잇고, 전깃줄을 돌려 전구까지 길을 내고, 전구를 차례대로 달아요. 밤에 가면 더 환하게 빛나요.', '누구나 하루에 한 번 불빛을 춤추게 할 수 있어요. 친구가 하면 만든 아이가 열매 1개를 받아요(하나에 3개까지).'],
+      go: { t: 'door', id: 'light_yard' }, goText: '구경하러 가기' }); }
     if (JW.includes('car')) { const L = lotDoor(); add({ id: 'car_lot', isle: 'main', cat: 'town', icon: '🔧', name: '고친 차 마당', label: '고친 차 마당', short: '정비사가 고친 차 구경하기', x: L.x, z: L.z, lbl: 's',
       lines: ['진숲 자동차 공장 앞 큰길 건너편에 있는 마당이에요. 직업이 자동차 정비사인 친구가 하루에 한 대씩 고장 난 차를 고쳐 세워 둬요.', '정비사는 차 주인 말을 듣고 시동과 전조등, 연료 바늘, 브레이크, 와이퍼, 타이어를 살펴 고장 난 곳을 찾아요. 바퀴를 끼우고 세차한 뒤 색과 무늬도 골라요.', '누구나 하루에 한 번 빵빵 인사할 수 있어요. 친구가 인사하면 차를 고친 아이가 열매 1개를 받아요(한 대에 3개까지).'],
       go: { t: 'door', id: 'car_lot' }, goText: '구경하러 가기' }); }

@@ -57,6 +57,7 @@ import { onWorks } from './works-data.js';
 import { onFirms } from './firms-data.js';
 import { createBirdTree } from './birdtree.js';
 import { createCarLot } from './carlot.js';
+import { createLightYard } from './lightyard.js';
 import { onOil, isEngine } from './oil-data.js';
 import { buildOilIsle, oilRoadPoints } from './oilisle.js';
 import { buildOutIsles } from './outisles.js';
@@ -520,6 +521,7 @@ export class Village {
     this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
     this.worksIsle = buildWorksIsle(this, { signMesh }); // 마을 일터: 진숲 목공소, 진숲 전력 (들판 큰길 양쪽), 큰길 벤치 (벤치 목록 맨 뒤)
     this.firmsIsle = buildFirmsIsle(this, { signMesh }); // 진숲 자동차 공장(비행장 가는 큰길 가), 진숲 건설(이웃 마을과 놀이동산 사이), 진숲 조선소(무역 항구 끝), 마을 물가판
+    this.lightYard = createLightYard(this, { signMesh }); // 별빛 마당: 전기 기술자가 만든 불빛 (태양광판 뒤 풀밭, 2026-12-27)
     this.carLot = createCarLot(this, { signMesh }); // 고친 차 마당: 정비사가 고친 차 (자동차 공장 앞 큰길 건너편, 2026-12-27)
     this.birdTree = createBirdTree(this, { signMesh }); // 새들의 나무: 목수가 지은 새집 (목공소 동쪽, 2026-12-27)
     this.foodIsle = buildFoodIsle(this, { signMesh }); // 진숲 방앗간(들판 북동쪽 풍차)과 진숲 빵집(광장 남동쪽)

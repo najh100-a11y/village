@@ -9,6 +9,7 @@ import { sfx } from './sound.js';
 import { FRACTIONS } from './oil-data.js';
 import { weigh, shape, deco } from './bakestudio.js';
 import { ruler, joint, paint } from './woodstudio.js';
+import { conduct, circuit, bulbs, lightpaint } from './lightstudio.js';
 import { clinic, nuts, wash, carpaint } from './garagestudio.js';
 import { BREADS, ovenSvg, svgBox } from './baker-data.js';
 
@@ -96,6 +97,12 @@ export const STAGES = {
     { engine: 'clinic', name: '고장 찾기', n: 2, item: 'open' },
     { engine: 'nuts', name: '바퀴 끼우기', lead: '너트 다섯 개를 별을 그리듯 건너편으로 옮겨 가며 조여요. 먼저 절반 힘으로 골라요.' },
     { engine: 'chain', name: '고장 찾아 고치고 세차하기', parts: [{ engine: 'clinic', n: 3, item: 'truck' }, { engine: 'nuts' }, { engine: 'wash', item: 'truck' }] },
+  ],
+  // 직업학교 전기 기술자 수업 (2026-12-27): 전기가 다니는 길을 손으로 이어 본다
+  electric: [
+    { engine: 'conduct', name: '끊어진 곳 잇기', n: 4 },
+    { engine: 'circuit', name: '전깃줄 잇기', cols: 4, rows: 4 },
+    { engine: 'chain', name: '전선 잇고 전구 달기', parts: [{ engine: 'conduct', n: 2 }, { engine: 'circuit', cols: 4, rows: 5 }, { engine: 'bulbs', n: 2 }] },
   ],
   // 진숲 정유 (2026-12-25): 배에서 원유를 옮기고, 데워서 나누고, 기름차에 싣는다. 나누는 차례는 끓는 온도가 낮은 것부터 (oil-data.js FRACTIONS)
   refine: [
@@ -408,7 +415,7 @@ function chain(d, win) {
   next();
   return { els: [box], stop: () => { if (g) g.stop(); } };
 }
-const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, clinic, nuts, wash, carpaint, chain };
+const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, clinic, nuts, wash, carpaint, conduct, circuit, bulbs, lightpaint, chain };
 // 놀이 하나만 빌려 쓸 때 (내 가게 물건 만들기 js/store.js): { els, stop }
 export const miniGame = (d, win) => ENGINE[d.engine](d, win);
 

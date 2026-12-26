@@ -376,7 +376,7 @@ async function boot() {
   jobwork = createJobwork({
     rpc, getToken: token, openSheet, onFruits: setFruits, onAvatar: (av) => career && career.showAvatar(av), onSessionLost: sessionLost, demo: DEMO,
     enabled: () => (state.features || {}).jobwork || [], goPlace: (id) => goPlace(id), say: (t) => village.say('me', t),
-    shows: () => ({ wood: village.birdTree, car: village.carLot }),
+    shows: () => ({ wood: village.birdTree, car: village.carLot, power: village.lightYard }),
     onNews: (p) => { if (net) net.send('jw', p); },
     onMade: (job, id) => { village.celebrate(); logLine(state.me.village_name, JOBWORK[job].log(id), true); },
   });
@@ -3005,6 +3005,7 @@ function showNews() {
   if (state.features.works) news.unshift(['sunopen1227', "새 소식! 이제 주일에도 마을 일을 하고, 장터 가게에서 물건을 만들고 손님을 맞을 수 있어요. 직업학교와 작업실, 주식 창구도 주일에 열어요."]);
   if ((state.features.jobwork || []).includes('wood')) news.unshift(['bird1227', "새 소식! 목공소 옆에 '새들의 나무'가 생겼어요. 직업이 목수인 친구는 하루에 한 채씩 새집을 지어요. 자의 눈금을 읽어 나무를 자르고, 홈에 꼭 맞는 조각을 끼우고, 색도 골라 칠해요. 나무에 단 새집에는 이튿날부터 박새나 곤줄박이가 찾아와 알을 품고 새끼를 길러요. 누구나 모이를 줄 수 있어요."]);
   if ((state.features.jobwork || []).includes('car')) news.unshift(['car1227', "새 소식! 자동차 공장 앞 큰길 건너편에 '고친 차 마당'이 생겼어요. 직업이 자동차 정비사인 친구는 하루에 한 대씩 고장 난 차를 고쳐요. 차 주인 말을 듣고 시동과 전조등, 브레이크를 살펴 까닭을 찾고, 바퀴를 끼우고, 흙을 닦고, 색과 무늬를 골라요. 다 고친 차에는 이름표가 붙어요. 누구나 빵빵 인사할 수 있어요."]);
+  if ((state.features.jobwork || []).includes('power')) news.unshift(['light1227', "새 소식! 태양광판 뒤 풀밭에 '별빛 마당'이 생겼어요. 직업이 전기 기술자인 친구는 하루에 하나씩 불빛 장식을 만들어요. 끊어진 곳에 무엇을 이으면 불이 켜질지 알아보고, 전깃줄을 돌려 전구까지 잇고, 전구를 차례대로 달아요. 밤에 가면 더 환해요. 누구나 불빛을 춤추게 할 수 있어요."]);
   if (state.features.baker) news.unshift(['baker1227', "새 소식! 제빵사만 하는 일이 생겼어요. 직업이 제빵사인 친구는 하루에 한 판씩 '오늘의 빵'을 구워요. 저울로 재료를 재고, 손으로 빚고, 케이크는 크림과 올릴 것을 골라 꾸며요. 구운 빵은 내 이름과 함께 빵집 옆 진열대에 놓이고, 하나 팔릴 때마다 열매 1개를 벌어요. 다른 친구가 구운 빵도 맛보세요!"]);
   // 2026-12-26: 온 교회 통독 (README '통독 등대'). 새해 첫날부터는 필사 소식을 빼고 등대 소식을 맨 앞에
   if (state.features.tongdok) {
@@ -3040,7 +3041,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
-  sunopen1227: '2026-12-27', baker1227: '2026-12-27', bird1227: '2026-12-27', car1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
+  sunopen1227: '2026-12-27', baker1227: '2026-12-27', bird1227: '2026-12-27', car1227: '2026-12-27', light1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
   hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22', vsell1222: '2026-12-22', bus1223: '2026-12-23',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
   piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
@@ -3065,6 +3066,7 @@ const NEWS_GO = {
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   guest1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   npcbuy1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
+  light1227: { go: () => goPlace('light_yard'), goText: '💡 별빛 마당 보러 가기' },
   car1227: { go: () => goPlace('car_lot'), goText: '🔧 고친 차 마당 보러 가기' },
   bird1227: { go: () => goPlace('bird_tree'), goText: '🐦 새들의 나무 보러 가기' },
   baker1227: { go: () => goPlace('bread_stand'), goText: '🥐 오늘의 빵 보러 가기' },

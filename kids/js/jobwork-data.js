@@ -5,6 +5,7 @@
 //   word { did, start, end, stuff } 만들다 대신 쓰는 말, cheer { label, done, ok(w), toast(w, 이름), sound 소리 }, ready(made 창 글), note(conf), mission, news(이름, 만든 것), log }
 import { josa } from './ui.js';
 import { HOUSES, houseSvg, houseName, ageText, birdOf } from './birdhouse-data.js';
+import { LIGHTS, lightSvg, lightName } from './lights-data.js';
 import { CARS, FIRST, carSvg, carName } from './garage-data.js';
 
 const T = (o) => ({ engine: 'timing', n: 5, zone: 0.22, shrink: 0.015, speed: 0.8, miss: 2, ...o });
@@ -59,6 +60,29 @@ export const JOBWORK = {
     news: (who, item) => `${who} 정비사가 ${josa(CARS[item].name, '을', '를')} 고쳤어요! 고친 차 마당에 서 있어요.`,
     log: (item) => `🔧 ${josa(CARS[item].name, '을', '를')} 고쳐 마당에 세웠어요`,
     more: '고칠 수 있는 차가 셋 늘었어요.',
+  },
+  power: {
+    door: 'light_yard', icon: '💡', title: '별빛 마당', what: '별빛 장식', unit: '개', who: '전기 기술자', sample: '0-0', items: LIGHTS, view: '72 0 166 178', svg: lightSvg, full: lightName,
+    word: { stuff: '전구와 전선은' },
+    verse: ['이같이 너희 빛을 사람 앞에 비취게 하여 저희로 너희 착한 행실을 보고 하늘에 계신 너희 아버지께 영광을 돌리게 하라', '마태복음 5장 16절', '예수님은 제자를 세상의 빛이라고 부르셨어요. 우리가 착하게 살면 사람들이 그 빛을 보고 하나님을 찬양해요.'],
+    lead: '전기 기술자가 전선을 잇고 전구를 달아 만든 불빛이 서 있어요. 밤에 오면 더 환해요.',
+    invite: '진숲 직업학교에서 전기 기술자 자격증을 따면 날마다 불빛 장식을 하나씩 만들어 이 마당에 세울 수 있어요.',
+    pick: '오늘은 어떤 불빛을 만들까요? 하루에 하나를 만들어요.', doneToday: '오늘 불빛은 다 만들었어요. 내일 또 만들어요!', empty: '아직 불빛 장식이 없어요.', verb: '불빛 만들기',
+    steps: (id) => [
+      { engine: 'conduct', name: '끊어진 곳 잇기', n: 2 },
+      { engine: 'circuit', name: '전깃줄 잇기', cols: 4, rows: 3 + Math.min(1, LIGHTS[id].lv) + (LIGHTS[id].lv > 1 ? 1 : 0) },
+      { engine: 'bulbs', name: '전구 달기', n: 1 + Math.min(1, LIGHTS[id].lv), easy: LIGHTS[id].lv < 1 },
+      { engine: 'lightpaint', name: '불빛 고르기', item: id },
+    ],
+    state: (w) => (w.age > 0 ? `${w.age}일째 마당을 비추고 있어요.` : '오늘 불을 켰어요.'),
+    cheer: { label: '✨ 불빛 춤추게 하기', done: '춤췄어요', ok: () => true, toast: (w) => `${LIGHTS[w.item].name}이 반짝반짝 춤을 춰요!` },
+    ready: '별빛 마당에 내 이름으로 세웠어요. 밤에 다시 와서 보면 더 환해요.',
+    note: (c, J) => `불빛은 ${J.days}일 동안 서 있어요. 친구가 불빛을 춤추게 하면 만든 친구가 열매 ${c.pay}개를 받아요(하나에 ${c.paymax}개까지). 마을 불빛은 집 콘센트와 달라요. 진짜 전기 일은 어른 기술자가 해요.`,
+    fresh: (n) => `친구들이 내 불빛을 춤추게 해서 열매 ${n}개를 받았어요!`,
+    mission: ['별빛 장식 만들기', '별빛 마당에 불빛을 하나 세워요', '오늘 불빛을 세웠어요', '만들기'],
+    news: (who, item) => `${who} 전기 기술자가 ${LIGHTS[item].name}을 켰어요! 별빛 마당에서 반짝여요.`,
+    log: (item) => `💡 ${LIGHTS[item].name}을 만들어 별빛 마당에 세웠어요`,
+    more: '만들 수 있는 불빛이 셋 늘었어요.',
   },
 };
 export const JOBWORK_IDS = Object.keys(JOBWORK);
