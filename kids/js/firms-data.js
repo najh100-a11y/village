@@ -27,6 +27,12 @@ export const BUILD = { x: -18.6, z: 34.6, hw: 2.6, hd: 1.8 };
 export const BUILD_YARD = { x0: -15.4, x1: -8.8, z0: 32.6, z1: 40.4 };
 export const buildDoor = () => ({ x: BUILD.x, z: BUILD.z + BUILD.hd + 1.1 });
 
+// 무늬 길 (길 닦는 사람만 하는 일, 2026-12-27): 사무실 문 앞 풀밭. 네 칸씩 두 줄이고 앞줄(남쪽)이 0~3이다 (js/pathyard.js)
+export const ROAD9 = { x: -18.3, z: 40.35, n: 8, s: 1.34, gx: 1.5, gz: 2.05 };
+export const roadSpot = (i) => ({ x: ROAD9.x + ((i % 4) - 1.5) * ROAD9.gx, z: ROAD9.z + (i < 4 ? 0.5 : -0.5) * ROAD9.gz - 0.2 });
+export const onRoad9 = (x, z, pad = 0) => Math.abs(x - ROAD9.x) < 3.3 + pad && Math.abs(z - ROAD9.z - 0.1) < 2.4 + pad;
+export const roadDoor = () => ({ x: ROAD9.x, z: ROAD9.z + 2.35 });
+
 // ---------- 진숲 조선소 (수리 부두: 잔교 끝 마당 동쪽) ----------
 // 부두 서쪽은 걸어 다니는 마당, 동쪽은 배를 끌어 올리는 비탈길(슬립웨이)과 지붕. 사무실은 마당 북쪽에 있다
 export const YARD = HARBOR.yard;
@@ -68,6 +74,7 @@ export const BOAT_SPOT = { x: mp.x, z: mp.z, door: { x: bp.x, z: bp.z } };
 const CAR_BOX = (() => { const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => carW(a * (CAR.hw + 1.2), b < 0 ? -CAR.hd - 1.2 : CAR.hd + 2.4)); return { x0: Math.min(...P.map((p) => p.x)), x1: Math.max(...P.map((p) => p.x)), z0: Math.min(...P.map((p) => p.z)), z1: Math.max(...P.map((p) => p.z)) }; })();
 const CLEAR = [
   CAR_BOX,
+  { x0: ROAD9.x - 3.4, x1: ROAD9.x + 3.4, z0: 37.6, z1: 43.4 }, // 무늬 길
   { x0: BUILD.x - BUILD.hw - 1.4, x1: BUILD_YARD.x1 + 1.0, z0: 31.0, z1: BUILD_YARD.z1 + 1.2 },
 ];
 export function onFirms(x, z, pad = 0) {

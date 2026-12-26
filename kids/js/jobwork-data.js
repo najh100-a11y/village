@@ -6,6 +6,7 @@
 import { josa } from './ui.js';
 import { HOUSES, houseSvg, houseName, ageText, birdOf } from './birdhouse-data.js';
 import { LIGHTS, lightSvg, lightName } from './lights-data.js';
+import { PATHS9, pathSvg, pathName } from './path-data.js';
 import { CARS, FIRST, carSvg, carName } from './garage-data.js';
 
 const T = (o) => ({ engine: 'timing', n: 5, zone: 0.22, shrink: 0.015, speed: 0.8, miss: 2, ...o });
@@ -83,6 +84,29 @@ export const JOBWORK = {
     news: (who, item) => `${who} 전기 기술자가 ${LIGHTS[item].name}을 켰어요! 별빛 마당에서 반짝여요.`,
     log: (item) => `💡 ${LIGHTS[item].name}을 만들어 별빛 마당에 세웠어요`,
     more: '만들 수 있는 불빛이 셋 늘었어요.',
+  },
+  build: {
+    door: 'pattern_road', icon: '🧱', title: '무늬 길', what: '무늬 길', unit: '칸', who: '길 닦는 사람', sample: (id) => PATHS9[id].look, items: PATHS9, view: '66 2 178 178', svg: pathSvg, full: pathName,
+    word: { did: '깔았어요', start: '길 깔기', end: '다 깔면', stuff: '모래와 돌은' },
+    verse: ['외치는 자의 소리여 가로되 너희는 광야에서 여호와의 길을 예비하라 사막에서 우리 하나님의 대로를 평탄케 하라', '이사야 40장 3절', '하나님이 오시는 길을 곧고 판판하게 닦으라는 말씀이에요. 마태복음은 세례 요한이 바로 이 소리였다고 알려 줘요. 요한은 예수님이 오시기 전에 사람들 마음을 준비시켰어요.'],
+    lead: '길 닦는 사람이 돌을 맞추어 깐 길이에요. 한 칸마다 무늬가 달라요.',
+    invite: '진숲 직업학교에서 길 닦는 사람 자격증을 따면 날마다 내가 그린 무늬로 길을 한 칸씩 깔 수 있어요.',
+    pick: '오늘은 어떤 돌로 길을 깔까요? 하루에 한 칸을 깔아요.', doneToday: '오늘 깔 길은 다 깔았어요. 내일 또 깔아요!', empty: '아직 깔아 놓은 길이 없어요.', verb: '길 깔기',
+    steps: (id) => { const lv = PATHS9[id].lv; return [
+      { engine: 'level', name: '수평 맞추기', n: 2 + (lv > 1 ? 1 : 0) },
+      { engine: 'lay', name: '돌 끼워 맞추기', cols: lv > 1 ? 6 : 5, rows: lv ? 4 : 3 },
+      { engine: 'pathpaint', name: '무늬 놓기', item: id },
+      { engine: 'tamp', name: '다지기', item: id },
+    ]; },
+    state: (w) => (w.age > 0 ? `${w.age}일째 친구들이 밟고 다녀요.` : '오늘 막 다진 새 길이에요.'),
+    cheer: { label: '👣 무늬 밟으며 뛰기', done: '뛰어 봤어요', ok: () => true, toast: (w) => `통통통! ${PATHS9[w.item].name} 위를 신나게 뛰었어요!` },
+    ready: '진숲 건설 앞 길에 내 이름으로 놓았어요. 이제 누구나 밟고 지나가요.',
+    note: (c, J) => `깐 길은 ${J.days}일 동안 놓여 있어요. 친구가 무늬를 밟으며 뛰면 길을 깐 친구가 열매 ${c.pay}개를 받아요(한 칸에 ${c.paymax}개까지).`,
+    fresh: (n) => `친구들이 내가 깐 길에서 뛰어놀아 열매 ${n}개를 받았어요!`,
+    mission: ['무늬 길 깔기', '진숲 건설 앞에 길을 한 칸 깔아요', '오늘 길을 한 칸 깔았어요', '깔기'],
+    news: (who, item) => `${who} 길 닦는 사람이 ${josa(PATHS9[item].name, '을', '를')} 깔았어요! 진숲 건설 앞에서 밟아 봐요.`,
+    log: (item) => `🧱 ${josa(PATHS9[item].name, '을', '를')} 한 칸 깔았어요`,
+    more: '깔 수 있는 길이 셋 늘었어요.',
   },
 };
 export const JOBWORK_IDS = Object.keys(JOBWORK);

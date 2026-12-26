@@ -54,10 +54,11 @@ import { buildAirIsle } from './airisle.js';
 import { buildTurtleSpot } from './turtle.js';
 import { airRoadPoints } from './air-data.js';
 import { onWorks } from './works-data.js';
-import { onFirms } from './firms-data.js';
+import { onFirms, onRoad9 } from './firms-data.js';
 import { createBirdTree } from './birdtree.js';
 import { createCarLot } from './carlot.js';
 import { createLightYard } from './lightyard.js';
+import { createPathYard } from './pathyard.js';
 import { onOil, isEngine } from './oil-data.js';
 import { buildOilIsle, oilRoadPoints } from './oilisle.js';
 import { buildOutIsles } from './outisles.js';
@@ -521,6 +522,7 @@ export class Village {
     this.fieldIsle = buildFieldIsle(this, { signMesh }); // 마을 들판 (서북서쪽 큰길, 밭과 논, 농기구 가게)
     this.worksIsle = buildWorksIsle(this, { signMesh }); // 마을 일터: 진숲 목공소, 진숲 전력 (들판 큰길 양쪽), 큰길 벤치 (벤치 목록 맨 뒤)
     this.firmsIsle = buildFirmsIsle(this, { signMesh }); // 진숲 자동차 공장(비행장 가는 큰길 가), 진숲 건설(이웃 마을과 놀이동산 사이), 진숲 조선소(무역 항구 끝), 마을 물가판
+    this.pathYard = createPathYard(this, { signMesh }); // 무늬 길: 길 닦는 사람이 깐 길 (진숲 건설 앞 풀밭, 2026-12-27)
     this.lightYard = createLightYard(this, { signMesh }); // 별빛 마당: 전기 기술자가 만든 불빛 (태양광판 뒤 풀밭, 2026-12-27)
     this.carLot = createCarLot(this, { signMesh }); // 고친 차 마당: 정비사가 고친 차 (자동차 공장 앞 큰길 건너편, 2026-12-27)
     this.birdTree = createBirdTree(this, { signMesh }); // 새들의 나무: 목수가 지은 새집 (목공소 동쪽, 2026-12-27)
@@ -915,7 +917,7 @@ export class Village {
         if (landF(x, z) > -2.6 || onRoad(x, z, 0.6) || onGym(x, z, 0.6)) continue;
         if (DISTRICTS.some((o) => o !== d && Math.hypot(x - o.I.x, z - o.I.z) < o.I.r + 0.8)) continue;
         const col = cols[Math.floor(fr() * cols.length)];
-        for (let j = 0; j < 2; j++) flowers.push([x + (fr() - 0.5) * 0.9, z + (fr() - 0.5) * 0.9, col]);
+        for (let j = 0; j < 2; j++) { const fx = x + (fr() - 0.5) * 0.9, fz = z + (fr() - 0.5) * 0.9; if (!onRoad9(fx, fz, 0.2)) flowers.push([fx, fz, col]); }
       }
       // 이름 문: 큰길 끝에서 큰길을 가로질러 (기둥 둘, 들보, 간판)
       if (d.id !== 'park' && d.id !== 'race') {

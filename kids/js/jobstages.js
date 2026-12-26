@@ -10,6 +10,7 @@ import { FRACTIONS } from './oil-data.js';
 import { weigh, shape, deco } from './bakestudio.js';
 import { ruler, joint, paint } from './woodstudio.js';
 import { conduct, circuit, bulbs, lightpaint } from './lightstudio.js';
+import { level, lay, pathpaint, tamp } from './pathstudio.js';
 import { clinic, nuts, wash, carpaint } from './garagestudio.js';
 import { BREADS, ovenSvg, svgBox } from './baker-data.js';
 
@@ -103,6 +104,12 @@ export const STAGES = {
     { engine: 'conduct', name: '끊어진 곳 잇기', n: 4 },
     { engine: 'circuit', name: '전깃줄 잇기', cols: 4, rows: 4 },
     { engine: 'chain', name: '전선 잇고 전구 달기', parts: [{ engine: 'conduct', n: 2 }, { engine: 'circuit', cols: 4, rows: 5 }, { engine: 'bulbs', n: 2 }] },
+  ],
+  // 직업학교 길 닦는 사람 수업 (2026-12-27): 모래를 고르고, 돌을 끼우고, 다진다
+  paver: [
+    { engine: 'level', name: '수평 맞추기', n: 3 },
+    { engine: 'lay', name: '돌 끼워 맞추기', cols: 5, rows: 4 },
+    { engine: 'chain', name: '고르고 끼우고 다지기', parts: [{ engine: 'level', n: 2 }, { engine: 'lay', cols: 6, rows: 4 }, { engine: 'tamp', item: 'brick' }] },
   ],
   // 진숲 정유 (2026-12-25): 배에서 원유를 옮기고, 데워서 나누고, 기름차에 싣는다. 나누는 차례는 끓는 온도가 낮은 것부터 (oil-data.js FRACTIONS)
   refine: [
@@ -409,13 +416,13 @@ function chain(d, win) {
   const box = h('div', { class: 'jg-chain' });
   const next = () => {
     if (d.show) d.show(i);
-    g = ENGINE[d.parts[i].engine](d.parts[i], (v) => { if (v !== undefined) out = v; g.stop(); i++; if (i < d.parts.length) next(); else win(out); });
+    g = ENGINE[d.parts[i].engine](d.parts[i], (v) => { if (v !== undefined) out = v; g.stop(); i++; if (i < d.parts.length) next(); else win(out); }, out);
     box.replaceChildren(...g.els);
   };
   next();
   return { els: [box], stop: () => { if (g) g.stop(); } };
 }
-const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, clinic, nuts, wash, carpaint, conduct, circuit, bulbs, lightpaint, chain };
+const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, clinic, nuts, wash, carpaint, conduct, circuit, bulbs, lightpaint, level, lay, pathpaint, tamp, chain };
 // 놀이 하나만 빌려 쓸 때 (내 가게 물건 만들기 js/store.js): { els, stop }
 export const miniGame = (d, win) => ENGINE[d.engine](d, win);
 

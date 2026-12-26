@@ -12,7 +12,7 @@ import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from 
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
 import { BIRD_TREE, lightDoor, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
-import { CAR, carDoor, lotDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
+import { CAR, carDoor, lotDoor, roadDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { MILL, BAKERY } from './food-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
@@ -372,6 +372,9 @@ export function createGuide(o) {
       go: { t: 'door', id: 'craft' } });
     // 직업마다 그 직업만 하는 일 (2026-12-27)
     const JW = F.jobwork || [];
+    if (JW.includes('build')) { const L = roadDoor(); add({ id: 'pattern_road', isle: 'main', cat: 'town', icon: '🧱', name: '무늬 길', label: '무늬 길', short: '길 닦는 사람이 깐 길 밟아 보기', x: L.x, z: L.z, lbl: 's',
+      lines: ['진숲 건설 사무실 앞 풀밭에 있는 길이에요. 직업이 길 닦는 사람인 친구가 하루에 한 칸씩 깔아요.', '수평기 방울을 보며 모래를 판판하게 고르고, 크기가 다른 돌을 빈틈없이 끼우고, 내가 그린 무늬로 돌을 놓아 다짐기로 다져요. 한 칸을 칠하면 거울처럼 네 곳이 함께 칠해져요.', '누구나 하루에 한 번 무늬를 밟으며 뛸 수 있어요. 길을 깐 친구는 열매 1개를 받아요.'],
+      go: { t: 'door', id: 'pattern_road' }, goText: '구경하러 가기' }); }
     if (JW.includes('power')) { const L = lightDoor(); add({ id: 'light_yard', isle: 'main', cat: 'town', icon: '💡', name: '별빛 마당', label: '별빛 마당', short: '전기 기술자가 만든 불빛 구경하기', x: L.x, z: L.z, lbl: 'n',
       lines: ['진숲 전력 태양광판 뒤 풀밭에 있는 마당이에요. 직업이 전기 기술자인 친구가 하루에 하나씩 불빛 장식을 만들어 세워요.', '끊어진 곳에 전기가 통하는 물건을 잇고, 전깃줄을 돌려 전구까지 길을 내고, 전구를 차례대로 달아요. 밤에 가면 더 환하게 빛나요.', '누구나 하루에 한 번 불빛을 춤추게 할 수 있어요. 친구가 하면 만든 아이가 열매 1개를 받아요(하나에 3개까지).'],
       go: { t: 'door', id: 'light_yard' }, goText: '구경하러 가기' }); }
