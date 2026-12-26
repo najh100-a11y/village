@@ -253,9 +253,11 @@ function syncPlan(db) {
     for (const w of PLAN.weeks) {
       const x = (db.weeks || []).find((y) => y.week_start === w.week_start);
       if (x) Object.assign(x, { theme: w.theme, copy_ref: w.copy.ref, copy_intro: w.copy.intro, copy_passage: w.copy.verses });
+      else db.weeks.push({ week_start: w.week_start, theme: w.theme, verse_id: (db.verses.find((y) => y.ref === w.verse_ref) || {}).id || null, copy_ref: w.copy.ref, copy_intro: w.copy.intro, copy_passage: w.copy.verses, is_published: true }); // 새로 넣은 달
       for (const d of w.days) {
         const q = (db.qt || []).find((y) => y.day === d.date);
         if (q) Object.assign(q, { title: d.title, ref: d.ref, passage: d.verses, questions: d.questions, prayer: d.prayer, action: d.action, note: d.note || '' });
+        else db.qt.push({ day: d.date, week_start: w.week_start, title: d.title, ref: d.ref, passage: d.verses, questions: d.questions, prayer: d.prayer, action: d.action, note: d.note || '' });
       }
     }
     for (const v of PLAN.verses) { const x = (db.verses || []).find((y) => y.ref === v.ref && y.version === '개역한글'); if (x) Object.assign(x, { body: v.body, version: PLAN.verse_version }); }

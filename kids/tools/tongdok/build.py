@@ -51,7 +51,7 @@ if __name__ == '__main__':
     every = [x for m in months for x in load(m)]
     out = os.path.join(D, '..', '..', 'js', 'tongdok-data.js')
     open(out, 'w', encoding='utf-8').write('// 진숲 어린이 마을 — 통독 이야기와 그날의 묵상 (tools/tongdok/build.py가 원고에서 만든다. 손으로 고치지 않는다)\n'
-        '// 이야기는 개역한글과 대조했고, 묵상 본문도 개역한글을 보며 쉬운 우리말로 풀어 옮겼다(나종현 번역 NJHV가 아니다). 날짜와 본문 차례, 묵상할 절은 교회 통독 앱(tongdok)의 일정을 따른다.\n'
+        '// 이야기는 개역한글과 대조했고, 묵상 본문도 개역한글을 보며 쉬운 우리말로 풀어 옮겼다. 마을에 NJHV(나종현 번역) 초안이 있던 절(2월 1~6일과 8일)만 그 글을 그대로 썼다. 날짜와 본문 차례, 묵상할 절은 교회 통독 앱(tongdok)의 일정을 따른다.\n'
         'export default ' + json.dumps(every, ensure_ascii=False, indent=1) + ';\n')
     json.dump(days, open(f'{D}/{sys.argv[1]}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('js/tongdok-data.js', len(every), '일')
