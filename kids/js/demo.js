@@ -2740,12 +2740,12 @@ export class DemoBackend {
   }
   // ---------- 직업마다 그 직업만 하는 일 (서버 sql/2026-12-27-jobwork.sql과 같은 규칙) ----------
   jwConf() {
-    const days = { wood: 7 }, show = { wood: 8, car: 6, power: 8, build: 8 }, look = { wood: '^[0-5]-[0-5]$', car: '^([0-9]|1[01])-[0-6]$', power: '^[0-5]-[0-2]$', build: '^[0-5]{16}$' };
+    const days = { wood: 7 }, show = { wood: 8, car: 6, power: 8, build: 8, ship: 6 }, look = { wood: '^[0-5]-[0-5]$', car: '^([0-9]|1[01])-[0-6]$', power: '^[0-5]-[0-2]$', build: '^[0-5]{16}$', ship: '^[0-5]-[0-5]$' };
     return { on: this.careerConf().on, pay: 1, paymax: 3, stuff: 2, jobs: Object.fromEntries(Object.keys(JOBWORK).map((j) => [j, { days: days[j] || 7, show: show[j] || 8, look: look[j] || '^[0-9a-z.-]{1,60}$', menu: Object.fromEntries(Object.entries(JOBWORK[j].items).map(([id, x]) => [id, x.lv])) }])) };
   }
   jwAll() {
     if (!this.db.jobworks) { // 예시: 친구들이 며칠에 걸쳐 만든 것
-      const day = (n) => iso(new Date(Date.now() - 86400000 * n)), kids = this.db.children.filter((c) => c.id !== 'c1' && c.village_name).map((c) => c.id), S = { wood: [['gable', '0-0', 5], ['mush', '1-0', 4], ['log', '0-2', 3], ['two', '2-1', 1], ['round', '3-4', 0]], car: [['open', '0-3', 5], ['fire', '0-1', 3], ['truck', '5-2', 2], ['jeep', '4-6', 0]], power: [['star', '0-0', 6], ['heart', '3-1', 4], ['tree', '1-2', 3], ['fish', '4-2', 1], ['moon', '5-0', 0]], build: [['square', '2020020220200204', 6], ['round', '5555500050425024', 5], ['brick', '1111100110411014', 3], ['fan', '2222233323442341', 1], ['dia', '0001001201241243', 0]] };
+      const day = (n) => iso(new Date(Date.now() - 86400000 * n)), kids = this.db.children.filter((c) => c.id !== 'c1' && c.village_name).map((c) => c.id), S = { wood: [['gable', '0-0', 5], ['mush', '1-0', 4], ['log', '0-2', 3], ['two', '2-1', 1], ['round', '3-4', 0]], car: [['open', '0-3', 5], ['fire', '0-1', 3], ['truck', '5-2', 2], ['jeep', '4-6', 0]], power: [['star', '0-0', 6], ['heart', '3-1', 4], ['tree', '1-2', 3], ['fish', '4-2', 1], ['moon', '5-0', 0]], build: [['square', '2020020220200204', 6], ['round', '5555500050425024', 5], ['brick', '1111100110411014', 3], ['fan', '2222233323442341', 1], ['dia', '0001001201241243', 0]], ship: [['sail', '0-0', 5], ['fisher', '1-1', 4], ['raft', '3-1', 2], ['ferry', '4-2', 1], ['tug', '0-3', 0]] };
       this.db.jobworks = Object.keys(JOBWORK).flatMap((job) => (S[job] || []).map(([item, look, n], i) => ({ job, item, look, spot: i, day: day(n), child: kids[(i * 2 + 1) % kids.length], seen: 0, cheers: [] }))).map((w, i) => ({ id: i + 1, ...w }));
     }
     return this.db.jobworks;

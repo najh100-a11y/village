@@ -6,6 +6,7 @@
 import { josa } from './ui.js';
 import { HOUSES, houseSvg, houseName, ageText, birdOf } from './birdhouse-data.js';
 import { LIGHTS, lightSvg, lightName } from './lights-data.js';
+import { BOATS, boatSvg, boatName } from './boats-data.js';
 import { PATHS9, pathSvg, pathName } from './path-data.js';
 import { CARS, FIRST, carSvg, carName } from './garage-data.js';
 
@@ -107,6 +108,29 @@ export const JOBWORK = {
     news: (who, item) => `${who} 길 닦는 사람이 ${josa(PATHS9[item].name, '을', '를')} 깔았어요! 진숲 건설 앞에서 밟아 봐요.`,
     log: (item) => `🧱 ${josa(PATHS9[item].name, '을', '를')} 한 칸 깔았어요`,
     more: '깔 수 있는 길이 셋 늘었어요.',
+  },
+  ship: {
+    door: 'boat_dock', icon: '⛵', title: '새 배 나루', what: '새 배', unit: '척', who: '배 만드는 사람', sample: (id) => BOATS[id].look, items: BOATS, view: '50 0 210 170', svg: boatSvg, full: boatName,
+    word: { did: '띄웠어요', start: '배 짓기', end: '다 지으면', stuff: '나무와 돛은' },
+    verse: ['저희가 평온함을 인하여 기뻐하는 중에 여호와께서 저희를 소원의 항구로 인도하시는도다', '시편 107편 30절', '큰 물결을 만난 뱃사람들이 하나님께 부르짖자 바다가 잔잔해졌어요. 하나님은 그 사람들을 가고 싶던 항구까지 데려다주셨어요.'],
+    lead: '배 만드는 사람이 지은 배가 물에 떠 있어요. 물결을 따라 흔들려요.',
+    invite: '진숲 직업학교에서 배 만드는 사람 자격증을 따면 날마다 새 배를 한 척씩 지어 이 나루에 띄울 수 있어요.',
+    pick: '오늘은 어떤 배를 지을까요? 하루에 한 척을 지어요.', doneToday: '오늘 배는 다 지었어요. 내일 또 지어요!', empty: '아직 떠 있는 배가 없어요.', verb: '배 짓기',
+    steps: (id) => { const lv = BOATS[id].lv; return [
+      { engine: 'leak', name: '틈 메우기', n: 6 + lv * 2 },
+      { engine: 'trim', name: '짐 균형 맞추기', n: 1 + Math.min(1, lv), hard: lv > 1 },
+      { engine: 'loadline', name: '알맞게 싣기', n: 1 + (lv > 1 ? 1 : 0) },
+      { engine: 'boatpaint', name: '색 고르기', item: id },
+    ]; },
+    state: (w) => (w.age > 0 ? `${w.age}일째 나루에 떠 있어요.` : '오늘 물에 띄웠어요.'),
+    cheer: { label: '👋 손 흔들어 주기', done: '손 흔들었어요', ok: () => true, sound: 'toot', toast: (w) => `뿌우! ${josa(BOATS[w.item].name, '이', '가')} 물결을 일으키며 대답했어요!` },
+    ready: '새 배 나루에 내 이름을 달고 떠 있어요. 조선소 마당 끝 널길에서 볼 수 있어요.',
+    note: (c, J) => `새 배는 ${J.days}일 동안 떠 있어요. 친구가 손을 흔들면 배를 지은 친구가 열매 ${c.pay}개를 받아요(한 척에 ${c.paymax}개까지).`,
+    fresh: (n) => `친구들이 내 배에 손을 흔들어 주어 열매 ${n}개를 받았어요!`,
+    mission: ['새 배 짓기', '새 배 나루에 배를 한 척 띄워요', '오늘 배를 한 척 띄웠어요', '짓기'],
+    news: (who, item) => `${who} 배 만드는 사람이 ${josa(BOATS[item].name, '을', '를')} 띄웠어요! 새 배 나루에서 손을 흔들어 줘요.`,
+    log: (item) => `⛵ ${josa(BOATS[item].name, '을', '를')} 지어 나루에 띄웠어요`,
+    more: '지을 수 있는 배가 셋 늘었어요.',
   },
 };
 export const JOBWORK_IDS = Object.keys(JOBWORK);

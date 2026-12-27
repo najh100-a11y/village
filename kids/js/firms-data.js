@@ -39,6 +39,10 @@ export const YARD = HARBOR.yard;
 export const SHIP_OFFICE = { x: 64.45, z: 3.95, hw: 1.25, hd: 0.8 }; // 정면이 남쪽 +z
 export const SLIP = { x0: 66.6, x1: 74.2, z0: 4.0, z1: 7.2 }; // 비탈길 (동쪽 끝이 물에 잠긴다)
 export const shipDoor = () => ({ x: SHIP_OFFICE.x, z: SHIP_OFFICE.z + SHIP_OFFICE.hd + 1.0 });
+// 새 배 나루 (배 만드는 사람만 하는 일 '새 배', 2026-12-27): 널길(isles.js HARBOR.dock) 남쪽 물에 두 줄로 세 척씩, 뱃머리가 동쪽 (js/boatpier.js)
+export const BOAT_DOCK = { n: 6 };
+export const dockSpot = (i) => ({ x: 70.2 + (i % 3) * 2.8 + (i > 2 ? 1.3 : 0), z: i > 2 ? 12.95 : 10.3 });
+export const dockDoor = () => ({ x: 69.6, z: 8.85 });
 // 수출할 새 배를 짓는 자리 (2026-12-08): 비탈길 위 받침. 일하는 곳은 비탈길 서쪽 끝 마당
 export const NEW_SHIP = { x: SLIP.x0 + 2.6, z: (SLIP.z0 + SLIP.z1) / 2, door: { x: SLIP.x0 - 0.75, z: (YARD.z0 + YARD.z1) / 2 } };
 

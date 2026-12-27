@@ -302,7 +302,7 @@ export function buildFirmsIsle(v, { signMesh } = {}) {
       const k = Math.max(1, Math.round((bx - ax) / 1.4));
       for (let i = 0; i <= k; i++) deck.add(box(0.12, 0.9, 0.12, dark, ax + ((bx - ax) * i) / k, TOP + 0.42, z));
     };
-    rail(x0 + 0.3, x1, YARD.z1 - 0.06);
+    rail(x0 + 0.3, HARBOR.dock.x0, YARD.z1 - 0.06); // 동쪽 끝은 새 배 나루로 가는 길 (2026-12-27)
     // 비탈길: 레일 둘이 동쪽으로 내려가 물에 잠긴다, 받침목
     const sl = SLIP, len = sl.x1 - sl.x0, drop = 1.1, ang = Math.atan2(drop, len);
     const ramp = new THREE.Group();

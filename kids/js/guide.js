@@ -12,7 +12,7 @@ import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from 
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
 import { BIRD_TREE, lightDoor, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
-import { CAR, carDoor, lotDoor, roadDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
+import { CAR, carDoor, lotDoor, roadDoor, dockDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { MILL, BAKERY } from './food-data.js';
 import { TRACK, trackLocal, toWorld as raceWorld, BOOTH as RC_BOOTH, BOARD as RC_BOARD } from './raceisle.js';
 import { PLAZA as RC_PLAZA } from './racetrack.js';
@@ -372,6 +372,9 @@ export function createGuide(o) {
       go: { t: 'door', id: 'craft' } });
     // 직업마다 그 직업만 하는 일 (2026-12-27)
     const JW = F.jobwork || [];
+    if (JW.includes('ship')) { const L = dockDoor(); add({ id: 'boat_dock', isle: 'main', cat: 'town', icon: '⛵', name: '새 배 나루', label: '새 배 나루', short: '배 만드는 사람이 지은 배 구경하기', x: L.x, z: L.z, lbl: 's',
+      lines: ['무역 항구 잔교 끝, 진숲 조선소 마당에서 동쪽으로 뻗은 널길이에요. 직업이 배 만드는 사람인 친구가 하루에 한 척씩 배를 지어 띄워요.', '물이 새는 틈을 뱃밥으로 메우고, 짐을 양쪽에 고르게 놓고, 배 옆에 그은 줄까지만 잠기게 짐을 실어요. 배와 돛 색도 골라요.', '누구나 하루에 한 번 배에 손을 흔들 수 있어요. 배를 지은 친구는 열매 1개를 받아요.'],
+      go: { t: 'door', id: 'boat_dock' }, goText: '구경하러 가기' }); }
     if (JW.includes('build')) { const L = roadDoor(); add({ id: 'pattern_road', isle: 'main', cat: 'town', icon: '🧱', name: '무늬 길', label: '무늬 길', short: '길 닦는 사람이 깐 길 밟아 보기', x: L.x, z: L.z, lbl: 's',
       lines: ['진숲 건설 사무실 앞 풀밭에 있는 길이에요. 직업이 길 닦는 사람인 친구가 하루에 한 칸씩 깔아요.', '수평기 방울을 보며 모래를 판판하게 고르고, 크기가 다른 돌을 빈틈없이 끼우고, 내가 그린 무늬로 돌을 놓아 다짐기로 다져요. 한 칸을 칠하면 거울처럼 네 곳이 함께 칠해져요.', '누구나 하루에 한 번 무늬를 밟으며 뛸 수 있어요. 길을 깐 친구는 열매 1개를 받아요.'],
       go: { t: 'door', id: 'pattern_road' }, goText: '구경하러 가기' }); }
@@ -619,6 +622,7 @@ export function createGuide(o) {
       g.append(sv('rect', { x: -CAR.hw, y: -CAR.hd, width: CAR.hw * 2, height: CAR.hd * 2, rx: 0.3, transform: `translate(${n2(CAR.x)} ${n2(CAR.z)}) rotate(${n2((-CAR.rot * 180) / Math.PI)})`, fill: '#EEF1F4', stroke: '#D9483B', 'stroke-width': 0.35 }));
       g.append(sv('rect', { x: n2(BUILD_YARD.x0), y: n2(BUILD_YARD.z0), width: n2(BUILD_YARD.x1 - BUILD_YARD.x0), height: n2(BUILD_YARD.z1 - BUILD_YARD.z0), rx: 0.4, fill: '#D9BF8C' }));
       g.append(sv('rect', { x: n2(BUILD.x - BUILD.hw), y: n2(BUILD.z - BUILD.hd), width: BUILD.hw * 2, height: BUILD.hd * 2, rx: 0.3, fill: '#F7E7B4', stroke: '#E2A23A', 'stroke-width': 0.35 }));
+      g.append(sv('rect', { x: HARBOR.dock.x0, y: HARBOR.dock.z0, width: n2(HARBOR.dock.x1 - HARBOR.dock.x0), height: n2(HARBOR.dock.z1 - HARBOR.dock.z0), fill: '#C99862' }));
       g.append(sv('rect', { x: SHIPYARD.x0, y: SHIPYARD.z0, width: SLIP.x0 - SHIPYARD.x0, height: SHIPYARD.z1 - SHIPYARD.z0, fill: '#B07F4E' }));
       g.append(sv('rect', { x: SLIP.x0, y: SHIPYARD.z0, width: SHIPYARD.x1 - SLIP.x0, height: SHIPYARD.z1 - SHIPYARD.z0, fill: '#2F5F8A', rx: 0.3 }));
     }

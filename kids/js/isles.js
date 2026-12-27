@@ -218,17 +218,19 @@ export const HARBOR = {
   head: { x0: 58.2, x1: 62.8, z0: 3.4, z1: 7.8 },
   ship: { x: 64.0, z: 10.9, len: 8.6, beam: 2.7, plank: 61.3 },
   door: { x: 37.6, z: 5.6 }, // 항구 가게 앞 (누르면 무역 항구 창)
+  dock: { x0: 64.9, x1: 78.2, z0: 7.95, z1: 9.4 }, // 2026-12-27 새 배 나루: 조선소 마당 남쪽에서 동쪽으로 뻗은 널길 (배 만드는 사람이 지은 배를 댄다, js/boatpier.js)
+  craft: { x0: 68.7, x1: 78.4, z0: 9.4, z1: 14.1 }, // 지은 배가 떠 있는 물
   yard: { x0: 62.8, x1: 74.2, z0: 3.0, z1: 8.0 }, // 2026-12-08 진숲 조선소 수리 부두 (끝 마당 동쪽, 동쪽 절반은 배를 끌어 올리는 비탈길)
 };
 const inR = (r, x, z, m) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m;
 export function onHarbor(x, z, m = 0) {
   const H = HARBOR;
-  return inR(H.quay, x, z, m) || inR(H.head, x, z, m) || inR(H.yard, x, z, m) || (x >= H.pier.x0 - m && x <= H.pier.x1 + m && Math.abs(z - H.pier.z) <= H.pier.hw + m);
+  return inR(H.quay, x, z, m) || inR(H.head, x, z, m) || inR(H.yard, x, z, m) || inR(H.dock, x, z, m) || (x >= H.pier.x0 - m && x <= H.pier.x1 + m && Math.abs(z - H.pier.z) <= H.pier.hw + m);
 }
 // 배(바다 낚시 배)가 지나갈 수 없는 항구 자리: 잔교, 끝 마당, 대어 놓은 배
 export function harborBlock(x, z, m = 0) {
   const S = HARBOR.ship;
-  return onHarbor(x, z, m) || (Math.abs(x - S.x) <= S.len / 2 + m && Math.abs(z - S.z) <= S.beam / 2 + m);
+  return onHarbor(x, z, m) || inR(HARBOR.craft, x, z, m) || (Math.abs(x - S.x) <= S.len / 2 + m && Math.abs(z - S.z) <= S.beam / 2 + m);
 }
 function clampRect(r, p) { return [Math.max(r.x0, Math.min(r.x1, p.x)), Math.max(r.z0, Math.min(r.z1, p.z))]; }
 
@@ -381,7 +383,7 @@ export function clampWalk(p) {
   {
     const H = HARBOR, pr = { x0: H.pier.x0, x1: H.pier.x1, z0: H.pier.z - H.pier.hw, z1: H.pier.z + H.pier.hw };
     const cf = { x0: CAFE.x0 + 0.25, x1: CAFE.x1 - 0.25, z0: CAFE.z0 + 0.25, z1: CAFE.z1 - 0.25 };
-    for (const r of [H.quay, H.head, H.yard, pr, cf]) {
+    for (const r of [H.quay, H.head, H.yard, H.dock, pr, cf]) {
       const [qx, qz] = clampRect(r, p);
       const e = Math.hypot(p.x - qx, p.z - qz);
       if (e < bd) { bd = e; bx = qx; bz = qz; }

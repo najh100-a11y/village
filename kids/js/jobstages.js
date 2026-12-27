@@ -10,6 +10,7 @@ import { FRACTIONS } from './oil-data.js';
 import { weigh, shape, deco } from './bakestudio.js';
 import { ruler, joint, paint } from './woodstudio.js';
 import { conduct, circuit, bulbs, lightpaint } from './lightstudio.js';
+import { leak, trim, loadline, boatpaint } from './boatstudio.js';
 import { level, lay, pathpaint, tamp } from './pathstudio.js';
 import { clinic, nuts, wash, carpaint } from './garagestudio.js';
 import { BREADS, ovenSvg, svgBox } from './baker-data.js';
@@ -110,6 +111,12 @@ export const STAGES = {
     { engine: 'level', name: '수평 맞추기', n: 3 },
     { engine: 'lay', name: '돌 끼워 맞추기', cols: 5, rows: 4 },
     { engine: 'chain', name: '고르고 끼우고 다지기', parts: [{ engine: 'level', n: 2 }, { engine: 'lay', cols: 6, rows: 4 }, { engine: 'tamp', item: 'brick' }] },
+  ],
+  // 직업학교 배 만드는 사람 수업 (2026-12-27): 틈을 메우고, 균형을 맞추고, 알맞게 싣는다
+  shipwright: [
+    { engine: 'leak', name: '틈 메우기', n: 8 },
+    { engine: 'trim', name: '짐 균형 맞추기', n: 2 },
+    { engine: 'chain', name: '메우고 맞추고 싣기', parts: [{ engine: 'leak', n: 6 }, { engine: 'trim', n: 1, hard: true }, { engine: 'loadline', n: 2 }] },
   ],
   // 진숲 정유 (2026-12-25): 배에서 원유를 옮기고, 데워서 나누고, 기름차에 싣는다. 나누는 차례는 끓는 온도가 낮은 것부터 (oil-data.js FRACTIONS)
   refine: [
@@ -422,7 +429,7 @@ function chain(d, win) {
   next();
   return { els: [box], stop: () => { if (g) g.stop(); } };
 }
-const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, clinic, nuts, wash, carpaint, conduct, circuit, bulbs, lightpaint, level, lay, pathpaint, tamp, chain };
+const ENGINE = { timing, order, hold, wipe, taps, weigh, shape, deco, ruler, joint, paint, clinic, nuts, wash, carpaint, conduct, circuit, bulbs, lightpaint, level, lay, pathpaint, tamp, leak, trim, loadline, boatpaint, chain };
 // 놀이 하나만 빌려 쓸 때 (내 가게 물건 만들기 js/store.js): { els, stop }
 export const miniGame = (d, win) => ENGINE[d.engine](d, win);
 

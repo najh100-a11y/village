@@ -1398,6 +1398,14 @@ Supabase 무료 요금제의 실시간 한도는 동시 접속 200명, 초당 �
 - 모래를 판판하게 깔고 틈을 조금 두어 돌을 놓은 뒤 판 다짐기로 두 번 넘게 다지고 마른 모래를 쓸어 넣는 차례는 아이오와 주립대학교 농촌지도소의 블록 깔기 안내에서, 수평기 방울이 높은 쪽으로 간다는 말은 위키백과 영문판 Spirit level과 The Tool Trunk에서 확인했다.
 - 직업학교 길 닦는 사람 수업도 바꾸었다(`STAGES.paver`). 패인 곳을 메우는 일(`pave`)은 그대로다.
 
+### 배 만드는 사람: 새 배와 새 배 나루
+
+- 조선소 마당 남쪽에서 동쪽으로 널길을 내고 '새 배 나루'라고 불렀다(`js/boatpier.js`, 널길은 `js/isles.js` HARBOR.dock, 자리는 `js/firms-data.js` BOAT_DOCK, 문 id `boat_dock`). 두 줄로 여섯 척이 물결에 흔들리며 떠 있고, 바다 낚시 배는 이 물을 비켜 간다(HARBOR.craft). 창에는 시편 107편 30절(개역한글)을 적었다.
+- 배 아홉 척은 옆에서 본 부품 목록으로 적어 두고(`js/boats-data.js` BOATS) 창의 그림과 3D가 함께 쓴다. 배 색 여섯, 돛과 지붕 색 여섯을 고른다.
+- 놀이(`js/boatstudio.js`): 물이 새는 틈에 뱃밥 끼우고 물 퍼내기, 짐을 양쪽에 고르게 놓아 배 세우기, 배 옆에 그은 줄까지만 잠기게 짐 싣기, 색 고르기. 균형 문제는 맞는 놓기를 먼저 정한 뒤 짐을 걷어 내므로 언제나 풀린다. 물이 차도 배가 가라앉지는 않는다.
+- 뱃밥은 WordReference 영한사전(oakum), 무거운 쪽을 받침점에 더 가까이 놓아야 수평이 잡힌다는 말은 비상교육 4학년 과학 요점, 만재흘수선은 미국 해양대기청(NOAA), 쇄빙선은 정책브리핑, 예인선은 International Marine에서 확인했다.
+- 직업학교 배 만드는 사람 수업도 바꾸었다(`STAGES.shipwright`). 조선소에서 배를 고치고 수출할 배를 짓는 일(`shipbuild`)은 그대로다.
+
 ## 사용한 것
 
 - three.js r160 (`js/three.module.min.js`, MIT). 모델 불러오기에 같은 판의 `GLTFLoader.js`, `BufferGeometryUtils.js`(examples/jsm, MIT)를 쓰고, three를 가리키는 줄만 바꿨다.
