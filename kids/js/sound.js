@@ -173,7 +173,33 @@ function applyRain() {
     setTimeout(() => { try { src.stop(); } catch (e) { /* 이미 멈춤 */ } }, 2500);
   }
 }
-document.addEventListener('visibilitychange', () => { applyRain(); applySea(); });
+document.addEventListener('visibilitychange', () => { applyRain(); applySea(); applySurf(); });
+
+// ---------- 파도 소리: 부서지는 파도에 가까울수록 크게 쏴아, 통 속에서는 먹먹하게 울린다 (2026-12-27, 여기서 만든 잡음) ----------
+let surfSrc = null, surfGain = null, surfLp = null, surfLevel = 0, surfTube = 0;
+export function setSurfAmb(level, tube = 0) { surfLevel = Math.max(0, Math.min(1, level || 0)); surfTube = tube ? 1 : 0; applySurf(); }
+function applySurf() {
+  const want = sfxOn() && surfLevel > 0 && !document.hidden ? surfLevel * 0.11 : 0;
+  if (!want && !surfSrc) return;
+  const c = ac;
+  if (!c || c.state !== 'running') return;
+  if (!surfSrc && want) {
+    // 5초짜리 거친 잡음: 낮은 우르릉과 높은 쏴아를 섞고 천천히 일렁이게 한다. 앞뒤를 섞어 이어 붙인다
+    const n = c.sampleRate * 5, d = new Float32Array(n), fade = Math.floor(c.sampleRate * 0.6), buf = c.createBuffer(1, n - fade, c.sampleRate), out = buf.getChannelData(0);
+    let a = 0, b = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; a = a * 0.985 + w * 0.015; b = b * 0.7 + w * 0.3; d[i] = a * 9 + b * 0.55; }
+    for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + d[n - fade + i] * (1 - k); }
+    for (let i = 0; i < n - fade; i++) out[i] = d[i] * (0.78 + 0.22 * Math.sin((i / (n - fade)) * Math.PI * 2 * 3));
+    surfSrc = c.createBufferSource(); surfSrc.buffer = buf; surfSrc.loop = true;
+    surfLp = c.createBiquadFilter(); surfLp.type = 'lowpass'; surfLp.Q.value = 0.8; surfLp.frequency.value = 900;
+    surfGain = c.createGain(); surfGain.gain.value = 0.0001;
+    surfSrc.connect(surfLp); surfLp.connect(surfGain); surfGain.connect(master); surfSrc.start();
+  }
+  const t = c.currentTime;
+  surfGain.gain.cancelScheduledValues(t); surfGain.gain.setTargetAtTime(Math.max(0.0001, want * (surfTube ? 1.25 : 1)), t, 0.35);
+  surfLp.frequency.cancelScheduledValues(t); surfLp.frequency.setTargetAtTime(surfTube ? 420 : 700 + surfLevel * 2600, t, 0.25);
+  if (!want) { const src = surfSrc; surfSrc = null; setTimeout(() => { try { src.stop(); } catch (e) { /* 이미 멈춤 */ } }, 1500); }
+}
 
 // ---------- 바닷속 소리: 거북을 타고 잠수하면 잔잔하게 웅웅거리는 물소리 (2026-12-10, 녹음이 아니라 여기서 만든 잡음) ----------
 // 낮은 소리는 휴대폰 스피커에서 잘 안 들려서 300~700Hz 쪽을 조금 남기고, 천천히 커졌다 작아진다.

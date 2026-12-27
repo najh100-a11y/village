@@ -11,6 +11,7 @@ import { balloonDoor, OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RA
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
+import { surfDoor, SURF_SHOP, SURF_SCORE } from './surfbeach.js';
 import { BIRD_TREE, lightDoor, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { CAR, carDoor, lotDoor, roadDoor, dockDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { MILL, BAKERY } from './food-data.js';
@@ -53,7 +54,7 @@ const VIEWS = [
   { id: 'field', name: '마을 들판과 일터', tab: '들판', box: [-102, -66, 74, 74], r: 2.2 }, // 2026-12-08 일터(목공소, 전력)까지
   { id: 'air', name: '진숲 비행장', tab: '비행장', box: [-88.5, -114, 58, 58], r: 1.9 },
   { id: 'hill', name: '진숲 언덕과 체육관', tab: '언덕', box: [6, -133, 58, 58], r: 1.9 },
-  ...OUT_ISLES.map((o) => ({ id: o.id, name: o.name, tab: o.name.replace('진숲 ', ''), box: [o.x - o.r - 7 + (o.box ? 6 : 0), o.z - o.r - 8 + (o.box ? 7 : 0), (o.r + 7 - (o.box ? 6 : 0)) * 2, (o.r + 7 - (o.box ? 6 : 0)) * 2], r: o.box ? 1.9 : 1.6, out: true })), // 문으로만 가는 섬 (2026-12-25)
+  ...OUT_ISLES.map((o) => ({ id: o.id, name: o.name, tab: o.name.replace('진숲 ', ''), box: [o.x - o.r - 7 + (o.box ? 6 : 0), o.z - o.r - 8 + (o.box ? 7 : 0), (o.r + 7 - (o.box ? 6 : 0)) * 2, (o.r + 7 - (o.box ? 6 : 0)) * 2], r: o.box ? n2((o.r + 1) * 0.056) : 1.6, out: true })), // 문으로만 가는 섬 (2026-12-25)
   { id: 'all', name: '전체', tab: '전체', box: [-110, -128, 243, 226], r: 5.2 },
 ];
 // '으로'와 '로' (받침이 없거나 ㄹ이면 '로'): 마을로, 공원으로
@@ -238,6 +239,16 @@ export function createGuide(o) {
     if (F.turtle) add({ id: 'turtle_beach', isle: 'pool', cat: 'play', icon: '🐢', name: '바다거북 나루', label: '바다거북', short: '거북 타고 바다 헤엄치기', x: n2(TURTLE_SPOT.x), z: n2(TURTLE_SPOT.z), lbl: 'e', lock: true, need: 'turtle',
       lines: ["푸른바다거북 친구가 있으면 등에 타고 마을 둘레 바다를 헤엄쳐요. 바다거북은 열매 상점 '특별한 친구' 칸에 있어요.", '잠수하면 산호, 잘피, 해파리, 물고기 떼, 불가사리, 문어, 해마를 만나고, 물 위에서는 돌고래를 만나요. 바다 쓰레기도 주워요.'],
       go: { t: 'door', id: 'turtle_beach' } });
+    // 진숲 서핑 해변 (2026-12-27): 문으로만 가는 섬. 북쪽 바다에서 파도를 탄다
+    if (F.surf) {
+      const at = (id) => { const q = surfDoor(id); return { x: n2(q.x), z: n2(q.z) }; };
+      add({ id: 'surf_go', isle: 'surf', cat: 'play', icon: '🏄', name: '파도 타는 바다', label: '파도타기', short: '서핑보드로 파도 타기', ...at('surf_go'), lbl: 'n', lock: true, need: 'surf',
+        lines: ['바다에 앉아 다가오는 파도를 고르고, 빠르게 저어 파도를 잡은 뒤 벌떡 일어서요. 큰 파도는 끝이 말려 통이 돼요.', '파도 하나마다 10점 만점으로 점수를 받아요. 스펀지 보드는 그냥 빌려 타요.'], go: { t: 'door', id: 'surf_go' } });
+      add({ id: 'surf_shop', isle: 'surf', cat: 'town', icon: '🛒', name: '진숲 서핑 가게', label: '서핑 가게', short: '서핑보드 사고 꾸미기', ...at('surf_shop'), lbl: 's',
+        lines: ['펀보드, 롱보드, 피시 보드, 숏보드를 팔아요. 색 여덟 가지와 무늬 여섯 가지에서 골라요.', '한 번 사면 언제든 값 없이 타고, 색과 무늬도 다시 바꿀 수 있어요.'], go: { t: 'door', id: 'surf_shop' } });
+      add({ id: 'surf_board', isle: 'surf', cat: 'town', icon: '🏆', name: '파도 기록판', label: '기록판', short: '이번 주 최고의 파도와 배지', ...at('surf_board'), lbl: 's',
+        lines: ['친구마다 가장 높은 점수를 받은 파도가 하나씩 올라가요. 내 서핑 배지도 여기서 봐요.'], go: { t: 'door', id: 'surf_board' } });
+    }
     add({ id: 'ark', isle: 'pool', cat: 'play', icon: '🌈', name: '노아의 방주 짝 맞추기', label: '노아의 방주', short: '동물 카드 짝 맞추기', x: ARK.x, z: ARK.z, lbl: 'n', lock: true, need: 'ark',
       lines: ['탁자 위 동물 카드를 두 장씩 뒤집어 같은 동물 짝을 찾아요. 동물들이 둘씩 방주에 들어간 이야기(창세기 7장)에서 따왔어요.',
         '혼자 하면 쉬움(12장), 보통(16장), 어려움(20장)을 고르고, 친구와 하면 20장으로 번갈아 뒤집어요.',
@@ -488,6 +499,10 @@ export function createGuide(o) {
       for (const t of [...CRUDE_TANKS.map((k) => [k, '#3B3B42']), ...FUEL_TANKS.map((k) => [k, k.col])]) g.append(sv('circle', { cx: q.x + t[0].x, cy: q.z + t[0].z, r: t[0].r, fill: '#F4F1EA', stroke: t[1], 'stroke-width': 0.5 }));
       for (const t of TOWERS) g.append(sv('circle', { cx: q.x + t.x, cy: q.z + t.z, r: 1.3, fill: '#F0A23C', stroke: '#fff', 'stroke-width': 0.3 }));
       g.append(R(OIL_OFFICE.x - OIL_OFFICE.hw, OIL_OFFICE.z - OIL_OFFICE.hd, OIL_OFFICE.hw * 2, OIL_OFFICE.hd * 2, '#FFF6E4', { rx: 0.3, stroke: '#F08A3C', 'stroke-width': 0.35 }), R(RACK.x - RACK.hw, RACK.z - RACK.hd, RACK.hw * 2, RACK.hd * 2, '#F08A3C', { rx: 0.3, stroke: B, 'stroke-width': 0.2 }));
+    }
+    if (q.id === 'surf') { // 진숲 서핑 해변: 북쪽 모래밭과 밀려오는 파도, 가게와 기록판
+      g.append(R(-44, -20.5, 88, 8.5, '#F3E2B4', { rx: 3 }), R(-1.4, -13, 2.8, 20, '#D8B27C'), R(SURF_SHOP.x - SURF_SHOP.hw, SURF_SHOP.z - SURF_SHOP.hd, SURF_SHOP.hw * 2, SURF_SHOP.hd * 2, '#F28C5A', { rx: 0.4, stroke: '#fff', 'stroke-width': 0.4 }), R(SURF_SCORE.x - 2.4, SURF_SCORE.z - 0.5, 4.8, 1, '#0F4C75'));
+      for (const [i, w] of [[0, 34], [1, 28], [2, 20]]) g.append(sv('path', { d: `M${q.x - w} ${q.z - 24 - i * 5} q${w / 4} -3 ${w / 2} 0 t${w / 2} 0 t${w / 2} 0 t${w / 2} 0`, fill: 'none', stroke: '#fff', 'stroke-width': 1.1, 'stroke-linecap': 'round', opacity: 0.9 - i * 0.2 }));
     }
     g.append(R(-1.4, q.gate.z - q.z - 1.8, 2.8, 5, '#E3D3AE'));
     return g;
@@ -988,6 +1003,7 @@ export function createGuide(o) {
       ['진숲 언덕과 체육관 (북북동쪽 큰길)', (s) => s.isle === 'hill'],
       ['진숲 장터 (둘레 길 남동쪽 문으로)', (s) => s.isle === 'market'],
       ['진숲 정유소 (둘레 길 동쪽, 무역 항구 옆 문으로)', (s) => s.isle === 'oil'],
+      ['진숲 서핑 해변 (둘레 길 남쪽, 장터 옆 문으로)', (s) => s.isle === 'surf'],
     ];
     const row = (sp) => {
       const st = status(sp, c);

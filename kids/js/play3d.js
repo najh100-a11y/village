@@ -21,6 +21,7 @@ import { createLongRope } from './longrope.js';
 import { createRace } from './race.js';
 import { createFlight } from './flight.js';
 import { createSwim } from './turtle.js';
+import { createSurf } from './surf.js';
 import { createDungeon } from './dungeon.js';
 import { SEA_Y, SEA_SPOTS, MOOR, BOARD, BOAT_FACE, HARBOR, seatOf, seaRoute, seaBlock, shoreGap, nearSchool } from './sea.js';
 import { onPier, PIER } from './isles.js';
@@ -661,6 +662,9 @@ export function createPlay3D(ctx) {
     // 바다거북을 탄 친구: 친구 거북 등에 앉혀 보낸 자리대로 헤엄친다
     if (act !== 'turtle') swim.undecorate(r);
     if (act === 'turtle') { swim.decorate(r); return; }
+    // 파도를 타는 친구: 친구 서핑보드에 태워 보낸 자리대로 움직인다
+    if (act !== 'surf') surf.undecorate(r);
+    if (act === 'surf') { surf.decorate(r); return; }
     const av = r.av;
     // 줄넘기하는 친구: 그 자리에서 줄을 돌리며 폴짝폴짝 뛴다
     const jrStyle = ROPE_IDS[r.actSeat] || 'basic'; // 친구가 고른 줄 (자리 번호가 줄 차례)
@@ -3397,6 +3401,7 @@ export function createPlay3D(ctx) {
   const flight = createFlight({ v, ui, begin, stopAll, toast, setActivity, sendNet: ctx.sendNet });
   // 바다거북 타고 바다 헤엄치기 (2026-12-08)
   const swim = createSwim({ v, ui, begin, stopAll, toast, setActivity, sendNet: ctx.sendNet });
+  const surf = createSurf({ v, ui, begin, stopAll, setActivity, sendNet: ctx.sendNet }); // 진숲 서핑 해변 (2026-12-27)
   // 진숲 언덕 말씀 계단과 진숲 체육관 (2026-12-22)
   const hillCtx = { v, ui, begin, stopAll, portrait, live, onCelebrate, toast, rpc, getToken, lost, features: () => (ctx.features ? ctx.features() : {}), setFruits: ctx.setFruits || null, myId: () => (ctx.myId ? ctx.myId() : null) };
   const steps = createSteps(hillCtx), gym = createGym(hillCtx);
@@ -3483,7 +3488,7 @@ export function createPlay3D(ctx) {
     get boardState() { return cur && cur.id === 'bgame' && cur.game.state ? cur.game.state() : null; },
     ride: rides.ride,
     fishing, seaFishing, omokMenu, omok, omokWatch, cookMenu, cook, cookFree, easel, artSaved,
-    skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, race, flight, swim, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
+    skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, race, flight, swim, surf, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
     observe(id, st) { if (watchUpdate) watchUpdate(id, st); },
     steps, gym,
     stop: stopAll, decorateRemote,

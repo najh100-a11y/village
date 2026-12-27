@@ -48,6 +48,7 @@ import { JOB_ICON } from './career-data.js';
 import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
 import { buildSwimBeach, swimBeachPoints } from './swimbeach.js';
+import { buildSurfBeach, surfRoadPoints } from './surfbeach.js';
 import { CUP_SEC } from './cafe-data.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
@@ -535,6 +536,7 @@ export class Village {
     buildOutIsles(this); // 문으로만 가는 섬의 땅과 바다 (북쪽 먼바다, 2026-12-25)
     this.oilIsle = buildOilIsle(this, { signMesh }); // 진숲 정유소 섬과 둘레 길 가 진숲 주유소 (2026-12-25)
     this.storeIsle = buildStoreIsle(this, { signMesh }); // 진숲 장터 섬: 아이들이 투자해 차리는 가게 (2026-12-25)
+    this.surfBeach = buildSurfBeach(this, { signMesh }); // 진숲 서핑 해변 섬: 서핑 가게, 파도 기록판, 파도 타러 가는 곳 (2026-12-27)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
@@ -788,7 +790,7 @@ export class Village {
     sand.position.y = -0.95;
     sand.receiveShadow = true;
     this.scene.add(sand);
-    const sea = new THREE.Mesh(new THREE.CircleGeometry(420, 72), toon("#5FC3E6"));
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(560, 84), toon("#5FC3E6"));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(WORLD_CENTER.x, -1.15, WORLD_CENTER.z);
     this.scene.add(sea);
@@ -5250,6 +5252,7 @@ export class Village {
     for (const [x, z] of swimBeachPoints()) add(x, z); // 진숲 해수욕장
     for (const [x, z] of oilRoadPoints()) add(x, z); // 진숲 정유소 섬과 주유소 (2026-12-25)
     for (const [x, z] of storeRoadPoints()) add(x, z); // 진숲 장터 섬
+    for (const [x, z] of surfRoadPoints()) add(x, z); // 진숲 서핑 해변 섬
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;

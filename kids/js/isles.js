@@ -66,6 +66,7 @@ const outIsle = (o) => ({ ...o, out: true, I: { x: o.x, z: o.z, r: o.r, walk: o.
 export const OUT_ISLES = [
   outIsle({ id: 'oil', name: '진숲 정유소', x: -70, z: -285, r: 20, seed: 37, town: 350, map: { x: 108, z: 22 } }),
   outIsle({ id: 'market', name: '진숲 장터', x: 70, z: -285, r: 33, box: [28, 27, 10], seed: 41, town: 52, map: { x: 103, z: 72, k: 0.62 } }), // 아이들이 투자해 가게를 차리는 곳
+  outIsle({ id: 'surf', name: '진숲 서핑 해변', x: 190, z: -262, r: 48, box: [46, 13, 8], n: 260, seed: 43, town: 72, map: { x: -80, z: 78, k: 0.5 } }), // 파도타기 (2026-12-27, js/surf.js). 북쪽 바닷가로 파도가 온다
 ];
 export const OUT_Z = -230; // 이보다 북쪽은 따로 떨어진 섬의 바다
 export const outById = (id) => OUT_ISLES.find((d) => d.id === id);
@@ -309,10 +310,16 @@ export const onSwimBeach = (x, z, m = 0) => { if (beachD(x, z) > SWIMBEACH.r + m
 export function beachSlopeY(F) { return F <= 0 ? 0 : F <= 5 ? -0.19 * F : Math.max(-2.15, -0.95 - (F - 5) * 0.48); }
 // 헤엄치는 바다인지 (m만큼 안쪽)
 export const inSwimSea = (x, z, m = 0.25) => beachD(x, z) < SWIMBEACH.r + 0.3 && landF(x, z) > SWIMBEACH.swim + m - 0.25;
+// ---------- 진숲 서핑 해변의 북쪽 모래밭 (2026-12-27) ----------
+// 풀밭 끝에서 물가까지 모래가 내려간다. 파도가 발목을 적시는 곳(out)까지만 걸어 들어가고, 그 너머는 보드를 타고 나간다
+export const SURF_SAND = { hw: 39, edge: 5, out: 5.2 };
+const SF = outById('surf');
+export const onSurfBeach = (x, z, m = 0) => { if (z > SF.z - 6 || Math.abs(x - SF.x) > SURF_SAND.hw + m) return false; const f = outF(SF, x, z); return f > -WALK_IN && f <= SURF_SAND.out + m; };
 // 서 있는 땅 높이 (갯벌 펄 위면 펄 높이, 진숲 언덕에서는 언덕 높이, 그 밖은 0)
 export function groundY(x, z) {
   if (z < HILL.z + 16 && z > HILL.z - 16 && x > HILL.x - 16 && x < HILL.x + 16) return hillY(x, z);
   if (x > 20 && beachD(x, z) <= SWIMBEACH.r + 0.3) return beachSlopeY(landF(x, z));
+  if (z < OUT_Z) return onSurfBeach(x, z, 0.4) ? beachSlopeY(outF(SF, x, z)) : 0;
   if (z < FLAT.z0 || z > FLAT.z1 || x > -55 || onCafe(x, z)) return 0;
   const F = landF(x, z);
   if (F <= 0) return 0;
@@ -327,7 +334,7 @@ export function flatBlock(x, z, m = 0) {
 
 // 어느 구역에 있는지 ('main'은 시내와 그 밖의 땅)
 export function regionOf(x, z) {
-  if (z < OUT_Z) { for (const o of OUT_ISLES) if (Math.hypot(x - o.x, z - o.z) <= o.r + 8) return o.id; return 'main'; }
+  if (z < OUT_Z) { for (const o of OUT_ISLES) if (Math.hypot(x - o.x, z - o.z) <= o.r + 8) return o.id; return x > SF.x - 130 && z < SF.z ? 'surf' : 'main'; } // 파도를 타러 나간 바다도 서핑 해변이다
   for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
   if (onJetty(x, z, 0.3)) return 'pool';
   if (beachD(x, z) <= SWIMBEACH.r + 1) return 'pool'; // 진숲 해수욕장은 바닷가 마을 옆
@@ -337,7 +344,7 @@ export function regionOf(x, z) {
 // 예전에는 섬 사이를 다리 끝을 거쳐 갔다. 지금은 한 땅이라 거쳐 갈 곳이 없다
 export function route() { return []; }
 // 걸을 수 있는 곳인지 (땅 안쪽, 나루터 둘)
-export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z) || onCafe(x, z, -0.25) || (TIDE.open && onFlat(x, z)) || onSwimBeach(x, z);
+export const walkable = (x, z) => landF(x, z) <= -WALK_IN || onPier(x, z) || onJetty(x, z) || onHarbor(x, z) || onCafe(x, z, -0.25) || (TIDE.open && onFlat(x, z)) || onSwimBeach(x, z) || (z < OUT_Z && onSurfBeach(x, z));
 // p(x, z)를 걸을 수 있는 가장 가까운 곳으로 옮긴다
 export function clampWalk(p) {
   if (walkable(p.x, p.z)) return p;
@@ -363,6 +370,12 @@ export function clampWalk(p) {
       x -= (gx / gl) * (f + 0.01); z -= (gz / gl) * (f + 0.01);
     }
     if (onFlat(x, z)) { const e = Math.hypot(p.x - x, p.z - z); if (e < bd) { bd = e; bx = x; bz = z; } }
+  }
+  // 서핑 해변: 물가 쪽으로 너무 나가면 거슬러 들어온다
+  if (p.z < SF.z - 6 && Math.abs(p.x - SF.x) < SF.r + 12) {
+    let x = SF.x + Math.max(-SURF_SAND.hw + 0.02, Math.min(SURF_SAND.hw - 0.02, p.x - SF.x)), z = p.z;
+    for (let it = 0; it < 6; it++) { const f = outF(SF, x, z) - (SURF_SAND.out - 0.03); if (f <= 0) break; z += f; }
+    if (onSurfBeach(x, z)) { const e = Math.hypot(p.x - x, p.z - z); if (e < bd) { bd = e; bx = x; bz = z; } }
   }
   // 해수욕장: 부표 줄 안으로
   {

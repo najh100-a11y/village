@@ -519,7 +519,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { tongdok: true, career: true, baker: true, jobwork: Object.keys(JOBWORK), dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
+  kids_features() { return { tongdok: true, career: true, baker: true, jobwork: Object.keys(JOBWORK), dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, surf: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -2703,6 +2703,69 @@ export class DemoBackend {
     if (p_minutes != null) v.air_minutes = p_minutes;
     if (p_open != null) v.air_open = !!p_open;
     return this.kids_t_air({ p_token });
+  }
+  // ---------- 진숲 서핑 해변 (서버 sql/2026-12-27-surf.sql와 같다) ----------
+  surfPrices() { return { fun: 60, long: 90, fish: 110, short: 140 }; }
+  surfDb() {
+    const now = Date.now();
+    // 체험판에서 기록판이 비어 보이지 않게 친구 기록 둘
+    return this.db.surf || (this.db.surf = { boards: [{ child: 'c2', board: 'fish', color: 2, deck: 2, paid: 110, at: now - 9e6 }], badges: [{ child: 'c2', badge: 'first', at: now - 9e6 }],
+      rides: [{ child: 'c2', board: 'fish', size: 'm', secs: 13.2, score: 68, easy: false, at: now - 8e6 }, { child: 'c3', board: 'sponge', size: 's', secs: 9.4, score: 41, easy: true, at: now - 7e6 }] });
+  }
+  surfBoard(from) {
+    const best = new Map();
+    for (const r of this.surfDb().rides) if (!from || r.at >= from) { const b = best.get(r.child); if (!b || r.score > b.score) best.set(r.child, r); }
+    return [...best.values()].sort((p, q) => q.score - p.score || p.at - q.at).slice(0, 10).map((r) => ({ name: (this.db.children.find((x) => x.id === r.child) || {}).village_name || '?', score: r.score, size: r.size, board: r.board, easy: r.easy }));
+  }
+  surfJson(me) {
+    const S = this.surfDb(), w0 = this.airWeek(), my = S.rides.filter((r) => r.child === me), max = (a, k) => (a.length ? Math.max(...a.map((r) => r[k])) : null);
+    return { prices: this.surfPrices(), owned: S.boards.filter((b) => b.child === me).sort((p, q) => p.at - q.at).map((b) => ({ board: b.board, color: b.color, deck: b.deck })),
+      badges: S.badges.filter((b) => b.child === me).map((b) => b.badge), mine: { rides: my.length, best: max(my, 'score'), week: max(my.filter((r) => r.at >= w0), 'score'), secs: max(my, 'secs') },
+      week: this.surfBoard(w0), all: this.surfBoard(null), cleared: this.cleared(me), fruits: this.child(me).fruits };
+  }
+  surfLook(c, d) { if (!Number.isInteger(c) || c < 0 || c > 7 || !Number.isInteger(d) || d < 0 || d > 5) fail('BAD_COLOR'); }
+  kids_surf({ p_token }) { return this.surfJson(this.session(p_token, 'child')); }
+  kids_surf_buy({ p_token, p_board, p_color, p_deck }) {
+    const me = this.session(p_token, 'child'), S = this.surfDb(), price = this.surfPrices()[p_board], c = this.child(me);
+    if (!price) fail('BAD_BOARD');
+    this.surfLook(p_color, p_deck);
+    if (S.boards.some((b) => b.child === me && b.board === p_board)) fail('OWNED_BOARD');
+    if (c.fruits < price) fail('NO_FRUIT');
+    c.fruits -= price;
+    S.boards.push({ child: me, board: p_board, color: p_color, deck: p_deck, paid: price, at: Date.now() });
+    const W = this.worksDb(), td = iso(new Date()), tax = Math.round(price * this.worksConf().tax) / 100, item = 'surf_' + p_board;
+    if (tax > 0) W.ledger.push({ account: 'village', day: td, kind: 'tax', amount: tax, item, child: me });
+    W.ledger.push({ account: 'ship', day: td, kind: 'sale', amount: Math.round((price - tax) * 100) / 100, qty: 1, item, child: me });
+    return { ...this.surfJson(me), bought: p_board };
+  }
+  kids_surf_look({ p_token, p_board, p_color, p_deck }) {
+    const me = this.session(p_token, 'child');
+    this.surfLook(p_color, p_deck);
+    const b = this.surfDb().boards.find((x) => x.child === me && x.board === p_board) || fail('NOT_MY_BOARD');
+    b.color = p_color; b.deck = p_deck;
+    return this.surfJson(me);
+  }
+  kids_surf_ride({ p_token, p_board, p_size, p_secs, p_score, p_tube = 0, p_tricks = [], p_easy = true }) {
+    const me = this.session(p_token, 'child'), S = this.surfDb(), now = Date.now();
+    if (!['s', 'm', 'l', 'xl'].includes(p_size) || !(p_secs >= 0 && p_secs <= 60) || p_score == null || p_tricks.length > 40) fail('BAD_RIDE');
+    if (p_board !== 'sponge' && !S.boards.some((b) => b.child === me && b.board === p_board)) fail('NOT_MY_BOARD');
+    this.gate(me);
+    const my = S.rides.filter((r) => r.child === me);
+    if (my.some((r) => r.at > now - 6000) || my.filter((r) => r.at > now - 864e5).length >= 300) return { ...this.surfJson(me), new: [], record: false, skipped: true };
+    const secs = Math.round(Math.min(p_secs, 40) * 10) / 10, tr = p_tricks.filter((x) => ['bottom', 'top', 'cutback', 'tube', 'kick'].includes(x)).slice(0, 20), was = my.length ? Math.max(...my.map((r) => r.score)) : 0;
+    const score = Math.min(Math.max(p_score, 1), secs < 3 ? 40 : secs < 6 ? 80 : 100), fresh = [];
+    S.rides.push({ child: me, board: p_board, size: p_size, secs, score, tube: Math.min(Math.max(p_tube, 0), secs), tricks: tr, easy: !!p_easy, at: now });
+    const ok = { first: secs >= 5, long: secs >= 12, top: tr.includes('top'), cutback: tr.includes('cutback'), tube: tr.includes('tube'), big: ['l', 'xl'].includes(p_size) && secs >= 5, eight: score >= 80, ten: my.length + 1 >= 10 };
+    for (const [b, y] of Object.entries(ok)) if (y && !S.badges.some((q) => q.child === me && q.badge === b)) { S.badges.push({ child: me, badge: b, at: now }); fresh.push(b); }
+    return { ...this.surfJson(me), new: fresh, record: score > was, score };
+  }
+  kids_t_surf({ p_token }) {
+    this.session(p_token, 'teacher');
+    const S = this.surfDb(), w0 = this.airWeek(), wk = S.rides.filter((r) => r.at >= w0), own = {}, badges = {}, nm = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || '?';
+    for (const b of S.boards) (own[b.child] = own[b.child] || []).push(b.board);
+    for (const b of S.badges) badges[b.badge] = (badges[b.badge] || 0) + 1;
+    return { prices: this.surfPrices(), owners: Object.entries(own).map(([id, boards]) => ({ name: nm(id), boards })).sort((a, b) => a.name.localeCompare(b.name)),
+      week: { rides: wk.length, kids: new Set(wk.map((r) => r.child)).size, minutes: Math.round(wk.reduce((a, r) => a + r.secs, 0) / 60) }, week_board: this.surfBoard(w0), all_board: this.surfBoard(null), badges };
   }
   // ---------- 바다거북 나루 (서버 sql/2026-12-08-turtle.sql와 같다) ----------
   seaDb() { return this.db.sea || (this.db.sea = { seen: [], days: [{ child: 'c2', day: today(), trash: 6, swims: 1, secs: 240 }] }); }

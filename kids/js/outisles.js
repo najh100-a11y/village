@@ -5,12 +5,12 @@ import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { OUT_ISLES, outF, makeTree, RING_ROAD } from './isles.js';
 
-function loopOf(o, level, n = 120) { // 바닷가에서 level만큼 떨어진 고리
+function loopOf(o, level, n = o.n || 120) { // 바닷가에서 level만큼 떨어진 고리
   const out = [];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
     let r = o.r + level;
-    for (let k = 0; k < 16; k++) r -= outF(o, o.x + c * r, o.z + s * r) - level;
+    for (let k = 0; k < (o.n ? 80 : 16); k++) r -= outF(o, o.x + c * r, o.z + s * r) - level;
     out.push([o.x + c * r, o.z + s * r]);
   }
   return out;
@@ -48,8 +48,10 @@ export function buildOutIsles(v) {
     land.receiveShadow = true;
     scene.add(land);
     add(flat(loopOf(o, 5)), toon('#F3E2B4'), -0.95);
-    add(flat(loopOf(o, 12)), toon('#8FDDF0', { transparent: true, opacity: 0.85 }), -1.1);
-    foams.push(add(flat(loopOf(o, 5.6), loopOf(o, 4.9)), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.7 }), -1.0));
+    // 서핑 해변의 북쪽 바다는 파도가 그린다 (js/surfwave.js). 얕은 물과 물거품은 물가에서 끊는다
+    const cut = (L) => (o.id === 'surf' ? L.map(([x, z]) => [x, Math.max(z, o.z - o.box[1] - 3.2)]) : L);
+    add(flat(cut(loopOf(o, 12))), toon('#8FDDF0', { transparent: true, opacity: 0.85 }), -1.1);
+    foams.push(add(flat(cut(loopOf(o, 5.6)), cut(loopOf(o, 4.9))), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.7 }), -1.0));
     // 시내 쪽 문 앞 돌길: 둘레 길 바깥 가장자리에서 문 뒤까지
     const a = (o.town * Math.PI) / 180, ux = Math.cos(a), uz = Math.sin(a), r0 = RING_ROAD.r + RING_ROAD.hw - 0.2, r1 = r0 + 3.6;
     strip(ux * (r0 + r1) / 2, uz * (r0 + r1) / 2, ux, uz, r1 - r0, 4.4);

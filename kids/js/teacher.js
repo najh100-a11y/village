@@ -223,6 +223,7 @@ async function refresh() {
     rpc('kids_t_stocks', { p_token: token }).catch(() => null),
     rpc('kids_t_store', { p_token: token }).catch(() => null),
     rpc('kids_t_career', { p_token: token }).catch(() => null),
+    loadSurf(),
     loadTongdok(), // 결과는 tdDays에 (아래 r[]의 차례를 바꾸지 않게 맨 끝에)
   ]).then((r) => { careerData = r[19]; storeData = r[18]; stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
   signup = su;
@@ -396,6 +397,7 @@ async function reloadVillage() {
   stockData = await rpc('kids_t_stocks', { p_token: token }).catch(() => stockData);
   storeData = await rpc('kids_t_store', { p_token: token }).catch(() => storeData);
   careerData = await rpc('kids_t_career', { p_token: token }).catch(() => careerData);
+  await loadSurf();
   [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData, seaData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
     rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData), rpc('kids_t_sea', { p_token: token }).catch(() => seaData)]);
@@ -417,6 +419,7 @@ function renderVillage() {
   renderCareer();
   renderAir();
   renderSea();
+  renderSurf();
   renderFood();
   renderTithe();
   renderKingdom();
@@ -1014,6 +1017,27 @@ function renderSea() {
       h('thead', {}, h('tr', {}, ...['이번 주 쓰레기를 주운 아이', '주운 수'].map((x) => h('th', {}, x)))),
       h('tbody', {}, d.top.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, `${x.trash}개`))))) : null,
     seen.length ? h('p', { class: 'note' }, `도감에 남긴 바다 친구: ${seen.map(([k, n]) => `${SEA_NAME[k] || k} ${n}명`).join(', ')}`) : null].filter(Boolean));
+}
+
+// 진숲 서핑 해변: 보드 주인, 이번 주에 탄 파도, 기록판 (서버 kids_t_surf. 2026-12-27)
+let surfData = null;
+async function loadSurf() { surfData = await rpc('kids_t_surf', { p_token: token }).catch(() => surfData); }
+const SURF_NAME = { sponge: '스펀지 보드', fun: '펀보드', long: '롱보드', fish: '피시 보드', short: '숏보드' };
+function renderSurf() {
+  const box = $('#surfBox');
+  if (!box) return;
+  const d = surfData;
+  if (!d || !d.week) { box.hidden = true; return; }
+  box.hidden = false;
+  const w = d.week, table = (title, rows) => (rows.length ? h('table', { class: 'bank-kids' },
+    h('thead', {}, h('tr', {}, ...[title, '점수', '보드'].map((x) => h('th', {}, x)))),
+    h('tbody', {}, rows.map((r) => h('tr', {}, h('td', {}, r.name), h('td', {}, `${(r.score / 10).toFixed(1)}점`), h('td', {}, SURF_NAME[r.board] || r.board))))) : null);
+  box.replaceChildren(...[
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '🏄 진숲 서핑 해변'),
+      h('p', { class: 'note' }, `둘레 길 남쪽, 장터 옆 문으로 가는 섬이에요. 놀이 마당이 열린 날 파도를 타요. 스펀지 보드는 그냥 빌려주고, 펀보드 ${d.prices.fun}개, 롱보드 ${d.prices.long}개, 피시 보드 ${d.prices.fish}개, 숏보드 ${d.prices.short}개에 사요. 보드 값은 세금을 빼고 진숲 조선소 통장에 들어가요. 파도를 탔다고 열매를 주지는 않아요.`)),
+    h('p', { class: 'note' }, `보드를 산 아이: ${(d.owners || []).length ? d.owners.map((o) => `${o.name}(${o.boards.map((b) => SURF_NAME[b] || b).join(', ')})`).join(', ') : '아직 없어요'}.`),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 탄 아이 ${w.kids || 0}명, 파도 ${w.rides || 0}개, 파도 위에 있던 시간 모두 ${w.minutes || 0}분.`),
+    table('이번 주 최고의 파도', d.week_board || []), table('지금까지 최고의 파도', d.all_board || [])].filter(Boolean));
 }
 
 // 배고픔과 진숲 방앗간·빵집: 빵 값, 배고픔 켜기·끄기, 몇 분 놀면 배고파지는지 (서버 kids_t_food. 2026-12-08)
