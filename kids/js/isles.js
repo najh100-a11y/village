@@ -304,8 +304,14 @@ export function hillY(x, z) {
 // ---------- 진숲 해수욕장 (2026-12-22) ----------
 // 놀이동산과 바닷가 마을 사이 오목한 바닷가. 둥근 부표 줄(가운데 x·z, 반지름 r) 안에서만 모래밭을 걷고 바다에서 헤엄친다.
 // 풀밭 끝(landF 0)에서 물가(5)까지 모래가 완만히 내려가고, 더 들어가면 점점 깊어져 swim부터 헤엄친다. edge는 옆쪽 모래를 원래 높이로 잇는 너비
-export const SWIMBEACH = { x: 38, z: 48, r: 12.5, edge: 2.5, swim: 7.2, water: -1.1 };
-const beachD = (x, z) => Math.hypot(x - SWIMBEACH.x, z - SWIMBEACH.z);
+// 2026-12-28 건의함 '해수욕장에 더 멀리 나갈 수 있게 해 주세요': 부표 줄을 둥근 모양에서 바다 쪽(ux, uz)으로 len만큼 늘인 길쭉한 모양으로 바꿨다.
+// 물가 쪽 반은 그대로이고 바다 쪽으로만 늘어난다. len은 배가 도는 바닷길(sea.js SEA_RING)이 바깥으로 비켜 가도 먼 바다(SEA_FAR) 안에 머무는 만큼이다
+export const SWIMBEACH = { x: 38, z: 48, r: 12.5, edge: 2.5, swim: 7.2, water: -1.1, ux: 0.342, uz: 0.94, len: 8 };
+// 부표 줄의 가운데 줄(물가 쪽 가운데에서 바다 쪽 끝까지)에서 (x, z)에 가장 가까운 점
+export function swimBeachAxis(x, z) { const B = SWIMBEACH, t = Math.max(0, Math.min(B.len, (x - B.x) * B.ux + (z - B.z) * B.uz)); return { x: B.x + B.ux * t, z: B.z + B.uz * t }; }
+// 부표 줄 가운데 줄까지 거리 (r보다 작으면 부표 안)
+export const swimBeachD = (x, z) => { const q = swimBeachAxis(x, z); return Math.hypot(x - q.x, z - q.z); };
+const beachD = swimBeachD;
 export const onSwimBeach = (x, z, m = 0) => { if (beachD(x, z) > SWIMBEACH.r + m) return false; return landF(x, z) > -WALK_IN; };
 export function beachSlopeY(F) { return F <= 0 ? 0 : F <= 5 ? -0.19 * F : Math.max(-2.15, -0.95 - (F - 5) * 0.48); }
 // 헤엄치는 바다인지 (m만큼 안쪽)
@@ -379,7 +385,7 @@ export function clampWalk(p) {
   }
   // 해수욕장: 부표 줄 안으로
   {
-    const d = beachD(p.x, p.z), k = Math.min(1, (SWIMBEACH.r - 0.02) / (d || 1)), x = SWIMBEACH.x + (p.x - SWIMBEACH.x) * k, z = SWIMBEACH.z + (p.z - SWIMBEACH.z) * k;
+    const q = swimBeachAxis(p.x, p.z), d = Math.hypot(p.x - q.x, p.z - q.z), k = Math.min(1, (SWIMBEACH.r - 0.02) / (d || 1)), x = q.x + (p.x - q.x) * k, z = q.z + (p.z - q.z) * k;
     if (landF(x, z) > -WALK_IN) { const e = Math.hypot(p.x - x, p.z - z); if (e < bd) { bd = e; bx = x; bz = z; } }
   }
   const { u, w } = pierLocal(p.x, p.z);

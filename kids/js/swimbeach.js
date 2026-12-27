@@ -4,20 +4,21 @@
 import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeColored } from './merge.js';
-import { SWIMBEACH, beachSlopeY, landF } from './isles.js';
+import { SWIMBEACH, beachSlopeY, landF, swimBeachD } from './isles.js';
 
 const B = SWIMBEACH;
 export const SB_SIGN = { x: 38.6, z: 38.2 }; // 안내판 앞 (문 자리)
 const mk = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, toon(c)); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
 // 길 찾기 점: 들어가는 곳, 모래밭, 바다
-export function swimBeachPoints() { return [[40, 35.8], [40.4, 38], [40, 41], [35.5, 41], [45, 41.5], [31, 45], [38, 46], [45.5, 47], [30.5, 51], [38, 52], [44, 53.5], [35, 57]]; }
+export function swimBeachPoints() { return [[40, 35.8], [40.4, 38], [40, 41], [35.5, 41], [45, 41.5], [31, 45], [38, 46], [45.5, 47], [30.5, 51], [38, 52], [44, 53.5], [35, 57], [41, 62], [43, 67]]; }
 
 export function buildSwimBeach(v, { signMesh }) {
   const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
   // 모래 비탈: 물가로 갈수록 젖은 모래빛. 옆쪽 끝은 원래 모래밭 높이로 잇는다
+  // 2026-12-28 부표 줄이 바다 쪽으로 늘어나 가운데 줄(swimBeachD)에서 잰 거리로 깐다. 모래는 물가 쪽(F 6.4까지)에만 깔리므로 넓이는 그대로다
   const N = 64, R = B.r + B.edge, P = [], C = [], I = [], dry = new THREE.Color('#F3E2B4'), wet = new THREE.Color('#D9BE8A'), c = new THREE.Color(), ok = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    const x = B.x - R + (2 * R * i) / N, z = B.z - R + (2 * R * j) / N, F = landF(x, z), d = Math.hypot(x - B.x, z - B.z);
+    const x = B.x - R + (2 * R * i) / N, z = B.z - R + (2 * R * j) / N, F = landF(x, z), d = swimBeachD(x, z);
     const s = 1 - THREE.MathUtils.smoothstep(d, B.r, R), y = F <= 0 ? -0.03 : -0.97 + (beachSlopeY(F) + 0.97) * (F < 5 ? s : 1);
     ok.push(d <= R + 0.4 && F > -0.7 && F < 6.4);
     P.push(x, y + (F > 0 ? 0.012 : 0), z);
@@ -58,16 +59,20 @@ export function buildSwimBeach(v, { signMesh }) {
   mergeColored(deco, VC);
   v.scene.add(deco);
 
-  // 부표 줄: 바다 쪽 둘레 (모래밭은 비운다)
-  const pts = [];
-  for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2, x = B.x + Math.cos(a) * (B.r + 0.45), z = B.z + Math.sin(a) * (B.r + 0.45); if (landF(x, z) > 5.6) pts.push([x, z, k]); }
+  // 부표 줄: 바다 쪽 둘레 (모래밭은 비운다). 물가 쪽 반원, 바다 쪽으로 곧게 뻗은 두 줄, 바다 쪽 끝 반원을 0.9m쯤 간격으로 잇는다
+  const pts = [], rr = B.r + 0.45, nx = -B.uz, nz = B.ux, a0 = Math.atan2(B.uz, B.ux);
+  const put = (x, z) => { if (landF(x, z) > 5.6) pts.push([x, z, pts.length]); };
+  for (let k = 0; k <= 45; k++) { const a = a0 + Math.PI / 2 + (k / 45) * Math.PI; put(B.x + Math.cos(a) * rr, B.z + Math.sin(a) * rr); }
+  const ns = Math.max(1, Math.round(B.len / 0.9));
+  for (const s of [-1, 1]) for (let k = 1; k < ns; k++) { const t = (k / ns) * B.len; put(B.x + B.ux * t + s * nx * rr, B.z + B.uz * t + s * nz * rr); }
+  for (let k = 0; k <= 45; k++) { const a = a0 - Math.PI / 2 + (k / 45) * Math.PI; put(B.x + B.ux * B.len + Math.cos(a) * rr, B.z + B.uz * B.len + Math.sin(a) * rr); }
   const buoys = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 12, 9), new THREE.MeshToonMaterial({ gradientMap: toonGradient() }), pts.length);
   const M = new THREE.Matrix4(), y1 = new THREE.Color('#F6C945'), y2 = new THREE.Color('#FFFDF7');
   pts.forEach(([x, z, k], i) => { buoys.setMatrixAt(i, M.makeTranslation(x, B.water, z)); buoys.setColorAt(i, k % 4 ? y1 : y2); });
   buoys.computeBoundingSphere();
   v.scene.add(buoys);
   (v.tickers || (v.tickers = [])).push(() => { // 물결에 까딱까딱 (가까이 있을 때만)
-    if (v.atHome || Math.hypot(v.camLook.x - B.x, v.camLook.z - B.z) > 50) return;
+    if (v.atHome || swimBeachD(v.camLook.x, v.camLook.z) > 50) return;
     pts.forEach(([x, z, k], i) => buoys.setMatrixAt(i, M.makeTranslation(x, B.water + 0.04 + Math.sin(v.time * 1.7 + k * 0.7) * 0.05, z)));
     buoys.instanceMatrix.needsUpdate = true;
   });

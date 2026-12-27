@@ -662,7 +662,11 @@ export function createGuide(o) {
         g.append(sv('polygon', { points: quad(at.a - 0.6, at.a + 0.1, at.b - half, at.b + half), fill: '#F08A3C' }));
       }
     }
-    g.append(sv('circle', { cx: SWIMBEACH.x, cy: SWIMBEACH.z, r: SWIMBEACH.r, fill: 'none', stroke: '#F6C945', 'stroke-width': 0.5, 'stroke-dasharray': '0.5 1' })); // 해수욕장 부표 줄
+    { // 해수욕장 부표 줄 (2026-12-28부터 바다 쪽으로 len만큼 늘인 길쭉한 모양, isles.js SWIMBEACH)
+      const B = SWIMBEACH, r = B.r, nx = -B.uz * r, nz = B.ux * r, ex = B.x + B.ux * B.len, ez = B.z + B.uz * B.len;
+      const d = `M${n2(B.x + nx)},${n2(B.z + nz)} L${n2(ex + nx)},${n2(ez + nz)} A${r},${r} 0 0 0 ${n2(ex - nx)},${n2(ez - nz)} L${n2(B.x - nx)},${n2(B.z - nz)} A${r},${r} 0 0 0 ${n2(B.x + nx)},${n2(B.z + nz)} Z`;
+      g.append(sv('path', { d, fill: 'none', stroke: '#F6C945', 'stroke-width': 0.5, 'stroke-dasharray': '0.5 1' }));
+    }
     // 진숲 언덕: 높이에 따라 옅어지는 동그라미, 등산로, 계단 네 줄, 사닥다리 (isles.js HILL과 같은 값)
     {
       const c = { cx: n2(HILL.x), cy: n2(HILL.z) };
