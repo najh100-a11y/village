@@ -376,7 +376,7 @@ async function boot() {
   jobwork = createJobwork({
     rpc, getToken: token, openSheet, onFruits: setFruits, onAvatar: (av) => career && career.showAvatar(av), onSessionLost: sessionLost, demo: DEMO,
     enabled: () => (state.features || {}).jobwork || [], goPlace: (id) => goPlace(id), say: (t) => village.say('me', t),
-    shows: () => ({ wood: village.birdTree, car: village.carLot, power: village.lightYard, build: village.pathYard, ship: village.boatPier }),
+    shows: () => ({ wood: village.birdTree, car: village.carLot, power: village.lightYard, build: village.pathYard, ship: village.boatPier, oil: village.balloonField }),
     onNews: (p) => { if (net) net.send('jw', p); },
     onMade: (job, id) => { village.celebrate(); logLine(state.me.village_name, JOBWORK[job].log(id), true); },
   });
@@ -3008,6 +3008,7 @@ function showNews() {
   if ((state.features.jobwork || []).includes('power')) news.unshift(['light1227', "새 소식! 태양광판 뒤 풀밭에 '별빛 마당'이 생겼어요. 직업이 전기 기술자인 친구는 하루에 하나씩 불빛 장식을 만들어요. 끊어진 곳에 무엇을 이으면 불이 켜질지 알아보고, 전깃줄을 돌려 전구까지 잇고, 전구를 차례대로 달아요. 밤에 가면 더 환해요. 누구나 불빛을 춤추게 할 수 있어요."]);
   if ((state.features.jobwork || []).includes('build')) news.unshift(['road1227', "새 소식! 진숲 건설 앞 풀밭에 '무늬 길'이 생겼어요. 직업이 길 닦는 사람인 친구는 하루에 한 칸씩 길을 깔아요. 수평기 방울을 보며 모래를 고르고, 크기가 다른 돌을 빈틈없이 끼우고, 거울처럼 닮은 무늬를 그려 다짐기로 다져요. 누구나 그 길을 밟으며 뛰어놀 수 있어요."]);
   if ((state.features.jobwork || []).includes('ship')) news.unshift(['boat1227', "새 소식! 진숲 조선소 마당 끝에 '새 배 나루'가 생겼어요. 직업이 배 만드는 사람인 친구는 하루에 한 척씩 배를 지어요. 물이 새는 틈을 뱃밥으로 메우고, 짐을 양쪽에 고르게 놓고, 배 옆에 그은 줄까지만 잠기게 실어요. 나루에 뜬 배에 손을 흔들면 배가 뿌우 하고 대답해요."]);
+  if ((state.features.jobwork || []).includes('oil')) news.unshift(['balloon1227', "새 소식! 진숲 주유소 서쪽 풀밭에 '열기구 들판'이 생겼어요. 직업이 정유 기술자인 친구는 하루에 하나씩 열기구를 띄워요. 원유에서 나온 가스를 통에 담고, 바람을 넣어 풍선을 세우고, 높이마다 다른 바람을 타며 별을 모아요. 떠 있는 열기구에 불을 켜 주면 하늘 높이 올라가요. 이제 일곱 직업마다 그 직업만 하는 일이 다 생겼어요!"]);
   if (state.features.baker) news.unshift(['baker1227', "새 소식! 제빵사만 하는 일이 생겼어요. 직업이 제빵사인 친구는 하루에 한 판씩 '오늘의 빵'을 구워요. 저울로 재료를 재고, 손으로 빚고, 케이크는 크림과 올릴 것을 골라 꾸며요. 구운 빵은 내 이름과 함께 빵집 옆 진열대에 놓이고, 하나 팔릴 때마다 열매 1개를 벌어요. 다른 친구가 구운 빵도 맛보세요!"]);
   // 2026-12-26: 온 교회 통독 (README '통독 등대'). 새해 첫날부터는 필사 소식을 빼고 등대 소식을 맨 앞에
   if (state.features.tongdok) {
@@ -3043,7 +3044,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
-  sunopen1227: '2026-12-27', baker1227: '2026-12-27', bird1227: '2026-12-27', car1227: '2026-12-27', light1227: '2026-12-27', road1227: '2026-12-27', boat1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
+  sunopen1227: '2026-12-27', baker1227: '2026-12-27', bird1227: '2026-12-27', car1227: '2026-12-27', light1227: '2026-12-27', road1227: '2026-12-27', boat1227: '2026-12-27', balloon1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
   hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22', vsell1222: '2026-12-22', bus1223: '2026-12-23',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
   piano: '2026-11-05', swing: '2026-11-05', slide: '2026-11-05', skip2: '2026-11-07', petbreeds: '2026-11-07', umbrella: '2026-11-07', volley: '2026-11-09',
@@ -3068,6 +3069,7 @@ const NEWS_GO = {
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   guest1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
   npcbuy1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
+  balloon1227: { go: () => goPlace('balloon_field'), goText: '🎈 열기구 보러 가기' },
   boat1227: { go: () => goPlace('boat_dock'), goText: '⛵ 새 배 나루 보러 가기' },
   road1227: { go: () => goPlace('pattern_road'), goText: '🧱 무늬 길 밟으러 가기' },
   light1227: { go: () => goPlace('light_yard'), goText: '💡 별빛 마당 보러 가기' },

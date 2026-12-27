@@ -35,8 +35,16 @@ export const KIOSK = { lx: 0, lz: -4.3, hw: 2.7, hd: 1.2 };
 export const PUMPS = [{ lx: -1.65, lz: 0.6 }, { lx: 1.65, lz: 0.6 }];
 export const GAS_DOOR = { lx: 0, lz: 0.7 };
 
-// 나무와 꽃을 심지 않는 곳 (world.js): 주유소 마당
+// 열기구 들판 (정유 기술자만 하는 일 '열기구', 2026-12-27): 주유소 서쪽, 둘레 길과 숨바꼭질 숲 사이 풀밭. 둘레 길을 따라 다섯 자리 (js/balloonfield.js)
+const BF = (deg, r) => ({ x: Math.cos((deg * Math.PI) / 180) * r, z: Math.sin((deg * Math.PI) / 180) * r });
+export const BALLOON_FIELD = { n: 5, a0: 267, step: 4.15, r: 37.0, sign: BF(286.6, 35.4) };
+export const balloonSpot = (i) => BF(BALLOON_FIELD.a0 + i * BALLOON_FIELD.step, BALLOON_FIELD.r);
+export const balloonDoor = () => BF(BALLOON_FIELD.a0 + 2 * BALLOON_FIELD.step, 35.1);
+export function onBalloon(x, z, pad = 0) { const r = Math.hypot(x, z), a = ((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, k = (pad * 57.3) / 37; return r > 34 - pad && r < 39.4 + pad && a > 262.6 - k && a < 287.2 + k; }
+
+// 나무와 꽃을 심지 않는 곳 (world.js): 주유소 마당, 열기구 들판
 export function onOil(x, z, pad = 0) {
+  if (onBalloon(x, z, pad)) return true;
   const p = gasLocal(x, z);
   return Math.abs(p.lx) <= GAS.hw + 0.5 + pad && p.lz >= GAS.z0 - 0.5 - pad && p.lz <= GAS.z1 + pad;
 }

@@ -6,6 +6,7 @@
 import { josa } from './ui.js';
 import { HOUSES, houseSvg, houseName, ageText, birdOf } from './birdhouse-data.js';
 import { LIGHTS, lightSvg, lightName } from './lights-data.js';
+import { BALLOONS, balloonSvg, balloonName } from './balloon-data.js';
 import { BOATS, boatSvg, boatName } from './boats-data.js';
 import { PATHS9, pathSvg, pathName } from './path-data.js';
 import { CARS, FIRST, carSvg, carName } from './garage-data.js';
@@ -131,6 +132,29 @@ export const JOBWORK = {
     news: (who, item) => `${who} 배 만드는 사람이 ${josa(BOATS[item].name, '을', '를')} 띄웠어요! 새 배 나루에서 손을 흔들어 줘요.`,
     log: (item) => `⛵ ${josa(BOATS[item].name, '을', '를')} 지어 나루에 띄웠어요`,
     more: '지을 수 있는 배가 셋 늘었어요.',
+  },
+  oil: {
+    door: 'balloon_field', icon: '🎈', title: '열기구 들판', what: '열기구', unit: '개', who: '정유 기술자', sample: (id) => BALLOONS[id].look, items: BALLOONS, view: '50 0 210 170', svg: balloonSvg, full: balloonName,
+    word: { did: '띄웠어요', start: '열기구 띄우기', end: '다 띄우면', stuff: '가스와 천은' },
+    verse: ['하늘이 하나님의 영광을 선포하고 궁창이 그 손으로 하신 일을 나타내는도다', '시편 19편 1절', "'궁창'은 넓고 넓은 하늘이에요. 하늘을 올려다보면 그 하늘을 지으신 하나님이 얼마나 크신지 알 수 있어요."],
+    lead: '정유 기술자가 띄운 열기구가 줄에 매여 둥실둥실 떠 있어요.',
+    invite: '진숲 직업학교에서 정유 기술자 자격증을 따면 날마다 열기구를 하나씩 띄울 수 있어요.',
+    pick: '오늘은 어떤 열기구를 띄울까요? 하루에 하나를 띄워요.', doneToday: '오늘 열기구는 다 띄웠어요. 내일 또 띄워요!', empty: '아직 떠 있는 열기구가 없어요.', verb: '열기구 띄우기',
+    steps: (id) => { const lv = BALLOONS[id].lv; return [
+      { engine: 'gasfill', name: '가스통 채우기', n: 2 + (lv > 1 ? 1 : 0) },
+      { engine: 'inflate', name: '바람 넣고 세우기', item: id, n: 5 },
+      { engine: 'windfly', name: '바람 타고 별 모으기', item: id, n: 3 + lv, easy: lv < 1 },
+      { engine: 'balloonpaint', name: '색 고르기', item: id },
+    ]; },
+    state: (w) => (w.age > 0 ? `${w.age}일째 들판 위에 떠 있어요.` : '오늘 하늘로 띄웠어요.'),
+    cheer: { label: '🔥 불 켜 주기', done: '불을 켜 줬어요', ok: () => true, sound: 'whoosh', toast: (w) => `화르륵! ${josa(BALLOONS[w.item].name, '이', '가')} 하늘 높이 올랐어요!` },
+    ready: '열기구 들판에 내 이름을 달고 떠 있어요. 숨바꼭질 숲 큰길 옆 풀밭에서 볼 수 있어요.',
+    note: (c, J) => `열기구는 ${J.days}일 동안 떠 있어요. 친구가 불을 켜 주면 열기구를 띄운 친구가 열매 ${c.pay}개를 받아요(하나에 ${c.paymax}개까지). 진짜 버너와 가스통은 어른만 다뤄요.`,
+    fresh: (n) => `친구들이 내 열기구에 불을 켜 주어 열매 ${n}개를 받았어요!`,
+    mission: ['열기구 띄우기', '열기구 들판에 하나를 띄워요', '오늘 열기구를 띄웠어요', '띄우기'],
+    news: (who, item) => `${who} 정유 기술자가 ${josa(BALLOONS[item].name, '을', '를')} 띄웠어요! 열기구 들판에서 올려다봐요.`,
+    log: (item) => `🎈 ${josa(BALLOONS[item].name, '을', '를')} 하늘에 띄웠어요`,
+    more: '띄울 수 있는 열기구가 셋 늘었어요.',
   },
 };
 export const JOBWORK_IDS = Object.keys(JOBWORK);

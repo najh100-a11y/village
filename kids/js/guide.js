@@ -7,7 +7,7 @@ import { h } from './ui.js';
 import { ZONES } from './portals.js';
 import { SCHOOL, CRAFTSHOP, PARK_ISLE, POOL_ISLE, BOARD_ISLE, HIDE_ISLE, NBR_ISLE, RACE_ISLE, FIELD_ISLE, AIR_ISLE, HILL_ISLE, HILL, GYM, SWIMBEACH, stairPoint, PIER, JETTY, HARBOR, pierPoint, regionOf, DISTRICTS, AVENUES, RING_ROAD, landLoop, CAVE_HILL, districtById, OUT_ISLES, outById } from './isles.js';
 import { mkW, LOTS, LOT_HW, LOT_D, ROW_Z as MK_ROWS, STREET as MK_ST, OFFICE as MK_OFFICE, WARE as MK_WARE, KINDS as MK_KINDS, storeName } from './store-data.js';
-import { OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GAS, gasW } from './oil-data.js';
+import { balloonDoor, OIL, oilW, TOWERS, CRUDE_TANKS, FUEL_TANKS, OIL_OFFICE, RACK, PLANT, GAS, gasW } from './oil-data.js';
 import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from './fieldisle.js';
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
@@ -372,6 +372,9 @@ export function createGuide(o) {
       go: { t: 'door', id: 'craft' } });
     // 직업마다 그 직업만 하는 일 (2026-12-27)
     const JW = F.jobwork || [];
+    if (JW.includes('oil')) { const L = balloonDoor(); add({ id: 'balloon_field', isle: 'main', cat: 'town', icon: '🎈', name: '열기구 들판', label: '열기구 들판', short: '정유 기술자가 띄운 열기구 올려다보기', x: L.x, z: L.z, lbl: 'n',
+      lines: ['진숲 주유소 서쪽, 숨바꼭질 숲으로 가는 큰길 옆 풀밭이에요. 직업이 정유 기술자인 친구가 하루에 하나씩 열기구를 띄워요.', '원유를 나눌 때 나온 프로판을 가스통에 담고, 찬 바람을 넣은 풍선을 버너로 세워요. 높이마다 바람 방향이 달라서 알맞은 높이를 찾아 별을 모아요.', '누구나 하루에 한 번 불을 켜 줄 수 있어요. 열기구를 띄운 친구는 열매 1개를 받아요.'],
+      go: { t: 'door', id: 'balloon_field' }, goText: '구경하러 가기' }); }
     if (JW.includes('ship')) { const L = dockDoor(); add({ id: 'boat_dock', isle: 'main', cat: 'town', icon: '⛵', name: '새 배 나루', label: '새 배 나루', short: '배 만드는 사람이 지은 배 구경하기', x: L.x, z: L.z, lbl: 's',
       lines: ['무역 항구 잔교 끝, 진숲 조선소 마당에서 동쪽으로 뻗은 널길이에요. 직업이 배 만드는 사람인 친구가 하루에 한 척씩 배를 지어 띄워요.', '물이 새는 틈을 뱃밥으로 메우고, 짐을 양쪽에 고르게 놓고, 배 옆에 그은 줄까지만 잠기게 짐을 실어요. 배와 돛 색도 골라요.', '누구나 하루에 한 번 배에 손을 흔들 수 있어요. 배를 지은 친구는 열매 1개를 받아요.'],
       go: { t: 'door', id: 'boat_dock' }, goText: '구경하러 가기' }); }
