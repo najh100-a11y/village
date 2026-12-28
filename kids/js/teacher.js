@@ -224,6 +224,7 @@ async function refresh() {
     rpc('kids_t_store', { p_token: token }).catch(() => null),
     rpc('kids_t_career', { p_token: token }).catch(() => null),
     loadSurf(),
+    loadSnow(),
     loadTongdok(), // 결과는 tdDays에 (아래 r[]의 차례를 바꾸지 않게 맨 끝에)
   ]).then((r) => { careerData = r[19]; storeData = r[18]; stockData = r[17]; villageConf = r[5]; feedback = r[6]; bankData = r[7]; tradeData = r[8]; noticeData = r[9]; titheData = r[10]; kingdomData = r[11]; fieldData = r[12]; worksData = r[13]; airData = r[14]; seaData = r[15]; foodData = r[16]; return r; });
   signup = su;
@@ -397,7 +398,7 @@ async function reloadVillage() {
   stockData = await rpc('kids_t_stocks', { p_token: token }).catch(() => stockData);
   storeData = await rpc('kids_t_store', { p_token: token }).catch(() => storeData);
   careerData = await rpc('kids_t_career', { p_token: token }).catch(() => careerData);
-  await loadSurf();
+  await Promise.all([loadSurf(), loadSnow()]);
   [tradeData, noticeData, titheData, kingdomData, fieldData, worksData, airData, seaData] = await Promise.all([rpc('kids_t_trade', { p_token: token }).catch(() => tradeData), rpc('kids_t_notices', { p_token: token }).catch(() => noticeData),
     rpc('kids_t_tithe', { p_token: token }).catch(() => titheData), rpc('kids_t_kingdom', { p_token: token }).catch(() => kingdomData),
     rpc('kids_t_field', { p_token: token }).catch(() => fieldData), rpc('kids_t_works', { p_token: token }).catch(() => worksData), rpc('kids_t_air', { p_token: token }).catch(() => airData), rpc('kids_t_sea', { p_token: token }).catch(() => seaData)]);
@@ -420,6 +421,7 @@ function renderVillage() {
   renderAir();
   renderSea();
   renderSurf();
+  renderSnow();
   renderFood();
   renderTithe();
   renderKingdom();
@@ -1038,6 +1040,28 @@ function renderSurf() {
     h('p', { class: 'note' }, `보드를 산 아이: ${(d.owners || []).length ? d.owners.map((o) => `${o.name}(${o.boards.map((b) => SURF_NAME[b] || b).join(', ')})`).join(', ') : '아직 없어요'}.`),
     h('p', { class: 'note' }, `이번 주(일요일부터): 탄 아이 ${w.kids || 0}명, 파도 ${w.rides || 0}개, 파도 위에 있던 시간 모두 ${w.minutes || 0}분.`),
     table('이번 주 최고의 파도', d.week_board || []), table('지금까지 최고의 파도', d.all_board || [])].filter(Boolean));
+}
+
+// 진숲 스키장: 장비 주인, 이번 주에 탄 아이와 횟수, 종목마다 으뜸 (서버 kids_t_snow. 2026-12-28)
+let snowData = null;
+async function loadSnow() { snowData = await rpc('kids_t_snow', { p_token: token }).catch(() => snowData); }
+const SNOW_EV = { sled: '🛷 눈썰매 경주', tube: '🛟 튜브 눈꽃 모으기', bob: '🧊 얼음 썰매길', free: '🏔️ 자유롭게 타기', slalom: '🚩 깃발 회전', down: '⚡ 독수리 활강', park: '🤸 점프 놀이터', pipe: '🌙 하프파이프', jump: '🦅 스키점프' }, SNOW_TIME = ['sled', 'bob', 'slalom', 'down'];
+const SNOW_GEAR = { sled: '눈썰매', tube: '튜브', ski: '스키', board: '스노보드', bob: '봅슬레이', luge: '루지', skel: '스켈레톤' };
+function renderSnow() {
+  const box = $('#snowBox');
+  if (!box) return;
+  const d = snowData;
+  if (!d || !d.week) { box.hidden = true; return; }
+  box.hidden = false;
+  const w = d.week, val = (e, v) => (SNOW_TIME.includes(e) ? `${(v / 1000).toFixed(2)}초` : `${(v / 10).toFixed(1)}점`), top = (B, e) => { const r = ((B || {})[e] || [])[0]; return r ? `${r.name} ${val(e, r.val)}` : ''; };
+  const rows = Object.keys(SNOW_EV).filter((e) => (d.events || {})[e] || ((d.all_board || {})[e] || []).length);
+  box.replaceChildren(...[
+    h('div', {}, h('h3', { style: 'margin:0 0 4px' }, '⛷️ 진숲 스키장'),
+      h('p', { class: 'note' }, `둘레 길 서쪽 문으로 가는 섬이에요. 놀이 마당이 열린 날 스키와 스노보드, 썰매를 타요. 장비는 모두 그냥 빌려줘요. 색과 무늬를 꾸미고 싶은 아이는 눈썰매 ${d.prices.sled}개, 튜브 ${d.prices.tube}개, 스키 ${d.prices.ski}개, 스노보드 ${d.prices.board}개, 봅슬레이 ${d.prices.bob}개에 사요. 산 장비라고 더 빠르지는 않아요. 장비 값은 세금을 빼고 진숲 목공소 통장에 들어가요. 탔다고 열매를 주지는 않아요.`)),
+    h('p', { class: 'note' }, `장비를 산 아이: ${(d.owners || []).length ? d.owners.map((o) => `${o.name}(${o.gears.map((b) => SNOW_GEAR[b] || b).join(', ')})`).join(', ') : '아직 없어요'}.`),
+    h('p', { class: 'note' }, `이번 주(일요일부터): 탄 아이 ${w.kids || 0}명, 탄 횟수 ${w.runs || 0}번, 눈 위를 달린 시간 모두 ${w.minutes || 0}분.`),
+    rows.length ? h('table', { class: 'bank-kids' }, h('thead', {}, h('tr', {}, ...['종목', '이번 주', '이번 주 으뜸', '지금까지 으뜸'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, rows.map((e) => h('tr', {}, h('td', {}, SNOW_EV[e]), h('td', {}, `${(d.events || {})[e] || 0}번`), h('td', {}, top(d.week_board, e)), h('td', {}, top(d.all_board, e)))))) : null].filter(Boolean));
 }
 
 // 배고픔과 진숲 방앗간·빵집: 빵 값, 배고픔 켜기·끄기, 몇 분 놀면 배고파지는지 (서버 kids_t_food. 2026-12-08)

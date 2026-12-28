@@ -42,12 +42,12 @@ export function buildOutIsles(v) {
   for (const o of OUT_ISLES) {
     const loop = loopOf(o, 0), shape = new THREE.Shape();
     loop.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
-    const land = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.35, bevelSegments: 2, curveSegments: 1 }), [toon('#8DCC5F'), toon('#B88A5C')]);
+    const land = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.35, bevelSegments: 2, curveSegments: 1 }), o.id === 'snow' ? [toon('#E9F1F9'), toon('#9FB0C4')] : [toon('#8DCC5F'), toon('#B88A5C')]);
     land.rotation.x = -Math.PI / 2;
     land.position.y = -1.15;
     land.receiveShadow = true;
     scene.add(land);
-    add(flat(loopOf(o, 5)), toon('#F3E2B4'), -0.95);
+    add(flat(loopOf(o, 5)), toon(o.id === 'snow' ? '#DCE8F4' : '#F3E2B4'), -0.95); // 스키장 섬은 눈밭과 눈 덮인 물가
     // 서핑 해변의 북쪽 바다는 파도가 그린다 (js/surfwave.js). 얕은 물과 물거품은 물가에서 끊는다
     const cut = (L) => (o.id === 'surf' ? L.map(([x, z]) => [x, Math.max(z, o.z - o.box[1] - 3.2)]) : L);
     add(flat(cut(loopOf(o, 12))), toon('#8FDDF0', { transparent: true, opacity: 0.85 }), -1.1);

@@ -5,7 +5,7 @@ import asyncio, sys
 from playwright.async_api import async_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8766'
-PLACES = ['job_sb_new', 'job_cf2', 'co_wood', 'mill', 'bakery', 'bread_stand', 'bird_tree', 'car_lot', 'light_yard', 'pattern_road', 'boat_dock', 'balloon_field', 'surf_go', 'surf_shop', 'surf_board', 'co_car', 'co_build', 'co_ship', 'econ_board', 'job_rd4', 'job_cf1', 'job_sb_boat', 'co_wood', 'sea', 'skip', 'ark', 'race', 'hs_tree', 'dungeon', 'carousel', 'nb_board', 'bank', 'pool', 'harbor', 'harbor_market', 'harbor_orders', 'shop', 'nanum', 'offering', 'field_office', 'field_tools', 'fp_3', 'fp_20', 'getbol', 'cafe', 'sing', 'photo', 'swimbeach', 'ladder', 'step_beat', 'gym_run', 'gym_bar', 'gym_dumb', 'gym_hang', 'gym_box', 'co_oil', 'job_oi1', 'gas', 'mk_office', 'mk_ware', 'st_1', 'st_3', 'home']
+PLACES = ['job_sb_new', 'job_cf2', 'co_wood', 'mill', 'bakery', 'bread_stand', 'bird_tree', 'car_lot', 'light_yard', 'pattern_road', 'boat_dock', 'balloon_field', 'surf_go', 'surf_shop', 'surf_board', 'snow_go', 'snow_sled', 'snow_shop', 'snow_board', 'co_car', 'co_build', 'co_ship', 'econ_board', 'job_rd4', 'job_cf1', 'job_sb_boat', 'co_wood', 'sea', 'skip', 'ark', 'race', 'hs_tree', 'dungeon', 'carousel', 'nb_board', 'bank', 'pool', 'harbor', 'harbor_market', 'harbor_orders', 'shop', 'nanum', 'offering', 'field_office', 'field_tools', 'fp_3', 'fp_20', 'getbol', 'cafe', 'sing', 'photo', 'swimbeach', 'ladder', 'step_beat', 'gym_run', 'gym_bar', 'gym_dumb', 'gym_hang', 'gym_box', 'co_oil', 'job_oi1', 'gas', 'mk_office', 'mk_ware', 'st_1', 'st_3', 'home']
 
 
 async def main():

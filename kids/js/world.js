@@ -49,6 +49,7 @@ import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
 import { buildSwimBeach, swimBeachPoints } from './swimbeach.js';
 import { buildSurfBeach, surfRoadPoints } from './surfbeach.js';
+import { buildSnowPark, snowRoadPoints } from './snowpark.js';
 import { CUP_SEC } from './cafe-data.js';
 import { onBakery, HUNGRY_SPEED } from './food-data.js';
 import { buildAirIsle } from './airisle.js';
@@ -537,6 +538,7 @@ export class Village {
     this.oilIsle = buildOilIsle(this, { signMesh }); // 진숲 정유소 섬과 둘레 길 가 진숲 주유소 (2026-12-25)
     this.storeIsle = buildStoreIsle(this, { signMesh }); // 진숲 장터 섬: 아이들이 투자해 차리는 가게 (2026-12-25)
     this.surfBeach = buildSurfBeach(this, { signMesh }); // 진숲 서핑 해변 섬: 서핑 가게, 파도 기록판, 파도 타러 가는 곳 (2026-12-27)
+    this.snowPark = buildSnowPark(this, { signMesh }); // 진숲 스키장 섬: 스키 하우스, 겨울 운동회 기록판, 리프트, 썰매장 (2026-12-28)
     this.turtleSpot = buildTurtleSpot(this, { signMesh }); // 바다거북 나루 (바닷가 마을 동쪽 바닷가)
     buildSingRoom(this, { signMesh }); // 진숲 노래방 (쉼터 북동쪽 풀밭, 2026-12-15)
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
@@ -4407,14 +4409,17 @@ export class Village {
     // 안개·비 오는 날은 가까이까지 뿌옇다 (멀리서 볼수록 덜)
     const away = Math.min(1, extra / 60);
     const kn = (this.fogNear || 1) + (1 - (this.fogNear || 1)) * away, kf = (this.fogFar || 1) + (1 - (this.fogFar || 1)) * away;
-    fog.near = (55 + extra * 1.15) * kn;
-    fog.far = (120 + extra * 1.7) * kf;
+    // 진숲 스키장 광장에서는 북쪽 산이 멀리까지 보이게 안개를 물린다 (2026-12-28)
+    this.snowK = (this.snowK || 0) + ((this.snowNear && this.mode === 'play' && !this.atHome ? 1 : 0) - (this.snowK || 0)) * 0.05;
+    const fx = extra + 105 * this.snowK;
+    fog.near = (55 + fx * 1.15) * kn;
+    fog.far = (120 + fx * 1.7) * kf;
     // 바닷속에서는 안개(50m) 너머가 보이지 않으므로 75m까지만 그린다 (바닷가 마을 쪽을 볼 때 마을 전체를 그리지 않게)
-    const far = (this.uwK || 0) > 0.5 ? 75 : Math.max(300, cd * 2.2 + 120);
+    const far = (this.uwK || 0) > 0.5 ? 75 : Math.max(300 + 90 * this.snowK, cd * 2.2 + 120, this.mode === 'game' && this.game && this.game.viewFar ? this.game.viewFar : 0);
     if (Math.abs(this.camera.far - far) > 10) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
     // 마을을 걸을 때는 그림자 칸을 32m로 넓힌다 (2026-12-24 건의함: 그림자 보이는 거리가 마을 보이는 거리보다 짧음)
     const roam = this.mode === 'play' && !this.atHome;
-    const ext = Math.min(roam ? 80 : 72, (roam ? 32 : 24) + extra * 0.42);
+    const ext = this.mode === 'game' && this.game && this.game.shadowExt ? this.game.shadowExt : Math.min(roam ? 80 : 72, (roam ? 32 : 24) + extra * 0.42);
     const sc = this.sun.shadow.camera;
     if (Math.abs(sc.right - ext) > 0.5) {
       this.shadowK = Math.min(3.2, 1 + extra / 50);
@@ -5253,6 +5258,7 @@ export class Village {
     for (const [x, z] of oilRoadPoints()) add(x, z); // 진숲 정유소 섬과 주유소 (2026-12-25)
     for (const [x, z] of storeRoadPoints()) add(x, z); // 진숲 장터 섬
     for (const [x, z] of surfRoadPoints()) add(x, z); // 진숲 서핑 해변 섬
+    for (const [x, z] of snowRoadPoints()) add(x, z); // 진숲 스키장 섬
     // 숨바꼭질 섬: 나무 둘레, 둘레 길 둘, 숨을 곳 앞
     for (const [r, n] of [[4.9, 10], [13.5, 22], [21.5, 30]]) for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
@@ -5777,7 +5783,7 @@ export class Village {
     this.underwater(dt);
     const focus = this.mode === 'game' && this.game && this.game.focus ? this.game.focus : (this.mode === 'play' || this.mode === 'game') && this.player && !(this.mapT > 0.05) ? this.player.root.position : this.camLook;
     const sk = this.shadowK || 1;
-    const fy = this.atHome ? 0 : hillY(focus.x, focus.z); // 언덕 위에서는 그림자 칸도 함께 올린다
+    const fy = this.atHome ? 0 : this.mode === 'game' && this.game && this.game.focusY ? this.game.focusY : hillY(focus.x, focus.z); // 언덕 위에서는 그림자 칸도 함께 올린다
     // 마을을 걸을 때는 그림자 칸 가운데를 카메라가 바라보는 쪽으로 옮긴다 (화면 안쪽 먼 곳까지 그림자가 닿게, 2026-12-24).
     // 내려다볼수록 덜 옮기고, 멀리서 볼 때도 16m 넘게는 옮기지 않는다 (가까운 곳 그림자가 빠지지 않게)
     let sx = 0, sz = 0;

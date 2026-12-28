@@ -23,6 +23,7 @@ export const ZONES = {
   market: { name: '진숲 장터', icon: '🏪', col: '#F28BA8' }, // 문으로만 가는 섬 둘 (2026-12-25)
   oil: { name: '진숲 정유소', icon: '🛢️', col: '#F0A23C' },
   surf: { name: '진숲 서핑 해변', icon: '🏄', col: '#5BC4E8' }, // 2026-12-27
+  snow: { name: '진숲 스키장', icon: '⛷️', col: '#8FC4F0' }, // 2026-12-28
 };
 // 문을 열고 들어가는 집 (구역은 아니지만 화면이 바뀌는 모습은 같다)
 export const PLACES = {

@@ -609,6 +609,23 @@ function buildHat(style, color) {
       g.add(brim);
       break;
     }
+    case 'ski': { // 스키장 안전모 (2026-12-28): 귀까지 덮는 둥근 껍데기, 가운데 줄, 이마에 올린 고글
+      covers = true;
+      const shell = mesh(sph(R * 1.16, 36, 20, 0, Math.PI * 2, 0, 1.5), m, 0, 0.05, -0.05);
+      shell.scale.set(1.04, 0.96, 1.02); shell.rotation.x = -0.3;
+      g.add(shell);
+      const bandG = new THREE.TorusGeometry(R * 1.18, 0.05, 8, 30, Math.PI * 0.86); bandG.rotateZ(Math.PI * 0.12);
+      const band = mesh(bandG, white, 0, 0.05, -0.05);
+      band.rotation.set(-0.3, Math.PI / 2, 0, 'YXZ'); band.scale.set(1.0, 0.96, 1.6);
+      g.add(band);
+      const strap = mesh(new THREE.TorusGeometry(R * 1.19, 0.045, 8, 40), ctoon('#3B3B42'), 0, 0.2, -0.03);
+      strap.rotation.x = Math.PI / 2 - 0.3; strap.scale.set(1, 1, 1.8);
+      g.add(strap);
+      const lens = mesh(sph(R * 1.23, 28, 8, FRONT - 0.62, 1.24, 0.98, 0.34), ctoon('#5EC4F2'), 0, 0.05, 0.01);
+      const rim = mesh(sph(R * 1.215, 28, 8, FRONT - 0.72, 1.44, 0.92, 0.46), ctoon('#3B3B42'), 0, 0.05, 0.005);
+      g.add(rim, lens);
+      break;
+    }
     case 'chef': {
       covers = true;
       g.add(mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.3, 32), white, 0, 0.5, 0));
@@ -1389,7 +1406,15 @@ export class Avatar {
     this.setData(data);
   }
 
+  // 스키장에서는 옷차림은 그대로 두고 안전모만 바꿔 쓴다 (null이면 벗는다. 2026-12-28)
+  setHelmet(color) {
+    if ((this.helm || null) === (color || null)) return;
+    this.helm = color || null;
+    this.setData(this.raw || this.data);
+  }
+
   setData(data) {
+    this.raw = data;
     const held = this.held;
     this.drop(); // 들고 있던 물건은 지우지 않고 새 팔에 다시 쥐여 준다
     this.data = dressed(normalizeAvatar(data)); // 작업복(진숲 직업학교)을 입었으면 그 옷으로
@@ -1645,7 +1670,7 @@ export class Avatar {
 
     const hair = buildHair(av.hair, colorOf(av, 'hairColor'));
     head.add(hair.group);
-    const hat = buildHat(av.hat, colorOf(av, 'hatColor'));
+    const hat = this.helm ? buildHat('ski', this.helm) : buildHat(av.hat, colorOf(av, 'hatColor'));
     head.add(hat.group);
     hat.group.traverse((o) => { if (o.userData.ownMaterial) { this.ownMaterials.push(o.material); this.ownTextures.push(o.material.map); } });
     if (hat.covers) for (const o of hair.top) o.visible = false;

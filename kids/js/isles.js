@@ -67,6 +67,7 @@ export const OUT_ISLES = [
   outIsle({ id: 'oil', name: '진숲 정유소', x: -70, z: -285, r: 20, seed: 37, town: 350, map: { x: 108, z: 22 } }),
   outIsle({ id: 'market', name: '진숲 장터', x: 70, z: -285, r: 33, box: [28, 27, 10], seed: 41, town: 52, map: { x: 103, z: 72, k: 0.62 } }), // 아이들이 투자해 가게를 차리는 곳
   outIsle({ id: 'surf', name: '진숲 서핑 해변', x: 190, z: -262, r: 48, box: [46, 13, 8], n: 260, seed: 43, town: 72, map: { x: -80, z: 78, k: 0.5 } }), // 파도타기 (2026-12-27, js/surf.js). 북쪽 바닷가로 파도가 온다
+  outIsle({ id: 'snow', name: '진숲 스키장', x: -330, z: -285, r: 48, box: [46, 15, 8], n: 260, seed: 47, town: 159, map: { x: -104, z: 40, k: 0.5 } }), // 겨울 스포츠 (2026-12-28, js/snow.js). 광장 북쪽으로 눈 덮인 산이 있다 (js/snow-data.js SNOW_O와 같은 자리)
 ];
 export const OUT_Z = -230; // 이보다 북쪽은 따로 떨어진 섬의 바다
 export const outById = (id) => OUT_ISLES.find((d) => d.id === id);
@@ -340,7 +341,7 @@ export function flatBlock(x, z, m = 0) {
 
 // 어느 구역에 있는지 ('main'은 시내와 그 밖의 땅)
 export function regionOf(x, z) {
-  if (z < OUT_Z) { for (const o of OUT_ISLES) if (Math.hypot(x - o.x, z - o.z) <= o.r + 8) return o.id; return x > SF.x - 130 && z < SF.z ? 'surf' : 'main'; } // 파도를 타러 나간 바다도 서핑 해변이다
+  if (z < OUT_Z) { for (const o of OUT_ISLES) if (Math.hypot(x - o.x, z - o.z) <= o.r + 8) return o.id; return x < -90 && z < -285 ? 'snow' : x > SF.x - 130 && z < SF.z ? 'surf' : 'main'; } // 파도를 타러 나간 바다도 서핑 해변이다
   for (const d of DISTRICTS) if (Math.hypot(x - d.I.x, z - d.I.z) <= d.I.r + 0.3) return d.id;
   if (onJetty(x, z, 0.3)) return 'pool';
   if (beachD(x, z) <= SWIMBEACH.r + 1) return 'pool'; // 진숲 해수욕장은 바닷가 마을 옆
