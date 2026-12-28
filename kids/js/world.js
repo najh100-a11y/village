@@ -49,6 +49,7 @@ import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
 import { buildSwimBeach, swimBeachPoints, LOUNGE_RY } from './swimbeach.js';
 import { leanTexture } from './lean.js';
+import { buildPraySpot, sendPrayer } from './pray.js';
 import { buildSurfBeach, surfRoadPoints } from './surfbeach.js';
 import { buildSnowPark, snowRoadPoints } from './snowpark.js';
 import { CUP_SEC } from './cafe-data.js';
@@ -546,6 +547,7 @@ export class Village {
     this.photoStudio = buildPhotoStudio(this, { signMesh }); // 진숲 네컷 사진관 (노래방 동쪽, 2026-12-16)
     this.school = buildSchool(this, { signMesh }); // 진숲 직업학교 (주유소 북쪽, 2026-12-25)
     this.hillIsle = buildHillIsle(this, { signMesh }); // 진숲 언덕, 말씀 계단, 야곱의 사닥다리 (북북동쪽 큰길 끝, 2026-12-22)
+    this.praySpot = buildPraySpot(this, { signMesh }); // 마음을 올려 드리는 곳 (언덕 꼭대기, 2026-12-29)
     buildSwimBeach(this, { signMesh }); // 진숲 해수욕장 (놀이동산과 바닷가 마을 사이, 2026-12-22)
     this.gym = buildGym(this, { signMesh }); // 진숲 체육관 (언덕 서쪽 옆, 2026-12-22)
     this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
@@ -2970,6 +2972,8 @@ export class Village {
     };
     this.tickers.push(tick);
   }
+  // 마음을 올려 드리는 곳 (js/pray.js): 글을 이 화면에서만 연기에 실어 올려 보낸다
+  sendPrayer(text, color, done) { return sendPrayer(this, text, color, done); }
   // 통독 등대: 오늘 통독 이야기를 읽은 아이 수만큼 난간 등불을 켠다 (js/tdhouse.js)
   setTdLit(n, rest = false) { if (this.tdHouse) this.tdHouse.setLit(n, rest); }
   // ---------- 무역 항구 (2026-12-08) ----------
@@ -5577,7 +5581,7 @@ export class Village {
 
   // 먼 곳은 흐리게 (2026-12-24, js/focus.js). 마을을 돌아다닐 때만: 놀이, 집 안, 마을 전체 보기에서는 또렷하게
   drawFocus(dt) {
-    const on = !this.noFocus && this.mode === 'play' && this.player && !this.atHome && !((this.mapS || 0) > 0.02);
+    const on = !this.noFocus && !this.focusHold && this.mode === 'play' && this.player && !this.atHome && !((this.mapS || 0) > 0.02);
     this.focusK = (this.focusK || 0) + ((on ? 1 : 0) - (this.focusK || 0)) * Math.min(1, dt * 5);
     if (!this.player || this.atHome || this.mode !== 'play' || this.noFocus || this.focusK < 0.02) return;
     this.focus = this.focus || new Focus(this.renderer);

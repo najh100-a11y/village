@@ -31,6 +31,7 @@ import { REWARD } from './economy.js';
 import { XMAS_ON } from './xmas.js';
 import { STAIRS } from './hill-data.js';
 import { trailPoint, LADDER } from './hillisle.js';
+import { PRAY } from './pray.js';
 import { SB_SIGN } from './swimbeach.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -444,6 +445,8 @@ export function createGuide(o) {
       lines: [S.about, '한 절을 쓰면 계단을 세 단 오르고 등불이 하나 켜져요. 글자판으로 쓰거나 낱말을 차례로 눌러요.'], reward: F.steps ? `한 줄을 다 쓰고 꼭대기에 오르면 하루에 한 번 ${F.steps}개` : null, go: { t: 'door', id: S.id } }); });
     add({ id: 'ladder', isle: 'hill', cat: 'word', icon: '🪜', name: '야곱의 사닥다리', label: '사닥다리', short: '언덕 꼭대기, 창세기 28장', x: n2(LADDER.x), z: n2(LADDER.z), lbl: 'n',
       lines: ['언덕 꼭대기에 하늘까지 닿은 사닥다리가 있어요. 야곱이 꿈에서 본 것처럼 하나님의 사자들이 오르락내리락해요.'], go: { t: 'door', id: 'ladder' } });
+    add({ id: 'pray', isle: 'hill', cat: 'word', icon: '🙏', name: '마음을 올려 드리는 곳', label: '기도', short: '언덕 꼭대기, 하나님께 이야기 드리기', x: n2(PRAY.x), z: n2(PRAY.z), lbl: 's',
+      lines: ['하나님께 드리고 싶은 말을 적으면 고른 색 연기를 입고 하늘로 올라가요.', '쓴 글은 어디에도 남지 않아요. 선생님도 친구도 볼 수 없어요.'], go: { t: 'door', id: 'pray' } });
     { const p = trailPoint(0.45); add({ id: 'trail', isle: 'hill', cat: 'town', icon: '🥾', name: '진숲 언덕 등산로', label: '등산로', short: '빙 돌아 꼭대기까지 걷기', x: n2(p.x), z: n2(p.z), lbl: 'n',
       lines: ['서쪽 기슭에서 시작해 언덕 뒤를 돌아 꼭대기에 닿는 길이에요. 계단으로 올라가도 되고, 풀밭 비탈을 바로 올라가도 돼요.'], go: { t: 'point', x: n2(trailPoint(0).x), z: n2(trailPoint(0).z) } }); }
     add({ id: 'gym', isle: 'hill', cat: 'play', icon: '🏋️', name: '진숲 체육관', label: '체육관', short: '달리기, 역기, 아령, 매달리기, 권투', x: n2(GYM.x), z: n2(GYM.z + 1.2), lbl: 's',
