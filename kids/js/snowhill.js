@@ -173,7 +173,7 @@ export function buildSnowHill(scene, { signMesh = null, small = false } = {}) {
       if (f < 2.3) continue;
       if (LIFTS.some((l) => Math.abs(x - l.x) < 3.4 && u < l.u1 + 8) || (Math.abs(x - CARPET.x - 1.2) < 4.6 && u < CARPET.u1 + 6) || (x < -170 && u > 60 && u < 170 && Math.abs(x + 186) < 14) || Math.sin(x * 0.09 + 2) * Math.sin(u * 0.045 + x * 0.02) < -0.55) continue;
       const y = hgt(x, u); if (y < 0.3) continue;
-      all.push([x, y - 0.12, u, 1.15 + r() * 0.95, r() * 6.28]); i++;
+      const one = [x, y - 0.12, u, 1.15 + r() * 0.95, r() * 6.28]; i++; if (u > 30 || f > 6.5) all.push(one); // 도착하는 곳 둘레는 비워 끝 장면을 가리지 않는다
     }
     const buckets = {}; for (const a of all) (buckets[`${Math.floor((a[0] + 214) / 105)}/${Math.floor(a[2] / 90)}`] ||= []).push(a);
     for (const L of Object.values(buckets)) { const im = new THREE.InstancedMesh(pine, VC, L.length); L.forEach(([x, y, u, s, a], i) => im.setMatrixAt(i, M.compose(P.set(x, y, -u), q.setFromAxisAngle(Y, a), S.set(s, s * (0.9 + (i % 4) * 0.09), s)))); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); }
