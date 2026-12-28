@@ -16,6 +16,7 @@ import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
 import { CAREER_IDS, levelOf, CRAFT_PRICE } from './career-data.js';
+import { sandOk } from './sand-data.js';
 import { BREADS } from './baker-data.js';
 import { JOBWORK } from './jobwork-data.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
@@ -2500,6 +2501,30 @@ export class DemoBackend {
     bag[w.item]--; const tb = I[p_to] || (I[p_to] = {}); tb[w.item] = (tb[w.item] || 0) + 1;
     Object.assign(w, { owner: p_to, msg: p_msg, seen: false });
     return { ...this.careerJson(me), gave: w.item };
+  }
+  // 해수욕장 모래놀이 (서버 sql/2026-12-29-sand.sql과 같은 규칙): 마당 넷, 한 아이 한 마당, 24시간이 지나면 빈 마당. 체험판에는 친구 모래상 하나를 미리 둔다
+  sandDb() {
+    if (!this.db.sand) {
+      const c2 = this.db.children.find((c) => c.id === 'c2') || this.db.children.find((c) => c.village_name);
+      const h = '2'.repeat(64).split(''); for (const i of [27, 28, 35, 36]) h[i] = '4'; for (const i of [0, 1, 8]) h[i] = '0';
+      this.db.sand = [null, null, c2 ? { child: c2.id, data: { h: h.join(''), it: [[0, 27, 0], [1, 36, 0], [2, 19, 0], [2, 20, 0], [6, 45, 0], [8, 50, 0], [9, 28, 1]] }, at: Date.now() - 3 * 3600e3 } : null, null];
+    }
+    return this.db.sand;
+  }
+  sandJson(me) {
+    const S = this.sandDb(), now = Date.now(), live = (q) => q && now - q.at < 24 * 3600e3;
+    return { plots: S.map((q, slot) => (live(q) ? { slot, by: this.nameOf(q.child), me: q.child === me, data: q.data, left: Math.max(1, Math.ceil((q.at + 24 * 3600e3 - now) / 3600e3)) } : null)).filter(Boolean),
+      mine: (() => { const i = S.findIndex((q) => live(q) && q.child === me); return i < 0 ? null : i; })(), cleared: this.cleared(me) };
+  }
+  kids_sand({ p_token }) { return this.sandJson(this.session(p_token, 'child')); }
+  kids_sand_save({ p_token, p_slot, p_h, p_items }) {
+    const me = this.session(p_token, 'child'), S = this.sandDb(), now = Date.now(), live = (q) => q && now - q.at < 24 * 3600e3;
+    if (!this.cleared(me)) fail('PLAY_LOCKED');
+    if (!sandOk({ h: p_h, it: p_items }) || !(p_slot >= 0 && p_slot <= 3)) fail('BAD_SAND');
+    if (live(S[p_slot]) && S[p_slot].child !== me) fail('SAND_TAKEN');
+    if (S.some((q, i) => i !== p_slot && live(q) && q.child === me)) fail('SAND_HAS');
+    S[p_slot] = { child: me, data: { h: p_h, it: p_items }, at: now };
+    return { ...this.sandJson(me), saved: p_slot };
   }
   // 작품을 마을에 팔기 (서버 sql/2026-12-29-craft-sell.sql과 같은 규칙): 견습생 5, 숙련공 10, 장인 20개. 마을 살림이 30 아래로 내려가면 살림에서 빼지 않는다
   kids_craft_sell({ p_token, p_id }) {

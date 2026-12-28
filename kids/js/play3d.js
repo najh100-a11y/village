@@ -16,6 +16,7 @@ import { createArkGame, ARK_SEATS } from './ark.js';
 import { createJumpRope, remoteRope } from './jumprope.js';
 import { createSteps } from './steps.js';
 import { createGym } from './gym.js';
+import { createSand } from './sand.js';
 import { ROPE_IDS } from './ropes.js';
 import { createLongRope } from './longrope.js';
 import { createRace } from './race.js';
@@ -3410,6 +3411,7 @@ export function createPlay3D(ctx) {
   // 진숲 언덕 말씀 계단과 진숲 체육관 (2026-12-22)
   const hillCtx = { v, ui, begin, stopAll, portrait, live, onCelebrate, toast, rpc, getToken, lost, features: () => (ctx.features ? ctx.features() : {}), setFruits: ctx.setFruits || null, myId: () => (ctx.myId ? ctx.myId() : null) };
   const steps = createSteps(hillCtx), gym = createGym(hillCtx);
+  const sand = createSand(hillCtx); // 해수욕장 모래놀이 (2026-12-29)
   // 새벽 동굴 (하나님의 전신갑주): 마을 북서쪽 바위 동굴, 동굴 안은 따로 된 장면
   const dungeon = createDungeon({ v, ui, begin, stopAll, portrait, rpc, getToken, lost, onCelebrate, features: () => (ctx.features ? ctx.features() : {}),
     hub, myId: () => (ctx.myId ? ctx.myId() : null), getMe: ctx.getMe, getPerson: ctx.getPerson, onlineFriends, setFruits: ctx.setFruits || null });
@@ -3495,7 +3497,7 @@ export function createPlay3D(ctx) {
     fishing, seaFishing, omokMenu, omok, omokWatch, cookMenu, cook, cookFree, easel, artSaved,
     skipping: skip.skipping, jumpRope: jrope.jumpRope, jrBoard: jrope.board, longRope: lrope, race, flight, swim, surf, snow, dungeon, arkMenu: arkGame.arkMenu, ark: arkGame.ark, arkBoard: arkGame.arkBoard,
     observe(id, st) { if (watchUpdate) watchUpdate(id, st); },
-    steps, gym,
+    steps, gym, sand,
     stop: stopAll, decorateRemote,
     get active() { return cur && cur.id; },
     get game() { return cur && cur.game; },

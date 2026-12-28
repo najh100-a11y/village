@@ -32,6 +32,7 @@ import { XMAS_ON } from './xmas.js';
 import { STAIRS } from './hill-data.js';
 import { trailPoint, LADDER } from './hillisle.js';
 import { PRAY } from './pray.js';
+import { SAND_PLOTS } from './sand-data.js';
 import { SB_SIGN } from './swimbeach.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -232,6 +233,8 @@ export function createGuide(o) {
       go: { t: 'point', x: POOL.x - POOL.hw + 1.6, z: POOL.z } });
     add({ id: 'swimbeach', isle: 'pool', cat: 'town', icon: '🏖️', name: '진숲 해수욕장', label: '해수욕장', short: '바다에서 헤엄치기', x: n2(SB_SIGN.x), z: n2(SB_SIGN.z), lbl: 's',
       lines: ['놀이동산과 바닷가 마을 사이 바닷가예요. 모래밭을 지나 바다로 걸어 들어가면 헤엄쳐요. 자유형, 배영, 접영과 튜브를 골라요.', '노란 부표 줄 안에서만 놀아요. 배는 들어오지 않아요.', '파라솔 옆 선베드를 누르면 누워서 쉬어요.'], go: { t: 'door', id: 'swimbeach' } });
+    add({ id: 'sand', isle: 'pool', cat: 'play', icon: '🏰', name: '모래 마당', label: '모래놀이', short: '모래 파기, 쌓기, 모래상 꾸미기', x: n2(SAND_PLOTS[1].x), z: n2(SAND_PLOTS[1].z), lbl: 'n',
+      lines: ['해수욕장 모래밭에 모래 마당이 넷 있어요. 빈 마당에서 모래를 파고 쌓고, 틀로 탑과 성벽을 찍고, 조개와 깃발로 꾸며요.', "'다 만들었어요'를 누르면 친구들도 내 모래상을 봐요. 하루가 지나면 밀물에 씻겨요. 한 사람이 한 마당만 써요."], lock: true, go: { t: 'door', id: 'sand_1' } });
     add({ id: 'dig', isle: 'pool', cat: 'play', icon: '✨', name: '모래사장 보물 캐기', short: '반짝이는 모래 파기', lock: true, need: 'beach', dig: true,
       lines: ['모래밭 열두 자리 가운데 넷이 40초마다 바뀌며 반짝여요(지도의 ✨). 반짝이는 곳을 누르면 삽으로 파요.', '조개껍데기, 불가사리, 진주가 나오고, 아주 가끔 보물 상자도 나와요. 캔 보물은 가방의 보물 도감에 모여요.'],
       go: { t: 'dig' }, goText: '반짝이는 곳으로' });

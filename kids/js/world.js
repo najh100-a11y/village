@@ -50,6 +50,7 @@ import { buildGym } from './gymisle.js';
 import { buildSwimBeach, swimBeachPoints, LOUNGE_RY } from './swimbeach.js';
 import { leanTexture } from './lean.js';
 import { buildPraySpot, sendPrayer } from './pray.js';
+import { buildSandPlots } from './sandbox.js';
 import { buildSurfBeach, surfRoadPoints } from './surfbeach.js';
 import { buildSnowPark, snowRoadPoints } from './snowpark.js';
 import { CUP_SEC } from './cafe-data.js';
@@ -549,6 +550,7 @@ export class Village {
     this.hillIsle = buildHillIsle(this, { signMesh }); // 진숲 언덕, 말씀 계단, 야곱의 사닥다리 (북북동쪽 큰길 끝, 2026-12-22)
     this.praySpot = buildPraySpot(this, { signMesh }); // 마음을 올려 드리는 곳 (언덕 꼭대기, 2026-12-29)
     buildSwimBeach(this, { signMesh }); // 진숲 해수욕장 (놀이동산과 바닷가 마을 사이, 2026-12-22)
+    this.sandPlots = buildSandPlots(this, { signMesh }); // 해수욕장 모래 마당 넷 (2026-12-29, js/sandbox.js)
     this.gym = buildGym(this, { signMesh }); // 진숲 체육관 (언덕 서쪽 옆, 2026-12-22)
     this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
     for (const q of this.swimLoungers || []) this.addLounger(q.x, q.z, LOUNGE_RY, 0.36, LOUNGER.len / 2, q.y); // 해수욕장 선베드 셋 (2026-12-29). 쉼터 의자 다음, 벤치 목록 맨 뒤
