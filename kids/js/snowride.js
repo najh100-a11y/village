@@ -253,7 +253,7 @@ export function jumpScore(R) { return Math.round(clamp(60 + (R.dist - JUMP.K) * 
 // s: 길을 따라 간 거리, a: 홈 바닥에서 벽으로 오른 각. 굽이에서는 밖으로 밀려 벽을 타고, 넘치거나 모자라면 속도를 잃는다
 const ICE_G = { bob: { cd: 0.0016, steer: 5.6, damp: 1.5, lose: 0.55, push: 1.0 }, luge: { cd: 0.0011, steer: 7.6, damp: 0.75, lose: 0.95, push: 0.8 }, skel: { cd: 0.0013, steer: 6.6, damp: 1.05, lose: 0.75, push: 0.92 } };
 export function newBob(o) { return { kind: 'bob', gear: o.gear, easy: !!o.easy, ph: 'push', s: 1, v: 0, a: 0, av: 0, t: 0, taps: 0, ev_: [], done: false, vmax: 0, hit: 0, best: 0, bestN: 0 }; }
-export const bobBest = (k, v, m = 0.15) => clamp(Math.atan2(v * v * k, G * Math.cos(Math.atan(m))) * 0.84, -1.3, 1.3); // 가장 빠른 줄: 저절로 밀려 오르는 높이보다 조금 안쪽
+export const bobBest = (k, v, m = 0.15) => clamp(-Math.atan2(v * v * k, G * Math.cos(Math.atan(m))) * 0.84, -1.3, 1.3); // 가장 빠른 줄: 저절로 밀려 오르는 높이보다 조금 안쪽. 동쪽(+)으로 휘면 서쪽(-) 벽을 탄다
 export function bobStep(R, inp, dt) {
   const P = ICE_G[R.gear], btn = !!inp.btn, tap = btn && !R.held, sx = clamp(inp.x || 0, -1, 1), q = bobAt(R.s); R.held = btn; R.t += dt;
   if (R.ph === 'push') {
@@ -268,7 +268,7 @@ export function bobStep(R, inp, dt) {
   if (Math.abs(R.a) > 1.5) { const s = Math.sign(R.a); R.a = s * 1.5; if (R.av * s > 0) { if (R.av * s > 1.2) { R.v *= R.easy ? 0.95 : 0.88; R.hit++; R.ev_.push({ k: 'wall', s }); } R.av *= -0.3; } }
   if (Math.abs(q.k) < 0.012 && Math.abs(R.a) > 0.62) { const s = Math.sign(R.a); R.a += -s * Math.min(Math.abs(R.a) - 0.62, dt * 3); if (R.av * s > 0.8) { R.ev_.push({ k: 'wall', s }); R.hit++; R.v *= 0.975; R.av *= -0.35; } }
   const miss = R.a - want; R.want = want; R.miss = miss; R.best += Math.exp(-miss * miss * 6) * dt; R.bestN += dt;
-  R.v += (G * Math.sin(Math.atan(q.m)) - 0.012 * G - P.cd * R.v * R.v - P.lose * miss * miss * 2.1 - Math.abs(sx) * 0.35) * dt; R.v = Math.max(3, R.v);
+  R.v += (G * Math.sin(Math.atan(q.m)) - 0.012 * G - P.cd * R.v * R.v - P.lose * miss * miss * 6 - Math.abs(sx) * 0.35) * dt; R.v = Math.max(3, R.v);
   R.s += R.v * dt; R.vmax = Math.max(R.vmax, R.v); R.g = ge / G;
   if (R.s >= BOB.fin && !R.done) { R.done = true; R.time = R.t; R.ph = 'out'; R.ev_.push({ k: 'finish' }); }
   if (R.done) R.v = Math.max(0, R.v - 16 * dt);
