@@ -37,13 +37,14 @@ export const POSES = {
 };
 const KEYS = Object.keys(POSES.ski); export const POSE_IDS = Object.keys(POSES);
 
+const free = (o) => o && o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); // 다시 쓰지 않을 모양은 그림판에서 비운다
 export function makeRig(scene, o) {
   const root = new THREE.Group(), turn = new THREE.Group(), inner = new THREE.Group(), gearG = new THREE.Group(), seat = new THREE.Group();
   root.add(turn); turn.add(inner); inner.add(gearG, seat); turn.position.y = MID; inner.position.y = -MID; turn.rotation.order = 'XYZ'; seat.rotation.order = 'YXZ'; scene.add(root);
   let mesh = null, poles = [], av0 = null; const cur = { ...POSES.ski }, qT = new THREE.Quaternion(), qL = new THREE.Quaternion(), M4 = new THREE.Matrix4(), f = V3(), x = V3(), z = V3(), n = V3(0, 1, 0), FZ = V3(0, 0, 1);
   const R = {
     root, turn, seat, gearG, mode: 'ski', t: 0, lean: 0, edge: 0, vee: 0, split: 0, run: 0, wob: 0, id: '', scale: RIDER, still: false,
-    swap(b) { const id = `${b.kind}/${b.color}/${b.pat}`; if (id === R.id) return; R.id = id; R.kind = b.kind; if (mesh) gearG.remove(mesh); mesh = buildGear(b.kind, b.color, b.pat); gearG.add(mesh); R.color = b.color; for (const p of poles) p.visible = b.kind === 'ski'; },
+    swap(b) { const id = `${b.kind}/${b.color}/${b.pat}`; if (id === R.id) return; R.id = id; R.kind = b.kind; if (mesh) { gearG.remove(mesh); free(mesh); } mesh = buildGear(b.kind, b.color, b.pat); gearG.add(mesh); R.color = b.color; for (const p of poles) p.visible = b.kind === 'ski'; },
     // p: 눈 위 자리, yaw: 가는 쪽(0이면 산 아래, +z), up: 눈밭의 수직 방향, spin·flip: 공중에서 돈 각, face: 뒤로 타기, rot: 튜브가 돈 각
     put(p, yaw, up, { lean = 0, spin = 0, flip = 0, face = 0, rot = 0, dt = 0.016, hard = false } = {}) {
       R.t += dt; root.position.copy(p); n.lerp(up, hard ? 1 : 1 - Math.exp(-dt * 16)).normalize();
@@ -52,7 +53,7 @@ export function makeRig(scene, o) {
     },
     putQ(p, q, { spin = 0, flip = 0, dt = 0.016 } = {}) { R.t += dt; root.position.copy(p); root.quaternion.copy(q); turn.rotation.set(flip, spin, 0); n.set(0, 1, 0).applyQuaternion(q); },
     dress(av, on) { // 안전모와 스키 폴
-      if (on && av0 !== av) { av0 = av; if (av.setHelmet) av.setHelmet((COLORS[R.color] || COLORS[0])[1]); poles = av.arms.map((a) => { const p = buildPole(R.color || 0); p.position.set(0, -0.42, 0.02); a.add(p); p.visible = R.kind === 'ski'; return p; }); } else if (!on && av0) { av0.arms.forEach((a, i) => { if (poles[i]) a.remove(poles[i]); }); if (av0.setHelmet) av0.setHelmet(null); av0 = null; poles = []; }
+      if (on && av0 !== av) { av0 = av; if (av.setHelmet) av.setHelmet((COLORS[R.color] || COLORS[0])[1]); poles = av.arms.map((a) => { const p = buildPole(R.color || 0); p.position.set(0, -0.42, 0.02); a.add(p); p.visible = R.kind === 'ski'; return p; }); } else if (!on && av0) { av0.arms.forEach((a, i) => { if (poles[i]) { a.remove(poles[i]); free(poles[i]); } }); if (av0.setHelmet) av0.setHelmet(null); av0 = null; poles = []; }
     },
     pose(av, dt = 0.016) {
       const to = POSES[R.mode] || POSES.ski, k = 1 - Math.exp(-dt * (R.mode === 'fall' ? 16 : 11)); for (const q of KEYS) cur[q] += (to[q] - cur[q]) * k;
@@ -67,7 +68,7 @@ export function makeRig(scene, o) {
       if (mesh && ['skiair', 'skigrab', 'boardair', 'boardgrab'].includes(R.mode)) mesh.position.y += (0.12 - mesh.position.y) * k; else if (mesh) mesh.position.y += (0 - mesh.position.y) * k;
     },
     snap(m) { R.mode = m; Object.assign(cur, POSES[m]); }, upNow: (v) => v.copy(n),
-    dispose() { if (av0) R.dress(av0, false); scene.remove(root); },
+    dispose() { if (av0) R.dress(av0, false); scene.remove(root); free(mesh); mesh = null; },
   };
   R.swap(o); return R;
 }

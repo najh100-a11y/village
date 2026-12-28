@@ -56,7 +56,7 @@ const VIEWS = [
   { id: 'air', name: '진숲 비행장', tab: '비행장', box: [-88.5, -114, 58, 58], r: 1.9 },
   { id: 'hill', name: '진숲 언덕과 체육관', tab: '언덕', box: [6, -133, 58, 58], r: 1.9 },
   ...OUT_ISLES.map((o) => ({ id: o.id, name: o.name, tab: o.name.replace('진숲 ', ''), box: [o.x - o.r - 7 + (o.box ? 6 : 0), o.z - o.r - 8 + (o.box ? 7 : 0), (o.r + 7 - (o.box ? 6 : 0)) * 2, (o.r + 7 - (o.box ? 6 : 0)) * 2], r: o.box ? n2((o.r + 1) * 0.056) : 1.6, out: true })), // 문으로만 가는 섬 (2026-12-25)
-  { id: 'all', name: '전체', tab: '전체', box: [-110, -128, 243, 226], r: 5.2 },
+  { id: 'all', name: '전체', tab: '전체', box: [-131, -128, 264, 232], r: 5.4 },
 ];
 // '으로'와 '로' (받침이 없거나 ㄹ이면 '로'): 마을로, 공원으로
 const toward = (w) => { const k = (w.charCodeAt(w.length - 1) - 0xac00) % 28; return `${w}${k > 0 && k !== 8 ? '으로' : '로'}`; };
@@ -529,7 +529,7 @@ export function createGuide(o) {
   // ---------- 그리기 ----------
   function baseLayer() {
     const g = sv('g', { class: 'gm-base', 'aria-hidden': 'true' });
-    g.append(sv('rect', { x: -100, y: -135, width: 250, height: 265, fill: '#5FC3E6' }));
+    g.append(sv('rect', { x: -150, y: -140, width: 300, height: 275, fill: '#5FC3E6' }));
     for (const q of OUT_ISLES) g.append(sv('rect', { x: q.x - 60, y: q.z - 60, width: 120, height: 120, fill: '#5FC3E6' }), outIsleG(q));
     const [land, sand, shallow] = landPts();
     g.append(sv('polygon', { points: shallow, fill: '#8FDDF0' }));
