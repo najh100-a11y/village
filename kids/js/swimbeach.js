@@ -5,12 +5,31 @@ import * as THREE from './three.module.min.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeColored } from './merge.js';
 import { SWIMBEACH, beachSlopeY, landF, swimBeachD } from './isles.js';
+import { LOUNGER } from './pool.js';
 
 const B = SWIMBEACH;
 export const SB_SIGN = { x: 38.6, z: 38.2 }; // 안내판 앞 (문 자리)
 const mk = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, toon(c)); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
 // 길 찾기 점: 들어가는 곳, 모래밭, 바다
 export function swimBeachPoints() { return [[40, 35.8], [40.4, 38], [40, 41], [35.5, 41], [45, 41.5], [31, 45], [38, 46], [45.5, 47], [30.5, 51], [38, 52], [44, 53.5], [35, 57], [41, 62], [43, 67]]; }
+
+// 선베드 (모양과 길이, 등받이 기울기는 수영장 선베드 pool.js와 같아서 누운 자세 world.js LIE가 그대로 맞는다). 발 쪽이 +z
+export const LOUNGE_RY = Math.atan2(B.uz, -B.ux); // 길이 방향이 바닷가를 따라간다
+function lounger(col) {
+  const g = new THREE.Group(), L = LOUNGER, w = '#FFFDF7';
+  g.add(mk(new THREE.BoxGeometry(0.66, 0.08, L.len), w, 0, 0.32, 0));
+  g.add(mk(new THREE.BoxGeometry(0.6, 0.06, L.len / 2 + 0.27), col, 0, 0.39, L.len / 4 - 0.135));
+  const bl = 0.66, back = mk(new THREE.BoxGeometry(0.6, 0.06, bl), col, 0, 0.4 + (bl / 2) * Math.sin(L.back), -0.27 - (bl / 2) * Math.cos(L.back));
+  back.rotation.x = L.back;
+  g.add(back);
+  const topZ = -0.27 - bl * Math.cos(L.back), topY = 0.4 + bl * Math.sin(L.back);
+  g.add(mk(new THREE.BoxGeometry(0.5, topY - 0.36, 0.06), w, 0, (topY + 0.36) / 2, topZ + 0.08));
+  const pillow = mk(new THREE.CylinderGeometry(0.11, 0.11, 0.5, 12), w, 0, topY + 0.08, topZ + 0.1);
+  pillow.rotation.z = Math.PI / 2;
+  g.add(pillow);
+  for (const sx of [-0.28, 0.28]) for (const sz of [-L.len / 2 + 0.12, L.len / 2 - 0.12]) g.add(mk(new THREE.BoxGeometry(0.05, 0.36, 0.05), w, sx, 0.14, sz));
+  return g;
+}
 
 export function buildSwimBeach(v, { signMesh }) {
   const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
@@ -33,13 +52,20 @@ export function buildSwimBeach(v, { signMesh }) {
   sand.receiveShadow = true;
   v.scene.add(sand);
 
-  // 파라솔, 돗자리, 모래성, 안전요원 의자
+  // 파라솔과 선베드, 모래성, 안전요원 의자
   const deco = new THREE.Group(), yAt = (x, z) => beachSlopeY(landF(x, z));
   for (const [x, z, a, b] of [[33.6, 41.6, '#EF6461', '#FFFDF7'], [46.2, 41.2, '#5DA9E9', '#FFFDF7'], [29.4, 44.6, '#F6D55C', '#FFFDF7']]) {
     const y = yAt(x, z);
     deco.add(mk(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 8), '#FFFDF7', x, y + 1.1, z));
     for (let k = 0; k < 8; k++) { const o = mk(new THREE.ConeGeometry(1.45, 0.6, 3, 1, false, (k / 8) * Math.PI * 2, Math.PI / 4), k % 2 ? a : b, x, y + 2.35, z); deco.add(o); }
-    const t = mk(new THREE.BoxGeometry(1.0, 0.03, 1.9), a, x + 0.9, yAt(x + 0.9, z + 0.4) + 0.05, z + 0.4); t.rotation.x = 0.19; deco.add(t);
+    // 2026-12-29 건의함 '해변가 의자에 앉을 수가 없어요': 기울인 돗자리 대신 바닷가 마을 수영장과 같은 선베드를 놓고 눌러서 눕게 했다.
+    // 바닷가를 따라 길게 놓아(비탈과 직각) 발밑 높이가 거의 같다. 자리는 마을 쉼터 의자 다음, 벤치 목록 맨 뒤에 붙인다 (world.js swimLoungers)
+    const cx = x + B.ux * 0.85 + B.uz * 0.2, cz = z + B.uz * 0.85 - B.ux * 0.2, cy = yAt(cx, cz);
+    const bed = lounger(a);
+    bed.position.set(cx, cy, cz);
+    bed.rotation.y = LOUNGE_RY;
+    deco.add(bed);
+    (v.swimLoungers || (v.swimLoungers = [])).push({ x: cx, z: cz, y: cy });
     v.addObstacleCircle(x, z, 0.12, true);
   }
   { // 모래성

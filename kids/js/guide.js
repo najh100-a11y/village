@@ -230,7 +230,7 @@ export function createGuide(o) {
       lines: ['물로 걸어 들어가면 헤엄쳐요. 자유형, 배영, 접영 가운데 골라요.', '북쪽 선베드에 누워 쉴 수도 있어요.'],
       go: { t: 'point', x: POOL.x - POOL.hw + 1.6, z: POOL.z } });
     add({ id: 'swimbeach', isle: 'pool', cat: 'town', icon: '🏖️', name: '진숲 해수욕장', label: '해수욕장', short: '바다에서 헤엄치기', x: n2(SB_SIGN.x), z: n2(SB_SIGN.z), lbl: 's',
-      lines: ['놀이동산과 바닷가 마을 사이 바닷가예요. 모래밭을 지나 바다로 걸어 들어가면 헤엄쳐요. 자유형, 배영, 접영과 튜브를 골라요.', '노란 부표 줄 안에서만 놀아요. 배는 들어오지 않아요.'], go: { t: 'door', id: 'swimbeach' } });
+      lines: ['놀이동산과 바닷가 마을 사이 바닷가예요. 모래밭을 지나 바다로 걸어 들어가면 헤엄쳐요. 자유형, 배영, 접영과 튜브를 골라요.', '노란 부표 줄 안에서만 놀아요. 배는 들어오지 않아요.', '파라솔 옆 선베드를 누르면 누워서 쉬어요.'], go: { t: 'door', id: 'swimbeach' } });
     add({ id: 'dig', isle: 'pool', cat: 'play', icon: '✨', name: '모래사장 보물 캐기', short: '반짝이는 모래 파기', lock: true, need: 'beach', dig: true,
       lines: ['모래밭 열두 자리 가운데 넷이 40초마다 바뀌며 반짝여요(지도의 ✨). 반짝이는 곳을 누르면 삽으로 파요.', '조개껍데기, 불가사리, 진주가 나오고, 아주 가끔 보물 상자도 나와요. 캔 보물은 가방의 보물 도감에 모여요.'],
       go: { t: 'dig' }, goText: '반짝이는 곳으로' });

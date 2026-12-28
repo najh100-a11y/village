@@ -47,7 +47,7 @@ import { TD_ON } from './tddate.js';
 import { JOB_ICON } from './career-data.js';
 import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
-import { buildSwimBeach, swimBeachPoints } from './swimbeach.js';
+import { buildSwimBeach, swimBeachPoints, LOUNGE_RY } from './swimbeach.js';
 import { buildSurfBeach, surfRoadPoints } from './surfbeach.js';
 import { buildSnowPark, snowRoadPoints } from './snowpark.js';
 import { CUP_SEC } from './cafe-data.js';
@@ -547,6 +547,7 @@ export class Village {
     buildSwimBeach(this, { signMesh }); // 진숲 해수욕장 (놀이동산과 바닷가 마을 사이, 2026-12-22)
     this.gym = buildGym(this, { signMesh }); // 진숲 체육관 (언덕 서쪽 옆, 2026-12-22)
     this.cafe = buildCafe(this, { signMesh }); // 진숲 쉼터 (갯벌 북쪽 바닷가 데크, 2026-12-15). 의자를 벤치 목록 맨 뒤에 붙이므로 다른 벤치를 다 지은 뒤에
+    for (const q of this.swimLoungers || []) this.addLounger(q.x, q.z, LOUNGE_RY, 0.36, LOUNGER.len / 2, q.y); // 해수욕장 선베드 셋 (2026-12-29). 쉼터 의자 다음, 벤치 목록 맨 뒤
     this.bigLabels = buildLabels(this); // 특수 건물 지붕 위 큰 이름표 (2026-12-09)
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.portals = new Portals(this, { signMesh }); // 구역 문: 지나면 화면이 바뀌며 옮겨 간다 (2026-12-24)
@@ -2171,23 +2172,24 @@ export class Village {
   }
   // 선베드: 눌러서 눕는다 (한 사람). 모양은 수영장이 그리고, 여기서는 누르는 상자와 장애물과 자리를 만든다.
   // ry는 발 쪽이 보는 방향, hw·hd는 선베드 반폭·반길이. 벤치 목록에 이어 붙이므로 자리 번호는 i*2
-  addLounger(x, z, ry, hw, hd) {
+  // y0: 선베드가 놓인 땅 높이 (해수욕장 모래 비탈, 2026-12-29)
+  addLounger(x, z, ry, hw, hd, y0 = 0) {
     const i = this.benches.length;
     const pick = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.2, 1.1, hd * 2 + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.position.set(x, 0.55, z);
+    pick.position.set(x, 0.55 + y0, z);
     pick.rotation.y = ry;
     pick.userData.pick = { type: 'bench', i };
     this.scene.add(pick);
     this.pickRoots.push(pick);
     this.addObstacleBox(x, z, hw + 0.04, hd + 0.04, ry);
-    this.benches.push({ x, z, ry, lie: true });
+    this.benches.push({ x, z, ry, lie: true, y0 });
   }
   // 벤치 i의 왼쪽(0)·오른쪽(1) 자리: 앉았을 때 발밑 위치와 방향 (선베드는 한 자리, 엉덩이 위치)
   benchSeat(i, side) {
     const b = this.benches[i];
     const lx = b.lie ? 0 : side ? 0.45 : -0.45, lz = b.lie ? LIE.z : 0.02;
     const c = Math.cos(b.ry), sn = Math.sin(b.ry);
-    return { x: b.x + lx * c + lz * sn, y: b.lie ? LIE.y : 0.36, z: b.z - lx * sn + lz * c, rot: b.ry, lie: !!b.lie };
+    return { x: b.x + lx * c + lz * sn, y: (b.y0 || 0) + (b.lie ? LIE.y : 0.36), z: b.z - lx * sn + lz * c, rot: b.ry, lie: !!b.lie };
   }
   // 앉기 전에 서는 곳이자 일어나서 서는 곳: 벤치는 앞, 선베드는 옆 (from에서 가까운 쪽)
   benchOut(i, side, from) {
