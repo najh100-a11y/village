@@ -14,6 +14,7 @@ import { makeSpray } from './surfrig.js';
 import { makeAnyPet } from './critters.js';
 import { PET_ITEMS } from './pets-data.js';
 
+const win = () => sfx.tune();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0);
 const narrow = () => (window.innerWidth || 1000) < 700;
@@ -122,7 +123,7 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
     HILL.show(o.ev === 'free' ? (lane === 'easy' ? 'easy' : null) : o.ev);
     for (const g of guests) g.rig.root.visible = false;
     if (o.ev === 'sled') S.rivals = RIVALS.slice(0, 3).map(([it, name], i) => ({ ...petRig(it, [7, 3, 1][i], [4, 0, 5][i]), name }));
-    buildHud(); ui.setMain('', { hidden: true }); document.body.classList.add('flying', 'surfing');
+    buildHud(); ui.setMain('', { hidden: true }); document.body.classList.add('flying', 'surfing', 'snowing');
     window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
     setActivity('snow');
     if (o.ride && kind !== 'bob') up_(); else reset();
@@ -140,14 +141,14 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
       const L = laneOf[S.lane]; S.R = newSlope({ ev: S.ev, lane: S.lane, gear: S.gear, easy: S.easy });
       if (S.rivals) { const slots = [-5.1, -1.7, 1.7, 5.1], me = 1 + (S.runs.length % 2); S.R.x = L.cx(S.R.u) + slots[me]; let k = 0; S.rivals.forEach((q, i) => { if (k === me) k++; q.R = newSlope({ ev: 'race', lane: 'sled', gear: 'sled', easy: true, x: L.cx(L.start) + slots[k] }); q.want = slots[k] * 0.9; q.goal = q.want; q.R.k = (S.easy ? [0.93, 0.97, 1.0] : [0.99, 1.03, 1.06])[i] + (Math.random() - 0.5) * 0.03; q.fast = i > 0; q.ice = i === 2 || Math.random() < 0.4; q.done = 0; k++; placeRig(q, 0.016, true); }); }
     }
-    S.yaw = S.cy = 0; S.camHard = true; phase('ready'); S.rig.snap(idle()); hints();
+    S.yaw = S.cy = 0; S.camHard = true; phase('ready'); S.rig.snap(idle()); hints(); if (S.kind === 'slope') { txt(hud.a, '0.0'); txt(hud.b, '0'); third(S.R); }
   }
   const idle = () => (S.kind === 'pipe' ? S.gear : S.kind === 'jump' ? 'inrun' : S.kind === 'bob' ? (S.gear === 'luge' ? 'lugesit' : 'run') : S.gear);
   function hints() {
     const lab = { slope: S.gear === 'tube' ? ['', '천천히'] : S.gear === 'sled' ? ['', '멈추기'] : ['몸 낮추기', '멈추기'], pipe: ['', ''], jump: ['몸 숙이기', '몸 들기'], bob: ['', ''] }[S.kind]; hud.up.textContent = lab[0]; hud.down.textContent = lab[1];
     hud.gl.textContent = S.kind === 'bob' ? '왼쪽' : '들림'; hud.gr.textContent = S.kind === 'bob' ? '오른쪽' : '숙임';
     setAct('🚦', '출발!', 'go');
-    tell({ sled: '단추를 누르면 신호에 맞춰 함께 출발해요', tube: '눈꽃을 많이 모으며 내려가요', free: `${laneOf[S.lane].name}: 마음대로 내려가요`, slalom: '빨강, 파랑 깃발 두 개 사이를 차례로 지나가요', down: '몸을 낮추면 빨라져요. 깃발 사이로 지나가요', park: '점프대에서 날아올라 조종간을 끌면 묘기가 나와요', pipe: '벽을 오를 때 단추를 누르고 있다가 벽 끝에서 놓아요', jump: '빨간 끝에 닿기 바로 전에 단추를 눌러 뛰어요', bob: S.gear === 'luge' ? '단추를 빠르게 눌러 손으로 얼음을 밀어요' : '단추를 빠르게 눌러 달리며 밀어요' }[S.ev]);
+    tell({ sled: '단추를 누르면 신호에 맞춰 함께 출발해요', tube: '눈꽃을 많이 모으며 내려가요', free: `${(laneOf[S.lane] || {}).name}: 마음대로 내려가요`, slalom: '빨강, 파랑 깃발 두 개 사이를 차례로 지나가요', down: '몸을 낮추면 빨라져요. 깃발 사이로 지나가요', park: '점프대에서 날아올라 조종간을 끌면 묘기가 나와요', pipe: '벽을 오를 때 단추를 누르고 있다가 벽 끝에서 놓아요', jump: '빨간 끝에 닿기 바로 전에 단추를 눌러 뛰어요', bob: S.gear === 'luge' ? '단추를 빠르게 눌러 손으로 얼음을 밀어요' : '단추를 빠르게 눌러 달리며 밀어요' }[S.ev]);
   }
 
   // ---------- 단추 ----------
@@ -156,7 +157,7 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
     if (S.ph === 'lift') { cut(reset); return; }
     if (S.ph === 'ready' && S.pt > 0.25 && !S.fading) { sfx.pop(); if (EVENTS[S.ev].by === 'time' && S.kind !== 'bob') { phase('go'); S.n = 4; } else launch(); }
   }
-  function launch() { phase('ride'); btnDown = false; hud.act.classList.remove('on'); keys.delete('Space'); keys.delete('Enter'); if (S.kind === 'slope') { S.R.vu = S.gear === 'sled' || S.gear === 'tube' ? -2.6 : -3.4; if (S.rivals) for (const q of S.rivals) q.R.vu = -2.4; } sfx.whoosh(); if (S.kind !== 'bob') { hud.big.textContent = '출발!'; hud.big.className = 'sn-count go on'; setTimeout(() => hud && (hud.big.className = 'sn-count'), 700); } }
+  function launch() { phase('ride'); btnDown = false; hud.act.classList.remove('on'); keys.delete('Space'); keys.delete('Enter'); if (S.kind === 'slope') { S.R.vu = S.gear === 'sled' || S.gear === 'tube' ? -3.2 : -4.4; if (S.rivals) for (const q of S.rivals) q.R.vu = -3; } sfx.whoosh(); if (S.kind !== 'bob') { hud.big.textContent = '출발!'; hud.big.className = 'sn-count go on'; setTimeout(() => hud && (hud.big.className = 'sn-count'), 700); } }
   function cut(fn) { if (S.fading) return; S.fading = true; hud.fade.classList.add('on'); setTimeout(() => { if (!S) return; S.fading = false; fn(); S.camHard = true; hud.fade.classList.remove('on'); }, 360); }
 
   // ---------- 때마다 ----------
@@ -178,19 +179,22 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
   function puff(x, u, n = 14, vx = 0, vu = 0, k = 1) { const s = toS(x, u), y = hgt(x, u); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = Math.random() * 2.2 * k; spray.add(s.x, y + 0.12, s.z, Math.cos(a) * q + vx * 0.5, 1 + Math.random() * 2.4 * k, Math.sin(a) * q - vu * 0.5, 0.05 + Math.random() * 0.1 * k, 0.9); } }
   function trick(e) { // 내려앉은 묘기를 알린다
     const n = spinName(e), p = Math.round(trickPts(e)); S.cheer = 0.8;
-    if (n) { pop(`${e.flip ? '🤸' : e.spin >= 540 ? '🌀' : '✨'} ${n} +${p}`); if (e.flip || e.spin >= 360) sfx.win(); else sfx.ding(); } else if (e.h > 0.9 || e.air > 0.8) { pop(`🕊️ ${e.d ? `${e.d}m 날았어요` : `${e.h}m 떠올랐어요`}`); sfx.ding(); } else sfx.land();
+    if (n) { pop(`${e.flip ? '🤸' : e.spin >= 540 ? '🌀' : '✨'} ${n} +${p}`); if (e.flip || e.spin >= 360) win(); else sfx.ding(); } else if (e.h > 0.9 || e.air > 0.8) { pop(`🕊️ ${e.d ? `${e.d}m 날았어요` : `${e.h}m 떠올랐어요`}`); sfx.ding(); } else sfx.land();
     S.spinMax = Math.max(S.spinMax || 0, e.spin); S.flipMax = Math.max(S.flipMax || 0, e.flip);
+  }
+  function third(R) { // 화면 위 셋째 칸: 종목마다 다른 숫자
+    const gs = gatesOf(S.ev), fl = S.ev === 'tube' || (S.ev === 'free' && S.lane === 'easy');
+    if (S.rivals) { txt(hud.cl, '순위'); txt(hud.c, `${rank()}/4`); } else if (gs) { txt(hud.cl, '깃발'); txt(hud.c, `${R.gi - R.miss}/${gs.length}`); } else if (fl) { txt(hud.cl, '눈꽃'); txt(hud.c, `${R.items.size}/${FLAKES[S.lane].length}`); } else if (S.ev === 'park') { txt(hud.cl, '점수'); txt(hud.c, parkScore(R).toFixed(0)); } else { txt(hud.cl, '남은 길'); txt(hud.c, `${Math.max(0, Math.round(R.u - laneOf[S.lane].fin))}m`); }
   }
   function rideSlope(I, dt) {
     const R = S.R, was = R.down; slopeStep(R, I, dt); if (S.rivals) rivals(dt);
     for (const e of R.ev_.splice(0)) {
-      if (e.k === 'land') { trick(e); puff(R.x, R.u, Math.min(26, 8 + e.hit * 2), R.vx, R.vu); S.shake = Math.min(0.35, e.hit * 0.03); } else if (e.k === 'fall') { pop('❄️ 데굴데굴!'); sfx.bonk(); puff(R.x, R.u, 34, R.vx * 0.6, R.vu * 0.6, 1.4); S.shake = 0.4; S.tum = 0; } else if (e.k === 'up') { pop('💪 툭툭 털고 다시!'); sfx.hop(); } else if (e.k === 'air') { if (e.v > 7) sfx.whoosh(); } else if (e.k === 'hop') sfx.jump(); else if (e.k === 'net') { sfx.boing(); S.shake = 0.2; pop('🥅 그물이 받아 줬어요'); } else if (e.k === 'pile') { sfx.crash(true); puff(e.x, e.u, 30, R.vx * 0.4, R.vu * 0.4, 1.3); pop('❄️ 눈더미에 퐁!'); S.shake = 0.3; } else if (e.k === 'ice') { sfx.boost(); pop('🧊 쌔앵!'); } else if (e.k === 'whirl') sfx.whoosh(); else if (e.k === 'flake') { const f = HILL.flakes[S.lane === 'tube' ? 'tube' : 'easy']; if (f) f.off.add(e.i); sfx.fruit(); puff(R.x, R.u, 5); } else if (e.k === 'gate') { if (e.brush) { sfx.clack(); puff(R.x, R.u, 6); } else sfx.tick(); } else if (e.k === 'miss') { pop('🚩 깃발을 놓쳤어요 +2초'); sfx.fail(); } else if (e.k === 'railOn') { sfx.zap(); } else if (e.k === 'rail') { pop(`${e.kind === 'box' ? '📦 상자' : '🛤️ 레일'} 타기${e.side ? ' · 옆으로!' : ''} +${Math.round(trickPts({ rail: e.kind, t: e.t, side: e.side }))}`); sfx.ding(); } else if (e.k === 'finish') { finish(); return; }
+      if (e.k === 'land') { trick(e); puff(R.x, R.u, Math.min(26, 8 + e.hit * 2), R.vx, R.vu); S.shake = Math.min(0.35, e.hit * 0.03); } else if (e.k === 'fall') { pop('❄️ 데굴데굴!'); sfx.bonk(); puff(R.x, R.u, 34, R.vx * 0.6, R.vu * 0.6, 1.4); S.shake = 0.4; S.tum = 0; } else if (e.k === 'up') { pop('💪 툭툭 털고 다시!'); sfx.hop(); } else if (e.k === 'air') { if (e.v > 7) sfx.whoosh(); } else if (e.k === 'hop') sfx.jump(); else if (e.k === 'net') { sfx.boing(); S.shake = 0.2; pop('🥅 그물이 받아 줬어요'); } else if (e.k === 'pile') { sfx.crash(true); puff(e.x, e.u, 30, R.vx * 0.4, R.vu * 0.4, 1.3); pop('❄️ 눈더미에 퐁!'); S.shake = 0.3; } else if (e.k === 'ice') { sfx.boost(); pop('🧊 쌔앵!'); } else if (e.k === 'whirl') sfx.whoosh(); else if (e.k === 'flake') { const f = HILL.flakes[S.lane === 'tube' ? 'tube' : 'easy']; if (f) f.off.add(e.i); sfx.fruit(); puff(R.x, R.u, 5); } else if (e.k === 'gate') { if (e.brush) { sfx.clack(); puff(R.x, R.u, 6); } else sfx.tick(); } else if (e.k === 'miss') { pop('🚩 깃발을 놓쳤어요 +2초'); sfx.fail(); } else if (e.k === 'railOn') { sfx.clack(); } else if (e.k === 'rail') { pop(`${e.kind === 'box' ? '📦 상자' : '🛤️ 레일'} 타기${e.side ? ' · 옆으로!' : ''} +${Math.round(trickPts({ rail: e.kind, t: e.t, side: e.side }))}`); sfx.ding(); } else if (e.k === 'finish') { finish(); return; }
     }
     if (was > 0 && R.down <= 0) S.tum = 0;
     const v2 = Math.hypot(R.vx, R.vu), G = GEAR[S.gear], free = S.gear === 'ski' || S.gear === 'board';
     txt(hud.a, R.t.toFixed(1)); txt(hud.b, String(Math.round(R.v * 3.6)));
-    const gs = gatesOf(S.ev), fl = S.ev === 'tube' || (S.ev === 'free' && S.lane === 'easy');
-    if (S.rivals) { txt(hud.cl, '순위'); txt(hud.c, `${rank()}/4`); } else if (gs) { txt(hud.cl, '깃발'); txt(hud.c, `${R.gi - R.miss}/${gs.length}`); } else if (fl) { txt(hud.cl, '눈꽃'); txt(hud.c, `${R.items.size}/${FLAKES[S.lane].length}`); } else if (S.ev === 'park') { txt(hud.cl, '점수'); txt(hud.c, parkScore(R).toFixed(0)); } else { txt(hud.cl, '남은 길'); txt(hud.c, `${Math.max(0, Math.round(R.u - laneOf[S.lane].fin))}m`); }
+    third(R);
     if (S.gear === 'tube') setAct('🌀', '빙글!'); else if (S.gear === 'sled') setAct('💨', '몸 낮추기', R.tuck ? 'on' : ''); else if (R.air) setAct('✋', '잡기', R.grabbing ? 'on' : 'tap'); else setAct('🦘', '뛰기');
     hud.power.hidden = !(free && R.charge > 0.05); if (!hud.power.hidden) { hud.bar.style.width = `${R.charge * 100}%`; hud.power.classList.toggle('full', R.charge >= 0.98); }
     tell(R.down > 0 ? '' : R.off > 0.3 ? '깊은 눈이라 느려져요. 다진 눈으로 돌아가요' : R.air && free && R.airT + (S.left = timeLeft(R)) > 0.7 ? '옆으로 끌면 돌고, 위아래로 끌면 뒤집어요' : R.t < 5 && free ? '옆으로 끌면 돌아요. 위로 끌면 몸을 낮춰 빨라져요' : R.t < 5 && S.gear === 'sled' ? '몸을 기울여 눈더미를 비키고 파란 얼음판을 밟아요' : R.t < 5 && S.gear === 'tube' ? '옆으로 끌면 벽을 타고 올라가요' : v2 < 2 && R.t > 3 ? '산 아래쪽으로 돌면 다시 미끄러져요' : S.ev === 'park' && !R.air && RNEAR(R) ? RNEAR(R) : ''); void G;
@@ -206,7 +210,7 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
   }
   function rideJump(I, dt) {
     const R = S.R; jumpStep(R, I, dt);
-    for (const e of R.ev_.splice(0)) { if (e.k === 'leap') { sfx.jump(); S.leap = Math.abs(e.d - 0.9) < 1.4 ? '딱 맞게 뛰었어요!' : e.d > 0.9 ? '조금 일찍 뛰었어요' : '조금 늦었어요'; } else if (e.k === 'fly') { sfx.whoosh(); pop(`🦅 ${S.leap || (S.easy ? '날아올라요!' : '단추를 안 눌렀어요')}`); } else if (e.k === 'tele') { if (e.h < 3) sfx.pop(); } else if (e.k === 'touch') { const s = toS(JUMP.cx, R.u); for (let i = 0; i < 30; i++) spray.add(s.x + (Math.random() - 0.5), R.y + 0.1, s.z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2.4, R.v * 0.4 + Math.random() * 2, 0.06 + Math.random() * 0.1, 0.9); S.shake = 0.3; pop(`${R.dist.toFixed(1)}m! ${e.q > 0.55 ? '🤸 텔레마크 멋져요' : ''}`); if (R.dist >= JUMP.K) sfx.win(); else sfx.ding(); if (R.fell) { S.tum = 0.01; sfx.bonk(); } R.cheerAt = 1; } else if (e.k === 'finish') { finish(); return; } }
+    for (const e of R.ev_.splice(0)) { if (e.k === 'leap') { sfx.jump(); S.leap = Math.abs(e.d - 0.9) < 1.4 ? '딱 맞게 뛰었어요!' : e.d > 0.9 ? '조금 일찍 뛰었어요' : '조금 늦었어요'; } else if (e.k === 'fly') { sfx.whoosh(); pop(`🦅 ${S.leap || (S.easy ? '날아올라요!' : '단추를 안 눌렀어요')}`); } else if (e.k === 'tele') { if (e.h < 3) sfx.pop(); } else if (e.k === 'touch') { const s = toS(JUMP.cx, R.u); for (let i = 0; i < 30; i++) spray.add(s.x + (Math.random() - 0.5), R.y + 0.1, s.z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2.4, R.v * 0.4 + Math.random() * 2, 0.06 + Math.random() * 0.1, 0.9); S.shake = 0.3; pop(`${R.dist.toFixed(1)}m! ${e.q > 0.55 ? '🤸 텔레마크 멋져요' : ''}`); if (R.dist >= JUMP.K) win(); else sfx.ding(); if (R.fell) { S.tum = 0.01; sfx.bonk(); } R.cheerAt = 1; } else if (e.k === 'finish') { finish(); return; } }
     txt(hud.a, R.t.toFixed(1)); txt(hud.b, String(Math.round(R.v * 3.6))); txt(hud.cl, R.ph === 'out' ? '거리' : '높이'); txt(hud.c, R.ph === 'out' ? `${R.dist.toFixed(1)}m` : `${Math.max(0, R.ph === 'fly' ? R.hgt || 0 : R.y - hgt(JUMP.cx, R.u)).toFixed(0)}m`);
     if (R.ph === 'in') { const d = R.u - JUMP.lip, now = d < 7; setAct('🦘', now ? '지금 뛰기!' : '뛰기', now ? 'now' : ''); tell(now ? '지금이에요!' : '몸을 낮춰 빨라져요. 끝에서 단추를 눌러요'); } else if (R.ph === 'fly') { const land = -R.vy > 0 ? (R.hgt || 9) / Math.max(1, -R.vy - R.v * 0.35) : 9; setAct('🤸', '착지 자세', R.tele ? 'on' : land < 0.75 ? 'now' : ''); tell(R.tele ? '두 팔을 벌리고 한 발을 앞으로!' : land < 0.75 ? '지금 단추를 눌러 내려앉을 준비!' : '흰 점이 초록 칸에 머물게 몸을 숙이고 들어요'); } else { setAct('🦅', '', 'soft'); tell(''); }
     hud.gauge.hidden = R.ph !== 'fly'; hud.dot.style.left = `${clamp(50 + R.lean * 42, 3, 97)}%`;
@@ -215,7 +219,7 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
     const R = S.R; bobStep(R, I, dt);
     for (const e of R.ev_.splice(0)) { if (e.k === 'push') { sfx.step('', true); S.rig.runV = 13; } else if (e.k === 'on') { sfx.whoosh(); pop(S.gear === 'bob' ? '🚀 올라타요!' : S.gear === 'luge' ? '🦶 누워요!' : '🪖 엎드려요!'); } else if (e.k === 'wall') { sfx.bonk(); S.shake = 0.3; pop('💥 벽에 쿵!'); } else if (e.k === 'finish') { finish(); return; } }
     txt(hud.a, R.t.toFixed(2)); txt(hud.b, String(Math.round(R.v * 3.6)));
-    if (R.ph === 'push') { txt(hud.cl, '밀기'); txt(hud.c, `${Math.max(0, Math.ceil(BOB.push - R.s))}m`); setAct(S.gear === 'luge' ? '🖐️' : '🏃', '밀기!', 'tap'); hud.gauge.hidden = true; hud.power.hidden = false; hud.bar.style.width = `${clamp(R.v / 9, 0, 1) * 100}%`; tell('단추를 빠르게 눌러요! 세게 밀수록 빨라져요'); } else { hud.gauge.hidden = false; hud.power.hidden = true; txt(hud.cl, '줄 타기'); txt(hud.c, `${Math.round((R.best / (R.bestN || 1)) * 100)}점`); setAct('🧊', '꽉 잡기', 'soft'); hud.dot.style.left = `${clamp(50 - (R.miss || 0) * 38, 3, 97)}%`; const q = bobAt(R.s + R.v * 0.7), k = q.k; tell(R.t < 9 || Math.abs(R.miss || 0) > 0.45 ? '흰 점이 초록 칸에 오게 끌어요. 가장 빠른 줄이에요' : Math.abs(k) > 0.03 ? (k > 0 ? '왼쪽 굽이예요' : '오른쪽 굽이예요') : ''); }
+    if (R.ph === 'push') { txt(hud.cl, '밀기'); txt(hud.c, `${Math.max(0, Math.ceil(BOB.push - R.s))}m`); setAct(S.gear === 'luge' ? '🖐️' : '🏃', '밀기!', 'tap'); hud.gauge.hidden = true; hud.power.hidden = false; hud.bar.style.width = `${clamp(R.v / 9, 0, 1) * 100}%`; tell('단추를 빠르게 눌러요! 세게 밀수록 빨라져요'); } else { hud.gauge.hidden = false; hud.power.hidden = true; txt(hud.cl, '줄 타기'); txt(hud.c, `${Math.round((R.best / (R.bestN || 1)) * 100)}점`); setAct('🧊', '흔들림 잡기', btnDown ? 'on' : ''); hud.dot.style.left = `${clamp(50 - (R.miss || 0) * 38, 3, 97)}%`; const q = bobAt(R.s + R.v * 0.7), k = q.k; tell(R.t < 9 || Math.abs(R.miss || 0) > 0.45 ? '흰 점이 초록 칸에 오게 끌어요. 가장 빠른 줄이에요' : Math.abs(k) > 0.03 ? (k > 0 ? '왼쪽 굽이예요' : '오른쪽 굽이예요') : ''); }
   }
 
   // ---------- 끝 ----------
@@ -227,12 +231,12 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
     const prev = S.runs.filter((r) => r.val != null).map((r) => r.val); res.top = val != null && prev.length > 0 && (E.by === 'time' ? res.val < Math.min(...prev) : res.val > Math.max(...prev));
     S.last = res; S.runs.push(res); S.spinMax = S.flipMax = 0; S.leap = ''; phase('out'); tell('');
     if (S.kind === 'slope' && !R.air) S.cheer = 9; if (S.kind === 'bob') S.cheer = 9;
-    if (S.ev === 'sled') pop(res.rank === 1 ? '🥇 1등으로 들어왔어요!' : `${['', '', '🥈', '🥉', '🎽'][res.rank]} ${res.rank}등으로 들어왔어요`); else if (S.kind !== 'jump') pop('🏁 도착!'); if (S.ev !== 'sled' || res.rank === 1) sfx.win(); else sfx.ding();
+    if (S.ev === 'sled') pop(res.rank === 1 ? '🥇 1등으로 들어왔어요!' : `${['', '', '🥈', '🥉', '🎽'][res.rank]} ${res.rank}등으로 들어왔어요`); else if (S.kind !== 'jump') pop('🏁 도착!'); if (S.ev !== 'sled' || res.rank === 1) win(); else sfx.ding();
     if (S.o.onRun) S.o.onRun(res, (t) => { if (S && S.last === res) { S.note = t; const n = hud && hud.card.querySelector('.sf-sum'); if (n) { n.textContent = t; n.hidden = !t; } } });
   }
   function card(r) {
     const E = EVENTS[S.ev], R = S.R, li = (a, b) => h('li', {}, h('span', {}, a), h('b', {}, b)), L = [];
-    const head = { sled: r.rank === 1 ? '숲 친구들을 모두 앞질렀어요!' : `넷 가운데 ${r.rank}등이에요`, tube: r.flakes >= 24 ? '눈꽃을 하나도 놓치지 않았어요!' : `눈꽃 ${r.flakes}개를 모았어요`, bob: `${GEAR[S.gear].name}로 얼음길을 끝까지 달렸어요`, free: `${laneOf[S.lane].name}를 다 내려왔어요`, slalom: r.miss ? `깃발 ${r.miss}개를 놓쳐 ${r.miss * 2}초를 더했어요` : '깃발을 하나도 놓치지 않았어요!', down: r.miss ? `깃발 ${r.miss}개를 놓쳐 ${r.miss * 2}초를 더했어요` : '가장 가파른 슬로프를 내려왔어요!', park: '점프 놀이터를 다 내려왔어요', pipe: `벽을 ${R.hits || 0}번 오르내렸어요`, jump: `${(r.dist || 0).toFixed(1)}미터를 날았어요` }[S.ev];
+    const head = { sled: r.rank === 1 ? '숲 친구들을 모두 앞질렀어요!' : `넷 가운데 ${r.rank}등이에요`, tube: r.flakes >= 24 ? '눈꽃을 하나도 놓치지 않았어요!' : `눈꽃 ${r.flakes}개를 모았어요`, bob: `${GEAR[S.gear].name}로 얼음길을 끝까지 달렸어요`, free: `${(laneOf[S.lane] || {}).name}를 다 내려왔어요`, slalom: r.miss ? `깃발 ${r.miss}개를 놓쳐 ${r.miss * 2}초를 더했어요` : '깃발을 하나도 놓치지 않았어요!', down: r.miss ? `깃발 ${r.miss}개를 놓쳐 ${r.miss * 2}초를 더했어요` : '가장 가파른 슬로프를 내려왔어요!', park: '점프 놀이터를 다 내려왔어요', pipe: `벽을 ${R.hits || 0}번 오르내렸어요`, jump: `${(r.dist || 0).toFixed(1)}미터를 날았어요` }[S.ev];
     if (E.by !== 'time') L.push(li('걸린 시간', `${r.secs.toFixed(1)}초`)); L.push(li('가장 빠를 때', `${r.vmax}km/h`)); if (S.kind === 'jump') L.push(li('거리', `${r.dist.toFixed(1)}m`), li('자세', `${(R.style * 2).toFixed(0)}/40점`)); if (S.kind === 'bob') L.push(li('줄 타기', `${Math.round((R.best / (R.bestN || 1)) * 100)}점`), li('벽에 닿은 횟수', `${R.hit}번`)); if (S.kind === 'pipe') L.push(li('가장 높이', `${Math.max(0, ...R.pts.map((p) => p.h)).toFixed(1)}m`)); if (S.ev === 'park') L.push(li('묘기', `${R.pts.length}번`)); if (r.falls) L.push(li('넘어짐', `${r.falls}번`)); if (S.ev === 'free' && S.lane === 'easy') L.push(li('눈꽃', `${R.items.size}개`));
     const tr = S.ev === 'park' || S.ev === 'pipe' ? R.pts.map((p) => (p.rail ? `${p.rail === 'box' ? '상자' : '레일'}${p.side ? ' 옆으로' : ''}` : spinName({ ...p, spin: p.half && p.spin <= 180 ? 0 : p.spin }))).filter(Boolean).slice(0, 8) : [];
     hud.card.replaceChildren(...[
@@ -262,9 +266,9 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
     const rig = S.rig, R = S.R;
     if (S.ph === 'lift') {
       const L = S.lift; if (S.zone === 'sled') { const u = L.u, s = toS(CARPET.x, u); S.pos.set(s.x, hgt(CARPET.x, u) + 0.18, s.z); rig.gearG.visible = false; rig.mode = 'ski'; rig.put(S.pos, Math.PI, UP, { dt, hard }); return; }
-      const t = 0.48 * clamp((L.u - L.l.u0) / (L.l.u1 - L.l.u0), 0, 1); HILL.liftAt(L.l, t, tq); S.pos.set(tq.x + SNOW_O.x, tq.y - 1.93, tq.z + SNOW_O.z - FOOT); rig.mode = 'chair'; rig.put(S.pos, Math.PI, UP, { dt, hard }); rig.gearG.visible = S.gear !== 'sled'; seatChair(true); return;
+      const t = 0.48 * clamp((L.u - L.l.u0) / (L.l.u1 - L.l.u0), 0, 1); HILL.liftAt(L.l, t, tq); S.chair = S.chair || HILL.chair(); S.chair.visible = true; S.chair.position.copy(tq); S.pos.set(tq.x + SNOW_O.x, tq.y - 1.93, tq.z + SNOW_O.z - FOOT); rig.mode = 'chair'; rig.put(S.pos, Math.PI, UP, { dt, hard }); rig.gearG.visible = S.gear !== 'sled'; seatChair(true); return;
     }
-    seatChair(false); rig.gearG.visible = true; if (!R) return;
+    seatChair(false); rig.gearG.visible = true; if (S.chair) S.chair.visible = false; if (!R) return;
     if (S.kind === 'slope') {
       const s = toS(R.x, R.u), [gx, gu] = R.air ? [0, 0.1] : grad(R.x, R.u); S.pos.set(s.x, R.y, s.z); S.up.set(-gx, 1, gu).normalize();
       const fallen = R.down > 0; if (fallen) S.tum += dt * 9 * clamp(R.down, 0, 1); const slipK = S.gear === 'board' ? 0.7 : 0.35;
@@ -282,7 +286,7 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
       rig.mode = R.down > 0 ? 'fall' : S.ph === 'out' ? 'cheer' : R.air ? (R.grabbing ? (bd ? 'boardgrab' : 'skigrab') : bd ? 'boardair' : 'skiair') : btnDown || R.charge > 0.05 ? (bd ? 'boardcrouch' : 'skicrouch') : bd ? 'board' : 'ski';
     } else if (S.kind === 'jump') {
       const s = toS(JUMP.cx, R.u); S.pos.set(s.x, R.y + 0.04, s.z); let pitch;
-      if (R.ph === 'fly') { pitch = Math.atan2(R.vy, -R.vu) + 0.3 + (S.fp = (S.fp || 0) + (-R.lean * 0.35 - (S.fp || 0)) * Math.min(1, dt * 6)); rig.vee = R.tele ? 0.02 : 0.3 * clamp(R.air * 3, 0, 1); rig.split = R.tele ? 0.3 : 0; rig.mode = R.tele ? 'tele' : 'fly'; } else { pitch = -Math.atan(R.m || 0.3); rig.vee = 0; rig.split = R.ph === 'out' && !R.fell ? 0.3 * clamp(1 - (R.out - 0.7), 0, 1) : 0; rig.mode = R.ph === 'in' ? 'inrun' : R.fell && R.out < 1.4 ? 'fall' : R.out < 0.9 ? 'tele' : 'cheer'; if (R.fell && R.out < 1.4) S.tum += dt * 8; else S.tum = 0; }
+      if (R.ph === 'fly') { pitch = Math.atan2(R.vy, -R.vu) + 0.3 + (S.fp = (S.fp || 0) + (-R.lean * 0.35 - (S.fp || 0)) * Math.min(1, dt * 6)); rig.vee = R.tele ? 0.02 : 0.3 * clamp(R.air * 3, 0, 1); rig.split = R.tele ? 0.3 : 0; rig.mode = R.tele ? 'tele' : 'fly'; } else { pitch = -Math.atan(R.m || 0.3); rig.vee = 0; rig.split = R.ph === 'out' && !R.fell ? 0.3 * clamp(1.7 - (R.out || 0), 0, 1) : 0; rig.mode = R.ph === 'in' ? 'inrun' : R.fell && R.out < 1.4 ? 'fall' : R.out < 0.9 ? 'tele' : 'cheer'; if (R.fell && R.out < 1.4) S.tum += dt * 8; else S.tum = 0; }
       S.up.set(0, Math.cos(pitch), -Math.sin(pitch)); rig.put(S.pos, 0, S.up, { flip: S.tum, dt, hard }); if (S.track) S.track.add(S.pos, 0, R.ph === 'out', 0, ground);
       if (R.ph === 'out' && R.v > 4 && Math.random() < 0.8) spray.add(S.pos.x + (Math.random() - 0.5) * 0.5, S.pos.y + 0.05, S.pos.z - 0.5, (Math.random() - 0.5) * 2, 0.8 + Math.random() * 1.4, R.v * 0.4, 0.05 + Math.random() * 0.08, 0.7);
     } else {
@@ -308,19 +312,20 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
     const p = S.pos, R = S.R, tall = v.camera && v.camera.aspect < 0.8 ? 1.3 : 1, k = (r) => (hard ? 1 : 1 - Math.exp(-dt * r));
     if (S.ph === 'lift') { if (S.zone === 'sled') { cp.set(p.x + 3.4 * tall, p.y + 2.6, p.z + 5.6 * tall); cl.set(p.x - 0.3, p.y + 1.1, p.z - 3); } else { cp.set(p.x + 4.2 * tall, p.y + 1.7, p.z + 5.2 * tall); cl.set(p.x - 0.6, p.y + 0.5, p.z - 3.5); } } else if (S.kind === 'slope') {
       const vel = Math.hypot(R.vx, R.vu), dir = vel > 2 ? clamp(Math.atan2(R.vx, -R.vu), -1.1, 1.1) * 0.62 : 0, gate = S.ev === 'slalom' ? 0.5 : 1; S.cy += (dir * gate - S.cy) * k(3.2);
-      const D = (S.cam === 1 ? 10.5 : S.cam === 2 ? 6.5 : 5.6 + vel * 0.1) * tall, H = S.cam === 1 ? 5.2 : S.cam === 2 ? 2.2 : 2.35 + vel * 0.035; S.fy = S.fy == null || hard ? p.y : S.fy + (p.y - S.fy) * k(R.air ? 7 : 14);
+      const D = (S.cam === 1 ? 10.5 : S.cam === 2 ? 6.5 : 7.2 + vel * 0.09) * tall, H = S.cam === 1 ? 5.2 : S.cam === 2 ? 2.2 : 2.7 + vel * 0.035; S.fy = S.fy == null || hard ? p.y : S.fy + (p.y - S.fy) * k(R.air ? 7 : 14);
       const yaw = S.cam === 2 ? S.cy + 1.35 : S.cy, sx = Math.sin(yaw), cz = Math.cos(yaw); cp.set(p.x - sx * D, 0, p.z - cz * D); const gy = ground(cp.x, cp.z); cp.y = Math.max(gy + 1.1, (S.cam === 2 ? S.fy : gy * 0.55 + (S.fy + D * 0.24) * 0.45) + H * (tall > 1 ? 1.2 : 1)); const ah = S.cam === 2 ? 1 : 4.2; cl.set(p.x + Math.sin(S.cy) * ah, S.fy + 0.95 - (S.cam === 2 ? 0 : ah * 0.16), p.z + Math.cos(S.cy) * ah);
-      if (S.ph === 'out' || S.ph === 'score') { const a = clamp(S.ph === 'score' ? 1 : S.finT / 1.6, 0, 1), e = a * a * (3 - 2 * a); tq.set(p.x + 2.6, p.y + 1.7, p.z + 5.4 * tall); cp.lerp(tq, e); tq.set(p.x, p.y + 0.95, p.z); cl.lerp(tq, e); }
+      if (S.ph === 'out' || S.ph === 'score') { const a = clamp(S.ph === 'score' ? 1 : S.finT / 1.6, 0, 1), e = a * a * (3 - 2 * a); tq.set(p.x + 2.6, p.y + 1.7, p.z + 5.4 * tall); cp.lerp(tq, e); cp.x += Math.sin(e * Math.PI) * 5.2; cp.y += Math.sin(e * Math.PI) * 0.6; tq.set(p.x, p.y + 0.95, p.z); cl.lerp(tq, e); } // 앞으로 돌아 나올 때 아이 옆을 넓게 돈다
     } else if (S.kind === 'pipe') {
       const u = PIPE.u1 - R.s / Math.hypot(1, PIPE.slope), D = (S.cam === 1 ? 14 : 8.6) * tall, s = toS(PIPE.cx, u + D), side = S.cam === 2 ? 5.5 : 0; cp.set(s.x + (p.x - s.x) * 0.3 + side, pipeDeck(u + D) + (S.cam === 1 ? 3.6 : 1.5) + (R.air ? R.h * 0.35 : 0), s.z); S.cx = (S.cx == null || hard ? p.x : S.cx + (p.x - S.cx) * k(4)); cl.set(s.x + (S.cx - s.x) * 0.72, pipeDeck(u) - 1 + (R.air ? R.h * 0.55 : 0), toS(0, u - 1.5).z);
       if (S.ph === 'out' || S.ph === 'score') { cp.set(p.x + 2.4, p.y + 1.9, p.z + 5.4 * tall); cl.set(p.x, p.y + 0.9, p.z); }
     } else if (S.kind === 'jump') {
-      if (R.ph === 'in') { cp.set(p.x + 1.6, p.y + 3.1, p.z - 5.2 * tall); cl.set(p.x, p.y - 1.1, p.z + 6); if (S.cam === 2) { cp.set(p.x + 8, p.y + 1.6, p.z + 2); cl.set(p.x, p.y + 0.4, p.z); } } else if (R.ph === 'fly') { const a = clamp(R.air * 1.1, 0, 1), sd = S.cam === 1 ? 13 : 7.2; cp.set(p.x + 1.6 + a * (sd - 1.6) * (tall > 1 ? 0.8 : 1), p.y + 3.1 - a * 1.5, p.z - 5.2 * tall + a * 2.2); cl.set(p.x, p.y - 0.6 + a * 0.6, p.z + 6 - a * 4); } else { const a = clamp(R.out * 0.9, 0, 1); cp.set(p.x + 7 - a * 4, p.y + 2 + a * 0.2, p.z - 3 * tall + a * 9 * tall); cl.set(p.x, p.y + 0.8, p.z + 1 - a); }
+      if (R.ph === 'in') { const cu = Math.min(JUMP.topU, R.u + 5.2 * tall); cp.set(p.x + 0.9, Math.max(p.y + 2.4, jumpIn(cu) + 2.3), p.z - 5.2 * tall); cl.set(p.x, p.y - 1.4, p.z + 6); if (S.cam === 2) { cp.set(p.x + 8, p.y + 1.6, p.z + 2); cl.set(p.x, p.y + 0.4, p.z); } } else if (R.ph === 'fly') { const a = clamp(R.air * 1.1, 0, 1), sd = S.cam === 1 ? 13 : 7.2; cp.set(p.x + 1.6 + a * (sd - 1.6) * (tall > 1 ? 0.8 : 1), p.y + 2.8 - a * 1.2, p.z - 5.2 * tall + a * 2.2); cl.set(p.x, p.y - 0.6 + a * 0.6, p.z + 6 - a * 4); } else { const a = clamp((R.out || 0) * 0.9, 0, 1); cp.set(p.x + 7 - a * 4, p.y + 2 + a * 0.2, p.z - 3 * tall + a * 9 * tall); cl.set(p.x, p.y + 0.8, p.z + 1 - a); }
       cp.y = Math.max(cp.y, ground(cp.x, cp.z) + 0.8);
     } else {
-      const D = (S.cam === 1 ? 8.5 : 4.7) * tall, b = bobAt(Math.max(0, R.s - D)), q = bobAt(R.s + 5.5), s = toS(b.x, b.u), w = toS(q.x, q.u); cp.set(s.x, b.y + (S.cam === 1 ? 4.6 : 2.35), s.z); if (R.s < D) { cp.z -= (D - R.s); cp.y += 0.4; } cl.set(w.x, q.y + 0.5, w.z); if (S.cam === 2) { cp.set(p.x + 4, p.y + 5, p.z + 2); cl.copy(p); }
+      const lie = S.gear !== 'bob' && R.ph !== 'push', D = (S.cam === 1 ? 9 : lie ? 5.6 : 5.4) * tall, b = bobAt(Math.max(0, R.s - D)), q = bobAt(R.s + 5.5), s = toS(b.x, b.u), w = toS(q.x, q.u); cp.set(s.x, b.y + (S.cam === 1 ? 4.8 : lie ? 2.9 : 2.6), s.z); if (R.s < D) { cp.z -= (D - R.s); cp.y += 0.4; } cl.set(w.x, q.y + 0.5, w.z); if (S.cam === 2) { cp.set(p.x + 4, p.y + 5, p.z + 2); cl.copy(p); }
       cl.lerp(tq.set(p.x, p.y + 0.6, p.z), 0.45);
     }
+    if (S.ph === 'score') { const e = clamp(S.pt * 2.2, 0, 1); if (tall > 1) { cl.y -= 1.5 * e; cp.y += 0.3 * e; } else { tq.copy(cl).sub(cp).setY(0).normalize(); cl.x -= tq.z * 1.75 * e; cl.z += tq.x * 1.75 * e; } } // 점수판이 뜨면 아이를 판 옆이나 위에 둔다
     S.shake = Math.max(0, S.shake - dt); const j = S.shake * 0.4; const kk = S.kind === 'jump' || S.kind === 'pipe' ? k(9) : S.kind === 'bob' ? k(12) : k(S.ph === 'lift' ? 5 : 16);
     S.cp = S.cp || cp.clone(); S.cl = S.cl || cl.clone(); if (hard) { S.cp.copy(cp); S.cl.copy(cl); } else { S.cp.lerp(cp, kk); S.cl.lerp(cl, kk); }
     // 빠르게 달릴 때 카메라가 처지지 않도록 앞으로 간 만큼은 바로 따라간다
@@ -354,8 +359,8 @@ export function createSnow({ v, ui, begin, stopAll, setActivity, sendNet }) {
       scene.attach(pl.root); s.rig.dress(pl, false); pl.root.scale.setScalar(s.savedScale || 1); pl.root.rotation.set(0, 0, 0); pl.pose = null; for (const l of [...pl.legs, ...pl.arms]) l.rotation.set(0, 0, 0); pl.body.rotation.set(0, 0, 0); pl.body.position.set(0, 0, 0); pl.head.rotation.set(0, 0, 0);
       const d = v.doors.find((x) => x.id === GO_DOOR[s.zone]), q = d ? d.pos : { x: SNOW_O.x, z: SNOW_O.z }; pl.root.position.set(q.x, 0, q.z); if (v.camLook && v.camPos) { v.camLook.set(q.x, 0.6, q.z - 3.2); v.camPos.set(q.x, 16, q.z + 15); }
     }
-    v.fadeFocus = v.fadeFocusSaved || null; s.rig.dispose(); if (s.track) s.track.dispose(); if (s.rivals) for (const q of s.rivals) q.rig.dispose(); spray.clear(); setSurfAmb(0); HILL.show(null); for (const g of guests) g.rig.root.visible = true;
-    if (hud) { hud.box.remove(); hud.fade.remove(); hud.card.remove(); hud.big.remove(); hud = null; } document.body.classList.remove('flying', 'surfing'); game.focus = null; setActivity('');
+    v.fadeFocus = v.fadeFocusSaved || null; s.rig.dispose(); if (s.chair) s.chair.removeFromParent(); if (s.track) s.track.dispose(); if (s.rivals) for (const q of s.rivals) q.rig.dispose(); spray.clear(); setSurfAmb(0); HILL.show(null); for (const g of guests) g.rig.root.visible = true;
+    if (hud) { hud.box.remove(); hud.fade.remove(); hud.card.remove(); hud.big.remove(); hud = null; } document.body.classList.remove('flying', 'surfing', 'snowing'); game.focus = null; setActivity('');
   }
 
   // ---------- 친구 ----------

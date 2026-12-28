@@ -52,7 +52,7 @@ const rows = (a, b, d) => { const n = Math.max(1, Math.round((b - a) / d)); retu
 const chunks = (a, b, size) => { const n = Math.max(1, Math.round((b - a) / size)); return Array.from({ length: n }, (_, i) => [a + ((b - a) * i) / n, a + ((b - a) * (i + 1)) / n]); };
 
 export function buildSnowHill(scene, { signMesh = null, small = false } = {}) {
-  const root = new THREE.Group(); root.position.set(SNOW_O.x, 0, SNOW_O.z - FOOT); scene.add(root);
+  const root = new THREE.Group(); root.position.set(SNOW_O.x, 0.02, SNOW_O.z - FOOT); scene.add(root); // 광장 땅과 겹쳐 어른거리지 않게 조금 띄운다
   const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() }), VC2 = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient(), side: THREE.DoubleSide });
   const groom = new THREE.MeshLambertMaterial({ vertexColors: true, map: groomTex() }), wild = new THREE.MeshLambertMaterial({ vertexColors: true, map: puffTex() });
   const add = (g, m, cast = false) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.castShadow = cast; root.add(o); return o; };
@@ -111,8 +111,8 @@ export function buildSnowHill(scene, { signMesh = null, small = false } = {}) {
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); q.setIndex(I); const flat = q.toNonIndexed(); flat.computeVertexNormals(); const ramp = new THREE.Mesh(flat, VC2); ramp.castShadow = ramp.receiveShadow = true; root.add(ramp);
     for (let u = J.lip + 1; u <= J.topU; u += 7) { const y = jumpIn(u) - 0.5, y0 = hgt(J.cx, u) - 1; for (const s of [-1, 1]) g.add(cyl(0.16, 0.2, y - y0, '#8A97A8', J.cx + s * 1.5, (y + y0) / 2, -u, 6)); if (y - y0 > 4) g.add(box(3, 0.16, 0.16, '#8A97A8', J.cx, (y + y0) / 2 + 1, -u)); } // 받침 기둥
     for (const s of [-0.42, 0.42]) for (let u = J.lip; u < J.topU - 1; u += 2) { const a = jumpIn(u), b = jumpIn(u + 2), m = box(0.16, 0.03, Math.hypot(2, b - a), '#A9C6E4', J.cx + s, (a + b) / 2 + 0.02, -u - 1); m.rotation.x = Math.atan2(b - a, 2); g.add(m); } // 얼음 홈 두 줄
-    const ty = jumpIn(J.topU); g.add(box(6, 0.4, 5, '#8A97A8', J.cx, ty - 0.22, -J.topU - 2.4), box(5.2, 2.6, 2.4, '#F6E7C8', J.cx, ty + 1.3, -J.topU - 3.6), box(5.8, 0.3, 3.2, '#D9574F', J.cx, ty + 2.75, -J.topU - 3.4), box(1.1, 1.9, 0.1, '#7A5638', J.cx - 1.4, ty + 0.95, -J.topU - 2.36), box(1.8, 0.8, 0.1, '#9BD4EE', J.cx + 1.1, ty + 1.55, -J.topU - 2.36), box(3.2, 0.14, 0.24, '#F6C945', J.cx, ty + 0.44, -J.topU + 0.6));
-    { const y0 = hgt(J.cx, J.topU + 2.4) - 1; g.add(box(3.4, ty - y0, 2.6, '#AEB9C8', J.cx, (ty + y0) / 2 - 0.3, -J.topU - 3)); } // 승강기 탑
+    const ty = jumpIn(J.topU); g.add(box(6, 0.4, 10, '#8A97A8', J.cx, ty - 0.22, -J.topU - 4.9), box(5.2, 2.6, 2.4, '#F6E7C8', J.cx, ty + 1.3, -J.topU - 8.6), box(5.8, 0.3, 3.2, '#D9574F', J.cx, ty + 2.75, -J.topU - 8.4), box(1.1, 1.9, 0.1, '#7A5638', J.cx - 1.4, ty + 0.95, -J.topU - 7.36), box(1.8, 0.8, 0.1, '#9BD4EE', J.cx + 1.1, ty + 1.55, -J.topU - 7.36), box(0.7, 0.14, 0.24, '#F6C945', J.cx - 1.2, ty + 0.44, -J.topU + 0.6), box(0.7, 0.14, 0.24, '#F6C945', J.cx + 1.2, ty + 0.44, -J.topU + 0.6));
+    { const y0 = hgt(J.cx, J.topU + 7) - 1; g.add(box(3.4, ty - y0, 2.8, '#AEB9C8', J.cx, (ty + y0) / 2 - 0.3, -J.topU - 7.4)); } // 승강기 탑
     // 심판 탑
     { const x = J.cx - 12.5, u = 82, y = hgt(x, u) - 0.5; g.add(box(3, 9, 3, '#AEB9C8', x, y + 4.5, -u)); for (let i = 0; i < 3; i++) g.add(box(3.6, 0.2, 3.6, '#D9574F', x, y + 5.4 + i * 1.8, -u), box(0.1, 1, 2.6, '#9BD4EE', x + 1.52, y + 6.4 + i * 1.8 - 0.1, -u)); g.add(box(4.2, 0.3, 4.2, '#F7FBFF', x, y + 9.3, -u)); }
     mergeColored(g, VC); root.add(g);
@@ -171,7 +171,7 @@ export function buildSnowHill(scene, { signMesh = null, small = false } = {}) {
       const u = 6 + r() * 330, x = -214 + r() * 408; let f = free(x, u);
       if (Math.abs(x - 146) < 26) { let d = 99; for (let s = 0; s < BOB.len; s += 4) { const b = bobAt(s); d = Math.min(d, Math.hypot(b.x - x, b.u - u)); } f = u > 238 ? 9 : d - 1.2; } else { const over = LANES.find((L) => Math.abs(x - L.cx(u)) < L.hw + 0.1); if (over && u > (over.start || 214) + 22) f = 3; }
       if (f < 2.3) continue;
-      if (LIFTS.some((l) => Math.abs(x - l.x) < 3.4 && u < l.u1 + 8) || (Math.abs(x - CARPET.x) < 2.6 && u < CARPET.u1 + 6) || (x < -170 && u > 60 && u < 170 && Math.abs(x + 186) < 14) || Math.sin(x * 0.09 + 2) * Math.sin(u * 0.045 + x * 0.02) < -0.55) continue;
+      if (LIFTS.some((l) => Math.abs(x - l.x) < 3.4 && u < l.u1 + 8) || (Math.abs(x - CARPET.x - 1.2) < 4.6 && u < CARPET.u1 + 6) || (x < -170 && u > 60 && u < 170 && Math.abs(x + 186) < 14) || Math.sin(x * 0.09 + 2) * Math.sin(u * 0.045 + x * 0.02) < -0.55) continue;
       const y = hgt(x, u); if (y < 0.3) continue;
       all.push([x, y - 0.12, u, 1.15 + r() * 0.95, r() * 6.28]); i++;
     }
@@ -189,9 +189,9 @@ export function buildSnowHill(scene, { signMesh = null, small = false } = {}) {
       if (!L.start) continue;
       const col = L.col || (L.id === 'park' ? '#8E63C7' : L.id === 'sled' ? '#F28C38' : '#EF6F9A'), W = L.hw, cx = L.cx(L.start), y = hgt(cx, L.start + 3);
       // 출발: 두 기둥과 가로대
-      for (const s of [-1, 1]) d.add(cyl(0.14, 0.16, 3.6, '#FFFFFF', cx + s * (W - 0.6), hgt(cx + s * (W - 0.6), L.start + 3) + 1.7, -L.start - 3));
-      d.add(box(W * 2 - 0.6, 0.7, 0.18, col, cx, y + 3.4, -L.start - 3));
-      if (signMesh) { const m = signMesh(L.name, Math.min(6, W * 1.2), { bg: '#FFFFFF', fg: '#2B3A52', border: col }); m.position.set(cx, y + 3.4, -L.start - 2.86); root.add(m); const b = signMesh(L.name, Math.min(6, W * 1.2), { bg: '#FFFFFF', fg: '#2B3A52', border: col }); b.rotation.y = Math.PI; b.position.set(cx, y + 3.4, -L.start - 3.14); root.add(b); }
+      for (const s of [-1, 1]) d.add(cyl(0.14, 0.18, 6.4, '#FFFFFF', cx + s * (W - 0.6), hgt(cx + s * (W - 0.6), L.start + 3) + 3.1, -L.start - 3));
+      d.add(box(W * 2 - 0.6, 0.7, 0.18, col, cx, y + 6.1, -L.start - 3));
+      if (signMesh) { const m = signMesh(L.name, Math.min(6, W * 1.2), { bg: '#FFFFFF', fg: '#2B3A52', border: col }); m.position.set(cx, y + 6.1, -L.start - 2.86); root.add(m); const b = signMesh(L.name, Math.min(6, W * 1.2), { bg: '#FFFFFF', fg: '#2B3A52', border: col }); b.rotation.y = Math.PI; b.position.set(cx, y + 6.1, -L.start - 3.14); root.add(b); }
       // 도착
       const fx = L.cx(L.fin), fy = hgt(fx, L.fin); for (const s of [-1, 1]) d.add(cyl(0.16, 0.18, 4.2, col, fx + s * (W - 0.4), fy + 2, -L.fin));
       const n = 14; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) d.add(box((W * 2 - 0.8) / n, 0.42, 0.12, (i + j) % 2 ? '#2B3A52' : '#FFFFFF', fx - W + 0.4 + ((i + 0.5) * (W * 2 - 0.8)) / n, fy + 3.72 + j * 0.42, -L.fin));
@@ -244,7 +244,7 @@ export function buildSnowHill(scene, { signMesh = null, small = false } = {}) {
   let T = 0; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
   const SPEED = 1 / 150; // 리프트 한 바퀴 (초)
   return {
-    root, gates, flakes, lifts, liftAt, liftT: () => T * SPEED,
+    root, gates, flakes, lifts, chair: () => { const m = new THREE.Mesh(chair, VC); m.castShadow = true; m.visible = false; root.add(m); return m; }, liftAt, liftT: () => T * SPEED,
     show(ev) { gates.slalom.visible = ev === 'slalom'; gates.down.visible = ev === 'down'; flakes.tube.im.visible = ev === 'tube'; flakes.easy.im.visible = ev === 'easy'; flakes.tube.off.clear(); flakes.easy.off.clear(); },
     update(dt) {
       T += dt;

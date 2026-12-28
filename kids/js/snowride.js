@@ -59,7 +59,7 @@ export function slopeStep(R, inp, dt) {
     R.ice = Math.max(0, R.ice - dt);
     const cd = R.tuck ? P.tuck : P.cd, drag = (R.ice > 0 ? 0.004 : P.mu) * G + cd * v * v, nv = Math.max(0, v - drag * dt);
     if (v > 0.01) { R.vx *= nv / v; R.vu *= nv / v; }
-    if (v < 1.6 && R.u > L.fin && R.t > 1.2 && sy > -0.5) R.vu -= 1.8 * dt; // 멈춰 서면 지치기로 나아간다
+    if (v < 4.6 && R.u > L.fin && sy > -0.2 && !tube) { const k = 2.6 * (1 - v / 4.6) * dt, h = clamp(R.th, -1.1, 1.1); R.vx += Math.sin(h) * k; R.vu -= Math.cos(h) * k; } // 느리면 폴이나 발로 눈을 밀어 나아간다
     // 무릎을 굽혔다 펴며 뛴다 (스키, 스노보드)
     if (!tube && !sled) { if (btn) R.charge = Math.min(1, R.charge + dt * 2.6); else if (R.held && R.charge > 0) { hop(R, 1.7 + 2.3 * R.charge); R.charge = 0; } else R.charge = 0; }
   }
@@ -235,14 +235,14 @@ export function jumpStep(R, inp, dt) {
     const g = laneOf.jump.h(R.u); R.hgt = R.y - g;
     if (tap && R.tele === 0 && R.hgt < 9) { R.tele = R.air; R.ev_.push({ k: 'tele', h: R.hgt }); }
     if (R.y <= g) {
-      const lead = R.tele ? R.air - R.tele : 9, tq = clamp(1 - Math.abs(lead - 0.42) / (R.easy ? 0.75 : 0.5), 0, 1); R.ph = 'out'; R.y = g; R.dist = Math.round(jumpDist(R.u) * 2) / 2;
+      const lead = R.tele ? R.air - R.tele : 9, tq = clamp(1 - Math.abs(lead - 0.42) / (R.easy ? 0.75 : 0.5), 0, 1); R.ph = 'out'; R.out = 0; R.y = g; R.dist = Math.round(jumpDist(R.u) * 2) / 2;
       const calm = R.eff / (R.effN || 1); R.style = Math.round((8 + 7 * calm + 5 * tq - (Math.abs(R.lean) > 0.9 ? 4 : 0)) * 2) / 2; R.teleQ = tq; R.v = Math.hypot(R.vu, R.vy) * 0.93; R.fell = !R.easy && Math.abs(R.lean) > 1.05; R.ev_.push({ k: 'touch', q: tq, dist: R.dist, fell: R.fell });
     }
     return R;
   }
   // 멈추기: 산 밑 평평한 눈에서 느려진다
   const m = (laneOf.jump.h(R.u + 0.3) - laneOf.jump.h(R.u - 0.3)) / 0.6; R.m = m; R.out = (R.out || 0) + dt;
-  R.v = Math.max(0, R.v + (G * Math.sin(Math.atan(m)) - (R.u < 34 ? 9 : R.fell ? 5 : 1.4)) * dt); R.u -= R.v * Math.cos(Math.atan(m)) * dt; R.y = laneOf.jump.h(R.u);
+  R.v = Math.max(0, R.v + (G * Math.sin(Math.atan(m)) - (R.u < 44 ? 14 : R.fell ? 8 : 3)) * dt); R.u -= R.v * Math.cos(Math.atan(m)) * dt; R.y = laneOf.jump.h(R.u);
   if (!R.done && (R.v < 1 || R.u < 6)) { R.done = true; R.ev_.push({ k: 'finish' }); }
   return R;
 }
@@ -264,11 +264,11 @@ export function bobStep(R, inp, dt) {
   }
   const want = bobBest(q.k, R.v, q.m), ge = Math.hypot(G * Math.cos(Math.atan(q.m)), R.v * R.v * q.k);
   // 벽을 오르내리는 흔들림: 옆으로 미는 힘과 무게가 겨룬다. 오른쪽으로 끌면 서쪽(-)으로 간다
-  R.av += (-(ge / 2.6) * Math.sin(R.a - want / 0.84) - R.av * P.damp - sx * P.steer + (R.easy ? (want - R.a) * 2.4 : 0)) * dt; R.a += R.av * dt;
+  R.av += (-(ge / 2.6) * Math.sin(R.a - want / 0.84) - R.av * P.damp * (btn ? 2.6 : 1) - sx * P.steer + (R.easy ? (want - R.a) * 2.4 : 0)) * dt; R.a += R.av * dt;
   if (Math.abs(R.a) > 1.5) { const s = Math.sign(R.a); R.a = s * 1.5; if (R.av * s > 0) { if (R.av * s > 1.2) { R.v *= R.easy ? 0.95 : 0.88; R.hit++; R.ev_.push({ k: 'wall', s }); } R.av *= -0.3; } }
   if (Math.abs(q.k) < 0.012 && Math.abs(R.a) > 0.62) { const s = Math.sign(R.a); R.a += -s * Math.min(Math.abs(R.a) - 0.62, dt * 3); if (R.av * s > 0.8) { R.ev_.push({ k: 'wall', s }); R.hit++; R.v *= 0.975; R.av *= -0.35; } }
   const miss = R.a - want; R.want = want; R.miss = miss; R.best += Math.exp(-miss * miss * 6) * dt; R.bestN += dt;
-  R.v += (G * Math.sin(Math.atan(q.m)) - 0.012 * G - P.cd * R.v * R.v - P.lose * miss * miss * 6 - Math.abs(sx) * 0.35) * dt; R.v = Math.max(3, R.v);
+  R.v += (G * Math.sin(Math.atan(q.m)) - 0.012 * G - P.cd * R.v * R.v - P.lose * miss * miss * 6 - Math.abs(sx) * 0.35 - (btn ? 0.3 : 0)) * dt; R.v = Math.max(3, R.v);
   R.s += R.v * dt; R.vmax = Math.max(R.vmax, R.v); R.g = ge / G;
   if (R.s >= BOB.fin && !R.done) { R.done = true; R.time = R.t; R.ph = 'out'; R.ev_.push({ k: 'finish' }); }
   if (R.done) R.v = Math.max(0, R.v - 16 * dt);

@@ -519,7 +519,7 @@ export class DemoBackend {
   playFree() { const f = this.villageConf().free_until; return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= today(); }
 
   // ---------- 마을 글 대화 ----------
-  kids_features() { return { tongdok: true, career: true, baker: true, jobwork: Object.keys(JOBWORK), dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, surf: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
+  kids_features() { return { tongdok: true, career: true, baker: true, jobwork: Object.keys(JOBWORK), dish: true, comments: true, dm: true, eat: true, bugs: true, shop: true, lectio: true, photo10: true, pets: true, home: true, feedback: true, gift: true, sell: true, wardrobe: true, sea: true, visit: true, mail: true, qtgate: true, teachervillage: true, beach: true, skip: true, ark: true, petname: true, farm: true, arkboard: true, pets3: true, hair: true, breeds: true, skip2: true, volley: true, expand: true, houses: true, hide: true, nbr: true, rewards: this.rewards(), jrope: true, jr2: true, bath: true, hlock: true, ropes: true, dungeon: true, arcade: true, pethouse: true, arcoop: true, arclevel: true, race: true, xmashome: true, petsall: true, bank: true, nanum: this.nanumDone(), trade: true, notice: true, tithe: true, field: true, works: true, air: true, turtle: true, surf: true, snow: true, firms: true, bakery: true, export: true, stocks: true, getbol: true, up2: true, petcare2: true, story: true, oil: true, store: true, booth: true, steps: 2 }; }
 
   // ---------- 열매 은행 (서버 sql/2026-12-06-bank.sql과 같은 규칙) ----------
   bankConf() {
@@ -2766,6 +2766,72 @@ export class DemoBackend {
     for (const b of S.badges) badges[b.badge] = (badges[b.badge] || 0) + 1;
     return { prices: this.surfPrices(), owners: Object.entries(own).map(([id, boards]) => ({ name: nm(id), boards })).sort((a, b) => a.name.localeCompare(b.name)),
       week: { rides: wk.length, kids: new Set(wk.map((r) => r.child)).size, minutes: Math.round(wk.reduce((a, r) => a + r.secs, 0) / 60) }, week_board: this.surfBoard(w0), all_board: this.surfBoard(null), badges };
+  }
+  // ---------- 진숲 스키장 (서버 sql/2026-12-28-snow.sql와 같다) ----------
+  snowPrices() { return { sled: 40, tube: 40, ski: 90, board: 110, bob: 130 }; }
+  snowDb() {
+    const now = Date.now(), run = (child, event, gear, val, easy, m) => ({ child, event, gear, val, easy, secs: 20, vmax: 50, at: now - m * 6e4 });
+    // 체험판에서 기록판이 비어 보이지 않게 친구 기록 몇 줄
+    return this.db.snow || (this.db.snow = { gear: [{ child: 'c2', gear: 'board', color: 6, pat: 4, paid: 110, at: now - 9e6 }], badges: [{ child: 'c2', badge: 'sled', at: now - 9e6 }],
+      runs: [run('c2', 'sled', 'sled', 17420, true, 90), run('c3', 'sled', 'sled', 18960, true, 80), run('c3', 'tube', 'tube', 768, true, 70), run('c2', 'park', 'board', 582, false, 60), run('c2', 'jump', 'ski', 713, true, 50), run('c3', 'slalom', 'ski', 46250, true, 40), run('c2', 'bob', 'bob', 18730, true, 30)] });
+  }
+  snowOrd(e, v) { return ['sled', 'bob', 'slalom', 'down'].includes(e) ? v : -v; }
+  snowBoard(from) {
+    const best = {};
+    for (const r of this.snowDb().runs) if (r.val != null && (!from || r.at >= from)) { const L = best[r.event] = best[r.event] || new Map(), b = L.get(r.child); if (!b || this.snowOrd(r.event, r.val) < this.snowOrd(r.event, b.val)) L.set(r.child, r); }
+    return Object.fromEntries(Object.entries(best).map(([e, L]) => [e, [...L.values()].sort((p, q) => this.snowOrd(e, p.val) - this.snowOrd(e, q.val) || p.at - q.at).slice(0, 10).map((r) => ({ name: (this.db.children.find((x) => x.id === r.child) || {}).village_name || '?', val: r.val, gear: r.gear, easy: r.easy }))]));
+  }
+  snowBest(me, from) { const o = {}; for (const r of this.snowDb().runs) if (r.child === me && r.val != null && (!from || r.at >= from) && (o[r.event] == null || this.snowOrd(r.event, r.val) < this.snowOrd(r.event, o[r.event]))) o[r.event] = r.val; return o; }
+  snowJson(me) {
+    const S = this.snowDb(), w0 = this.airWeek();
+    return { prices: this.snowPrices(), owned: S.gear.filter((b) => b.child === me).sort((p, q) => p.at - q.at).map((b) => ({ gear: b.gear, color: b.color, pat: b.pat })), badges: S.badges.filter((b) => b.child === me).map((b) => b.badge),
+      mine: { runs: S.runs.filter((r) => r.child === me).length, best: this.snowBest(me, null), week: this.snowBest(me, w0) }, week: this.snowBoard(w0), all: this.snowBoard(null), cleared: this.cleared(me), fruits: this.child(me).fruits };
+  }
+  kids_snow({ p_token }) { return this.snowJson(this.session(p_token, 'child')); }
+  kids_snow_buy({ p_token, p_gear, p_color, p_pat }) {
+    const me = this.session(p_token, 'child'), S = this.snowDb(), price = this.snowPrices()[p_gear], c = this.child(me);
+    if (!price) fail('BAD_GEAR');
+    this.surfLook(p_color, p_pat);
+    if (S.gear.some((b) => b.child === me && b.gear === p_gear)) fail('OWNED_GEAR');
+    if (c.fruits < price) fail('NO_FRUIT');
+    c.fruits -= price;
+    S.gear.push({ child: me, gear: p_gear, color: p_color, pat: p_pat, paid: price, at: Date.now() });
+    const W = this.worksDb(), td = iso(new Date()), tax = Math.round(price * this.worksConf().tax) / 100, item = 'snow_' + p_gear;
+    if (tax > 0) W.ledger.push({ account: 'village', day: td, kind: 'tax', amount: tax, item, child: me });
+    W.ledger.push({ account: 'wood', day: td, kind: 'sale', amount: Math.round((price - tax) * 100) / 100, qty: 1, item, child: me });
+    return { ...this.snowJson(me), bought: p_gear };
+  }
+  kids_snow_look({ p_token, p_gear, p_color, p_pat }) {
+    const me = this.session(p_token, 'child');
+    this.surfLook(p_color, p_pat);
+    const b = this.snowDb().gear.find((x) => x.child === me && x.gear === p_gear) || fail('NOT_MY_GEAR');
+    b.color = p_color; b.pat = p_pat;
+    return this.snowJson(me);
+  }
+  kids_snow_run({ p_token, p_event, p_gear, p_val = null, p_easy = true, p_info = {} }) {
+    const me = this.session(p_token, 'child'), S = this.snowDb(), now = Date.now(), two = ['ski', 'board'], G = { sled: ['sled'], tube: ['tube'], bob: ['bob', 'luge', 'skel'], free: ['ski', 'board', 'sled'], jump: ['ski'], slalom: two, down: two, park: two, pipe: two }[p_event];
+    if (!G || !G.includes(p_gear)) fail('BAD_RUN');
+    const min = { sled: 14000, slalom: 20000, down: 13000, bob: 12000 }[p_event];
+    if (p_event !== 'free' && (p_val == null || (min && p_val < min))) fail('BAD_RUN');
+    const val = p_event === 'free' ? null : min ? Math.min(p_val, 300000) : Math.min(Math.max(p_val, 1), 1000);
+    this.gate(me);
+    const my = S.runs.filter((r) => r.child === me);
+    if (my.some((r) => r.at > now - 6000) || my.filter((r) => r.at > now - 864e5).length >= 300) return { ...this.snowJson(me), new: [], record: false, skipped: true };
+    const n = (k, d = 0) => (typeof (p_info || {})[k] === 'number' ? p_info[k] : d), was = this.snowBest(me, null)[p_event], fresh = [], trick = ['park', 'pipe', 'free'].includes(p_event);
+    S.runs.push({ child: me, event: p_event, gear: p_gear, val, easy: !!p_easy, secs: n('secs'), vmax: n('vmax'), at: now });
+    const mine = S.runs.filter((r) => r.child === me), ok = { sled: p_event === 'sled' && n('rank') === 1, flake: p_event === 'tube' && val >= 900, gates: p_event === 'slalom' && n('miss', 9) === 0, fast: ['down', 'free'].includes(p_event) && n('vmax') >= 80, spin: trick && n('spin') >= 540, flip: trick && n('flip') >= 1,
+      bird: p_event === 'jump' && n('dist') > 50, ice: p_event === 'bob' && new Set(mine.filter((r) => r.event === 'bob').map((r) => r.gear)).size === 3, all: new Set(mine.map((r) => r.event)).size === 9 };
+    for (const [b, y] of Object.entries(ok)) if (y && !S.badges.some((q) => q.child === me && q.badge === b)) { S.badges.push({ child: me, badge: b, at: now }); fresh.push(b); }
+    return { ...this.snowJson(me), new: fresh, val, record: val != null && (was == null || this.snowOrd(p_event, val) < this.snowOrd(p_event, was)) };
+  }
+  kids_t_snow({ p_token }) {
+    this.session(p_token, 'teacher');
+    const S = this.snowDb(), w0 = this.airWeek(), wk = S.runs.filter((r) => r.at >= w0), own = {}, badges = {}, events = {}, nm = (id) => (this.db.children.find((x) => x.id === id) || {}).village_name || '?';
+    for (const b of S.gear) (own[b.child] = own[b.child] || []).push(b.gear);
+    for (const b of S.badges) badges[b.badge] = (badges[b.badge] || 0) + 1;
+    for (const r of wk) events[r.event] = (events[r.event] || 0) + 1;
+    return { prices: this.snowPrices(), owners: Object.entries(own).map(([id, gears]) => ({ name: nm(id), gears })).sort((a, b) => a.name.localeCompare(b.name)),
+      week: { runs: wk.length, kids: new Set(wk.map((r) => r.child)).size, minutes: Math.round(wk.reduce((a, r) => a + r.secs, 0) / 60) }, events, week_board: this.snowBoard(w0), all_board: this.snowBoard(null), badges };
   }
   // ---------- 바다거북 나루 (서버 sql/2026-12-08-turtle.sql와 같다) ----------
   seaDb() { return this.db.sea || (this.db.sea = { seen: [], days: [{ child: 'c2', day: today(), trash: 6, swims: 1, secs: 240 }] }); }

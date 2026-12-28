@@ -53,6 +53,7 @@ import { createWorks } from './works.js';
 import { createAir } from './air.js';
 import { createTurtleUI } from './turtleui.js';
 import { createSurfUI } from './surfui.js';
+import { createSnowUI } from './snowui.js';
 import { SEA_KINDS } from './turtle-data.js';
 import { fmtRing } from './flight.js';
 import { spotInfo as workSpot, KIND as WORK_KIND } from './works-data.js';
@@ -86,7 +87,7 @@ let copy = null;
 let tongdok = null; // 통독 등대 창 (2027-01-01부터 필사 대신)
 let net = null;
 let photo = null; // 진숲 네컷 사진관 (2026-12-16)
-let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, surfUI = null, econ = null, quick = null, food = null, oil = null, store_ = null, career = null, baker = null, jobwork = null;
+let hub = null, art = null, play3d = null, homeUI = null, guide = null, hide = null, nbr = null, bank = null, trade = null, notice = null, tithe = null, field = null, works = null, air = null, turtleUI = null, surfUI = null, snowUI = null, econ = null, quick = null, food = null, oil = null, store_ = null, career = null, baker = null, jobwork = null;
 const online = new Set();
 let hintShown = false;
 
@@ -128,7 +129,7 @@ async function boot() {
       const p = $('#prompt');
       if (!d) { p.hidden = true; return; }
       $('#promptName').textContent = d.name;
-      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('st_') && store_ ? store_.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('surf_') && surfUI ? surfUI.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', bell: village.bellOn ? '종 치기' : '보기', jrlong: '같이 뛰기', race: '경주하기', gas: '기름 넣기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', swimbeach: '안내 보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기', bread_stand: '구경하기' }[d.id] || (jobworkDoor(d.id) ? '구경하기' : '들어가기');
+      $('#promptAct').textContent = d.id.startsWith('hs_') && hide ? hide.promptAct(d.id) : d.id.startsWith('fp_') && field ? field.promptAct(d.id) : d.id.startsWith('job_') && works ? works.promptAct(d.id) : d.id.startsWith('st_') && store_ ? store_.promptAct(d.id) : d.id.startsWith('air_') && air ? air.promptAct(d.id) : d.id === 'turtle_beach' ? '바다로' : d.id.startsWith('surf_') && surfUI ? surfUI.promptAct(d.id) : d.id.startsWith('snow_') && snowUI ? snowUI.promptAct(d.id) : d.id.startsWith('bg_') ? '하기' : (d.id.startsWith('nb_') || d.id.startsWith('nbm_')) && nbr ? nbr.promptAct(d.id) : { board: '보기', fish: '낚시하기', skip: '던지기', ark: '놀기', omok: '두기', cook: '요리하기', art: '그리기', ferris: '타기', viking: '타기', carousel: '타기', bumper: '타기', coaster: '타기', 'home-exit': '나가기', 'home-closet': '옷 갈아입기', 'home-build': '집 넓히기', 'home-cook': '요리하기', 'home-up': '올라가기', 'home-down': '내려가기', suggest: '건의하기', bell: village.bellOn ? '종 치기' : '보기', jrlong: '같이 뛰기', race: '경주하기', gas: '기름 넣기', race_board: '보기', xmas_nativity: '보기', getbol: '물때 보기', cafe: '주문하기', sing: '노래하기', photo: '사진 찍기', ladder: '보기', swimbeach: '안내 보기', step_gen: '말씀 쓰며 오르기', step_beat: '말씀 쓰며 오르기', step_psalm: '말씀 쓰며 오르기', step_prov: '말씀 쓰며 오르기', gym_run: '달리기', gym_bar: '들기', gym_dumb: '들기', gym_hang: '매달리기', gym_box: '치기', bread_stand: '구경하기' }[d.id] || (jobworkDoor(d.id) ? '구경하기' : '들어가기');
       p.dataset.id = d.id;
       p.hidden = false;
     },
@@ -198,8 +199,8 @@ async function boot() {
     onStick: (k, x, y, dx, dy, run) => drawStick(k, x, y, dx, dy, run), // 걷기 손잡이
     stickHome: () => { const r = $('#stick').getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, // 바로 앞 판(9bf453f)의 world.js와 섞여 받은 기기에서도 손잡이가 움직이게 남겨 둔다. 며칠 뒤에 지워도 된다
     onTilt: (i) => { store.set('tilt', String(i)); drawTilt(i); },
-    onWarp: (zone, go) => { if (zone === 'market' && store_) store_.load().catch(() => {}); if (zone === 'surf' && surfUI) surfUI.load().catch(() => {}); warpCurtain(zone, go); }, // 구역 문: 화면을 덮고 옮긴 뒤 걷는다
-    onWarpIn: (zone) => { if (zone === 'market' && store_) store_.load().catch(() => {}); if (zone === 'surf' && surfUI) surfUI.load().catch(() => {}); warpCurtain(zone, null); }, // 함께 탄 관광버스가 구역 문을 지났다
+    onWarp: (zone, go) => { if (zone === 'market' && store_) store_.load().catch(() => {}); if (zone === 'surf' && surfUI) surfUI.load().catch(() => {}); if (zone === 'snow' && snowUI) snowUI.load().catch(() => {}); warpCurtain(zone, go); }, // 구역 문: 화면을 덮고 옮긴 뒤 걷는다
+    onWarpIn: (zone) => { if (zone === 'market' && store_) store_.load().catch(() => {}); if (zone === 'surf' && surfUI) surfUI.load().catch(() => {}); if (zone === 'snow' && snowUI) snowUI.load().catch(() => {}); warpCurtain(zone, null); }, // 함께 탄 관광버스가 구역 문을 지났다
     onBus: (on, why) => onBus(on, why), // 친구 관광버스에서 내렸다(on false) 또는 탄 채로 걸으려고 했다(on true, 'walk')
     onDrive: (m) => { if (oil) oil.drive(m); }, // 기름 (2026-12-25)
     onRideMove: (n, k) => { rideEngine(n); if (rideEng) rideEng.set(Math.min(1, k)); },
@@ -375,6 +376,17 @@ async function boot() {
     before: () => { hideHint(); $('#sayPanel').hidden = true; },
     onNews: (name) => { village.celebrate(); logLine(state.me.village_name, `🏄 새 서핑보드가 생겼어요: ${name}`, true); },
     openBank: () => { if (works && (state.features || {}).works) works.openCompany('ship'); },
+    meName: () => (state.me && state.me.village_name) || '',
+  });
+  // 진숲 스키장: 종목 고르기, 장비 가게, 겨울 기록판 (2026-12-28). 눈 위를 달리는 것은 play3d.snow (값과 기록은 서버가 정한다)
+  snowUI = createSnowUI({
+    village, rpc, getToken: token, onFruits: setFruits, onSessionLost: sessionLost, openSheet,
+    enabled: () => !!(state.features || {}).snow,
+    snow: () => (play3d ? play3d.snow : null),
+    ensureOpen: async () => { if (!playOpen()) await refreshToday(); if (!playOpen()) { showLocked(); return false; } return true; },
+    before: () => { hideHint(); $('#sayPanel').hidden = true; },
+    onNews: (name) => { village.celebrate(); logLine(state.me.village_name, `⛷️ 새 겨울 장비가 생겼어요: ${name}`, true); },
+    openBank: () => { if (works && (state.features || {}).works) works.openCompany('wood'); },
     meName: () => (state.me && state.me.village_name) || '',
   });
   // 🥐 제빵사만 하는 일: 오늘의 빵 (2026-12-27)
@@ -1141,6 +1153,7 @@ async function enterVillage(greet) {
     if (state.features.store && store_) store_.load().catch(() => {}); // 장터 가게들
     if (state.features.air && air) air.load().catch(() => {}); // 진숲 비행장: 격납고에 내 비행기
     if (state.features.surf && surfUI) surfUI.load().catch(() => {}); // 서핑 해변: 파도 기록판
+    if (state.features.snow && snowUI) snowUI.load().catch(() => {}); // 스키장: 겨울 기록판
     if (state.features.race && state.features.shop) loadShop().then(() => { if (state.me === me) drawRideBtn(); }); // 산 탈것 ('타기' 단추)
     // 마을의 '○○의 집'을 고른 집 모양으로
     if (state.features.houses) rpc('kids_home_look', { p_token: token() }).then((r) => { if (state.me === me && r) village.setHomeLook(r.look); }).catch(() => {});
@@ -1328,6 +1341,8 @@ async function startNet() {
         if (play3d && play3d.swim) play3d.swim.remote(id, p); // 친구 바다거북
       } else if (type === 'sf') {
         if (play3d && play3d.surf) play3d.surf.remote(id, p); // 파도 타는 친구
+      } else if (type === 'sn') {
+        if (play3d && play3d.snow) play3d.snow.remote(id, p); // 눈 위를 달리는 친구
       } else if (type === 'job') {
         const sp = workSpot(p.s);
         logLine(person.name, `🔨 ${sp.name} 일을 마쳤어요`, false);
@@ -3025,6 +3040,7 @@ function showNews() {
   if ((state.features.jobwork || []).includes('ship')) news.unshift(['boat1227', "새 소식! 진숲 조선소 마당 끝에 '새 배 나루'가 생겼어요. 직업이 배 만드는 사람인 친구는 하루에 한 척씩 배를 지어요. 물이 새는 틈을 뱃밥으로 메우고, 짐을 양쪽에 고르게 놓고, 배 옆에 그은 줄까지만 잠기게 실어요. 나루에 뜬 배에 손을 흔들면 배가 뿌우 하고 대답해요."]);
   if ((state.features.jobwork || []).includes('oil')) news.unshift(['balloon1227', "새 소식! 진숲 주유소 서쪽 풀밭에 '열기구 들판'이 생겼어요. 직업이 정유 기술자인 친구는 하루에 하나씩 열기구를 띄워요. 원유에서 나온 가스를 통에 담고, 바람을 넣어 풍선을 세우고, 높이마다 다른 바람을 타며 별을 모아요. 떠 있는 열기구에 불을 켜 주면 하늘 높이 올라가요. 이제 일곱 직업마다 그 직업만 하는 일이 다 생겼어요!"]);
   news.unshift(['beach1228', "새 소식! 진숲 해수욕장 노란 부표 줄이 바다 쪽으로 더 멀리 늘어났어요. 깊은 바다에서 전보다 훨씬 멀리 헤엄쳐 나가 봐요."]);
+  if (state.features.snow) news.unshift(['snow1228', "새 소식! 문으로 가는 새 섬 '진숲 스키장'이 생겼어요. 눈 덮인 산을 리프트로 올라가 스키나 스노보드를 타고 내려와요. 깃발 사이를 돌고, 점프대에서 빙글 돌고, 하프파이프 벽을 오르내리고, 스키점프로 새처럼 날아 봐요. 썰매장에서는 토끼, 곰, 고양이와 눈썰매 경주를 하고, 봅슬레이로 얼음길을 달려요. 장비는 모두 그냥 빌려 타요. 둘레 길 서쪽 문으로 가요."]);
   if (state.features.surf) news.unshift(['surf1227', "새 소식! 문으로 가는 새 섬 '진숲 서핑 해변'이 생겼어요. 바다에 앉아 다가오는 파도를 고르고, 힘껏 저어 파도를 잡은 뒤 벌떡 일어서요. 큰 파도는 끝이 말려 통이 되는데, 웅크리면 그 속을 지나갈 수도 있어요. 스펀지 보드는 그냥 빌려 타고, 서핑 가게에서는 보드를 사서 좋아하는 색과 무늬로 꾸며요. 둘레 길 남쪽, 장터 옆 문으로 가요."]);
   if (state.features.baker) news.unshift(['baker1227', "새 소식! 제빵사만 하는 일이 생겼어요. 직업이 제빵사인 친구는 하루에 한 판씩 '오늘의 빵'을 구워요. 저울로 재료를 재고, 손으로 빚고, 케이크는 크림과 올릴 것을 골라 꾸며요. 구운 빵은 내 이름과 함께 빵집 옆 진열대에 놓이고, 하나 팔릴 때마다 열매 1개를 벌어요. 다른 친구가 구운 빵도 맛보세요!"]);
   // 2026-12-26: 온 교회 통독 (README '통독 등대'). 새해 첫날부터는 필사 소식을 빼고 등대 소식을 맨 앞에
@@ -3061,6 +3077,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
+  snow1228: '2026-12-28',
   surf1227: '2026-12-28', beach1228: '2026-12-28', sunopen1227: '2026-12-27', baker1227: '2026-12-27', bird1227: '2026-12-27', car1227: '2026-12-27', light1227: '2026-12-27', road1227: '2026-12-27', boat1227: '2026-12-27', balloon1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
   hill1222: '2026-12-22', gym1222: '2026-12-22', steps1222: '2026-12-22', adopt1222: '2026-12-22', beach1222: '2026-12-22', menu1222: '2026-12-22', vsell1222: '2026-12-22', bus1223: '2026-12-23',
   weather: '2026-11-03', clothes2: '2026-11-03', boardisle: '2026-11-03', boardisle4: '2026-11-03', bghouses: '2026-11-03', hairshop: '2026-11-04',
@@ -3081,6 +3098,7 @@ async function goPlace(id) {
 }
 // 소식에서 '가 보기'를 누르면 할 일
 const NEWS_GO = {
+  snow1228: { go: () => goPlace('snow_go'), goText: '⛷️ 진숲 스키장으로 가기' },
   td0101: { go: () => goPlace('library'), goText: '💡 통독 등대로 가기' },
   bell1225: { go: () => bank.open('nanum'), goText: '💝 나눔 통장 보기' },
   store1225: { go: () => goPlace('mk_office'), goText: '🏪 진숲 장터로 가기' },
@@ -4674,6 +4692,7 @@ function onEnter(id) {
   if (String(id).startsWith('step_')) { hideHint(); $('#sayPanel').hidden = true; play3d.steps.open(id); return; } // 말씀 계단
   if (String(id).startsWith('gym_')) { hideHint(); $('#sayPanel').hidden = true; play3d.gym.open(id); return; } // 진숲 체육관
   if (id === 'turtle_beach') { if (!state.features.turtle) { toast('바다거북 나루는 곧 열려요! 조금만 기다려 줘요.', 2600); return; } loadShop().then(() => turtleUI.open()); return; } // 바다거북 나루 (가진 동물을 새로 받아 본다)
+  if (String(id).startsWith('snow_')) { if (state.features.snow && snowUI) snowUI.onDoor(id); else toast('진숲 스키장은 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 스키장
   if (String(id).startsWith('surf_')) { if (state.features.surf && surfUI) surfUI.onDoor(id); else toast('진숲 서핑 해변은 곧 열려요! 조금만 기다려 줘요.', 2600); return; } // 진숲 서핑 해변
   if (String(id).startsWith('air_')) { toast('비행장은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
   if (String(id).startsWith('fp_')) { toast('들판은 곧 열려요! 조금만 기다려 줘요.', 2600); return; }
@@ -4846,6 +4865,7 @@ function quickGroups() {
   if (F.trade) go.push({ icon: '⚓', name: '무역 항구', sub: '배 주문 채우기', walk: true, run: () => goPlace('harbor') });
   if (F.field) go.push({ icon: '🌾', name: '마을 들판', sub: '땅과 농사', walk: true, run: () => goPlace('field_office') });
   if (F.air) go.push({ icon: '🛩️', name: '진숲 비행장', sub: '비행기 타기', walk: true, run: () => goPlace('air_hangar') });
+  if (F.snow) go.push({ icon: '⛷️', name: '진숲 스키장', sub: '스키·스노보드·썰매', walk: true, run: () => goPlace('snow_go') });
   if (F.surf) go.push({ icon: '🏄', name: '진숲 서핑 해변', sub: '파도타기·보드 가게', walk: true, run: () => goPlace('surf_go') });
   if (F.turtle) go.push({ icon: '🐢', name: '바다거북 나루', sub: '바다 헤엄치기', walk: true, run: () => goPlace('turtle_beach') });
   if (F.home && homeUI) go.push({ icon: '🏠', name: '내 집', sub: '꾸미기와 밭', run: () => { if (!village.atHome || homeUI.guest) homeUI.enter(); } });

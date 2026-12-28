@@ -73,7 +73,7 @@ export function makeRig(scene, o) {
 }
 
 // 눈에 남는 자국: 땅에 붙은 띠 여러 줄. lines: [옆으로 떨어진 거리, 반너비]
-export function makeTrack(scene, lines, N = 120, col = [0.52, 0.66, 0.86], op = 0.6) {
+export function makeTrack(scene, lines, N = 120, col = [0.16, 0.27, 0.48], op = 0.26) {
   const L = lines.length, geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 2 * L * 3), cc = new Float32Array(N * 2 * L * 4), idx = []; for (let l = 0; l < L; l++) for (let i = 0; i < N - 1; i++) { const a = (l * N + i) * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cc, 4)); geo.setIndex(idx);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 1; scene.add(mesh);

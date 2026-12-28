@@ -12,6 +12,7 @@ import { PLOTS as FD_PLOTS, fieldW, PLOT_W, PLOT_D, FIELD_MAP, FIELD_ROT } from 
 import { airW, RUNWAY, APRON, HANGAR, TOWER, RAMP, PLANES } from './air-data.js';
 import { TURTLE_SPOT } from './turtle-data.js';
 import { surfDoor, SURF_SHOP, SURF_SCORE } from './surfbeach.js';
+import { snowDoor, SNOW_SHOP, SNOW_SCORE, SNOW_LIFT, SNOW_SLED } from './snowpark.js';
 import { BIRD_TREE, lightDoor, wkW, WK_ROT, WOOD_SHOP, POWER_HOUSE, PANELS, PANEL, TURBINES, KIND as WK_KIND, CAUSE as WK_CAUSE, spotInfo as wkSpot } from './works-data.js';
 import { CAR, carDoor, lotDoor, roadDoor, dockDoor, CAR_OFFICE, BUILD, BUILD_YARD, buildDoor, YARD as SHIPYARD, SLIP, SHIP_OFFICE, ECON_BOARD } from './firms-data.js';
 import { MILL, BAKERY } from './food-data.js';
@@ -248,6 +249,18 @@ export function createGuide(o) {
         lines: ['펀보드, 롱보드, 피시 보드, 숏보드를 팔아요. 색 여덟 가지와 무늬 여섯 가지에서 골라요.', '한 번 사면 언제든 값 없이 타고, 색과 무늬도 다시 바꿀 수 있어요.'], go: { t: 'door', id: 'surf_shop' } });
       add({ id: 'surf_board', isle: 'surf', cat: 'town', icon: '🏆', name: '파도 기록판', label: '기록판', short: '이번 주 최고의 파도와 배지', ...at('surf_board'), lbl: 's',
         lines: ['친구마다 가장 높은 점수를 받은 파도가 하나씩 올라가요. 내 서핑 배지도 여기서 봐요.'], go: { t: 'door', id: 'surf_board' } });
+    }
+    // 진숲 스키장 (2026-12-28): 문으로만 가는 섬. 북쪽 눈 덮인 산에서 겨울 운동을 한다
+    if (F.snow) {
+      const at = (id) => { const q = snowDoor(id); return { x: n2(q.x), z: n2(q.z) }; };
+      add({ id: 'snow_go', isle: 'snow', cat: 'play', icon: '⛷️', name: '스키 산 리프트', label: '스키 산', short: '스키, 스노보드, 스키점프', ...at('snow_go'), lbl: 's', lock: true, need: 'snow',
+        lines: ['리프트를 타고 올라가 슬로프 셋을 마음대로 내려오거나, 깃발 회전과 활강으로 빠르기를 겨뤄요.', '점프 놀이터와 하프파이프에서는 돌고 뒤집는 묘기로, 스키점프에서는 멀리 날아 점수를 받아요. 장비는 그냥 빌려 타요.'], go: { t: 'door', id: 'snow_go' } });
+      add({ id: 'snow_sled', isle: 'snow', cat: 'play', icon: '🛷', name: '진숲 썰매장', label: '썰매장', short: '눈썰매, 튜브, 봅슬레이', ...at('snow_sled'), lbl: 's', lock: true, need: 'snow',
+        lines: ['토끼, 곰, 고양이와 나란히 눈썰매 경주를 하고, 튜브를 타고 빙글빙글 돌며 눈꽃을 모아요.', '얼음 썰매길에서는 봅슬레이, 루지, 스켈레톤 가운데 골라 타요. 처음에 힘껏 밀수록 빨라요.'], go: { t: 'door', id: 'snow_sled' } });
+      add({ id: 'snow_shop', isle: 'snow', cat: 'town', icon: '🛒', name: '진숲 스키 하우스', label: '장비 가게', short: '겨울 장비 사고 꾸미기', ...at('snow_shop'), lbl: 's',
+        lines: ['눈썰매, 튜브, 스키, 스노보드, 봅슬레이를 팔아요. 색 여덟 가지와 무늬 여섯 가지에서 골라요.', '사지 않아도 모든 종목을 탈 수 있어요. 내 장비는 색과 무늬를 언제든 바꿀 수 있어요.'], go: { t: 'door', id: 'snow_shop' } });
+      add({ id: 'snow_board', isle: 'snow', cat: 'town', icon: '🏆', name: '겨울 기록판', label: '기록판', short: '종목마다 이번 주 으뜸과 배지', ...at('snow_board'), lbl: 's',
+        lines: ['종목마다 가장 좋은 기록을 낸 친구가 올라가요. 겨울 배지 아홉 개도 여기서 봐요.'], go: { t: 'door', id: 'snow_board' } });
     }
     add({ id: 'ark', isle: 'pool', cat: 'play', icon: '🌈', name: '노아의 방주 짝 맞추기', label: '노아의 방주', short: '동물 카드 짝 맞추기', x: ARK.x, z: ARK.z, lbl: 'n', lock: true, need: 'ark',
       lines: ['탁자 위 동물 카드를 두 장씩 뒤집어 같은 동물 짝을 찾아요. 동물들이 둘씩 방주에 들어간 이야기(창세기 7장)에서 따왔어요.',
@@ -503,6 +516,12 @@ export function createGuide(o) {
     if (q.id === 'surf') { // 진숲 서핑 해변: 북쪽 모래밭과 밀려오는 파도, 가게와 기록판
       g.append(R(-44, -20.5, 88, 8.5, '#F3E2B4', { rx: 3 }), R(-1.4, -13, 2.8, 20, '#D8B27C'), R(SURF_SHOP.x - SURF_SHOP.hw, SURF_SHOP.z - SURF_SHOP.hd, SURF_SHOP.hw * 2, SURF_SHOP.hd * 2, '#F28C5A', { rx: 0.4, stroke: '#fff', 'stroke-width': 0.4 }), R(SURF_SCORE.x - 2.4, SURF_SCORE.z - 0.5, 4.8, 1, '#0F4C75'));
       for (const [i, w] of [[0, 34], [1, 28], [2, 20]]) g.append(sv('path', { d: `M${q.x - w} ${q.z - 24 - i * 5} q${w / 4} -3 ${w / 2} 0 t${w / 2} 0 t${w / 2} 0 t${w / 2} 0`, fill: 'none', stroke: '#fff', 'stroke-width': 1.1, 'stroke-linecap': 'round', opacity: 0.9 - i * 0.2 }));
+    }
+    if (q.id === 'snow') { // 진숲 스키장: 눈 광장과 북쪽 산, 슬로프 셋, 가게와 기록판, 리프트와 썰매장
+      const pt = (list) => list.map(([x, z]) => `${n2(q.x + x)},${n2(q.z + z)}`).join(' ');
+      g.append(R(-44, -13, 88, 26, '#F1F6FB', { rx: 6 }), sv('polygon', { points: pt([[-46, -13], [-34, -36], [-22, -25], [-8, -44], [8, -26], [20, -34], [46, -13]]), fill: '#DCE8F4', stroke: '#fff', 'stroke-width': 0.8, 'stroke-linejoin': 'round' }));
+      for (const [x, y, c] of [[-24, -29, '#3C3C46'], [-8, -38, '#3D7FD0'], [10, -27, '#3FA45B'], [30, -23, '#F28C38']]) g.append(sv('path', { d: `M${q.x + x} ${q.z + y} q4 ${(-13 - y) / 3} 0 ${(-13 - y) / 2} t0 ${(-13 - y) / 2}`, fill: 'none', stroke: c, 'stroke-width': 1.2, 'stroke-linecap': 'round' }));
+      g.append(R(SNOW_SHOP.x - SNOW_SHOP.hw, SNOW_SHOP.z - SNOW_SHOP.hd, SNOW_SHOP.hw * 2, SNOW_SHOP.hd * 2, '#A9744A', { rx: 0.4, stroke: '#fff', 'stroke-width': 0.5 }), R(SNOW_SCORE.x - 2.6, SNOW_SCORE.z - 0.5, 5.2, 1, '#24466E'), R(SNOW_LIFT.x - 2.4, SNOW_LIFT.z - 1.4, 4.8, 2.8, '#D9574F', { rx: 0.4, stroke: '#fff', 'stroke-width': 0.4 }), R(SNOW_SLED.x - 2.6, SNOW_SLED.z - 1.4, 5.2, 2.8, '#F28C38', { rx: 0.4, stroke: '#fff', 'stroke-width': 0.4 }));
     }
     g.append(R(-1.4, q.gate.z - q.z - 1.8, 2.8, 5, '#E3D3AE'));
     return g;
@@ -1008,6 +1027,7 @@ export function createGuide(o) {
       ['진숲 장터 (둘레 길 남동쪽 문으로)', (s) => s.isle === 'market'],
       ['진숲 정유소 (둘레 길 동쪽, 무역 항구 옆 문으로)', (s) => s.isle === 'oil'],
       ['진숲 서핑 해변 (둘레 길 남쪽, 장터 옆 문으로)', (s) => s.isle === 'surf'],
+      ['진숲 스키장 (둘레 길 서쪽 문으로)', (s) => s.isle === 'snow'],
     ];
     const row = (sp) => {
       const st = status(sp, c);
