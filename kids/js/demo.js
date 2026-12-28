@@ -15,7 +15,7 @@ import { GB_KINDS, inSeason } from './getbol-data.js';
 import { PET_ITEMS, PET_IDS } from './pets-data.js';
 import { HOUSE_ITEMS, HOUSE_STYLES, ROOF_COLORS, isFreeHouse, houseItem, HOUSE_IDS } from './houses-data.js';
 import { randomAvatar } from './face.js';
-import { CAREER_IDS, levelOf } from './career-data.js';
+import { CAREER_IDS, levelOf, CRAFT_PRICE } from './career-data.js';
 import { BREADS } from './baker-data.js';
 import { JOBWORK } from './jobwork-data.js';
 import { ROPES, SHOP_ROPES, isRope } from './ropes.js';
@@ -2470,10 +2470,10 @@ export class DemoBackend {
   // ---------- 직업 작품 (서버 sql/2026-12-25-craft.sql과 같은 규칙) ----------
   craftWeek() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); }
   nameOf(id) { return (this.db.children.find((c) => c.id === id) || {}).village_name || '친구'; }
-  craftNames(id) { const o = {}; for (const w of this.db.crafts || []) if (w.owner === id) (o[w.item] || (o[w.item] = [])).push(this.nameOf(w.maker)); return o; }
+  craftNames(id) { const o = {}; for (const w of this.db.crafts || []) if (w.owner === id && !w.sold) (o[w.item] || (o[w.item] = [])).push(this.nameOf(w.maker)); return o; }
   craftJson(me) {
     const L = (this.db.crafts || []).slice().sort((a, b) => b.id - a.id);
-    return { used: L.some((w) => w.maker === me && w.week === this.craftWeek()), mine: L.filter((w) => w.maker === me).map((w) => ({ id: w.id, item: w.item, at: w.at, to: w.owner === me ? null : this.nameOf(w.owner) })),
+    return { used: L.some((w) => w.maker === me && w.week === this.craftWeek()), mine: L.filter((w) => w.maker === me).map((w) => ({ id: w.id, item: w.item, at: w.at, sold: w.sold || null, to: w.owner === me ? null : this.nameOf(w.owner) })),
       got: L.filter((w) => w.owner === me && w.maker !== me).map((w) => ({ id: w.id, item: w.item, from: this.nameOf(w.maker) })) };
   }
   kids_craft_make({ p_token, p_item }) {
@@ -2490,7 +2490,7 @@ export class DemoBackend {
     return { ...this.careerJson(me), made: id };
   }
   kids_craft_give({ p_token, p_id, p_to, p_msg }) {
-    const me = this.session(p_token, 'child'), w = (this.db.crafts || []).find((x) => x.id === p_id && x.maker === me && x.owner === me), to = this.db.children.find((c) => c.id === p_to && c.village_name);
+    const me = this.session(p_token, 'child'), w = (this.db.crafts || []).find((x) => x.id === p_id && x.maker === me && x.owner === me && !x.sold), to = this.db.children.find((c) => c.id === p_to && c.village_name);
     if (!to || p_to === me) fail('NOT_FOUND');
     if (!GIFT_MSGS[p_msg]) fail('BAD_GIFT');
     if (!w) fail('CRAFT_GONE');
@@ -2500,6 +2500,19 @@ export class DemoBackend {
     bag[w.item]--; const tb = I[p_to] || (I[p_to] = {}); tb[w.item] = (tb[w.item] || 0) + 1;
     Object.assign(w, { owner: p_to, msg: p_msg, seen: false });
     return { ...this.careerJson(me), gave: w.item };
+  }
+  // 작품을 마을에 팔기 (서버 sql/2026-12-29-craft-sell.sql과 같은 규칙): 견습생 5, 숙련공 10, 장인 20개. 마을 살림이 30 아래로 내려가면 살림에서 빼지 않는다
+  kids_craft_sell({ p_token, p_id }) {
+    const me = this.session(p_token, 'child'), w = (this.db.crafts || []).find((x) => x.id === p_id && x.maker === me && x.owner === me && !x.sold);
+    if (!w) fail('CRAFT_GONE');
+    const I = this.db.items || {}, bag = I[me] || {}, put = ((this.db.homes || {})[me] || []).filter((e) => e.k === w.item).length;
+    if (!(bag[w.item] > 0)) fail('CRAFT_GONE');
+    if (bag[w.item] <= put) fail('CRAFT_PLACED');
+    const price = CRAFT_PRICE[HOME_ITEMS[w.item].lv], G = this.worksDb().ledger, td = iso(new Date());
+    bag[w.item]--; w.sold = price;
+    this.child(me).fruits += price;
+    if (this.worksLedger().filter((x) => x.account === 'village').reduce((a, x) => a + x.amount, 0) - price >= 30) G.push({ account: 'village', day: td, kind: 'stuff', amount: -price, qty: 1, item: 'craft', child: me });
+    return { ...this.careerJson(me), sold: w.item, price };
   }
   kids_t_career({ p_token }) {
     this.session(p_token, 'teacher');

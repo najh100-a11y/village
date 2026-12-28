@@ -4,7 +4,7 @@ import { h, modal, toast, confetti, josa } from './ui.js';
 import { sfx } from './sound.js';
 import { message } from './api.js';
 import { STAGES, miniGame } from './jobstages.js';
-import { CAREERS, CAREER_IDS, SCHOOL_VERSE, LESSONS, LEVELS, levelOf, CRAFT_STEPS } from './career-data.js';
+import { CAREERS, CAREER_IDS, SCHOOL_VERSE, LESSONS, LEVELS, levelOf, CRAFT_STEPS, CRAFT_PRICE } from './career-data.js';
 import { HOME_ITEMS, CRAFT_IDS } from './homeitems.js';
 import { drawFaceIcon, normalizeAvatar } from './face.js';
 import { renderObj } from './home.js';
@@ -213,7 +213,7 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     if (!C) return [h('p', { class: 'result-big' }, '🧰 작업실'), h('p', {}, '자격증을 딴 일꾼이 직업 작품을 만드는 곳이에요. 직업학교에서 사흘을 배우고 자격증을 받으면 일주일에 하나씩 만들 수 있어요.'),
       h('div', { class: 'cr-crafts' }, CAREER_IDS.map((j) => craftsOf(j)[0]).map((k) => h('figure', { class: 'cr-craft' }, pic(k), h('b', {}, HOME_ITEMS[k].name), h('small', {}, CAREERS[HOME_ITEMS[k].craft].name)))), gotSec(cf), back];
     const stopWhy = conf().on === false ? '지금은 선생님이 작업실을 쉬게 했어요.' : cf.used ? '이번 주 작품은 만들었어요. 월요일에 또 만들 수 있어요.' : '';
-    return [h('p', { class: 'result-big' }, `${C.icon} ${C.name}의 작업실`), h('p', {}, '일주일에 하나씩 만들 수 있어요. 상점에서는 팔지 않고, 만든 사람 이름이 남아요.'),
+    return [h('p', { class: 'result-big' }, `${C.icon} ${C.name}의 작업실`), h('p', {}, `일주일에 하나씩 만들 수 있어요. 만든 사람 이름이 남고, 다 만든 작품은 마을에 팔 수도 있어요(견습생 작품 ${CRAFT_PRICE[0]}개, 숙련공 작품 ${CRAFT_PRICE[1]}개, 장인 작품 ${CRAFT_PRICE[2]}개).`),
       stopWhy ? h('p', { class: 'bank-good' }, stopWhy) : null,
       demo && cf.used ? row(btn('⏩ 체험판에서만: 다음 주로', 'btn-plain btn-small', async () => { if (await call('kids_career_demo_next')) redraw(); })) : null,
       h('div', { class: 'cr-crafts' }, craftsOf(id).map((k) => {
@@ -223,7 +223,8 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
       })),
       demo && lv < 2 ? row(btn(`⏩ 체험판에서만: ${LEVELS[lv + 1][0]} 되어 보기`, 'btn-plain btn-small', async () => { if (await call('kids_career_demo_rank')) redraw(); })) : null,
       cf.mine.length ? sec('🖼️ 내가 만든 작품', h('div', { class: 'cr-certs' }, cf.mine.map((m) => h('div', { class: 'wk-job' }, h('span', { class: 'cr-mini', 'aria-hidden': 'true' }, pic(m.item)),
-        h('div', {}, h('b', {}, (HOME_ITEMS[m.item] || {}).name || ''), h('span', {}, m.to ? `${m.to}에게 선물했어요` : `${md(m.at)}에 만듦`)), m.to ? null : btn('🎁 선물', 'btn-soft btn-small', () => go(giveView(m))))))) : null,
+        h('div', {}, h('b', {}, (HOME_ITEMS[m.item] || {}).name || ''), h('span', {}, m.sold ? `마을에 팔았어요 (열매 ${m.sold}개)` : m.to ? `${m.to}에게 선물했어요` : `${md(m.at)}에 만듦`)),
+        m.to || m.sold ? null : h('div', { class: 'cr-acts' }, btn('🎁 선물', 'btn-soft btn-small', () => go(giveView(m))), btn('🪙 팔기', 'btn-soft btn-small', () => go(sellView(m)))))))) : null,
       gotSec(cf), back];
   }
   const gotSec = (cf) => (cf.got && cf.got.length ? sec('💝 친구가 만들어 준 작품', h('div', { class: 'cr-certs' }, cf.got.map((m) => h('div', { class: 'wk-job' }, h('span', { class: 'cr-mini', 'aria-hidden': 'true' }, pic(m.item)), h('div', {}, h('b', {}, (HOME_ITEMS[m.item] || {}).name || ''), h('span', {}, `${josa(m.from, '이가', '가')} 만들어 주었어요`)))))) : null);
@@ -245,6 +246,19 @@ export function createCareer({ rpc, getToken, onFruits = () => {}, onAvatar = ()
     go(() => [h('p', { class: 'result-big' }, `${josa(it.name, '을', '를')} 다 만들었어요!`), h('figure', { class: 'cr-craft big' }, pic(k), h('small', {}, it.desc)),
       h('p', { class: 'bank-good' }, `내 이름을 새긴 작품이에요. 집에 가서 ${whereTo(k)}에서 꺼내 놓거나, 고마운 친구에게 선물해요.`),
       row(btn('작업실로', 'btn-soft', () => go(shopView)), m ? btn('🎁 친구에게 선물하기', 'btn-go', () => go(giveView(m))) : null)]);
+  }
+  // 작품을 마을에 팔기 (2026-12-29 목사님: 작업실에서 만든 것을 판매할 수 있게). 값은 작품 등급으로 정한다
+  function sellView(m) {
+    const it = HOME_ITEMS[m.item], price = CRAFT_PRICE[it.lv] || 0;
+    return () => [h('p', { class: 'result-big' }, `🪙 ${it.name} 팔기`), h('figure', { class: 'cr-craft big' }, pic(m.item), h('small', {}, LEVELS[it.lv][0] + ' 작품')),
+      h('p', {}, `마을이 열매 ${price}개에 사 가요. 판 작품은 가방에서 빠지고 돌려받을 수 없어요.`),
+      row(btn('다음에', 'btn-plain', () => go(shopView)), btn(`열매 ${price}개에 팔기`, 'btn-go', async () => {
+        const r = await call('kids_craft_sell', { p_id: m.id });
+        if (!r) { go(shopView); return; }
+        sfx.success();
+        toast(`${josa(it.name, '을', '를')} 마을에 팔고 열매 ${r.price}개를 받았어요!`, 3200);
+        go(shopView);
+      }))];
   }
   function giveView(m) {
     const it = HOME_ITEMS[m.item];
