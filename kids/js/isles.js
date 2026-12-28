@@ -2,6 +2,7 @@
 // 가운데 시내 남쪽에 놀이동산, 남동쪽 바닷가에 바닷가 마을, 남서쪽에 이웃 마을, 서쪽에 보드게임 공원, 북쪽에 숨바꼭질 숲, 북동쪽에 레이싱 경기장이 있고,
 // 시내 둘레 길에서 큰길로 이어진다. 예전(2026년 12월 전)에는 섬 일곱이 나무 다리 여섯으로 이어져 있었다.
 import * as THREE from './three.module.min.js';
+import { leanTexture } from './lean.js';
 import { toon, toonGradient } from './avatar.js';
 import { mergeStatic } from './merge.js';
 
@@ -430,8 +431,9 @@ export function makeIsle(scene, isle, { ground = '#8DCC5F', draw, layer = 1, siz
   const S = size, SPAN = isle.r * 2 + 6;
   const px = (v) => ((v + SPAN / 2) / SPAN) * S;
   const u = S / SPAN;
-  const r = rng(isle.seed * 31 + 5);
-  const tex = canvasTex(S, (ctx) => {
+  // 다시 그려도 같은 그림이 되게 무늬 순서(r)를 그릴 때마다 처음부터 센다. 올린 뒤 그림판 메모리를 돌려준다 (2026-12-29, js/lean.js)
+  const paint = (ctx) => {
+    const r = rng(isle.seed * 31 + 5);
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, S, S);
     const tones = ground === '#8DCC5F' ? ['#97D468', '#83C457', '#9BD971', '#7CBD52'] : ['#F2D9A2', '#E6C584', '#F5E1B4', '#DFBE7B'];
@@ -445,7 +447,8 @@ export function makeIsle(scene, isle, { ground = '#8DCC5F', draw, layer = 1, siz
     }
     ctx.globalAlpha = 1;
     if (draw) draw(ctx, px, u);
-  });
+  };
+  const tex = leanTexture(canvasTex(S, paint), paint);
   tex.repeat.set(1 / SPAN, 1 / SPAN);
   tex.offset.set(0.5, 0.5);
   // 한 섬 도시에서는 구역 바닥만 깐다: 둥근 판(땅 위 아주 조금, 구역마다 높이를 달리해 겹쳐도 깜빡이지 않게).

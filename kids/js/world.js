@@ -48,6 +48,7 @@ import { JOB_ICON } from './career-data.js';
 import { buildHillIsle, hillRoadPoints } from './hillisle.js';
 import { buildGym } from './gymisle.js';
 import { buildSwimBeach, swimBeachPoints, LOUNGE_RY } from './swimbeach.js';
+import { leanTexture } from './lean.js';
 import { buildSurfBeach, surfRoadPoints } from './surfbeach.js';
 import { buildSnowPark, snowRoadPoints } from './snowpark.js';
 import { CUP_SEC } from './cafe-data.js';
@@ -281,7 +282,7 @@ function canvasTexture(w, h, draw) {
 }
 
 function signTexture(text, { bg = '#8B5E3C', fg = '#FFF6E0', border = '#6B4429', sub = '', w = 512, h = 144 } = {}) {
-  return canvasTexture(w, h, (ctx) => {
+  const draw = (ctx) => {
     ctx.fillStyle = border;
     ctx.beginPath(); ctx.roundRect(0, 0, w, h, 34); ctx.fill();
     ctx.fillStyle = bg;
@@ -298,7 +299,8 @@ function signTexture(text, { bg = '#8B5E3C', fg = '#FFF6E0', border = '#6B4429',
       ctx.globalAlpha = 0.85;
       ctx.fillText(sub, w / 2, h * 0.78);
     }
-  });
+  };
+  return leanTexture(canvasTexture(w, h, draw), draw); // 올린 뒤 그림판 메모리를 돌려준다 (2026-12-29, js/lean.js)
 }
 
 function signMesh(text, width, opts) {
@@ -636,7 +638,7 @@ export class Village {
   buildGround() {
     const S = 2048, SPAN = 80;
     const px = (x) => ((x + SPAN / 2) / SPAN) * S;
-    const tex = canvasTexture(S, S, (ctx) => {
+    const drawGround = (ctx) => {
       ctx.fillStyle = '#8DCC5F';
       ctx.fillRect(0, 0, S, S);
       const rnd = rng(11);
@@ -723,7 +725,8 @@ export class Village {
       // 연못 둘레
       ctx.fillStyle = '#7DB85A';
       ctx.beginPath(); ctx.ellipse(px(-9.5), px(13), 4.6 * u, 3.9 * u, 0, 0, 7); ctx.fill();
-    });
+    };
+    const tex = leanTexture(canvasTexture(S, S, drawGround), drawGround); // 올린 뒤 그림판 메모리를 돌려준다 (js/lean.js)
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.repeat.set(1 / SPAN, 1 / SPAN);
     tex.offset.set(0.5, 0.5);
