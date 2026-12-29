@@ -2975,7 +2975,7 @@ export class Village {
     this.tickers.push(tick);
   }
   // 마음을 올려 드리는 곳 (js/pray.js): 글을 이 화면에서만 연기에 실어 올려 보낸다
-  sendPrayer(text, color, done) { return sendPrayer(this, text, color, done); }
+  sendPrayer(text, color, done, sparks) { return sendPrayer(this, text, color, done, sparks); }
   // 통독 등대: 오늘 통독 이야기를 읽은 아이 수만큼 난간 등불을 켠다 (js/tdhouse.js)
   setTdLit(n, rest = false) { if (this.tdHouse) this.tdHouse.setLit(n, rest); }
   // ---------- 무역 항구 (2026-12-08) ----------

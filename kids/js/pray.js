@@ -11,6 +11,8 @@ import { HILL } from './isles.js';
 // 꼭대기 마당 남서쪽 안 (계단 네 줄과 등산로가 닿는 곳, 사닥다리, 깃발을 피했다). 기도 의자는 사닥다리 쪽(북동쪽)을 본다
 export const PRAY = { x: HILL.x - 2.7, z: HILL.z + 0.8, ry: Math.atan2(-2.7, 2.5) };
 export const PRAY_COLORS = [['#FF9EC7', '분홍'], ['#FFC861', '노랑'], ['#8FD6FF', '하늘'], ['#B8A2FF', '보라'], ['#8EE0A6', '연두'], ['#FFFFFF', '하양']];
+// 연기와 함께 날리는 꽃가루와 반짝이 (2026-12-30, 건의함 184번). 여러 개 고를 수 있다. [색, 이름, 모양]
+export const PRAY_SPARKS = [['#FF3FA4', '핫핑크 꽃가루', 'petal'], ['#62E3C4', '민트 꽃가루', 'petal'], ['#FF9A2E', '주황 꽃가루', 'petal'], ['#FFD23F', '금가루', 'dust'], ['#DDE3EC', '은가루', 'dust']];
 
 const FONT = '"Maplestory Bold", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const mk = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, toon(c)); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
@@ -65,6 +67,29 @@ function puff() {
   puffTex = new THREE.CanvasTexture(c); puffTex.colorSpace = THREE.SRGBColorSpace;
   return puffTex;
 }
+// 꽃잎 그림(흰빛, 색은 재질 색으로)과 반짝이 그림(네 갈래 빛)
+let petalTex = null, dustTex = null;
+function petal() {
+  if (petalTex) return petalTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.translate(32, 32); x.beginPath(); x.moveTo(0, -27); x.bezierCurveTo(19, -15, 17, 16, 0, 27); x.bezierCurveTo(-17, 16, -19, -15, 0, -27); x.closePath();
+  const g = x.createLinearGradient(0, -27, 0, 27); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0.78)');
+  x.fillStyle = g; x.fill();
+  petalTex = new THREE.CanvasTexture(c); petalTex.colorSpace = THREE.SRGBColorSpace;
+  return petalTex;
+}
+function dust() {
+  if (dustTex) return dustTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 14);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#FFFFFF'; x.beginPath();
+  x.moveTo(32, 2); x.quadraticCurveTo(35, 29, 62, 32); x.quadraticCurveTo(35, 35, 32, 62); x.quadraticCurveTo(29, 35, 2, 32); x.quadraticCurveTo(29, 29, 32, 2); x.fill();
+  dustTex = new THREE.CanvasTexture(c); dustTex.colorSpace = THREE.SRGBColorSpace;
+  return dustTex;
+}
 // 글을 몇 덩이로 나눈다 (문장 끝이나 띄어쓰기에서, 한 덩이 열여섯 자 안팎, 많아야 열 덩이)
 export function prayChunks(text) {
   const words = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean), out = [];
@@ -95,7 +120,7 @@ function wordSprite(text, col) {
 }
 
 // 글을 연기에 실어 올려 보낸다. 이 화면에서만 그리고, 끝나면 그림과 재질을 모두 지운다. done(): 다 올라갔을 때
-export function sendPrayer(v, text, color, done) {
+export function sendPrayer(v, text, color, done, sparks = []) {
   const at = v.player ? v.player.root.position.clone() : new THREE.Vector3(PRAY.x, HILL.H, PRAY.z);
   const chunks = prayChunks(text), col = new THREE.Color(color), root = new THREE.Group();
   v.scene.add(root);
@@ -107,6 +132,17 @@ export function sendPrayer(v, text, color, done) {
     puffs.push({ s, t0: (i / N) * (2.4 + chunks.length * 0.75), a: Math.random() * Math.PI * 2, r: 0.25 + Math.random() * 0.5, sp: 1.1 + Math.random() * 0.7, sz: 0.7 + Math.random() * 0.6 });
   }
   chunks.forEach((t, i) => { const s = wordSprite(t, color); s.material.opacity = 0; root.add(s); words.push({ s, t0: 0.6 + i * 0.75, a: i * 1.7 }); });
+  // 고른 꽃가루와 반짝이: 연기를 따라 빙글빙글 돌며 올라가고, 꽃잎은 팔랑이고 반짝이는 깜빡인다
+  const bits = [], picks = PRAY_SPARKS.filter(([c]) => sparks.includes(c));
+  if (picks.length) {
+    const M = 30 + chunks.length * 5, span = 2.4 + chunks.length * 0.75;
+    for (let i = 0; i < M; i++) for (const [c, , kind] of picks) {
+      const isP = kind === 'petal';
+      const m = new THREE.SpriteMaterial({ map: isP ? petal() : dust(), color: new THREE.Color(c), transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: isP });
+      const s = new THREE.Sprite(m); root.add(s);
+      bits.push({ s, isP, t0: Math.random() * span, a: Math.random() * Math.PI * 2, r: 0.3 + Math.random() * 0.9, sp: 0.9 + Math.random() * 0.8, sz: isP ? 0.2 + Math.random() * 0.1 : 0.13 + Math.random() * 0.09, ph: Math.random() * 6.3, spin: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2.5) });
+    }
+  }
   const T = 0.6 + chunks.length * 0.75 + 7;
   let t = 0, over = false;
   // 기도하는 자세: 두 손을 모으고 고개를 숙인다
@@ -126,6 +162,7 @@ export function sendPrayer(v, text, color, done) {
     v.scene.remove(root);
     for (const p of puffs) p.s.material.dispose();
     for (const w of words) { w.s.material.map.dispose(); w.s.material.dispose(); }
+    for (const b of bits) b.s.material.dispose();
     if (pl && pl.pose === pose) pl.pose = null;
     v.focusHold = false;
     document.body.classList.remove('praying');
@@ -143,6 +180,18 @@ export function sendPrayer(v, text, color, done) {
       const sz = p.sz * (1 + k * 0.55);
       p.s.scale.set(sz, sz, 1);
       p.s.material.opacity = Math.min(1, k / 0.5) * (1 - u) * 0.9;
+    }
+    for (const b of bits) {
+      const k = t - b.t0;
+      if (k < 0) continue;
+      const life = 6, u = k / life;
+      if (u >= 1) { b.s.visible = false; continue; }
+      const y = 0.9 + k * b.sp + k * k * 0.1, a = b.a + k * 1.1, r = b.r + k * 0.35;
+      const sway = b.isP ? Math.sin(k * 3 + b.ph) * 0.18 : 0;
+      b.s.position.set(at.x + Math.cos(a) * r + sway, at.y + y, at.z + Math.sin(a) * r);
+      if (b.isP) { b.s.material.rotation = b.ph + k * b.spin; const fl = 0.55 + 0.45 * Math.abs(Math.cos(k * 4 + b.ph)); b.s.scale.set(b.sz * fl, b.sz * 1.4, 1); }
+      else { const tw = 0.6 + 0.4 * Math.sin(k * 9 + b.ph); b.s.scale.set(b.sz * tw, b.sz * tw, 1); b.s.material.rotation = k * 0.8; }
+      b.s.material.opacity = Math.min(1, k / 0.4) * (u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4) * (b.isP ? 0.95 : 0.65 + 0.35 * Math.sin(k * 11 + b.ph));
     }
     for (const w of words) {
       const k = t - w.t0;

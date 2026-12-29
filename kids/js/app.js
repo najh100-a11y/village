@@ -16,7 +16,7 @@ import { ACT_ICON, ACT_TEXT, fishById, recipeById, RECIPES, FISH } from './play-
 import { BUGS, bugById, bugIcon, catchChance, RARITY_TEXT } from './bugs.js';
 import { TREASURES, treasureById, treasureIcon, treasureShadow, TREASURE_RARITY, BOTTLE_NOTES } from './beach-data.js';
 import { GB_KINDS, gbKind, gbIcon, GB_RARITY, inSeason, tideAt, GB_SAFETY, TIDE_P } from './getbol-data.js';
-import { PRAY_COLORS } from './pray.js';
+import { PRAY_COLORS, PRAY_SPARKS } from './pray.js';
 import { DRINKS, drinkById, REST_VERSE, BREATH } from './cafe-data.js';
 import { LADDER_VERSES } from './hill-data.js';
 import { makeKaraoke } from './karaoke.js';
@@ -2110,7 +2110,7 @@ function openLadder() {
 // 글은 어디에도 남기지 않는다(목사님이 고름). 서버로 보내지 않고 기기에도 적지 않으며, 이 화면에서 그림으로만 그렸다가 지운다.
 // 시편 141편 2절은 성경전서 개역한글판 본문을 고치지 않고 넣었다
 const PRAY_VERSE = ['시편 141편 2절', '나의 기도가 주의 앞에 분향함과 같이 되며 나의 손 드는 것이 저녁 제사 같이 되게 하소서'];
-let prayColor = PRAY_COLORS[0][0];
+let prayColor = PRAY_COLORS[0][0], praySparks = []; // 꽃가루와 반짝이 (2026-12-30, 건의함 184번)
 function openPray() {
   if (village.praying) { toast('이야기가 올라가고 있어요. 조금만 기다려요.', 2200); return; }
   const text = h('textarea', { class: 'sg-text', maxlength: 300, rows: 5, placeholder: '하나님께 드리고 싶은 말, 오늘 기분, 고마운 일, 걱정되는 일… 어떤 이야기든 좋아요.', 'aria-label': '하나님께 드리는 이야기' });
@@ -2123,10 +2123,13 @@ function openPray() {
     modal.close();
     village.praying = true;
     sfx.pop();
-    village.sendPrayer(t, prayColor, () => { village.praying = false; toast('이야기가 하나님께 올라갔어요.', 3000); });
+    village.sendPrayer(t, prayColor, () => { village.praying = false; toast('이야기가 하나님께 올라갔어요.', 3000); }, praySparks.slice());
   } }, '하나님께 올려 드리기');
   const drawChips = () => chips.replaceChildren(...PRAY_COLORS.map(([c, name]) => h('button', { class: 'chip pray-chip', type: 'button', 'aria-pressed': String(prayColor === c), onclick: () => { prayColor = c; drawChips(); } }, h('i', { style: `background:${c}`, 'aria-hidden': 'true' }), name)));
   drawChips();
+  const sparkChips = h('div', { class: 'gift-msgs', role: 'group', 'aria-label': '함께 날릴 꽃가루와 반짝이' });
+  const drawSparks = () => sparkChips.replaceChildren(...PRAY_SPARKS.map(([c, name, kind]) => h('button', { class: 'chip pray-chip', type: 'button', 'aria-pressed': String(praySparks.includes(c)), onclick: () => { praySparks = praySparks.includes(c) ? praySparks.filter((x) => x !== c) : [...praySparks, c]; drawSparks(); } }, h('i', { class: kind === 'dust' ? 'spark' : 'petal', style: `background:${c}`, 'aria-hidden': 'true' }), name)));
+  drawSparks();
   text.addEventListener('input', () => { left.textContent = `${text.value.length} / 300`; send.disabled = !text.value.trim(); });
   openSheet('마음을 올려 드리는 곳', h('div', { class: 'talk' },
     h('p', { class: 'result-big' }, '🙏 하나님께 이야기를 드려요'),
@@ -2134,6 +2137,7 @@ function openPray() {
     h('blockquote', { class: 'xmas-verse' }, `“${PRAY_VERSE[1]}”`, h('cite', {}, `${PRAY_VERSE[0]} · 성경전서 개역한글판 · 대한성서공회`)),
     text, left,
     h('h4', {}, '연기 색'), chips,
+    h('h4', {}, '함께 날릴 꽃가루와 반짝이'), h('small', { class: 'note' }, '여러 개 골라도 돼요. 안 골라도 돼요.'), sparkChips,
     h('p', { class: 'note' }, '여기 쓴 글은 어디에도 남지 않아요. 선생님도 친구도 볼 수 없고, 하늘로 올라가면 화면에서도 사라져요.'),
     h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => { text.value = ''; modal.close(); } }, '다음에'), send)), 'talk-sheet');
   setTimeout(() => { try { text.focus(); } catch (e) { /* 괜찮다 */ } }, 200);
@@ -3076,6 +3080,7 @@ function showNews() {
   if (state.features.career) news.unshift(['craftsell1229', "새 소식! 작업실에서 만든 직업 작품을 마을에 팔 수 있어요. 견습생 작품은 열매 5개, 숙련공 작품은 10개, 장인 작품은 20개예요. 작업실 '내가 만든 작품'에서 '팔기'를 눌러요."]);
   news.unshift(['sand1229', "새 소식! 진숲 해수욕장 모래밭에 모래 마당 넷이 생겼어요. 모래를 파고 쌓고, 틀로 탑과 성벽을 찍고, 조개와 깃발로 꾸며 나만의 모래상을 만들어요. 다 만들면 친구들도 볼 수 있고, 하루가 지나면 밀물에 씻겨요."]);
   news.unshift(['pray1229', "새 소식! 진숲 언덕 꼭대기에 '마음을 올려 드리는 곳'이 생겼어요. 하나님께 드리고 싶은 말을 적으면 고른 색 연기를 입고 하늘로 올라가요. 쓴 글은 어디에도 남지 않아요."]);
+  news.unshift(['praysparks1230', "새 소식! 언덕 꼭대기 '마음을 올려 드리는 곳'에서 핫핑크, 민트, 주황 꽃가루와 금가루, 은가루를 골라 연기와 함께 날릴 수 있어요. 여러 개를 함께 골라도 돼요."]);
   news.unshift(['lounge1229', "새 소식! 진숲 해수욕장 파라솔 옆에 선베드 셋을 놓았어요. 선베드를 누르면 누워서 쉬고, 다른 곳을 누르면 일어나요."]);
   if (state.features.snow) news.unshift(['snow1228', "새 소식! 문으로 가는 새 섬 '진숲 스키장'이 생겼어요. 눈 덮인 산을 리프트로 올라가 스키나 스노보드를 타고 내려와요. 깃발 사이를 돌고, 점프대에서 빙글 돌고, 하프파이프 벽을 오르내리고, 스키점프로 새처럼 날아 봐요. 썰매장에서는 토끼, 곰, 고양이와 눈썰매 경주를 하고, 봅슬레이로 얼음길을 달려요. 장비는 모두 그냥 빌려 타요. 둘레 길 서쪽 문으로 가요."]);
   if (state.features.surf) news.unshift(['surf1227', "새 소식! 문으로 가는 새 섬 '진숲 서핑 해변'이 생겼어요. 바다에 앉아 다가오는 파도를 고르고, 힘껏 저어 파도를 잡은 뒤 벌떡 일어서요. 큰 파도는 끝이 말려 통이 되는데, 웅크리면 그 속을 지나갈 수도 있어요. 스펀지 보드는 그냥 빌려 타고, 서핑 가게에서는 보드를 사서 좋아하는 색과 무늬로 꾸며요. 둘레 길 남쪽, 장터 옆 문으로 가요."]);
@@ -3114,6 +3119,7 @@ function showNews() {
 }
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
+  praysparks1230: '2026-12-30',
   lounge1229: '2026-12-29', craftsell1229: '2026-12-29', pray1229: '2026-12-29', sand1229: '2026-12-29',
   snow1228: '2026-12-28',
   surf1227: '2026-12-28', beach1228: '2026-12-28', sunopen1227: '2026-12-27', baker1227: '2026-12-27', bird1227: '2026-12-27', car1227: '2026-12-27', light1227: '2026-12-27', road1227: '2026-12-27', boat1227: '2026-12-27', balloon1227: '2026-12-27', td1226: '2026-12-26', td0101: TD_FROM,
@@ -3170,6 +3176,7 @@ const NEWS_GO = {
   lounge1229: { go: () => goPlace('swimbeach'), goText: '🏖️ 해수욕장으로 가기' },
   craftsell1229: { go: () => goPlace('craft'), goText: '🧰 작업실로 가기' },
   pray1229: { go: () => goPlace('pray'), goText: '🙏 언덕 꼭대기로 가기' },
+  praysparks1230: { go: () => goPlace('pray'), goText: '🙏 언덕 꼭대기로 가기' },
   sand1229: { go: () => goPlace('sand_1'), goText: '🏰 모래 마당으로 가기' },
   vsell1222: { go: () => openShop('veh'), goText: '🚗 열매 상점 탈것 칸 보기' },
   menu1222: { go: () => goPlace('bakery'), goText: '🍙 진숲 빵집으로 가기' },
