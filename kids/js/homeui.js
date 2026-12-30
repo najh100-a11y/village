@@ -63,6 +63,50 @@ const GIFT_LINES = [
   '땀 흘려 가꾸고, 감사하며 거둬요.',
 ];
 export const giftLine = () => GIFT_LINES[Math.floor(Math.random() * GIFT_LINES.length)];
+// 밭을 가꾸는 순간에 붙이는 말 (2026-12-31 건의함: 텃밭 가꾸기가 기다림과 기대로 가득하게)
+const WATER_LINES = [
+  '흙이 물을 머금었어요. 뿌리가 시원하게 마시고 있어요.',
+  '목마른 잎이 기지개를 켜요. 쑥쑥 자라라!',
+  '물을 준 만큼 조금 더 빨리 자라요. 내일도 보러 와요.',
+  '흙이 촉촉해졌어요. 기다리는 동안 무럭무럭 자랄 거예요.',
+];
+const HARVEST_LINES = [
+  '씨앗 때부터 기다린 보람이 있어요!',
+  '물 주고 기다린 날들이 이렇게 열매가 되었어요.',
+  '정성껏 기른 것이라 더 소중해요.',
+];
+const FLOWER_LINES = [
+  '기다린 만큼 예쁘게 피었어요.',
+  '오늘 핀 꽃을 오래오래 기억해요.',
+  '예쁜 꽃을 소중한 사람에게 보여 주고 싶어요.',
+];
+const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
+const later = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// 밭 가꾸는 순간(home.js gardenFx)을 틀고, 물이 흙에 닿거나 식물이 뽑히는 때까지 기다린 뒤 fn을 꼭 한 번 부른다.
+// 화면이 멈춰 순간이 흐르지 않아도 5초 뒤에는 부른다 (밭 모양이 서버 기록과 같아지게)
+// 화면 위 그림 글자 (2026-12-31): 집 화면은 멀리서 보므로 3D 순간만으로는 작다. 식물 자리 위에 큰 그림 글자가 떠올랐다 사라진다
+function popOver(v, pos, text, cls = '') {
+  if (!pos || !v.labels || !v.camera || !v.w) return;
+  const q = pos.clone().project(v.camera);
+  if (q.z > 1) return;
+  const el = document.createElement('div');
+  el.className = `garden-pop home-ok ${cls}`;
+  el.setAttribute('aria-hidden', 'true');
+  el.textContent = text;
+  el.style.left = `${(q.x * 0.5 + 0.5) * v.w}px`;
+  el.style.top = `${(-q.y * 0.5 + 0.5) * v.h}px`;
+  v.labels.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+async function fxMid(H, kind, id, opt, fn) {
+  let fired = false;
+  const once = () => { if (!fired) { fired = true; fn(); } };
+  let mid;
+  const reached = new Promise((ok) => { mid = ok; });
+  const started = H && H.gardenFx(kind, id, { ...opt, onMid: () => { once(); mid(); } });
+  if (started) await Promise.race([reached, later(5000)]);
+  once();
+}
 const newId = () => Math.random().toString(36).slice(2, 10);
 // 집 모양 작은 그림 (상점과 집 모양 고르기)
 export const houseThumb = (s) => objThumb(`house_${s}`, () => buildCottage(s, HOUSE_STYLES[s].roof), [0.5, 0.4, 1]);
@@ -727,6 +771,7 @@ export function createHomeUI(o) {
       const n = { id: e.id, k: e.k, x: e.x, z: e.z, r: e.r || 0, ...(e.f === 1 ? { f: 1 } : {}) };
       if (isSeed(e.k)) n.t = serverNow();
       H.put(n);
+      if (isSeed(e.k)) { H.gardenFx('plant', n.id); popOver(v, H.plantWorld(n.id, 0.2), '🌱', 'gp-sprout'); } // 씨앗이 흙에 떨어지고 흙이 덮인다
     }
     o.sfx.pop();
     H.clearGhost();
@@ -735,7 +780,7 @@ export function createHomeUI(o) {
     scheduleSave();
     drawList();
     drawAct();
-    if (seed) hint.textContent = CROPS[k] ? `심었어요! ${josa(HOME_ITEMS[k].grown, '은', '는')} ${leftText(CROPS[k].need)}쯤 지나면 ${CROPS[k].crop ? '거둘 수 있어요' : '꽃이 펴요'}. 꾸미기를 마치고 밭을 누르면 물을 줄 수 있어요.` : '심었어요!';
+    if (seed) hint.textContent = CROPS[k] ? `씨앗을 흙에 살포시 묻었어요. 이제 기다리는 시간이에요. ${josa(HOME_ITEMS[k].grown, '은', '는')} ${leftText(CROPS[k].need)}쯤 지나면 ${CROPS[k].crop && HARVEST[CROPS[k].crop].kind !== 'flower' ? '거둘 수 있어요' : '꽃이 펴요'}. 꾸미기를 마치고 밭을 누르면 물을 줄 수 있어요.` : '심었어요!';
   }
   function rotateSel(e) {
     const H = v.homeSpace;
@@ -830,6 +875,23 @@ export function createHomeUI(o) {
     if (flower) lines.push(`꽃을 따도 ${josa(it.grown, '은', '는')} 밭에 남아서 ${leftText(c.again)} 뒤에 또 피어요.`);
     return { stage, veg, flower, lines, c };
   }
+  // 자라는 길 (2026-12-31 건의함): 씨앗, 싹, 자라는 중, 다 자람(꽃) 네 걸음과 지금 자리, 다음 걸음까지 얼마나 왔는지를 그린다.
+  // 열매나 꽃을 딴 뒤 다시 맺는 중이면 '다시 맺는 중'에서 다 자람까지 간다. 심은 지 며칠째인지도 적는다 (서버가 적은 심은 때)
+  function growPath(e, stage, flower) {
+    const again = (e.n || 0) > 0;
+    const steps = again ? [['🌿', flower ? '새 봉오리' : '다시 맺는 중'], [flower ? '🌸' : '🧺', flower ? '활짝' : '다 자람']]
+      : [['🌰', '씨앗'], ['🌱', '싹'], ['🌿', '자라는 중'], [flower ? '🌸' : '🧺', flower ? '활짝' : '다 자람']];
+    const at = again ? (stage >= 3 ? 1 : 0) : stage;
+    const need = needHours(e), hrs = growHours(e);
+    const from = again ? 0 : [0, GROW.sprout, need * 0.5, need][at], to = again ? need : [GROW.sprout, need * 0.5, need, need][at];
+    const k = stage >= 3 ? 1 : Math.max(0, Math.min(1, (hrs - from) / Math.max(0.01, to - from)));
+    const days = e.t && !again ? Math.floor(Math.max(0, serverNow() - e.t) / 86400000) + 1 : 0;
+    return h('div', { class: 'grow-path' },
+      h('ol', { class: 'gp-steps', 'aria-label': '자라는 길' }, ...steps.map(([ic, name], i) => h('li', { class: i < at ? 'done' : i === at ? 'now' : '', 'aria-current': i === at ? 'step' : null },
+        h('span', { class: 'gp-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'gp-name' }, name),
+        i === at && at < steps.length - 1 ? h('span', { class: 'gp-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round(k * 100)}%` })) : null))),
+      days ? h('p', { class: 'gp-day' }, `심은 지 ${days}일째예요.`) : null);
+  }
   function onPlant(id) {
     const H = v.homeSpace;
     const e = H && H.entry(id);
@@ -840,6 +902,7 @@ export function createHomeUI(o) {
       // 친구 밭: 구경만 한다
       o.openSheet(`${guest.name}네 밭`, h('div', { class: 'talk' },
         h('p', { class: 'result-big' }, it.grown),
+        growPath(e, stage, flower),
         ...lines.map((l) => h('p', {}, l)),
         h('p', { class: 'note' }, '친구 밭이에요. 물 주기와 거두기는 밭 주인만 할 수 있어요.'),
         h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => o.modal.close() }, '알겠어요'))), 'talk-sheet');
@@ -849,6 +912,7 @@ export function createHomeUI(o) {
     const waited = e.w ? Math.max(0, GROW.waterEvery - (serverNow() - e.w) / 3600000) : 0;
     const body = h('div', { class: 'talk' },
       h('p', { class: 'result-big' }, it.grown),
+      growPath(e, stage, flower),
       ...lines.map((l) => h('p', {}, l)),
       stage < 3 && !water ? h('p', { class: 'note' }, `물을 주었어요. ${leftText(waited)} 뒤에 또 줄 수 있어요. 물을 주면 ${GROW.water}시간만큼 빨리 자라요.`) : null,
       stage < 3 && water ? h('p', { class: 'note' }, `물을 주면 ${GROW.water}시간만큼 빨리 자라요. 물은 ${GROW.waterEvery}시간에 한 번 줄 수 있어요.`) : null,
@@ -869,12 +933,18 @@ export function createHomeUI(o) {
       await flush();
       const r = await o.rpc('kids_garden_water', { p_token: o.getToken(), p_id: e.id });
       setServerNow(r.now);
-      const cur = H && H.entry(e.id);
-      if (cur) H.put({ id: cur.id, k: cur.k, x: cur.x, z: cur.z, r: cur.r || 0, ...growOf(r.plant) });
-      o.sfx.splash();
+      // 물뿌리개가 기울어 물방울이 떨어지고, 물이 흙에 닿을 때 흙이 젖는다 (home.js gardenFx)
+      const wp = H && H.plantWorld(e.id, 0.3);
+      const wet = () => {
+        popOver(v, wp, '💧', 'gp-drop');
+        const cur = H && H.entry(e.id);
+        if (cur) H.put({ id: cur.id, k: cur.k, x: cur.x, z: cur.z, r: cur.r || 0, ...growOf(r.plant) });
+        o.sfx.splash();
+        v.sendHouse({ u: 1 });
+      };
       v.say('me', '💧');
-      toast(`${HOME_ITEMS[e.k].grown}에 물을 주었어요. 쑥쑥 자라라!`, 2400);
-      v.sendHouse({ u: 1 });
+      await fxMid(H, 'water', e.id, {}, wet);
+      toast(`${HOME_ITEMS[e.k].grown}에 물을 주었어요. ${pickLine(WATER_LINES)}`, 3200);
     } catch (err) {
       if (err.code === 'SESSION') { o.onSessionLost(); return; }
       toast(o.message(err), 2800);
@@ -888,20 +958,29 @@ export function createHomeUI(o) {
       await flush();
       const r = await o.rpc('kids_garden_harvest', { p_token: o.getToken(), p_id: e.id });
       setServerNow(r.now);
-      const cur = H && H.entry(e.id);
-      if (r.done) H.take(e.id);
-      else if (cur) H.put({ id: cur.id, k: cur.k, x: cur.x, z: cur.z, r: cur.r || 0, ...growOf(r.plant) });
-      if (st && r.items) { st.items = r.items; st.layout = H.layout.map(({ id, k, x, z, r: rr }) => ({ id, k, x, z, r: rr || 0 })); }
-      if (o.onCrops) o.onCrops(r.crops);
       const hv = HARVEST[r.crop], cp = CROPS[e.k];
-      o.sfx.success();
+      // 식물이 조금씩 흔들리다 잎이 흩날리고, 거둔 것이 반짝이며 떠오른다. 밭 모양은 뽑히는 때에 바꾼다 (home.js gardenFx)
+      const wp = H && H.plantWorld(e.id, 0.3);
+      const pull = () => { // 한 번만 (fxMid가 지켜 준다)
+        popOver(v, wp, `${hv.icon}`, 'gp-prize');
+        popOver(v, wp, `+${r.got}`, 'gp-count');
+        for (let i = 0; i < 3; i++) popOver(v, wp, '✨', `gp-spark gp-s${i}`);
+        const cur = H && H.entry(e.id);
+        if (r.done) { if (H) H.take(e.id); }
+        else if (cur) H.put({ id: cur.id, k: cur.k, x: cur.x, z: cur.z, r: cur.r || 0, ...growOf(r.plant) });
+        if (st && r.items && H) { st.items = r.items; st.layout = H.layout.map(({ id, k, x, z, r: rr }) => ({ id, k, x, z, r: rr || 0 })); }
+        o.sfx.success();
+        v.sendHouse({ u: 1 });
+      };
+      if (o.onCrops) o.onCrops(r.crops);
+      v.say('me', hv.kind === 'flower' ? '✂️ 살살…' : '🧺 영차…');
+      await fxMid(H, 'harvest', e.id, { crop: r.crop }, pull);
       v.celebrate();
       v.say('me', `${hv.icon} 와, ${hv.name}!`);
       const more = hv.kind === 'flower' ? ` ${leftText(cp.again)} 뒤에 또 피어요.`
         : !r.done ? ` 다시 열리면 ${cp.picks - r.picks}번 더 딸 수 있어요.` : (cp.picks > 1 ? ' 이 포기는 다 땄어요. 새로 심어 봐요.' : '');
-      const thanks = Math.random() < 0.35 ? ` ${giftLine()}` : '';
-      toast(`${hv.name} ${r.got}${hv.unit}를 수확 바구니에 담았어요!${more}${thanks}`, thanks ? 5200 : 3400);
-      v.sendHouse({ u: 1 });
+      const thanks = Math.random() < 0.35 ? giftLine() : pickLine(hv.kind === 'flower' ? FLOWER_LINES : HARVEST_LINES);
+      toast(`${hv.name} ${r.got}${hv.unit}를 수확 바구니에 담았어요!${more} ${thanks}`, 5200);
     } catch (err) {
       if (err.code === 'SESSION') { o.onSessionLost(); return; }
       toast(o.message(err), 2800);

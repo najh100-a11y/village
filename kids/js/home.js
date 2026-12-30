@@ -2259,8 +2259,195 @@ export class HomeSpace {
     if (f.t >= T_END) { const end = f.onEnd; this.endFx(); if (end) end(); }
   }
 
+  // ---------- 밭 가꾸는 순간 (2026-12-31 건의함: 심고 물 주고 거두는 과정을 더 자세하고 아름답게) ----------
+  // plant: 씨앗 셋이 흙에 떨어지고 흙이 살짝 덮이며 초록 빛이 오른다.
+  // water: 물뿌리개가 식물 곁에 나타나 기울고, 물방울이 떨어져 흙에 물무늬가 번진 뒤 식물이 기지개를 켜듯 흔들린다.
+  // harvest: 식물이 조금씩 흔들리다 잎이 흩날리고, 거둔 것이 반짝이 고리와 함께 떠올랐다가 바구니로 가듯 작아진다.
+  // onMid: 물이 흙에 닿을 때(1.4초), 거둘 때 식물이 뽑히는 때(1.1초) 부른다. 밭 모양은 그때 바꾼다 (자람 기록은 서버가 이미 적었다)
+  gardenFx(kind, id, { crop = '', onMid = null } = {}) {
+    const it = this.items.get(id);
+    if (!it || !it.obj) return false;
+    this.gfx = this.gfx || [];
+    const parent = it.obj.parent || this.itemRoot;
+    const g = new THREE.Group();
+    g.position.copy(it.obj.position);
+    g.userData.noPick = true;
+    parent.add(g);
+    const box3 = new THREE.Box3().setFromObject(it.obj);
+    const tall = Math.max(0.3, box3.max.y - it.obj.getWorldPosition(new THREE.Vector3()).y);
+    const glow = (c, op = 0.95) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false });
+    const f = { kind, id, g, t: 0, parts: [], mats: [], onMid, mid: false, baseY: it.obj.position.y, tall, next: 0 };
+    f.mat = (c, op) => { const mt = glow(c, op); f.mats.push(mt); return mt; };
+    if (kind === 'plant') {
+      f.T = 2.4;
+      f.seeds = [[-0.08, 0.02], [0.07, -0.05], [0.02, 0.09]].map(([x, z], i) => { const s = m(new THREE.SphereGeometry(0.035, 6, 5), toon('#E9C88F'), x, 0.75 + i * 0.12, z); g.add(s); return s; });
+    } else if (kind === 'water') {
+      f.T = 3.3;
+      const can = new THREE.Group();
+      const body = toon('#7FC4EE'), rim = toon('#5AA6D6');
+      can.add(m(new THREE.CylinderGeometry(0.11, 0.12, 0.2, 14), body, 0, 0, 0));
+      can.add(m(new THREE.CylinderGeometry(0.115, 0.115, 0.025, 14), rim, 0, 0.1, 0));
+      const spout = m(new THREE.CylinderGeometry(0.018, 0.026, 0.26, 6), body, -0.16, 0.04, 0); spout.rotation.z = 0.95; can.add(spout);
+      const rose = m(new THREE.CylinderGeometry(0.04, 0.025, 0.05, 8), rim, -0.27, 0.12, 0); rose.rotation.z = 0.95; can.add(rose);
+      const handle = m(new THREE.TorusGeometry(0.08, 0.014, 6, 12, Math.PI), rim, 0.05, 0.12, 0); can.add(handle);
+      can.position.set(0.75, tall + 0.75, -0.05);
+      can.scale.setScalar(0.01);
+      g.add(can);
+      f.can = can;
+      f.dropMat = f.mat('#9FD8FF', 0.9);
+      f.ringMat = f.mat('#CDEBFF', 0.7);
+    } else {
+      f.T = 2.9;
+      const c = HARVEST[crop] || {};
+      f.flower = c.kind === 'flower';
+      f.leafMat = f.mat(f.flower ? (c.color || '#F59AC0') : '#6FC46A', 0.95);
+      f.sparkMat = f.mat('#FFE48A', 0.95);
+      f.sparkMat.blending = THREE.AdditiveBlending;
+      if (HARVEST[crop]) {
+        const pr = buildCrop(crop);
+        pr.scale.setScalar(0.01);
+        pr.position.y = 0.25;
+        pr.visible = false;
+        g.add(pr);
+        f.prize = pr;
+      }
+      f.ring = new THREE.Group();
+      for (let i = 0; i < 8; i++) { const s = m(new THREE.SphereGeometry(0.06, 6, 5), f.sparkMat); s.castShadow = false; f.ring.add(s); }
+      f.ring.visible = false;
+      g.add(f.ring);
+    }
+    this.gfx.push(f);
+    return true;
+  }
+  // 식물이 선 자리 (세상 좌표, 식물 키만큼 위). 화면 위에 그림 글자를 띄울 때 쓴다
+  plantWorld(id, up = 0) {
+    const it = this.items.get(id);
+    if (!it || !it.obj) return null;
+    const p = it.obj.getWorldPosition(new THREE.Vector3());
+    p.y += up;
+    return p;
+  }
+  // 작은 알갱이 하나 (흙먼지, 물방울, 잎, 반짝이). life 동안 v로 날고 grav만큼 떨어진다
+  gfxPart(f, geo, mat, pos, v, life, grav = 0, onLand = null) {
+    const o = new THREE.Mesh(geo, mat);
+    o.position.copy(pos);
+    o.userData = { v: v.clone(), life, age: 0, grav, onLand };
+    f.g.add(o);
+    f.parts.push(o);
+    return o;
+  }
+  tickGardenFx(dt) {
+    if (!this.gfx || !this.gfx.length) return;
+    for (let i = this.gfx.length - 1; i >= 0; i--) {
+      const f = this.gfx[i];
+      f.t += dt;
+      const t = f.t, V = (x, y, z) => new THREE.Vector3(x, y, z);
+      const obj = (this.items.get(f.id) || {}).obj;
+      if (f.kind === 'plant') {
+        f.seeds.forEach((s, j) => {
+          if (!s.visible) return;
+          const k = Math.min(1, Math.max(0, (t - j * 0.12) / 0.55));
+          s.position.y = 0.11 + (0.75 - 0.11) * (1 - k * k);
+          if (k >= 1) {
+            s.visible = false;
+            for (let q = 0; q < 4; q++) { const a = Math.random() * Math.PI * 2; this.gfxPart(f, new THREE.SphereGeometry(0.045, 5, 4), f.mat('#8A6240', 0.9), V(s.position.x, 0.1, s.position.z), V(Math.cos(a) * 0.35, 0.5, Math.sin(a) * 0.35), 0.45, 2.2); }
+          }
+        });
+        if (t > 0.9 && t < 2.0) {
+          f.next -= dt;
+          if (f.next <= 0) { f.next = 0.07; const a = Math.random() * Math.PI * 2, r = Math.random() * 0.25; this.gfxPart(f, new THREE.SphereGeometry(0.05, 5, 4), f.mat('#B8F08A', 0.9), V(Math.cos(a) * r, 0.12, Math.sin(a) * r), V(0, 0.7 + Math.random() * 0.4, 0), 1.1); }
+        }
+      } else if (f.kind === 'water') {
+        const can = f.can;
+        const appear = Math.min(1, t / 0.35), leave = t > 2.7 ? Math.max(0.01, 1 - (t - 2.7) / 0.45) : 1;
+        can.scale.setScalar(Math.max(0.01, 2.4 * appear * leave));
+        can.rotation.z = t < 0.45 ? 0 : t < 0.85 ? (t - 0.45) / 0.4 * 0.65 : t < 2.3 ? 0.65 + Math.sin(t * 5) * 0.03 : Math.max(0, 0.65 - (t - 2.3) / 0.4 * 0.65);
+        if (t > 0.8 && t < 2.3) {
+          f.next -= dt;
+          while (f.next <= 0) {
+            f.next += 0.03;
+            const tip = can.localToWorld(V(-0.29, 0.13, 0));
+            f.g.worldToLocal(tip);
+            const spread = V((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.14);
+            this.gfxPart(f, new THREE.SphereGeometry(0.04, 5, 4), f.dropMat, tip.add(spread), V(-0.15 - Math.random() * 0.2, -0.2, (Math.random() - 0.5) * 0.2), 3, 3.2, (p) => {
+              if (Math.random() < 0.35) {
+                const ring = this.gfxPart(f, new THREE.RingGeometry(0.06, 0.09, 16), f.ringMat, V(p.position.x, 0.105, p.position.z), V(0, 0, 0), 0.6);
+                ring.rotation.x = -Math.PI / 2;
+                ring.userData.grow = 0.35;
+              }
+            });
+          }
+        }
+        if (!f.mid && t >= 1.4) { f.mid = true; if (f.onMid) f.onMid(); }
+        const o2 = (this.items.get(f.id) || {}).obj;
+        if (o2 && t > 2.3 && t < 3.1) { const k = (t - 2.3) / 0.8; o2.scale.set(1, 1 + Math.sin(k * Math.PI * 2) * 0.07 * (1 - k), 1); }
+        else if (o2 && t >= 3.1) o2.scale.set(1, 1, 1);
+      } else {
+        if (obj && !f.mid) { // 뽑기 전에 조금씩 흔들린다
+          const k = Math.min(1, t / 1.1);
+          obj.rotation.z = Math.sin(t * 20) * 0.1 * k;
+          obj.position.y = f.baseY + Math.abs(Math.sin(t * 10)) * 0.03 * k;
+        }
+        if (!f.mid && t >= 1.1) {
+          f.mid = true;
+          if (obj) { obj.rotation.z = 0; obj.position.y = f.baseY; }
+          for (let q = 0; q < 18; q++) {
+            const a = Math.random() * Math.PI * 2;
+            const leaf = this.gfxPart(f, new THREE.SphereGeometry(0.07, 6, 4), f.leafMat, V(0, 0.25 + Math.random() * f.tall * 0.6, 0), V(Math.cos(a) * 0.8, 1.0 + Math.random() * 0.8, Math.sin(a) * 0.8), 1.5, 0.9);
+            leaf.scale.set(1.4, 0.3, 0.8);
+            leaf.userData.spin = (Math.random() - 0.5) * 8;
+          }
+          if (f.onMid) f.onMid();
+          if (f.prize) f.prize.visible = true;
+          f.ring.visible = true;
+        }
+        if (f.mid && f.prize) {
+          const k = Math.min(1, (t - 1.1) / 0.8);
+          const out = t > 2.3 ? Math.max(0.01, 1 - (t - 2.3) / 0.55) : 1;
+          const pop = k < 1 ? 3 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.4 : 3;
+          f.prize.scale.setScalar(Math.max(0.01, pop * out));
+          f.prize.position.x = k * 0.75; // 주민 머리와 말풍선에 가리지 않게 옆으로 떠오른다
+          f.prize.position.y = 0.25 + k * (0.9 + f.tall * 0.4) + (t > 2.3 ? (t - 2.3) * 0.8 : 0);
+          f.prize.rotation.y += dt * 2.2;
+        }
+        if (f.mid) {
+          const y = f.prize ? f.prize.position.y + 0.2 : 1.2, cx = f.prize ? f.prize.position.x : 0.75;
+          f.ring.children.forEach((s, j) => { const a = t * 3 + (j / 8) * Math.PI * 2; s.position.set(cx + Math.cos(a) * 0.6, y + Math.sin(t * 6 + j) * 0.08, Math.sin(a) * 0.6); });
+          f.sparkMat.opacity = t > 2.4 ? Math.max(0, 0.95 - (t - 2.4) * 2) : 0.95;
+        }
+      }
+      for (let j = f.parts.length - 1; j >= 0; j--) {
+        const p = f.parts[j], u = p.userData;
+        u.age += dt;
+        u.v.y -= u.grav * dt;
+        p.position.addScaledVector(u.v, dt);
+        if (u.spin) p.rotation.y += u.spin * dt;
+        if (u.grow) p.scale.setScalar(1 + (u.age / u.life) * u.grow * 10);
+        const landed = u.grav > 0 && p.position.y <= 0.1 && u.v.y < 0;
+        if (landed && u.onLand) u.onLand(p);
+        if (u.age >= u.life || landed) { p.removeFromParent(); p.geometry.dispose(); f.parts.splice(j, 1); }
+      }
+      if (t >= f.T) this.endGardenFx(f);
+    }
+  }
+  // f가 없으면 모두 끝낸다 (집을 다시 그리기 전에). 아직 부르지 않은 onMid는 먼저 불러서 밭 모양이 서버 기록과 같아지게 한다
+  endGardenFx(f) {
+    const list = f ? [f] : (this.gfx || []).slice();
+    for (const x of list) {
+      const i = this.gfx.indexOf(x);
+      if (i >= 0) this.gfx.splice(i, 1);
+      const obj = (this.items.get(x.id) || {}).obj;
+      if (obj) { obj.rotation.z = 0; obj.scale.set(1, 1, 1); if (x.kind === 'harvest' && !x.mid) obj.position.y = x.baseY; }
+      if (!x.mid) { x.mid = true; if (x.onMid) x.onMid(); }
+      x.g.removeFromParent();
+      x.g.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      for (const mt of x.mats) mt.dispose();
+    }
+  }
+
   // ---------- 놓은 물건 ----------
   setLayout(list) {
+    this.endGardenFx();
     this.layout = list.map((e) => ({ ...e }));
     for (const it of this.items.values()) this.dropObj(it);
     this.items.clear();
@@ -2959,6 +3146,7 @@ export class HomeSpace {
     if (tvTex) tvTex.offset.x = (this.t * 0.02) % 1;
     this.tickRest(dt);
     this.tickFx(dt);
+    this.tickGardenFx(dt);
     this.fadeShell(dt);
     this.plantTick = (this.plantTick || 0) - dt;
     if (this.plantTick <= 0) { this.plantTick = 20; this.refreshPlants(); }
