@@ -70,7 +70,7 @@ export const HOME_ITEMS = {
   // 성탄 꾸미기 (xmas: 상점 '🎄 성탄' 칸에서 크리스마스 기간에만 판다. 산 것은 언제나 놓을 수 있다. 모양은 js/xmas.js의 homeDeco)
   h_xtree: { zone: 'room', grp: 'xmas', xmas: true, name: '크리스마스 트리', desc: '방울과 반짝이는 전구, 꼭대기 별을 단 작은 트리예요.', price: 3, w: 1, d: 1 },
   h_xgifts: { zone: 'room', grp: 'xmas', xmas: true, name: '선물 상자', desc: '리본을 맨 선물 상자 세 개예요. 트리 옆에 두면 잘 어울려요.', price: 1, w: 1, d: 1 },
-  h_xadvent: { zone: 'room', grp: 'xmas', xmas: true, name: '대림절 초', desc: '작은 탁자 위 화환에 초 넷과 가운데 흰 초를 꽂았어요. 대림절 주일마다 초가 하나씩 더 켜지고(셋째 주일은 분홍 초), 성탄 전날부터 1월 6일까지는 가운데 흰 초까지 모두 켜져요.', price: 2, w: 1, d: 1 },
+  h_xadvent: { zone: 'room', grp: 'xmas', xmas: true, name: '대림절 초', desc: '작은 탁자 위 화환에 초 넷과 가운데 흰 초를 꽂았어요. 대림절 주일마다 초가 하나씩 더 켜지고(셋째 주일은 분홍 초), 성탄 전날부터 12월 31일까지는 가운데 흰 초까지 모두 켜져요.', price: 2, w: 1, d: 1 },
   h_xcrib: { zone: 'room', grp: 'xmas', xmas: true, name: '성탄 구유', desc: '구유에 누운 아기 예수님과 마리아, 요셉, 목자, 양이 있는 작은 마구간 모형이에요.', price: 3, w: 2, d: 2 },
   h_xwreath: { zone: 'room', grp: 'xmas', xmas: true, name: '화환 받침', desc: '빨간 매듭과 따뜻한 전구를 단 화환을 나무 받침에 걸었어요.', price: 1, w: 1, d: 1 },
   y_xsnowman: { zone: 'yard', xmas: true, name: '눈사람', desc: '목도리를 두르고 털모자를 쓴 눈사람이에요. 녹지 않아요.', price: 2, w: 1, d: 1 },

@@ -558,7 +558,7 @@ export class Village {
     this.buildGates(); // 구역 둘레 꽃길과 입구 문, 큰길 이정표
     this.portals = new Portals(this, { signMesh }); // 구역 문: 지나면 화면이 바뀌며 옮겨 간다 (2026-12-24)
     this.buildCountry(); // 시내와 구역 밖 빈 땅: 숲, 꽃밭, 풀
-    // 크리스마스 꾸미기 (대림절 첫째 주일부터 1월 6일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
+    // 크리스마스 꾸미기 (대림절 첫째 주일부터 12월 31일까지): 길 그물을 짓기 전에 놓아서 길 찾기가 트리와 구유를 돌아가게 한다
     if (XMAS_ON) {
       try { this.xmas = new Xmas(this, { signMesh }); } catch (e) { console.warn('xmas', e); this.xmas = null; }
     }

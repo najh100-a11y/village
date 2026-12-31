@@ -1,5 +1,6 @@
 // 진숲 어린이 마을 — 크리스마스 꾸미기
-// 대림절 첫째 주일(성탄절 앞 네 번째 주일)부터 주현절(1월 6일)까지 섬 일곱을 크리스마스로 꾸민다. 그 밖의 날에는 아무것도 짓지 않는다.
+// 대림절 첫째 주일(성탄절 앞 네 번째 주일)부터 12월 31일까지 섬 일곱을 크리스마스로 꾸민다. 그 밖의 날에는 아무것도 짓지 않는다.
+// (처음에는 주현절인 1월 6일까지였는데, 2027년 1월 1일 목사님 말씀에 따라 새해 첫날부터 내린다)
 // 주소 끝에 ?xmas=1을 붙이면 기간이 아니어도 보이고(미리 보기), ?xmas=0이면 기간이어도 감춘다.
 // 날씨는 그대로 대구의 지금 날씨를 따른다(꾸미기 때문에 눈을 내리게 하지 않는다).
 //
@@ -27,7 +28,7 @@ export function xmasSeason(d = new Date()) {
     if (q === '0') return false;
   } catch (e) { /* 주소를 못 읽으면 날짜로 */ }
   const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  return day >= adventSunday(d.getFullYear()) || (d.getMonth() === 0 && d.getDate() <= 6);
+  return day >= adventSunday(d.getFullYear());
 }
 export const XMAS_ON = xmasSeason();
 
@@ -491,10 +492,9 @@ function bulbBuffer(list) {
 export function xmasTick(t) { TIME.value = t; }
 
 // ---------- 대림절 초: 지금 켜진 초 수 ----------
-// 대림절 첫째 주일부터 주일마다 하나씩(1~4), 12월 24일부터 1월 6일까지는 가운데 흰 초까지 모두(5). 그 밖의 날은 0
+// 대림절 첫째 주일부터 주일마다 하나씩(1~4), 12월 24일부터 31일까지는 가운데 흰 초까지 모두(5). 그 밖의 날은 0
 export function adventLit(d = new Date()) {
   const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  if (d.getMonth() === 0 && d.getDate() <= 6) return 5;
   const a = adventSunday(d.getFullYear());
   if (day < a) return 0;
   if (d.getMonth() === 11 && d.getDate() >= 24) return 5;
