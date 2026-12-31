@@ -136,13 +136,27 @@ export function createHomeUI(o) {
     if (guest) bar.replaceChildren(btn('🏠 우리 집으로', () => enter()), nb ? btn('💌 인사 남기기', () => nb.leaveNote(guest)) : null, btn('🏡 마을로', () => exit()));
     else {
       const n = nb ? nb.unseen() : 0;
+      bar.classList.toggle('folded', barFold);
+      // 아래 단추 숨기기 (2027-01-01, 건의함): 접으면 '단추' 하나만 남고, 누르면 다시 나온다. 고른 것은 이 기기에 남는다
+      if (barFold) {
+        bar.replaceChildren(h('button', { class: 'btn btn-soft btn-small home-fold', type: 'button', title: '아래 단추 꺼내기', 'aria-label': '아래 단추 꺼내기', 'aria-expanded': 'false', onclick: () => setFold(false) }, '⬆️ 단추', n ? h('span', { class: 'nb-badge' }, n > 9 ? '9+' : String(n)) : null));
+        return;
+      }
       bar.replaceChildren(btn('🛋️ 집 꾸미기', () => startEdit(), 'btn-go'),
         lockOn() ? btn(st && st.locked ? '🔒 잠금' : '🔓 열림', () => openLock()) : null,
         o.features().farm && o.openBasket ? btn('🧺 바구니', () => o.openBasket()) : null,
         o.features().visit ? btn('👋 친구 부르기', () => openInvite()) : null,
         nb ? h('button', { class: 'btn btn-soft', type: 'button', onclick: () => nb.myNotes() }, '💌 다녀간 친구', n ? h('span', { class: 'nb-badge' }, n > 9 ? '9+' : String(n)) : null) : null,
-        btn('🏡 마을로', () => exit()));
+        btn('🏡 마을로', () => exit()),
+        h('button', { class: 'btn btn-soft home-fold', type: 'button', title: '아래 단추 숨기기', 'aria-label': '아래 단추 숨기기', 'aria-expanded': 'true', onclick: () => setFold(true) }, '⬇️ 숨기기'));
     }
+  }
+  let barFold = false;
+  try { barFold = localStorage.getItem('kv.home.barFold') === '1'; } catch (e) { /* 그대로 */ }
+  function setFold(off) {
+    barFold = off;
+    try { localStorage.setItem('kv.home.barFold', off ? '1' : '0'); } catch (e) { /* 그대로 */ }
+    drawBar();
   }
   const act = h('div', { class: 'he-act', hidden: true });
   const hint = h('p', { class: 'he-hint' });

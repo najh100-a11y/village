@@ -3082,6 +3082,7 @@ function showNews() {
   news.unshift(['pray1229', "새 소식! 진숲 언덕 꼭대기에 '마음을 올려 드리는 곳'이 생겼어요. 하나님께 드리고 싶은 말을 적으면 고른 색 연기를 입고 하늘로 올라가요. 쓴 글은 어디에도 남지 않아요."]);
   news.unshift(['praysparks1230', "새 소식! 언덕 꼭대기 '마음을 올려 드리는 곳'에서 핫핑크, 민트, 주황 꽃가루와 금가루, 은가루를 골라 연기와 함께 날릴 수 있어요. 여러 개를 함께 골라도 돼요."]);
   if (state.features.farm && state.features.home) news.unshift(['garden1231', "새 소식! 우리 밭을 가꾸는 순간이 더 예뻐졌어요. 씨앗을 심으면 씨앗이 흙에 쏙 들어가고, 물을 주면 물뿌리개에서 물방울이 똑똑 떨어지고, 거두면 식물이 흔들리다 거둔 것이 반짝이며 떠올라요. 식물을 누르면 씨앗부터 열매까지 어디쯤 자랐는지와 심은 지 며칠째인지도 볼 수 있어요."]);
+  if (state.features.home) news.unshift(['homebar0101', "새 소식! 내 집 화면 아래 단추 줄을 숨길 수 있어요. 맨 끝의 '숨기기'를 누르면 '단추' 하나만 작게 남고, 그 단추를 누르면 다시 나와요. 마당의 '2층 짓기' 팻말은 치웠어요. 2층 방은 '집 꾸미기'의 '집 넓히기'에서 지어요."]);
   news.unshift(['lounge1229', "새 소식! 진숲 해수욕장 파라솔 옆에 선베드 셋을 놓았어요. 선베드를 누르면 누워서 쉬고, 다른 곳을 누르면 일어나요."]);
   if (state.features.snow) news.unshift(['snow1228', "새 소식! 문으로 가는 새 섬 '진숲 스키장'이 생겼어요. 눈 덮인 산을 리프트로 올라가 스키나 스노보드를 타고 내려와요. 깃발 사이를 돌고, 점프대에서 빙글 돌고, 하프파이프 벽을 오르내리고, 스키점프로 새처럼 날아 봐요. 썰매장에서는 토끼, 곰, 고양이와 눈썰매 경주를 하고, 봅슬레이로 얼음길을 달려요. 장비는 모두 그냥 빌려 타요. 둘레 길 서쪽 문으로 가요."]);
   if (state.features.surf) news.unshift(['surf1227', "새 소식! 문으로 가는 새 섬 '진숲 서핑 해변'이 생겼어요. 바다에 앉아 다가오는 파도를 고르고, 힘껏 저어 파도를 잡은 뒤 벌떡 일어서요. 큰 파도는 끝이 말려 통이 되는데, 웅크리면 그 속을 지나갈 수도 있어요. 스펀지 보드는 그냥 빌려 타고, 서핑 가게에서는 보드를 사서 좋아하는 색과 무늬로 꾸며요. 둘레 길 남쪽, 장터 옆 문으로 가요."]);
@@ -3121,6 +3122,7 @@ function showNews() {
 // 소식이 처음 생긴 날 (github 배포 기록에서 찾았다. 서울 시각)
 const NEWS_DATES = {
   garden1231: '2026-12-31',
+  homebar0101: '2027-01-01',
   praysparks1230: '2026-12-30',
   lounge1229: '2026-12-29', craftsell1229: '2026-12-29', pray1229: '2026-12-29', sand1229: '2026-12-29',
   snow1228: '2026-12-28',
@@ -3179,6 +3181,7 @@ const NEWS_GO = {
   craftsell1229: { go: () => goPlace('craft'), goText: '🧰 작업실로 가기' },
   pray1229: { go: () => goPlace('pray'), goText: '🙏 언덕 꼭대기로 가기' },
   praysparks1230: { go: () => goPlace('pray'), goText: '🙏 언덕 꼭대기로 가기' },
+  homebar0101: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🏠 내 집으로 가기' },
   garden1231: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🥕 우리 밭으로 가기' },
   sand1229: { go: () => goPlace('sand_1'), goText: '🏰 모래 마당으로 가기' },
   vsell1222: { go: () => openShop('veh'), goText: '🚗 열매 상점 탈것 칸 보기' },

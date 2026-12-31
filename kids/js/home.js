@@ -1422,7 +1422,7 @@ export class HomeSpace {
     this.areaDoors = [];
     this.rooms = [];
     this.style = {};
-    this.upLot = false; // 2층 짓기 팻말을 세울지 (내 집이고 2층 짓기가 열렸을 때)
+    this.upLot = false; // 2층 짓기가 열렸는지 (팻말은 2027-01-01에 치웠다)
     this.upOn = false; // 2층이 있는지 (enterHome이 서버 rooms의 'up'으로 정한다)
     this.upG = null; // 2층 방 (1층에 있을 때 감춘다)
     // 방 불 (2026-12-16): off 끈 방, lamp 끈 스탠드(물건 id), lv 바꾼 차례 (같은 집 친구와 맞출 때 더 나중 것을 따른다)
@@ -1752,7 +1752,7 @@ export class HomeSpace {
     if (ks) this.buildKitchen(G, ks, obs);
     // 공사 터: 아직 짓지 않은 자리 (복도도 아직 없으면 복도 자리까지)
     if (this.lotOn !== false && this.rooms.length < BUILD_IDS.length) this.buildLot(G);
-    if (this.lotOn !== false && this.upLot && !this.upOn) this.buildUpSign(G);
+    // 2층 짓기 팻말은 2027-01-01에 치웠다 (마당 밭 가꾸기에 걸린다는 건의). 2층은 '집 넓히기' 창에서 짓는다
     this.areaDoors = doors.map((d) => ({ a: d.a, b: d.b, pa: d.pa, pb: d.pb }));
     for (const r of rects) this.addLight(G, r, 0, doors, rects); // 방마다 벽 스위치와 벽등
     { const room = rects.find((r) => r.id === 'room'); if (room) this.addPhotoFrame(G, room, rects); } // 네컷 사진 액자 (2026-12-16)
@@ -2131,26 +2131,6 @@ export class HomeSpace {
     obs(at.x + 1.85, at.z + 0.5, 0.48, 0.48);
     this.kitchenSpot = { x: HOME_O.x + at.x, z: HOME_O.z + at.z, rot: 0, scene: this.scene, group: ks, home: true, onUse: () => this.cookHide(true) };
     v.doors.push({ id: 'home-cook', name: '부엌 조리대', pos: this.toWorld(at.x, at.z + 1.05), group: ks });
-  }
-  // 2층 짓기 팻말: 2층을 아직 짓지 않았으면 계단이 생길 자리 옆 (누르면 집 넓히기)
-  buildUpSign(G) {
-    const v = this.v;
-    const sx = STAIR.x1 + 1.3, sz = STAIR_BOTTOM.z - 0.2;
-    const sign = new THREE.Group();
-    for (const x of [-0.75, 0.75]) box(sign, 0.1, 1.2, 0.1, '#8B5E3C', x, 0.6, 0);
-    mergeColored(sign, VC);
-    const sub = '눌러서 2층 방을 지어요';
-    this.lotMats = this.lotMats || {};
-    if (!this.lotMats[sub]) this.lotMats[sub] = new THREE.MeshToonMaterial({ map: signTex('2층 짓기', sub), gradientMap: toonGradient() });
-    const bd = m(new THREE.BoxGeometry(1.9, 0.54, 0.06), [toon('#6B4429'), toon('#6B4429'), toon('#6B4429'), toon('#6B4429'), this.lotMats[sub], toon('#6B4429')], 0, 1.25, 0.06);
-    bd.userData.noMerge = true;
-    sign.add(bd);
-    sign.position.set(sx, 0, sz);
-    sign.userData.pick = { type: 'building', id: 'home-build' };
-    G.add(sign);
-    this.pickRoots.push(sign);
-    this.housePicks.push(sign);
-    v.doors.push({ id: 'home-build', name: '2층 짓기', pos: this.toWorld(sx, sz + 0.95), group: sign });
   }
   // 공사 터: 아직 짓지 않은 방 자리마다 흙바닥, 말뚝과 줄. 팻말 하나 (누르면 집 넓히기)
   buildLot(G) {
