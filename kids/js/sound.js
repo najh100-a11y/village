@@ -16,7 +16,17 @@ let mode = 'all';
 try { const s = localStorage.getItem(KEY); if (MODES.includes(s)) mode = s; } catch (e) { /* 기본값 */ }
 
 let ac = null, master = null, noiseBuf = null;
-let bgm = null, bgmSrc = 'audio/bgm.mp3', bgmGain = 1; // bgmGain: 곡마다 크기 맞추기 (initSound)
+// 고를 수 있는 배경음악 (2027-01-02 건의 192번, 목사님 승인). 곡을 더할 때는 audio/에 파일을 넣고 여기에 한 줄 적는다.
+// gain: 그 곡을 원래 곡(audio/bgm.mp3, -12.43 LUFS)과 같은 크기로 듣게 하는 배수
+export const TRACKS = [
+  { id: 'village', name: '늘 듣던 마을 음악', desc: '평소에 마을에서 나오는 음악이에요.', src: 'audio/bgm.mp3', gain: 1 },
+  { id: 'morning', name: '마을 길의 아침', desc: '성탄절 무렵에 나오던 음악이에요.', src: 'audio/bgm-xmas.mp3', gain: 0.991 },
+];
+const TRACK_KEY = 'kv.sound.track';
+const trackOf = (id) => TRACKS.find((t) => t.id === id);
+let picked = null, seasonTrack = 'village'; // picked: 아이가 고른 곡 (없으면 철에 맞는 곡)
+try { const s = localStorage.getItem(TRACK_KEY); if (trackOf(s)) picked = s; } catch (e) { /* 기본값 */ }
+let bgm = null, bgmSrc = TRACKS[0].src, bgmGain = 1;
 let wantMusic = false, scene = 'village', fadeTimer = null;
 
 const musicOn = () => mode === 'all';
@@ -51,10 +61,10 @@ function unlock() {
   if (wantMusic && musicOn()) playMusic();
 }
 
-// src: 배경음악 파일, gain: 그 곡을 원래 곡(audio/bgm.mp3)과 같은 크기로 듣게 하는 배수
-export function initSound({ src, gain } = {}) {
-  if (src) bgmSrc = src;
-  if (Number.isFinite(gain) && gain > 0) bgmGain = gain;
+// track: 철에 맞는 배경음악. 아이가 고른 곡이 있으면 그 곡을 먼저 튼다
+export function initSound({ track } = {}) {
+  if (trackOf(track)) seasonTrack = track;
+  useTrack();
   const once = () => unlock();
   window.addEventListener('pointerdown', once, { capture: true });
   window.addEventListener('keydown', once, { capture: true });
@@ -118,6 +128,30 @@ function fadeTo(target, ms) {
       if (target === 0) bgm.pause();
     }
   }, 40);
+}
+
+// 지금 틀 곡을 정한다. 이미 틀고 있으면 같은 재생기에서 파일만 바꾼다(음량 조절이 이어져 있어서). 곡이 바뀌었으면 true
+function useTrack() {
+  const t = trackOf(picked || seasonTrack);
+  bgmGain = t.gain;
+  if (t.src === bgmSrc) return false;
+  bgmSrc = t.src;
+  if (bgm) {
+    clearInterval(fadeTimer);
+    bgm.pause();
+    setMusicVol(0);
+    bgm.src = bgmSrc;
+  }
+  return true;
+}
+// 고른 곡의 id. 고르지 않았으면 'auto'(철 따라 바뀐다)
+export function trackPicked() { return picked || 'auto'; }
+export function pickTrack(id) {
+  picked = trackOf(id) ? id : null;
+  try { if (picked) localStorage.setItem(TRACK_KEY, picked); else localStorage.removeItem(TRACK_KEY); } catch (e) { /* 이번에만 */ }
+  useTrack();
+  if (mode !== 'all') setSoundMode('all'); // 음악을 고르면 꺼 둔 음악도 켠다
+  else if (wantMusic && (SCENE[scene] ?? 1) > 0) playMusic();
 }
 
 export function startMusic() { wantMusic = true; if (musicOn()) playMusic(); }
@@ -247,8 +281,9 @@ function applySea() {
 }
 
 export function soundMode() { return mode; }
-export function cycleSound() {
-  mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+export function setSoundMode(m) {
+  if (!MODES.includes(m)) return mode;
+  mode = m;
   try { localStorage.setItem(KEY, mode); } catch (e) { /* 이번에만 */ }
   if (musicOn() && wantMusic) playMusic(); else if (bgm) fadeTo(0, 400);
   applyRain();
