@@ -956,7 +956,7 @@ export function createHomeUI(o) {
         o.sfx.splash();
         v.sendHouse({ u: 1 });
       };
-      v.say('me', '💧');
+      // 말풍선은 띄우지 않는다: 밭 가꾸는 모습을 가린다는 건의(195번, 2027-01-02)
       await fxMid(H, 'water', e.id, {}, wet);
       toast(`${HOME_ITEMS[e.k].grown}에 물을 주었어요. ${pickLine(WATER_LINES)}`, 3200);
     } catch (err) {
@@ -987,10 +987,8 @@ export function createHomeUI(o) {
         v.sendHouse({ u: 1 });
       };
       if (o.onCrops) o.onCrops(r.crops);
-      v.say('me', hv.kind === 'flower' ? '✂️ 살살…' : '🧺 영차…');
       await fxMid(H, 'harvest', e.id, { crop: r.crop }, pull);
       v.celebrate();
-      v.say('me', `${hv.icon} 와, ${hv.name}!`);
       const more = hv.kind === 'flower' ? ` ${leftText(cp.again)} 뒤에 또 피어요.`
         : !r.done ? ` 다시 열리면 ${cp.picks - r.picks}번 더 딸 수 있어요.` : (cp.picks > 1 ? ' 이 포기는 다 땄어요. 새로 심어 봐요.' : '');
       const thanks = Math.random() < 0.35 ? giftLine() : pickLine(hv.kind === 'flower' ? FLOWER_LINES : HARVEST_LINES);

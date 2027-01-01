@@ -402,6 +402,9 @@ export function buildFieldIsle(v, { signMesh } = {}) {
     templates.set(key, geo);
     return geo;
   }
+  // 깃발 천: 기둥에서 바깥으로 뻗는 세모
+  const flagGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(0, 0.24); sh.lineTo(0.78, 0); sh.lineTo(0, -0.24); sh.closePath(); return new THREE.ShapeGeometry(sh); })();
+  const flagMats = { pole: toon('#F4EEDF'), knob: toon('#F2C94C'), cloth: new THREE.MeshToonMaterial({ color: '#E0483E', gradientMap: toonGradient(), side: THREE.DoubleSide }) };
   const plots = PLOTS.map((p) => {
     const g = new THREE.Group();
     g.position.set(p.a, 0, p.b);
@@ -416,18 +419,29 @@ export function buildFieldIsle(v, { signMesh } = {}) {
     sign.position.set(-PLOT_W / 2 + 0.36, 0, -p.side * (PLOT_D / 2 - 0.12)); // 문 쪽 모서리, 문 쪽을 본다
     sign.rotation.y = p.side > 0 ? Math.PI : 0;
     g.add(sign);
+    // 내 땅 깃발 (2027-01-02 건의 194번): 멀리서도 내 땅을 알아보게 팻말 반대쪽 모서리에 빨간 깃발을 꽂는다. 내 땅일 때만 보인다
+    const flag = new THREE.Group();
+    flag.add(cyl(0.04, 0.05, 2.2, flagMats.pole, 0, 1.1, 0, 6));
+    const cloth = mk(flagGeo, flagMats.cloth, 0.04, 1.8, 0);
+    cloth.castShadow = false;
+    flag.add(cloth, mk(new THREE.SphereGeometry(0.07, 8, 6), flagMats.knob, 0, 2.24, 0));
+    flag.position.set(PLOT_W / 2 - 0.3, 0, -p.side * (PLOT_D / 2 - 0.12));
+    flag.rotation.y = p.side > 0 ? Math.PI : 0;
+    flag.visible = false;
+    g.add(flag);
     g.userData.pick = { type: 'building', id: 'fp_' + p.id };
     v.pickRoots.push(g);
     v.addObstacleBox(p.x, p.z, PLOT_W / 2, PLOT_D / 2, FIELD_ROT);
     const door = { id: 'fp_' + p.id, name: p.name, pos: new THREE.Vector3(p.door.x, 0, p.door.z), group: g };
     v.doors.push(door);
-    return { p, g, base: null, plants: null, water: null, signC: c, signT: t, key: '', signKey: null, door, waterLevel: 0 };
+    return { p, g, base: null, plants: null, water: null, signC: c, signT: t, key: '', signKey: null, door, waterLevel: 0, flag };
   });
 
   function drawSign(q, owner, mine) {
     const key = (owner || '') + (mine ? '*' : '');
     if (key === q.signKey) return;
     q.signKey = key;
+    q.flag.visible = !!mine;
     const ctx = q.signC.getContext('2d'), W = 256, H = 128;
     ctx.fillStyle = mine ? '#FFF1C4' : '#FFFDF7';
     ctx.fillRect(0, 0, W, H);

@@ -167,6 +167,7 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
     } else if (s.active) out.push(...actions(p, s, st));
     else if (s.ripe) out.push(...actions(p, s, 'harvest'));
     out.push(h('p', { class: 'note fd-learn' }, lesson(p, s, st)));
+    out.push(otherMine(id));
     out.push(...landActs(p, s));
     if (demo && s.c && !s.ripe) out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoDay(id) }, '⏩ 체험판에서만: 하루 지나게 하기')));
     return out;
@@ -415,12 +416,7 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
     const list = data.plots || [];
     return [top(),
       h('p', {}, `들판에는 밭 16칸과 논 8칸이 있어요. 땅을 사면(열매 ${c.buy}개) 계속 내 땅이고, 빌리면 7일마다 열매 ${c.rent}개를 내요. 한 사람이 ${c.max}칸까지 가질 수 있어요.`),
-      my.length ? h('section', { class: 'bank-sec' }, h('h3', {}, '내 땅'), h('div', { class: 'fd-mine' }, my.map((s) => {
-        const p = plotById(s.id), step = stepOf(s);
-        const todo = s.ripe ? '다 자랐어요! 거둘 차례' : s.c ? `${cropWord(s.c)} ${Math.min(100, Math.round(((now - s.s) / 3600000 / (s.need || 72)) * 100))}%` : step === 'plough' ? '땅을 갈 차례' : step === 'flood' ? '물을 댈 차례' : '심을 차례';
-        return h('div', { class: 'fd-mine-row' }, h('b', {}, p.name), h('span', {}, `${s.how === 'own' ? '산 땅' : `빌린 땅 · ${dateText(s.until)}까지`} · ${todo}`),
-          h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => { modal.close(); goPlace('fp_' + s.id); } }, '가기'));
-      }))) : null,
+      my.length ? h('section', { class: 'bank-sec' }, h('h3', {}, '내 땅'), h('div', { class: 'fd-mine' }, my.map((s) => mineRow(s, now)))) : null,
       h('h3', { class: 'fd-h' }, '밭'), h('div', { class: 'fd-plots' }, list.filter((s) => s.kind === 'dry').map(chip)),
       h('h3', { class: 'fd-h' }, '논'), h('div', { class: 'fd-plots' }, list.filter((s) => s.kind === 'paddy').map(chip)),
       h('details', { class: 'fd-how' }, h('summary', {}, '농사는 이렇게 지어요'), guideCard('field', { compact: true }),
@@ -431,6 +427,26 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
       h('p', { class: 'note fd-learn' }, '"땅을 권고하사 물을 대어 심히 윤택케 하시며 하나님의 강에 물이 가득하게 하시고 이 같이 땅을 예비하신 후에 저희에게 곡식을 주시나이다" (시편 65편 9절)'),
       demo ? h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', onclick: () => demoFruits() }, '🍎 체험판에서만: 들판을 해 볼 열매 50개 받기')) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn btn-plain', type: 'button', onclick: () => modal.close() }, '닫기'))];
+  }
+
+  // 내 땅 한 줄: 이름, 산 땅인지 빌린 땅인지, 지금 할 일, 가기 단추 (관리소와 땅 창에서 함께 쓴다)
+  function todoOf(s, now) {
+    const step = stepOf(s);
+    return s.ripe ? '다 자랐어요! 거둘 차례' : s.c ? `${cropWord(s.c)} ${Math.min(100, Math.round(((now - s.s) / 3600000 / (s.need || 72)) * 100))}%` : step === 'plough' ? '땅을 갈 차례' : step === 'flood' ? '물을 댈 차례' : '심을 차례';
+  }
+  function mineRow(s, now) {
+    const p = plotById(s.id);
+    return h('div', { class: 'fd-mine-row' }, h('b', {}, p.name), h('span', {}, `${s.how === 'own' ? '산 땅' : `빌린 땅 · ${dateText(s.until)}까지`} · ${todoOf(s, now)}`),
+      h('button', { class: 'btn btn-go btn-small', type: 'button', onclick: () => { modal.close(); goPlace('fp_' + s.id); } }, '가기'));
+  }
+  // 땅 창 아래 '내 다른 땅': 관리소에 돌아가지 않고 내 땅을 차례로 돌아본다 (2027-01-02 건의 194번)
+  function otherMine(id) {
+    const rest = mine().filter((s) => s.id !== id);
+    if (!rest.length) return null;
+    const now = nowMs();
+    return h('section', { class: 'bank-sec fd-next' }, h('h3', {}, '🚩 내 다른 땅 둘러보기'),
+      h('p', { class: 'note' }, '들판에서 빨간 깃발이 꽂힌 땅이 내 땅이에요.'),
+      h('div', { class: 'fd-mine' }, rest.map((s) => mineRow(s, now))));
   }
 
   // ---------- 문, 알림판, 비 ----------

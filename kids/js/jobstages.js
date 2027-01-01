@@ -195,10 +195,10 @@ function art(kind, opt) {
 function failBox(msg, text) { sfx.bonk(); buzz(60); msg.textContent = text; msg.classList.add('bad'); setTimeout(() => msg.classList.remove('bad'), 900); }
 
 function timing(d, win) {
-  let hits = 0, misses = 0, pos = 0, t0 = performance.now(), raf = 0, lock = false, zc = 0.5;
+  let hits = 0, misses = 0, pos = 0, t0 = performance.now(), raf = 0, lock = false, zc = 0.5, shown = false;
   const a = art(d.art, d);
   const needle = h('b', { class: 'wk-needle' });
-  const zone = h('span', { class: 'wk-zone' });
+  const zone = h('span', { class: 'wk-zone' }, h('i', {}, '지금!'));
   const meter = h('div', { class: 'wk-meter', 'aria-hidden': 'true' }, zone, needle);
   const count = h('p', { class: 'jg-count' });
   const msg = h('p', { class: 'wk-msg', 'aria-live': 'polite' }, d.lead);
@@ -212,6 +212,9 @@ function timing(d, win) {
     if (!meter.isConnected) { raf = 0; return; }
     pos = posAt(performance.now());
     needle.style.left = `${pos * 100}%`;
+    // 바늘이 초록 칸 안에 들어온 동안 칸이 밝아지고 '지금!'이 보이며 단추가 살짝 커진다 (2027-01-02 건의 191번: '초록 칸에서 누르라'는 말을 알기 어려웠다)
+    const inZone = Math.abs(pos - zc) <= width() / 2;
+    if (inZone !== shown) { shown = inZone; meter.classList.toggle('in', inZone); btn.classList.toggle('wk-now', inZone); }
     raf = requestAnimationFrame(tick);
   };
   const press = () => {
@@ -231,14 +234,14 @@ function timing(d, win) {
       misses++;
       shake(a.el);
       if (misses > d.miss) { lock = true; failBox(msg, '실수가 너무 많아요. 이 단계를 처음부터 다시 해요.'); setTimeout(reset, 1100); return; }
-      failBox(msg, '삐끗! 초록 칸에서 눌러요.');
+      failBox(msg, '삐끗! 움직이는 까만 바늘이 초록 칸 안에 들어와 \'지금!\'이 보일 때 눌러요.');
       paint();
     }
   };
   place(); paint();
-  raf = requestAnimationFrame(tick);
   // 손가락이 닿는 순간 판정한다(휴대폰은 click이 손을 뗄 때 와서 늦다). 자판 Enter·Space는 click으로
   const btn = h('button', { class: 'btn btn-go wk-big jg-holdbtn', type: 'button' }, d.btn);
+  raf = requestAnimationFrame(tick);
   // 손가락으로 누른 뒤 따라오는 click은 두 번 누른 것으로 세지 않는다(몇몇 휴대폰은 이 click의 detail이 0이다)
   let lastDown = -1e9;
   btn.addEventListener('pointerdown', (e) => { e.preventDefault(); lastDown = performance.now(); press(); });
