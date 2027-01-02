@@ -571,10 +571,12 @@ export function buildFieldIsle(v, { signMesh } = {}) {
         q.door.name = nm;
         if (v.nearDoor === q.door && v.on && v.on.onNearDoor) v.on.onNearDoor(q.door); // 떠 있는 '보기' 말풍선도 새 이름으로
       }
+      if (q.hold) continue; // 일하는 모습을 천천히 보여 주는 동안에는 일하기 전 모습을 두고, 끝나면 다시 그린다 (play)
       const key = JSON.stringify([st.pr, st.fl, st.look, st.c, st.s, st.hv, st.wr, st.weeds, st.ft, stageOf(st, now),
         !!(st.c && st.wt && now - st.wt < 12 * 3600000), st.ripe]);
       if (key === q.key) continue;
       q.key = key;
+      q.st = st;
       if (q.base) { q.g.remove(q.base); q.base.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
       q.base = buildBase(q, st, now);
       q.g.add(q.base);
@@ -640,13 +642,163 @@ export function buildFieldIsle(v, { signMesh } = {}) {
     else if (act === 'flood') puff(q, '#8FD3F0', [0, 1, 2, 3], 50, 1.0);
     else if (act === 'drain') puff(q, '#B39770', [0, 1, 2, 3], 40, 0.6); // 논물 빼기: 물이 빠지며 흙이 드러난다
   }
+  // ---------- 일하는 모습 천천히 보기 (2027-01-03 건의함 193) ----------
+  // 단추를 누르면 한 번에 끝나 버려 농사짓는 맛이 안 난다는 건의로 만들었다. 서버가 일을 받아 준 뒤, 그 땅은 일하기 전 모습을 그대로 두고(hold)
+  // 괭이, 물뿌리개, 씨앗 자루, 비료 자루, 낫, 기계가 포기 자리(한 줄 6자리)를 하나씩 지나가며 그 자리만 바꿔 보여 준다. 다 끝나면 서버가 준 모습으로 다시 그린다.
+  // 나만 보는 모습이고 규칙과 숫자는 바꾸지 않는다.
+  const FM = {};
+  const fmat = (col) => FM[col] || (FM[col] = toon(col));
+  function hold(id) { const q = plots[id - 1]; if (q) q.hold = true; }
+  function release(id) {
+    const q = plots[id - 1];
+    if (!q || !q.hold) return;
+    q.hold = false;
+    if (lastList) update(lastList, lastNow, { animate: true });
+  }
+  // 한 자리에서 튀는 알갱이 (흙, 물방울, 낟알)
+  function puffAt(q, x, z, color, n = 10, up = 1, spread = 0.35, size = 0.12) {
+    const pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = x + (Math.random() - 0.5) * spread; pos[i * 3 + 1] = 0.28; pos[i * 3 + 2] = z + (Math.random() - 0.5) * spread;
+      vel.push([(Math.random() - 0.5) * 0.8, up * (0.5 + Math.random() * 0.8), (Math.random() - 0.5) * 0.8]);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mt = new THREE.PointsMaterial({ color, size, transparent: true, opacity: 1, depthWrite: false });
+    const pts = new THREE.Points(geo, mt);
+    q.g.add(pts);
+    fxList.push({ t: 0, T: 0.9, tick: (t, dt) => {
+      const a = geo.attributes.position.array;
+      for (let i = 0; i < n; i++) { a[i * 3] += vel[i][0] * dt; a[i * 3 + 1] += vel[i][1] * dt; a[i * 3 + 2] += vel[i][2] * dt; vel[i][1] -= 3 * dt; if (a[i * 3 + 1] < 0.15) { a[i * 3 + 1] = 0.15; vel[i][1] = 0; } }
+      geo.attributes.position.needsUpdate = true;
+      mt.opacity = Math.max(0, 1 - t / 0.9);
+    }, end: () => { q.g.remove(pts); geo.dispose(); mt.dispose(); } });
+  }
+  function bag(color) {
+    const g = new THREE.Group();
+    g.add(box(0.3, 0.34, 0.22, fmat(color), 0, 0, 0));
+    g.add(cyl(0.05, 0.09, 0.1, fmat('#C9A46A'), 0, 0.2, 0, 8));
+    return g;
+  }
+  // 한 자리(포기 자리)에 걸리는 시간(초): 손으로 하면 천천히, 기계는 빨리
+  const STEP = { plough: 0.55, water: 0.4, harvest: 0.5, sow: 0.17, fert: 0.11, weed: 2.2 };
+  // id 땅에서 act 일을 천천히 보여 주고, 끝나면 풀린다(Promise). rows: 이번에 일한 줄, crop: 심은 것, weeds: 일하기 전 잡초 수
+  function play(id, act, { machine = false, rows = [0], crop = null } = {}) {
+    const q = plots[id - 1];
+    if (!q) return Promise.resolve();
+    const s0 = q.st || {}, p = q.p, paddy = p.kind === 'paddy';
+    if (act === 'flood' || act === 'drain') { // 논물: 물꼬 쪽에서부터 천천히 차오르거나 빠진다
+      q.waterK = 0.26;
+      release(id);
+      return new Promise((done) => {
+        let last = -1;
+        fxList.push({ t: 0, T: 4, tick: (t) => {
+          const k = Math.floor(t / 0.5);
+          if (k !== last && k < 8) { last = k; const row = 3 - (k % 4); puffAt(q, PLANT_X[(k * 5) % 6], ROW_Z(p, row), act === 'flood' ? '#8FD3F0' : '#B39770', 8, 0.6, 0.6); }
+        }, end: () => { q.waterK = null; done(); } });
+      });
+    }
+    return new Promise((done) => {
+      const extra = new THREE.Group();
+      q.g.add(extra);
+      const steps = [];
+      if (act === 'weed') {
+        const spots = [[-1.5, 0.4], [0.75, -0.4], [1.7, 0.75]], k = Math.max(0, Math.min(3, s0.weeds || 1) - 1);
+        const [x, zz] = spots[(k + p.id) % 3];
+        steps.push({ x, z: zz * p.side, row: 0, k: 0 });
+      } else {
+        const list = act === 'sow' || act === 'fert' ? [0, 1, 2, 3] : rows;
+        list.forEach((row, ri) => { for (let j = 0; j < 6; j++) { const k = ri % 2 ? 5 - j : j; steps.push({ x: PLANT_X[k], z: ROW_Z(p, row), row, k, dir: ri % 2 ? -1 : 1 }); } });
+      }
+      const dt = machine ? 0.18 : STEP[act] || 0.4, T = steps.length * dt + 0.6;
+      // 도구
+      let tool = null, pivot = new THREE.Group(), mach = null;
+      if (machine) {
+        mach = act === 'plough' ? buildTiller() : act === 'water' ? buildSprinkler() : buildCombine();
+        mach.scale.setScalar(0.85);
+        extra.add(mach);
+      } else {
+        tool = act === 'plough' || act === 'weed' ? buildHoe() : act === 'water' ? buildCan() : act === 'harvest' ? buildSickle() : bag(act === 'fert' ? '#F2EEE4' : act === 'sow' && crop === 'rice' ? '#86B85A' : '#D8B27A');
+        pivot.add(tool);
+        extra.add(pivot);
+      }
+      const hv0 = s0.c ? s0.hv || 0 : 0;
+      const Z = new THREE.Matrix4().makeScale(0, 0, 0);
+      const falling = [];
+      function reveal(st) {
+        const { x, z, row, k } = st;
+        if (act === 'plough') {
+          extra.add(box(0.76, paddy ? 0.18 : 0.3, paddy ? 0.6 : 0.5, fmat(C.ridge), x, paddy ? 0.09 : 0.15, z));
+          puffAt(q, x, z, '#8A6A4A', 10, 1.1);
+        } else if (act === 'water') {
+          extra.add(box(0.78, 0.135, 0.53, fmat(C.wet), x, 0.142, z));
+          if (!machine) puffAt(q, x, z, '#7EC8F2', 6, 0.4, 0.3, 0.09);
+        } else if (act === 'harvest') {
+          const i = (row - hv0) * 6 + k;
+          if (q.plants && i >= 0 && i < q.plants.count) { q.plants.setMatrixAt(i, Z); q.plants.instanceMatrix.needsUpdate = true; }
+          extra.add(box(0.78, 0.05, 0.5, fmat(C.stub), x, 0.12, z), cyl(0.025, 0.03, 0.12, fmat(C.stubStalk), x, 0.18, z, 5));
+          puffAt(q, x, z, '#FFD96A', 10, 1.4);
+        } else if (act === 'sow') {
+          if (crop === 'rice') for (let j = 0; j < 3; j++) { const c = mk(new THREE.ConeGeometry(0.03, 0.2, 4), fmat('#6DB84A'), x + (j - 1) * 0.04, 0.24, z); c.rotation.z = (j - 1) * 0.25; extra.add(c); }
+          else extra.add(ball(crop === 'potato' ? 0.06 : 0.035, fmat(crop === 'potato' ? '#B58A55' : C.seed), x, 0.22, z, 6));
+        } else if (act === 'fert') {
+          for (let j = 0; j < 2; j++) extra.add(ball(0.03, fmat(C.fert), x + (j - 0.5) * 0.3, 0.21, z + 0.2, 4));
+          puffAt(q, x, z + 0.2, '#F2EEE4', 5, 0.4, 0.3, 0.07);
+        } else if (act === 'weed') {
+          const w = new THREE.Group();
+          for (let j = 0; j < 4; j++) { const c = mk(new THREE.ConeGeometry(0.06, 0.34, 4), fmat(C.weed), Math.cos(j * 1.6) * 0.08, 0.17, Math.sin(j * 1.6) * 0.08); c.rotation.z = (j - 1.5) * 0.3; w.add(c); }
+          w.add(cyl(0.01, 0.03, 0.2, fmat('#C9B08A'), 0, -0.08, 0, 5)); // 뿌리
+          w.position.set(x, 0.15, z);
+          extra.add(w);
+          falling.push({ o: w, t0: null, up: true });
+          puffAt(q, x, z, '#8A6A4A', 14, 1.2);
+        }
+        if (act === 'sow' || act === 'fert') { // 자루에서 떨어지는 알갱이
+          const b = ball(act === 'sow' && crop === 'potato' ? 0.06 : 0.04, fmat(act === 'fert' ? C.fert : crop === 'rice' ? '#6DB84A' : C.seed), x, 0.75, z, 6);
+          extra.add(b);
+          falling.push({ o: b, t0: null });
+        }
+      }
+      let done1 = -1;
+      fxList.push({ t: 0, T, tick: (t, d) => {
+        const i = Math.min(steps.length - 1, Math.floor(t / dt)), u = Math.min(1, (t - i * dt) / dt), st = steps[i], prev = steps[Math.max(0, i - 1)];
+        const mv = Math.min(1, u / 0.3), x = prev.x + (st.x - prev.x) * mv, z = prev.z + (st.z - prev.z) * mv;
+        if (mach) {
+          if (act === 'water') { mach.position.set(0, 0, 0); if (mach.userData.head) mach.userData.head.rotation.y = t * 9; if (Math.random() < 0.5) puffAt(q, (Math.random() - 0.5) * 4.4, ROW_Z(p, st.row), '#8FD3F0', 4, 1.6, 0.5, 0.09); }
+          else { mach.position.set(x + (st.dir || 1) * (act === 'plough' ? 0.5 : -1.0), 0, z); mach.rotation.y = (st.dir || 1) > 0 ? 0 : Math.PI; }
+        } else {
+          pivot.position.set(x + (act === 'harvest' ? 0.25 : 0.4), act === 'sow' || act === 'fert' ? 0.75 : act === 'water' ? 0.45 : 0.15, z + (act === 'water' ? -0.25 * p.side : 0));
+          const sw = u < 0.5 ? u / 0.5 : u < 0.65 ? 1 - (u - 0.5) / 0.15 : 0; // 들어 올렸다가 내려찍는다
+          if (act === 'plough' || act === 'weed') pivot.rotation.z = -1.0 * sw + 0.1;
+          else if (act === 'harvest') { pivot.rotation.z = 0.5; pivot.rotation.y = -1.2 * sw + 0.4; }
+          else if (act === 'water') pivot.rotation.z = u > 0.2 && u < 0.85 ? -0.55 : 0;
+          else pivot.rotation.z = Math.sin(u * Math.PI) * -0.5;
+          if (act === 'water' && u > 0.25 && u < 0.85 && Math.random() < 0.5) puffAt(q, st.x, st.z, '#7EC8F2', 3, 0.2, 0.25, 0.08);
+        }
+        // 그 자리에서 일이 일어나는 때: 손은 내려찍는 때, 기계는 지나가는 때
+        const at = machine ? 0.5 : act === 'water' ? 0.3 : act === 'sow' || act === 'fert' ? 0.2 : 0.6;
+        if (u >= at && done1 < i) { for (let j = done1 + 1; j <= i; j++) reveal(steps[j]); done1 = i; }
+        for (const f of falling) {
+          if (f.t0 == null) f.t0 = t;
+          const k = t - f.t0;
+          if (f.up) { f.o.position.y = 0.15 + k * 1.4; f.o.rotation.z = k * 4; f.o.visible = k < 0.8; }
+          else f.o.position.y = Math.max(0.22, 0.75 - k * k * 6);
+        }
+      }, end: () => {
+        q.g.remove(extra);
+        extra.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+        release(id);
+        done();
+      } });
+    });
+  }
   // 움직이는 것: 물레방아, 논물 차오르기, 일하는 모습
   v.tickers = v.tickers || [];
   v.tickers.push((dt) => {
     const d = Math.min(dt || 0.016, 0.1);
     if (ww.userData.wheel) ww.userData.wheel.rotation.z -= d * 0.8;
     for (const q of plots) if (q.water && q.waterLevel !== q.waterTo) {
-      q.waterLevel += Math.sign(q.waterTo - q.waterLevel) * Math.min(Math.abs(q.waterTo - q.waterLevel), d * 0.7);
+      q.waterLevel += Math.sign(q.waterTo - q.waterLevel) * Math.min(Math.abs(q.waterTo - q.waterLevel), d * (q.waterK || 0.7));
       q.water.visible = q.waterLevel > 0.01;
       q.water.position.y = 0.06 + 0.13 * q.waterLevel;
     }
@@ -665,7 +817,7 @@ export function buildFieldIsle(v, { signMesh } = {}) {
 
   return {
     update: (list, now, opt) => { lastList = list; update(list, now, opt); },
-    refresh, fx,
+    refresh, fx, hold, release, play,
     plotOf: (id) => plots[id - 1] && plots[id - 1].p,
     doorOf: (id) => plots[id - 1] && plots[id - 1].p.door,
   };

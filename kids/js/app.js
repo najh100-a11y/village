@@ -3103,6 +3103,7 @@ function showNews() {
   news.unshift(['pray1229', "새 소식! 진숲 언덕 꼭대기에 '마음을 올려 드리는 곳'이 생겼어요. 하나님께 드리고 싶은 말을 적으면 고른 색 연기를 입고 하늘로 올라가요. 쓴 글은 어디에도 남지 않아요."]);
   news.unshift(['praysparks1230', "새 소식! 언덕 꼭대기 '마음을 올려 드리는 곳'에서 핫핑크, 민트, 주황 꽃가루와 금가루, 은가루를 골라 연기와 함께 날릴 수 있어요. 여러 개를 함께 골라도 돼요."]);
   if (state.features.farm && state.features.home) news.unshift(['garden1231', "새 소식! 우리 밭을 가꾸는 순간이 더 예뻐졌어요. 씨앗을 심으면 씨앗이 흙에 쏙 들어가고, 물을 주면 물뿌리개에서 물방울이 똑똑 떨어지고, 거두면 식물이 흔들리다 거둔 것이 반짝이며 떠올라요. 식물을 누르면 씨앗부터 열매까지 어디쯤 자랐는지와 심은 지 며칠째인지도 볼 수 있어요."]);
+  if (state.features.field) news.unshift(['farmslow0103', "새 소식! 마을 들판에서 일하는 모습을 천천히 볼 수 있어요. 갈기, 씨 뿌리기, 물 주기, 김매기, 비료, 모내기, 논물 대기, 거두기 단추를 누르면 괭이와 물뿌리개, 낫, 기계가 한 자리씩 일하는 모습이 보이고, 끝나면 땅 창이 다시 열려요. 땅 창 아래 단추로 '바로 끝내기'로 바꿀 수도 있어요."]);
   news.unshift(['music0102', "새 소식! 배경음악을 고를 수 있어요. '소리' 단추를 누르면 나오는 창에서 듣고 싶은 음악을 골라 봐요. 소리를 켜고 끄는 것도 그 창에서 해요."]);
   news.unshift(['timing0102', "새 소식! 마을 일과 직업학교 시험에서 바늘이 초록 칸 안에 들어오면 초록 칸이 밝아지고 '지금!'이 떠요. 그때 단추를 누르면 돼요."]);
   if (state.features.field) news.unshift(['field0102', "새 소식! 마을 들판에서 내 땅에 빨간 깃발이 꽂혀요. 내 땅 창 아래 '내 다른 땅 둘러보기'에서 관리소에 가지 않고 바로 다른 내 땅으로 갈 수 있어요."]);
@@ -3147,7 +3148,7 @@ function showNews() {
 const NEWS_DATES = {
   garden1231: '2026-12-31',
   homebar0101: '2027-01-01',
-  field0102: '2027-01-02', timing0102: '2027-01-02', music0102: '2027-01-02',
+  field0102: '2027-01-02', timing0102: '2027-01-02', music0102: '2027-01-02', farmslow0103: '2027-01-03',
   praysparks1230: '2026-12-30',
   lounge1229: '2026-12-29', craftsell1229: '2026-12-29', pray1229: '2026-12-29', sand1229: '2026-12-29',
   snow1228: '2026-12-28',
@@ -3208,6 +3209,7 @@ const NEWS_GO = {
   praysparks1230: { go: () => goPlace('pray'), goText: '🙏 언덕 꼭대기로 가기' },
   music0102: { go: () => openSoundSheet(), goText: '🎵 음악 고르기' },
   field0102: { go: () => goPlace('field_office'), goText: '🚩 마을 들판으로 가기' },
+  farmslow0103: { go: () => goPlace('field_office'), goText: '🌾 마을 들판으로 가기' },
   homebar0101: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🏠 내 집으로 가기' },
   garden1231: { go: () => { if (homeUI && !(village.atHome && !homeUI.guest)) homeUI.enter(); }, goText: '🥕 우리 밭으로 가기' },
   sand1229: { go: () => goPlace('sand_1'), goText: '🏰 모래 마당으로 가기' },

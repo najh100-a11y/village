@@ -166,6 +166,8 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
         h('div', { class: 'row' }, h('button', { class: 'btn btn-go', type: 'button', onclick: () => { modal.close(); goPlace('fp_' + id); } }, `${pro(p.name)} 가기`)));
     } else if (s.active) out.push(...actions(p, s, st));
     else if (s.ripe) out.push(...actions(p, s, 'harvest'));
+    if (!remote && (s.active || s.ripe)) out.push(h('div', { class: 'row' }, h('button', { class: 'btn btn-plain btn-small', type: 'button', 'aria-pressed': String(slowOn()), onclick: () => setSlow(!slowOn()) },
+      slowOn() ? '🐢 일하는 모습 천천히 보기: 켜짐 (누르면 바로 끝내기)' : '⚡ 바로 끝내기: 켜짐 (누르면 일하는 모습 천천히 보기)')));
     out.push(h('p', { class: 'note fd-learn' }, lesson(p, s, st)));
     out.push(otherMine(id));
     out.push(...landActs(p, s));
@@ -316,10 +318,29 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
       try { await load(); } catch (e2) { /* 그대로 */ }
     } finally { busy = false; redraw(); }
   }
+  // 일하는 모습 천천히 보기 (2027-01-03 건의함 193): 켜 두면(처음에 켜짐) 단추를 누른 뒤 창을 닫고 그 땅을 보며 한 자리씩 일하는 모습을 보여 준 다음 창을 다시 연다
+  const SLOW_KEY = 'kv.field.slow';
+  function slowOn() { try { return localStorage.getItem(SLOW_KEY) !== '0'; } catch (e) { return true; } }
+  function setSlow(on) { try { localStorage.setItem(SLOW_KEY, on ? '1' : '0'); } catch (e) { /* 그대로 */ } redraw(); }
+  function slowCaption(act, machine, crop) {
+    if (machine) return { plough: '경운기가 줄을 따라 오가며 흙을 갈아요.', water: '스프링클러가 빙빙 돌며 밭에 물을 뿌려요.', harvest: '콤바인이 줄을 따라 오가며 거둬요.' }[act];
+    return {
+      plough: '괭이를 들었다가 내려찍어 흙을 뒤집어요. 한 자리씩 차례로 갈아요.',
+      water: '물뿌리개를 기울여 한 자리씩 물을 줘요.',
+      sow: crop === 'rice' ? '모를 한 포기씩 줄에 맞춰 심어요.' : crop === 'potato' ? '씨감자를 한 자리씩 묻어요.' : '씨앗을 한 자리씩 떨어뜨려요.',
+      weed: '괭이로 흙을 파서 잡초를 뿌리째 뽑아요.',
+      fert: '비료를 줄마다 고루 뿌려요.',
+      flood: '물꼬를 여니 수로의 물이 논으로 천천히 들어와요.',
+      drain: '물꼬를 여니 논물이 천천히 빠져요.',
+      harvest: '낫으로 한 포기씩 베어 거둬요.',
+    }[act];
+  }
   async function work(id, act, { crop = null, machine = false } = {}) {
     if (busy) return;
     busy = true;
     const p = plotById(id), before = plotData(id) || {};
+    const slow = slowOn() && v.fieldIsle && v.fieldIsle.play && modal.isOpen;
+    if (slow) v.fieldIsle.hold(id);
     try {
       const r = await rpc('kids_field_work', { p_token: getToken(), p_plot: id, p_act: act, p_crop: crop, p_machine: machine });
       apply(r, { animate: true });
@@ -327,7 +348,26 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
       const from = act === 'plough' ? before.pr || 0 : act === 'water' ? before.wr || 0 : act === 'harvest' ? before.hv || 0 : 0;
       const rows = [];
       for (let i = from; i < from + Math.max(1, r.rows || 1) && i < 4; i++) rows.push(i);
-      if (v.fieldIsle) v.fieldIsle.fx(id, act, { machine, rows });
+      if (slow) {
+        // 창을 닫고 그 땅 쪽을 가까이 본다. 다 보면 보던 화면으로 돌려놓고 창을 다시 연다
+        modal.close();
+        const me = v.player && v.player.root.position, near = me && Math.hypot(me.x - p.door.x, me.z - p.door.z) < 6;
+        // 주민이 땅을 가리지 않게 땅 건너편에서 주민 쪽으로 비스듬히, 조금 위에서 본다
+        let face = null, zoom = null, elev = null;
+        if (near && v.faceView && v.view && v.view.play) {
+          face = v.faceView(Math.atan2(p.x - p.door.x, p.z - p.door.z) + (innerWidth < innerHeight ? 0.1 : 0.45) * (p.side || 1)); // 세로 화면은 거의 마주 보게
+          zoom = v.view.play.zoom; elev = v.view.play.elev;
+          v.view.play.elev = elev + 0.3;
+          document.body.classList.add('field-working'); // 문 앞 '돌보기' 말풍선이 땅을 가리지 않게 잠깐 숨긴다
+          v.setZoom(Math.min(zoom, 0.7));
+          if (v.shiftView) v.shiftView(0.2); // 주민 앞(화면 아래쪽)의 땅이 화면 가운데에 오게
+        }
+        const cap = slowCaption(act, machine, crop);
+        if (cap) toast(`${cap}`, 3600);
+        await v.fieldIsle.play(id, act, { machine, rows, crop });
+        if (face != null) { v.faceView(face); v.view.play.elev = elev; v.setZoom(zoom); if (v.shiftView) v.shiftView(0); }
+        document.body.classList.remove('field-working');
+      } else if (v.fieldIsle) v.fieldIsle.fx(id, act, { machine, rows });
       if (act === 'harvest') {
         sfx.success();
         if (r.done) {
@@ -349,7 +389,13 @@ export function createField({ village, rpc, getToken, onFruits, onCrops, onSessi
         }[act];
         if (msg) toast(msg, 2800);
       }
+      if (slow && !modal.isOpen) { // 일한 땅 창을 다시 연다 (그사이 다른 창을 열었거나 멀리 갔으면 그대로 둔다)
+        const me = v.player && v.player.root.position;
+        if (!me || Math.hypot(me.x - p.door.x, me.z - p.door.z) < 6) { busy = false; openPlot(id); }
+      }
     } catch (e) {
+      if (slow && v.fieldIsle) v.fieldIsle.release(id);
+      document.body.classList.remove('field-working');
       if (e.code === 'SESSION') { modal.close(); onSessionLost(); return; }
       toast(message(e), 3200);
       try { await load(); } catch (e2) { /* 그대로 */ }
